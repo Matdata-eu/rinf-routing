@@ -96,7 +96,8 @@ def chains(rules_ttl: str) -> list[Chain]:
             for c in here:
                 walk(sub, c)
 
-    for rule in g.subjects(RDF.type, COMPAT.Rule):
+    rules = [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]
+    for rule in rules:
         if rule not in subs:
             walk(rule, ())
     return sorted(out)
@@ -152,11 +153,13 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
     A rule with compat:field sub-rules and no vehiclePath of its own (line category, axle load)
     reads the train's value through its one field; the selectBy sub-rules read nothing the
     combined train has yet. A rule with several fields is left out: the combined train gives
-    one value per rule key."""
+    one value per rule key. An rr:Input (maximum speed) is not checked on its own, but the
+    selectBy sub-rules read its value under its vehiclePath, so the profile writes it too."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out = {}
-    for rule in g.subjects(RDF.type, COMPAT.Rule):
+    rules = [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]
+    for rule in rules:
         key = g.value(rule, RR.key)
         if key is None or rule in subs:
             continue

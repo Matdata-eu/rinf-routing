@@ -194,3 +194,25 @@ ex:quiet a compat:Rule ; rr:key "quiet" ; compat:vehiclePath ex:quietVehicle ; c
         f"<{has.iri}> <{ex}quietVehicle> {false} .",
     }
     assert {t for t in lacks.triples if "quietVehicle" in t} == {f"<{lacks.iri}> <{ex}quietVehicle> {false} ."}
+
+
+def test_an_input_writes_its_value_where_the_select_by_sub_rules_read_it():
+    ttl = (
+        HEAD
+        + """
+ex:maxSpeed a rr:Input ; rr:key "maxSpeed" ; compat:vehiclePath ( ex:speeds ex:speed ) .
+ex:axle a compat:Rule ; rr:key "axleLoad" ; compat:edgePath ex:loadCapability ;
+    compat:field [ compat:vehiclePath ex:axleLoad ; compat:edgePath ex:tonnes ] ;
+    compat:selectBy [ rr:key "maxSpeed" ; compat:vehiclePath ( ex:speeds ex:speed ) ; compat:edgePath ex:speed ] .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    assert paths == {
+        "maxSpeed": VehiclePath((ex + "speeds", ex + "speed")),
+        "axleLoad": VehiclePath((ex + "axleLoad",)),
+    }
+    nt = profiles.profile({"maxSpeed": 100, "axleLoad": 22.5}, paths).ntriples
+    speed = next(line for line in nt.splitlines() if f"<{ex}speed>" in line)
+    assert speed.endswith(' "100"^^<http://www.w3.org/2001/XMLSchema#integer> .')
+    assert f"<{ex}speeds>" in nt
