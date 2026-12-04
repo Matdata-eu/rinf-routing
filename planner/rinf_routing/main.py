@@ -66,7 +66,7 @@ async def meta() -> Meta:
     s = app.state.settings
     return Meta(
         version=__version__,
-        environments=[Environment(id=e, label=e.upper()) for e in s.environments],
+        environments=[Environment(id=e, label=e.upper(), describe_url=s.describe_url(e)) for e in s.environments],
         rules=[],  # filled from rules/rules.ttl by the rules module (phase 0 issue)
     )
 

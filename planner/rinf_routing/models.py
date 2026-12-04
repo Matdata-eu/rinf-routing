@@ -355,6 +355,10 @@ class Environment(_Model):
     id: str
     label: str
     data_version: str | None = None
+    describe_url: str | None = Field(
+        default=None,
+        description="RINF Describe's base URL for this environment, to link an element's page; none when not configured",
+    )
 
 
 class Meta(_Model):
