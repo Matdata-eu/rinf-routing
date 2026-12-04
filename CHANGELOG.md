@@ -4,6 +4,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
+  a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
+  cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's
+  combined value per rule shows with the vehicles that set it. Saved trains appear on the Plan
+  screen.
+
 ### Fixed
 - Routing network and place search: hold only the version of each RINF element valid today.
   Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
