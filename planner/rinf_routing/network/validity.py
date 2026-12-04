@@ -35,6 +35,13 @@ class Period:
         ends = [d for d in (self.end, other.end) if d]
         return Period(max(starts) if starts else None, min(ends) if ends else None)
 
+    @property
+    def empty(self) -> bool:
+        return self.start is not None and self.end is not None and self.start > self.end
+
+    def overlaps(self, other: Period) -> bool:
+        return not (self & other).empty
+
     def hull(self, other: Period) -> Period:
         start = None if self.start is None or other.start is None else min(self.start, other.start)
         end = None if self.end is None or other.end is None else max(self.end, other.end)
@@ -115,6 +122,39 @@ def period_of(entities: Iterable[str], known: Mapping[str, Period]) -> Period:
         if e in known:
             p = p & known[e]
     return p
+
+
+def _day_after(d: str) -> str | None:
+    try:
+        return (date.fromisoformat(d) + timedelta(days=1)).isoformat()
+    except (ValueError, OverflowError):  # 9999-12-31, or no such day
+        return None
+
+
+def _day_before(d: str) -> str:
+    return (date.fromisoformat(d) - timedelta(days=1)).isoformat()
+
+
+def windows(periods: Iterable[Period], day: str, back_days: int = 366) -> list[Period]:
+    """Validity windows from ``back_days`` before ``day`` on: within a window no element becomes
+    or stops being valid, so one network serves every date in it (issue #92). The last window is
+    open; a date before the first window is outside the network."""
+    lo = (date.fromisoformat(day) - timedelta(days=back_days)).isoformat()
+    changes = set()
+    for p in periods:
+        for d in (p.start, _day_after(p.end) if p.end else None):
+            if d and d > lo and _ISO_DAY.fullmatch(d):
+                try:
+                    date.fromisoformat(d)
+                except ValueError:
+                    continue
+                changes.add(d)
+    starts = [lo, *sorted(changes)]
+    return [Period(s, _day_before(n)) for s, n in zip(starts, starts[1:], strict=False)] + [Period(starts[-1])]
+
+
+def window_of(windows: list[Period], day: str) -> Period | None:
+    return next((w for w in windows if w.contains(day)), None)
 
 
 def next_change(periods: Iterable[Period], day: str) -> str | None:

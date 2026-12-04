@@ -133,6 +133,22 @@ NET_EDGE_QUERY = (
 )
 
 
+def window_network(start: str) -> str:
+    """The pgr:Network of the validity window that starts on ``start`` (issue #92)."""
+    return f"{HYBRID}/{start}"
+
+
+def dated_edge_query(day: str) -> str:
+    """NET_EDGE_QUERY with only the edges valid on ``day`` (an ISO date): an edge without
+    rr:validFrom or rr:validUntil is open on that side."""
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", day), day
+    d = f'"{day}"^^<http://www.w3.org/2001/XMLSchema#date>'
+    return NET_EDGE_QUERY[: NET_EDGE_QUERY.rindex("}")] + (
+        f"  OPTIONAL {{ ?e rr:validFrom ?vf }} OPTIONAL {{ ?e rr:validUntil ?vu }}\n"
+        f"  FILTER((!BOUND(?vf) || ?vf <= {d}) && (!BOUND(?vu) || ?vu >= {d}))\n}}"
+    )
+
+
 def query(name: str, **params: str) -> str:
     """A whole query file (track-behind-element, neighbours) with its placeholders filled."""
     return PREFIXES + render(name, **params)
