@@ -21,6 +21,7 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     chains = rule_data.chains(ttl)
     assert (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")) in chains
     assert (Step(ERA + "wheelSetGauge"),) in chains
+    assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
     paths = rule_data.vehicle_paths(ttl)
     assert paths["wheelSetGauge"] == VehiclePath((ERA + "wheelSetGauge",))
     assert paths["energySupplySystem"] == VehiclePath((ERA + "energySupplySystem",))

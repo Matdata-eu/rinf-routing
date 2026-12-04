@@ -1,0 +1,25 @@
+# Pantograph head: the four results of rule pantographHead (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: pantographHead
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> .
+    train: {"pantographHead": ["http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"]}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> .
+    train: {"pantographHead": ["http://data.europa.eu/949/concepts/pantograph-heads/rinf/1950"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"pantographHead": ["http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> .
+    train: {}
