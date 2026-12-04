@@ -1,13 +1,15 @@
 # The elements an operational point is placed on: its net point reference, else the linear
 # references of its net area reference (Routebook's snapping rule). Shared by the attach and
 # reversal blocks.
+# Shaped for TripleTrail 0.3.4: one GRAPH block per branch with VALUES, no type check on ?e
+# (era:onLinearElement already names a linear element). A UNION inside GRAPH ?g with a FILTER
+# on ?g, or a type pattern after the rdf:rest* path, ran over 10 min on PROD; this takes 0.2 s.
 { SELECT DISTINCT ?g ?op ?e WHERE {
-  GRAPH ?g {
-    ?op a era:OperationalPoint ; era:netReference ?ref .
-    { ?ref era:hasTopoCoordinate/era:onLinearElement ?e }
-    UNION
-    { ?ref era:includes/rdf:rest*/rdf:first/(era:startsAt|era:endsAt)/era:hasTopoCoordinate/era:onLinearElement ?e }
-    ?e a era:LinearElement .
-  }
-  FILTER(?g IN ({{graphs}}))
+  { VALUES ?g { {{graph_values}} }
+    GRAPH ?g { ?op a era:OperationalPoint ; era:netReference ?ref .
+      ?ref era:hasTopoCoordinate/era:onLinearElement ?e } }
+  UNION
+  { VALUES ?g { {{graph_values}} }
+    GRAPH ?g { ?op a era:OperationalPoint ; era:netReference ?ref .
+      ?ref era:includes/rdf:rest*/rdf:first/(era:startsAt|era:endsAt)/era:hasTopoCoordinate/era:onLinearElement ?e } }
 } }

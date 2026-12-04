@@ -1,0 +1,20 @@
+[
+  {
+    "id": "example-container",
+    "label": "Container train 600 m (example)",
+    "vehicles": [
+      { "id": "loco", "label": "Electric locomotive, 4 axles", "values": { "wheelSetGauge": 1435, "energySupplySystem": ["AC 25kV-50Hz", "AC 15kV-16.7Hz", "DC 3kV"], "maxSpeed": 160, "length": 19.6 } },
+      { "id": "wagon", "label": "Container wagon Sgns 60'", "values": { "wheelSetGauge": 1435, "maxSpeed": 100, "length": 19.7 } }
+    ],
+    "groups": [
+      { "vehicle": "loco", "count": 1, "kind": "traction", "roles": ["leading_cab", "pantograph_raised"] },
+      { "vehicle": "wagon", "count": 30, "kind": "load" }
+    ]
+  },
+  {
+    "id": "example-emu",
+    "label": "Passenger EMU, 6 cars (example)",
+    "vehicles": [{ "id": "emu", "label": "Six-car EMU", "values": { "wheelSetGauge": 1435, "energySupplySystem": ["AC 15kV-16.7Hz"], "maxSpeed": 200, "length": 105 } }],
+    "groups": [{ "vehicle": "emu", "count": 1, "kind": "traction", "roles": ["leading_cab", "pantograph_raised"] }]
+  }
+]

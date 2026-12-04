@@ -113,6 +113,10 @@ network's `rr:dataVersion`, the network is rebuilt and the report logged. Withou
 so a load by hand also triggers a rebuild; an environment without data is not built. Errors
 reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
 
+**Spike 1 on PROD (ADR 0009).** On the PROD export of 2026-12-04 the hybrid network has about
+161,000 edges and 89,000 vertices, builds in 1.3 s, and connects 86.5 % of random EU pairs of
+operational points (17.5 % without border links). Reachability queries take 2 to 6 ms.
+
 ## Request flow: POST /api/journeys
 
 1. Snap origin, destination and via points to network vertices (Snapper).

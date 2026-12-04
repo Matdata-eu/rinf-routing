@@ -1,6 +1,7 @@
 // The app shell: header with the screen navigation and the PROD / UAT switch, the side panel
 // that shows the current screen, and the map. /api/meta drives the environment list.
 import { api, setEnv, type Environment, type Meta } from './api/client';
+import type { RRMap } from './map';
 import { SCREEN_DEFS } from './screens';
 import type { LinkStore } from './state/url';
 import { h } from './ui/dom';
@@ -62,7 +63,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
       else a.removeAttribute('aria-current');
     }
     if (typeof cleanup === 'function') cleanup();
-    cleanup = SCREEN_DEFS.find((s) => s.id === screen)!.render(panel);
+    cleanup = SCREEN_DEFS.find((s) => s.id === screen)!.render(panel, { store, map: map! });
   }
 
   let envs: Environment[] = [];
@@ -133,7 +134,14 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     if (s.screen !== prev.screen) showScreen();
     if (s.env !== prev.env) applyEnv();
   });
-  showScreen();
-  const ready = init();
-  return { panel, mapEl, ready };
+  let map: RRMap | undefined;
+  return {
+    mapEl,
+    /** Shows the first screen once the map exists, and loads the environments. */
+    start(m: RRMap) {
+      map = m;
+      showScreen();
+      return init();
+    },
+  };
 }
