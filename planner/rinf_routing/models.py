@@ -200,6 +200,9 @@ class Leg(_Model):
     length_km: float
     est_minutes: float | None = None
     segments: list[Segment]
+    places: list[str] = Field(
+        default_factory=list, description="IRIs of the operational points the leg passes, in order, first to last"
+    )
     geometry: dict | None = Field(default=None, description="GeoJSON LineString or MultiLineString")
 
 

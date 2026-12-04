@@ -1003,6 +1003,14 @@
      "level": {
       "$ref": "#/components/schemas/Level"
      },
+     "places": {
+      "description": "IRIs of the operational points the leg passes, in order, first to last",
+      "items": {
+       "type": "string"
+      },
+      "title": "Places",
+      "type": "array"
+     },
      "segments": {
       "items": {
        "$ref": "#/components/schemas/Segment"
@@ -2004,7 +2012,7 @@
   },
   "/api/journeys": {
    "post": {
-    "description": "Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/.",
+    "description": "Ranked plans from origin to destination, best first, the shortest route always included\n(docs/api.md, ADR 0014).",
     "operationId": "journeys_api_journeys_post",
     "requestBody": {
      "content": {

@@ -37,6 +37,25 @@ from .stopgap import profiles
 ROUTE_TIMEOUT_S = 60.0
 
 
+def vertex_place(v: str) -> str | None:
+    """The operational point a vertex stands for: ``<op>#dep``/``<op>#arr`` on micro topology,
+    the point itself on sections of line; None for a micro element's end (``#fwd``/``#bwd``)."""
+    base, _, tail = v.rpartition("#")
+    if tail in ("dep", "arr"):
+        return base
+    if tail in ("fwd", "bwd") or v.startswith("urn:rr:"):
+        return None
+    return v
+
+
+def edge_places(source: str, target: str, ops: Sequence[str] = ()) -> list[str]:
+    out: list[str] = []
+    for p in [vertex_place(source), *ops, vertex_place(target)]:
+        if p and (not out or out[-1] != p):
+            out.append(p)
+    return out
+
+
 def _country(iri: str | None) -> str | None:
     return iri.rstrip("/").rsplit("/", 1)[-1] if iri else None
 
@@ -113,19 +132,20 @@ class TripleTrailRouter:
             net_dataset(env),
             f"""PREFIX rr: <{RR}>
 SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?country) (SAMPLE(?i) AS ?im)
-       (SAMPLE(?s) AS ?speed) WHERE {{
+       (SAMPLE(?s) AS ?speed) (GROUP_CONCAT(DISTINCT STR(?o); separator=" ") AS ?ops) WHERE {{
   VALUES ?id {{ {values} }}
   ?e rr:edgeId ?id ; rr:level ?l .
   OPTIONAL {{ ?e rr:track ?t }} OPTIONAL {{ ?e rr:country ?c }} OPTIONAL {{ ?e rr:im ?i }}
-  OPTIONAL {{ ?e rr:speed ?s }}
+  OPTIONAL {{ ?e rr:speed ?s }} OPTIONAL {{ ?e rr:op ?o }}
 }} GROUP BY ?id""",
             timeout=ROUTE_TIMEOUT_S,
         )
         return {r["id"]: r for r in rows}
 
-    def _route(self, steps: list[dict], info: dict[str, dict], tier: int, meta: dict) -> Route:
+    def _route(self, steps: list[dict], end: str, info: dict[str, dict], tier: int, meta: dict) -> Route:
         edges, km = [], 0.0
-        for s in steps:
+        nodes = [s["node"] for s in steps] + [end]
+        for i, s in enumerate(steps):
             d = info.get(s["edge"], {})
             length = float(s["cost"]) / 1000
             edges.append(
@@ -138,10 +158,10 @@ SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?count
                     country=_country(d.get("country")),
                     infrastructure_manager=d.get("im"),
                     line_speed_kmh=float(d["speed"]) if d.get("speed") else None,
+                    places=edge_places(nodes[i], nodes[i + 1], (d.get("ops") or "").split()),
                 )
             )
             km += length
-        nodes = [s["node"] for s in steps]
         return Route(
             edges=edges,
             length_km=round(km, 3),
@@ -175,4 +195,5 @@ SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?count
                 legs.append(leg[0])
             found = [[s for leg in legs for s in leg]]
         info = await self._edges(env, {s["edge"] for p in found for s in p})
-        return [self._route(p, info, tier, meta) for p in found]
+        end = destination.arrive[0]
+        return [self._route(p, end, info, tier, meta) for p in found]

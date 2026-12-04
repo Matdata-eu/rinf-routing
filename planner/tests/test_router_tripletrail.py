@@ -66,6 +66,7 @@ async def test_the_unfiltered_shortest_way_and_k_alternatives(tt):
     assert [e.network_level for e in first] == [NetworkLevel.SECTION_OF_LINE] * 2
     assert first[0].element == f"{FX}track-A-B" and (first[0].from_km, first[0].to_km) == (0.0, 10.0)
     assert first[1].element == f"{FX}track-B-F" and first[1].to_km == 20.0
+    assert [e.places for e in first] == [[f"{FX}op-A", b], [b, f"{FX}op-F"]]
     assert routes[0].geometry["type"] == "LineString"
     assert routes[0].geometry["coordinates"][0] == [3.0, 56.0]  # Alpha, straight lines between points
 

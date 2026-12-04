@@ -44,6 +44,7 @@ class Edge:
     speed: float | None = None
     link: str | None = None
     geom: str | None = None  # WKT LINESTRING from source to target
+    ops: tuple[str, ...] = ()  # operational points placed on the micro element the edge enters
 
     @property
     def node(self) -> str:
@@ -65,6 +66,19 @@ async def geometries(
         rows = await tt.select(env, query(name, micro_graphs=graph_list(micro_graphs)), timeout=timeout)
         out.update((r["x"], r["wkt"]) for r in rows if r.get("wkt"))
     return out
+
+
+async def op_elements(
+    tt: TripleTrail, env: str, micro_graphs: list[str], timeout: float | None = None
+) -> dict[str, list[str]]:
+    """The operational points placed on each linear element of the micro graphs."""
+    if not micro_graphs:
+        return {}
+    rows = await tt.select(env, query("op-elements", micro_graphs=graph_list(micro_graphs)), timeout=timeout)
+    out: dict[str, set[str]] = {}
+    for r in rows:
+        out.setdefault(r["e"], set()).add(r["op"])
+    return {e: sorted(ops) for e, ops in out.items()}
 
 
 def linestring(points: list[tuple[float, float]]) -> str | None:
@@ -92,10 +106,12 @@ def edges_from_rows(
     track_attrs: dict[str, dict[str, str | None]],
     geoms: Mapping[str, str] | None = None,
     op_coords: Mapping[str, tuple[float, float]] | None = None,
+    element_ops: Mapping[str, list[str]] | None = None,
 ) -> list[Edge]:
     """Edges from the source edge query, with the track behind the micro element each enters;
     an element on several tracks gives one edge per track (ADR 0012). ``geoms`` holds the WKT of
-    elements and sections of line, ``op_coords`` the position of operational points."""
+    elements and sections of line, ``op_coords`` the position of operational points and
+    ``element_ops`` the operational points placed on each element."""
     out = []
     for r in rows:
         base = dict(
@@ -108,6 +124,8 @@ def edges_from_rows(
             geom=_geometry(r, geoms or {}, op_coords or {}),
         )
         element = r.get("element")
+        if element and r["c_level"] == "micro" and "#reverse#" not in r["id"]:
+            base["ops"] = tuple((element_ops or {}).get(element, ()))
         if not element:
             out.append(
                 Edge(
@@ -158,6 +176,8 @@ def edge_turtle(e: Edge) -> str:
     for p, v in (("track", e.track), ("country", e.country), ("im", e.im), ("link", e.link)):
         if v:
             parts.append(f" ; rr:{p} <{v}>")
+    for op in e.ops:
+        parts.append(f" ; rr:op <{op}>")
     if e.speed is not None:
         parts.append(f" ; rr:speed {_n(e.speed)}")
     if e.geom:

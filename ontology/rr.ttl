@@ -179,6 +179,8 @@ rr:country a owl:ObjectProperty ; rdfs:domain rr:Edge .
 rr:im a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "Infrastructure manager." .
 rr:speed a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "Maximum permitted speed of the track, km/h." .
 rr:link a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:range rr:BorderLink ; rdfs:comment "The derived link a border edge is one direction of." .
+rr:geom a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "The edge's line from source to target (geo:wktLiteral); absent on connectors and reversals." .
+rr:op a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "An operational point placed on the micro element the edge enters: the points a route passes (ADR 0014 signature)." .
 
 rr:track a owl:ObjectProperty ;
     rdfs:comment "From a micro linear element, or from an rr:Edge, to the era:Track behind it: the rules' focus node (ADR 0012)." .

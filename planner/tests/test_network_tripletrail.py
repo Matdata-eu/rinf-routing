@@ -86,6 +86,19 @@ async def test_build_links_tracks_and_routes_across_networks(tt):
     t21 = [r for r in by_level["sol"] if r["id"] == f"{EX}T21"][0]
     assert t21["c_speed"] == "120" and t21["c_country"].endswith("/SWE") and t21["c_im"] == f"{EX}IM-SE"
 
+    # The points the route passes, micro topology included (rr:op), for the search's signature.
+    from rinf_routing.engine.snapper import NetworkSnapper
+    from rinf_routing.engine.tt_router import TripleTrailRouter
+    from rinf_routing.journeys.search import signature
+    from rinf_routing.models import PlaceRef, Train
+
+    snapper = NetworkSnapper(tt)
+    a, z = [await snapper.snap(DS, PlaceRef(iri=f"{EX}{x}")) for x in "AZ"]
+    train = Train(id="t", label="t", vehicles=[], groups=[])
+    found = await TripleTrailRouter(tt).routes(DS, a, z, [], train, tier=5, k=1, date=None)
+    passed = signature(found[0])
+    assert passed[0] == f"{EX}A" and passed[-1] == f"{EX}Z" and len(passed) == len(set(passed)) > 2
+
 
 async def test_refresh_is_a_no_op_when_nothing_changed(tt):
     await build.build(tt, DS, await sync.data_version(tt, "no-such-dataset", DS))
