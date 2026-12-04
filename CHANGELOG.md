@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Planner: `GET /api/datasets?env=` lists an environment's datasets with a routing column: whether
+  micro topology is published, the level the dataset is routed on, the micro quality gate's
+  numbers, and why a dataset is not routable or falls back to sections of line.
 - 15 compatibility rules ported from RINF Atlas into `rules/rules.ttl` (gauge, gauging profile,
   wheel diameter, power supply, pantograph head, contact wire heights, train current, ETCS,
   class B, train detection, line category, axle load, train length, deceleration), classified,
