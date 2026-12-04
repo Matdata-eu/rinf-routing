@@ -1,0 +1,281 @@
+"""The planner's HTTP contract.
+
+These pydantic models are the single source of truth for the API (ADR 0008). The OpenAPI
+document is generated from them, and web/src/api/schema.d.ts is generated from that OpenAPI
+(`npm run gen:api` in web/). Change a model here, regenerate, and commit both in the same PR.
+
+Naming follows the plan's vocabulary (docs/architecture.md, "Glossary"). Additive changes are
+free; renaming or removing a field is a breaking change and needs an ADR.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+# --- Rule results and outcome levels (ADR 0004) --------------------------------------------
+
+
+class RuleResult(StrEnum):
+    """What one rule returns for one infrastructure element and one train."""
+
+    PASS = "pass"  # both sides have a value and the constraint holds
+    FAIL = "fail"  # both sides have a value and it does not hold (or "absent means fail")
+    UNKNOWN = "unknown"  # the infrastructure has no value
+    NOT_CHECKED = "not_checked"  # the train has no value
+
+
+class RuleCategory(StrEnum):
+    TECHNICAL = "technical"
+    OPERATIONAL = "operational"
+
+
+class Mitigation(StrEnum):
+    OTHER_ROUTE = "other_route"
+    TRACTION_CHANGE = "traction_change"
+    TRANSLOADING = "transloading"
+    EXCEPTIONAL_TRANSPORT = "exceptional_transport"
+    REPLAN_TRAIN = "replan_train"  # shorter, slower, other stop
+    COMPLETE_DATA = "complete_data"
+
+
+class Level(StrEnum):
+    """The five outcome levels, best first. Computed, never assigned (levels.py)."""
+
+    A = "A"  # compatible
+    B = "B"  # no incompatibility found, data missing
+    C = "C"  # technically compatible, operational rules not respected
+    D = "D"  # not technically compatible, exceptional transport may be possible
+    E = "E"  # not compatible
+
+
+class NetworkLevel(StrEnum):
+    MICRO = "micro"
+    SECTION_OF_LINE = "sol"
+    BORDER_LINK = "border"
+    CONNECTOR = "connector"
+
+
+# --- Trains -----------------------------------------------------------------------------
+
+
+class VehicleRole(StrEnum):
+    LEADING_CAB = "leading_cab"
+    PANTOGRAPH_RAISED = "pantograph_raised"
+
+
+class GroupKind(StrEnum):
+    TRACTION = "traction"
+    LOAD = "load"
+
+
+class Vehicle(_Model):
+    """One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key
+    (the rr:key of a rule, e.g. "trackGauge") to the vehicle's value(s)."""
+
+    id: str = Field(description="Client id, stable within a request")
+    label: str
+    eratv: str | None = Field(default=None, description="ERATV type id when loaded from ERATV")
+    values: dict[str, str | float | int | bool | list[str] | list[float]] = Field(default_factory=dict)
+
+
+class VehicleGroup(_Model):
+    vehicle: str = Field(description="Vehicle.id")
+    count: Annotated[int, Field(ge=1)] = 1
+    kind: GroupKind = GroupKind.LOAD
+    roles: list[VehicleRole] = Field(default_factory=list)
+
+
+class Train(_Model):
+    id: str
+    label: str
+    vehicles: list[Vehicle]
+    groups: list[VehicleGroup] = Field(description="Front to back")
+    values: dict[str, str | float | int | bool] = Field(
+        default_factory=dict, description="Train-level values (e.g. maximum speed planned)"
+    )
+
+
+class CombinedValue(_Model):
+    key: str
+    value: str | float | int | bool | list[str] | list[float] | None
+    set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the value")
+
+
+class CombinedTrain(_Model):
+    train: str
+    values: list[CombinedValue]
+
+
+# --- Places and requests ---------------------------------------------------------------
+
+
+class Place(_Model):
+    iri: str
+    label: str
+    uopid: str | None = None
+    country: str | None = None
+    lon: float | None = None
+    lat: float | None = None
+
+
+class PlaceRef(_Model):
+    """An endpoint or via point: an operational point IRI, or a map position."""
+
+    iri: str | None = None
+    lon: float | None = None
+    lat: float | None = None
+
+
+class JourneyOptions(_Model):
+    accept_missing_data: bool = True
+    accept_operational: bool = False
+    accept_exceptional_transport: bool = False
+    allow_traction_change: bool = False
+    allow_transloading: bool = False
+    max_handovers: Annotated[int, Field(ge=0, le=4)] = 2
+    max_plans: Annotated[int, Field(ge=1, le=8)] = 5
+
+
+class JourneyRequest(_Model):
+    env: Literal["prod", "uat"] = Field(default="prod", description="RINF environment (ADR 0011)")
+    origin: PlaceRef
+    destination: PlaceRef
+    via: list[PlaceRef] = Field(default_factory=list)
+    avoid: list[PlaceRef] = Field(default_factory=list)
+    date: str | None = Field(
+        default=None, description="ISO date the journey runs on, past or future; empty means today (ADR 0011)"
+    )
+    trains: list[Train] = Field(min_length=1, description="trains[0] is the main train; others are alternatives")
+    options: JourneyOptions = Field(default_factory=JourneyOptions)
+
+
+# --- Plans ------------------------------------------------------------------------------
+
+
+class Finding(_Model):
+    """One rule's result on one segment. Also expressible as a sh:ValidationResult."""
+
+    rule: str = Field(description="Rule IRI")
+    key: str = Field(description="Rule characteristic key, e.g. trackGauge")
+    result: RuleResult
+    category: RuleCategory
+    derogable: bool
+    mitigation: list[Mitigation] = Field(default_factory=list)
+    message: str = Field(description="Plain sentence, e.g. 'The track is not electrified and ...'")
+    infra_value: str | None = None
+    train_value: str | None = None
+    set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the train value")
+    elements: list[str] = Field(default_factory=list, description="IRIs of the tracks or sections concerned")
+    dataset: str | None = None
+
+
+class Segment(_Model):
+    """Consecutive route elements with the same findings."""
+
+    index: int
+    from_km: float
+    to_km: float
+    level: Level
+    network_level: NetworkLevel
+    from_place: str | None = None
+    to_place: str | None = None
+    country: str | None = None
+    infrastructure_manager: str | None = None
+    elements: list[str] = Field(default_factory=list)
+    findings: list[Finding] = Field(default_factory=list)
+
+
+class Leg(_Model):
+    train: str = Field(description="Train.id used on this leg")
+    level: Level
+    length_km: float
+    est_minutes: float | None = None
+    segments: list[Segment]
+    geometry: dict | None = Field(default=None, description="GeoJSON LineString or MultiLineString")
+
+
+class HandoverKind(StrEnum):
+    TRACTION_CHANGE = "traction_change"
+    TRANSLOADING = "transloading"
+    CHANGE_OF_TRAINS = "change_of_trains"
+
+
+class Handover(_Model):
+    place: Place
+    kind: HandoverKind
+    after_leg: int
+
+
+class LevelCount(_Model):
+    level: Level
+    count: int
+
+
+class Plan(_Model):
+    id: str
+    rank: int
+    level: Level
+    is_shortest: bool = Field(description="The unconstrained shortest route, always included as reference")
+    tier: int = Field(ge=1, le=5, description="Search tier that found it (ADR 0004)")
+    length_km: float
+    est_minutes: float | None = None
+    countries: list[str] = Field(default_factory=list)
+    legs: list[Leg]
+    handovers: list[Handover] = Field(default_factory=list)
+    finding_counts: list[LevelCount] = Field(default_factory=list)
+    network_levels: list[NetworkLevel] = Field(default_factory=list)
+
+
+class DatasetUsed(_Model):
+    graph: str
+    label: str
+    published: str | None = None
+
+
+class JourneyResponse(_Model):
+    request_id: str
+    plans: list[Plan]
+    datasets: list[DatasetUsed] = Field(default_factory=list)
+    diagnosis_available: bool = Field(
+        default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
+    )
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+# --- Meta -------------------------------------------------------------------------------
+
+
+class RuleInfo(_Model):
+    iri: str
+    key: str
+    label: str
+    category: RuleCategory
+    derogable: bool
+    scope: str | None = None
+    mitigation: list[Mitigation] = Field(default_factory=list)
+    help: str | None = None
+
+
+class Environment(_Model):
+    id: str
+    label: str
+    data_version: str | None = None
+
+
+class Meta(_Model):
+    version: str
+    environments: list[Environment]
+    rules: list[RuleInfo]
+
+
+class Health(_Model):
+    status: Literal["ok", "degraded"]
+    tripletrail: bool
