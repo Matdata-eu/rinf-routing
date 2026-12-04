@@ -31,6 +31,8 @@ def body(name: str, **params: str) -> str:
     out = "\n".join(line for line in text.splitlines() if not line.startswith(("#", "PREFIX"))).strip()
     if "{{op_elements}}" in out:
         out = out.replace("{{op_elements}}", body("micro-op-elements", **params))
+    if "graphs" in params:
+        out = out.replace("{{graph_values}}", params["graphs"].replace(", ", " "))
     for k, v in params.items():
         out = out.replace("{{" + k + "}}", v)
     return out

@@ -67,6 +67,14 @@ The app links to the others for the element or route at hand and does not copy t
 Modules ported from RINF Atlas keep their name and a header comment with the Atlas path and
 commit they came from.
 
+## Network (spike 1 on PROD, ADR 0009)
+
+One TripleTrail network, `rr:net-hybrid`: micro topology for graphs that pass the quality gate
+(Norway on PROD), sections of line elsewhere, joined by derived border links. On the PROD export
+of 2026-12-04 it has about 161,000 edges and 89,000 vertices, builds in 1.3 s, and connects
+86.5 % of random EU pairs of operational points (17.5 % without border links). Reachability
+queries take 2 to 6 ms. Reversal is allowed on operational-point elements up to 2 km.
+
 ## Request flow: POST /api/journeys
 
 1. Snap origin, destination and via points to network vertices (Snapper).
