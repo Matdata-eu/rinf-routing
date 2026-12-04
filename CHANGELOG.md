@@ -4,6 +4,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
+  a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
+  cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's
+  combined value per rule shows with the vehicles that set it. Saved trains appear on the Plan
+  screen.
+
 ### Fixed
 - Train combination: axle load (a number) and line categories, the rules over load capability
   records, now combine (their kind comes from the record's field); numbers are accepted for
