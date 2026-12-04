@@ -1,0 +1,25 @@
+# Power supply: the four results of rule energySupplySystem (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: energySupplySystem
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000> .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000> .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/DC3000"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000> .
+    train: {}

@@ -18,14 +18,13 @@ PREFIX ex: <http://example.org/>
 
 def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     ttl = rule_data.read_rules()
-    assert rule_data.chains(ttl) == [
-        (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")),
-        (Step(ERA + "wheelSetGauge"),),
-    ]
-    assert rule_data.vehicle_paths(ttl) == {
-        "wheelSetGauge": ERA + "wheelSetGauge",
-        "energySupplySystem": ERA + "energySupplySystem",
-    }
+    chains = rule_data.chains(ttl)
+    assert (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")) in chains
+    assert (Step(ERA + "wheelSetGauge"),) in chains
+    assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
+    paths = rule_data.vehicle_paths(ttl)
+    assert paths["wheelSetGauge"] == ERA + "wheelSetGauge"
+    assert paths["energySupplySystem"] == ERA + "energySupplySystem"
 
 
 def test_a_sequence_gives_one_query_per_step():

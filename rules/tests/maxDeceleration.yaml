@@ -1,0 +1,25 @@
+# Maximum deceleration: the four results of rule maxDeceleration (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: maxDeceleration
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:maximumTrainDeceleration 1.2 .
+    train: {"maxDeceleration": 1.0}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:maximumTrainDeceleration 1.2 .
+    train: {"maxDeceleration": 1.5}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"maxDeceleration": 1.0}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:maximumTrainDeceleration 1.2 .
+    train: {}

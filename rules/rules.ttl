@@ -10,8 +10,12 @@
 # uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue)
 # is a real value and fails for an electric-only vehicle with the sh:message.
 #
-# Two rules are filled in as the pattern to follow. The other 27 characteristics of
-# rinf-atlas shapes/compatibility.ttl are ported by the issue "rules: port the Atlas rules".
+# Ported from RINF Atlas shapes/compatibility.ttl (46923b5) by way of TripleTrail's
+# profiles/rinf-compatibility.ttl (ffedff2): the 15 characteristics compat: can say today.
+# The Atlas constructs beyond compat: (requires, options, braking distance, records, linked
+# tunnels, implied and "without" values, alternatives, noneFrom, the section fallback) and the
+# characteristics that need them follow in #58. Every rule has its four test
+# cases in rules/tests/<key>.yaml.
 
 PREFIX compat: <http://w3id.org/tripletrail/compat#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
@@ -19,6 +23,9 @@ PREFIX era:    <http://data.europa.eu/949/>
 PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX rr:     <http://w3id.org/rinf-routing/ns#>
 PREFIX rule:   <http://w3id.org/rinf-routing/rules#>
+PREFIX lclc:   <http://data.europa.eu/949/concepts/load-capability-line-categories/>
+
+# ---- gauge and dimensions ----
 
 rule:wheelSetGauge a compat:Rule ;
     rdfs:label "Track gauge"@en ;
@@ -34,6 +41,36 @@ rule:wheelSetGauge a compat:Rule ;
     sh:message "The track gauge is {edge} and the train runs on {vehicle}."@en ;
     rr:messageWhenMissing "RINF has no track gauge for this track."@en .
 
+rule:gaugingProfile a compat:Rule ;
+    rdfs:label "Gauging profile"@en ;
+    rdfs:comment "The track lists one of the gauging profiles the train fits."@en ;
+    rr:key "gaugingProfile" ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:gaugingProfile ;
+    compat:edgePath era:gaugingProfile ;
+    compat:constraint sh:hasValue ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:ExceptionalTransport, rr:Transloading ;
+    sh:message "The track's gauging profiles are {edge} and the train fits {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no gauging profile for this track."@en .
+
+rule:minWheelDiameter a compat:Rule ;
+    rdfs:label "Minimum wheel diameter"@en ;
+    rdfs:comment "The track's minimum permitted wheel diameter is not above the train's smallest wheel (mm)."@en ;
+    rr:key "minWheelDiameter" ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:minWheelDiameter ;
+    compat:edgePath era:minimumWheelDiameter ;
+    compat:constraint sh:maxInclusive ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:Transloading ;
+    sh:message "The track needs wheels of at least {edge} mm and the train's smallest are {vehicle} mm, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no minimum wheel diameter for this track."@en .
+
+# ---- energy ----
+
 rule:energySupplySystem a compat:Rule ;
     rdfs:label "Power supply"@en ;
     rdfs:comment "The track's contact line has one of the energy supply systems the vehicle draws from."@en ;
@@ -48,3 +85,204 @@ rule:energySupplySystem a compat:Rule ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
     sh:message "The track supplies {edge} and the vehicle expects {vehicle}."@en ;
     rr:messageWhenMissing "RINF has no power supply system for this track."@en .
+
+rule:pantographHead a compat:Rule ;
+    rdfs:label "Pantograph head"@en ;
+    rdfs:comment "The track accepts one of the pantograph heads fitted (TSI or other heads, pooled)."@en ;
+    rr:key "pantographHead" ;
+    rr:group "energy" ;
+    compat:vehiclePath ( era:configDependentParameter era:vehiclePantographHead ) ;
+    compat:edgePath [ sh:alternativePath ( era:tsiPantographHead era:otherPantographHead ) ] ;
+    compat:constraint sh:hasValue ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track accepts pantograph heads {edge} and the train has {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no pantograph head for this track."@en .
+
+rule:maximumContactWireHeight a compat:Rule ;
+    rdfs:label "Maximum contact wire height reached"@en ;
+    rdfs:comment "The track's maximum contact wire height is not above the highest wire the pantograph reaches (m)."@en ;
+    rr:key "maximumContactWireHeight" ;
+    rr:group "energy" ;
+    compat:vehiclePath era:maximumContactWireHeight ;
+    compat:edgePath ( era:contactLineSystem era:maximumContactWireHeight ) ;
+    compat:constraint sh:maxInclusive ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The contact wire here is up to {edge} m high and the pantograph reaches {vehicle} m, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no maximum contact wire height for this track."@en .
+
+rule:minimumContactWireHeight a compat:Rule ;
+    rdfs:label "Minimum contact wire height reached"@en ;
+    rdfs:comment "The track's minimum contact wire height is not below the lowest wire the pantograph works with (m)."@en ;
+    rr:key "minimumContactWireHeight" ;
+    rr:group "energy" ;
+    compat:vehiclePath ( era:configDependentParameter era:minimumContactWireHeight ) ;
+    compat:edgePath ( era:contactLineSystem era:minimumContactWireHeight ) ;
+    compat:constraint sh:minInclusive ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The contact wire here is as low as {edge} m and the pantograph works down to {vehicle} m, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no minimum contact wire height for this track."@en .
+
+rule:maxTrainCurrent a compat:Rule ;
+    rdfs:label "Maximum current drawn from the contact line"@en ;
+    rdfs:comment "The track's maximum train current is not below the current the train draws (A), the sum over the units with a raised pantograph."@en ;
+    rr:key "maxTrainCurrent" ;
+    rr:group "energy" ;
+    compat:vehiclePath ( era:configDependentParameter era:catenaryMaxRatedCurrent ) ;
+    compat:edgePath ( era:contactLineSystem era:maxTrainCurrent ) ;
+    compat:constraint sh:minInclusive ;
+    rr:combineBy rr:Sum ;
+    rr:category rr:Operational ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:ReplanTrain, rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track allows {edge} A and the train draws {vehicle} A, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no maximum train current for this track."@en .
+
+# ---- signalling ----
+
+rule:etcsLevel a compat:Rule ;
+    rdfs:label "ETCS level on board"@en ;
+    rdfs:comment "The track has one of the ETCS levels the on-board equipment supports. A vehicle without ETCS lists levels N, 0 and NTC."@en ;
+    rr:key "etcsLevel" ;
+    rr:group "signalling" ;
+    compat:vehiclePath era:etcsEquipmentOnBoardLevel ;
+    compat:edgePath ( era:etcs era:etcsLevelType ) ;
+    compat:constraint sh:hasValue ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:LeadingCab ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track has ETCS {edge} and the leading cab supports {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no ETCS level for this track."@en .
+
+rule:protectionLegacySystem a compat:Rule ;
+    rdfs:label "Class B train protection"@en ;
+    rdfs:comment "The track has one of the class B train protection systems fitted in the leading cab."@en ;
+    rr:key "protectionLegacySystem" ;
+    rr:group "signalling" ;
+    compat:vehiclePath era:protectionLegacySystem ;
+    compat:edgePath era:protectionLegacySystem ;
+    compat:constraint sh:hasValue ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:LeadingCab ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track uses {edge} and the leading cab has {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no class B train protection for this track."@en .
+
+rule:trainDetectionSystemType a compat:Rule ;
+    rdfs:label "Train detection systems"@en ;
+    rdfs:comment "Every train detection system of the track is one the train is compatible with."@en ;
+    rr:key "trainDetectionSystemType" ;
+    rr:group "signalling" ;
+    compat:vehiclePath era:trainDetectionSystemType ;
+    compat:edgePath ( era:trainDetectionSystem era:trainDetectionSystemType ) ;
+    compat:constraint sh:in ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:Transloading ;
+    sh:message "The track detects trains with {edge} and the train works with {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no train detection system for this track."@en .
+
+# ---- load ----
+# A track lists EN 15528 load capabilities (a line category and the speed it holds at). The
+# categories are ranked by axle load (t) and mass per metre (t/m) below, so "at least" is a
+# partial order (C2 is above B2, D2 is not above C3). With the train's maximum speed, only the
+# load capabilities at that speed or above count (TripleTrail's compat:selectBy).
+
+rule:lineCategory a compat:Rule ;
+    rdfs:label "Load capability line categories"@en ;
+    rdfs:comment "One of the track's load capabilities is at least the train's line category, in axle load and in mass per metre."@en ;
+    rr:key "lineCategory" ;
+    rr:group "load" ;
+    compat:edgePath era:trackLoadCapability ;
+    compat:constraint sh:hasValue ;
+    compat:field [
+        compat:vehiclePath era:compatibleWithLineCategory ;
+        compat:edgePath era:loadCapabilityLineCategory ;
+        compat:constraint sh:minInclusive ;
+        compat:rank rule:maxAxleLoad, rule:maxMassPerMetre ;
+    ] ;
+    compat:selectBy [
+        compat:vehiclePath ( era:vehicleTypeMaximumSpeedAndCantDeficiency era:vehicleTypeMaximumSpeed ) ;
+        compat:edgePath era:loadCapabilitySpeed ;
+        compat:constraint sh:minInclusive ;
+    ] ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
+    sh:message "The track allows line category {edge} and the train needs {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no load capability for this track."@en .
+
+rule:axleLoad a compat:Rule ;
+    rdfs:label "Axle load"@en ;
+    rdfs:comment "One of the track's load capabilities allows the train's highest axle load (t)."@en ;
+    rr:key "axleLoad" ;
+    rr:group "load" ;
+    compat:edgePath era:trackLoadCapability ;
+    compat:constraint sh:hasValue ;
+    compat:field [
+        compat:vehiclePath era:staticAxleLoadNormalPayload ;
+        compat:factor 0.001 ;
+        compat:edgePath era:loadCapabilityLineCategory ;
+        compat:constraint sh:minInclusive ;
+        compat:rank rule:maxAxleLoad ;
+    ] ;
+    compat:selectBy [
+        compat:vehiclePath ( era:vehicleTypeMaximumSpeedAndCantDeficiency era:vehicleTypeMaximumSpeed ) ;
+        compat:edgePath era:loadCapabilitySpeed ;
+        compat:constraint sh:minInclusive ;
+    ] ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
+    sh:message "The track's line category {edge} allows less than the train's axle load of {vehicle} t, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no load capability for this track."@en .
+
+# EN 15528 line categories: maximum axle load (t) and mass per metre (t/m). D4xL ranks as D4.
+lclc:10  rule:maxAxleLoad 16.0 ; rule:maxMassPerMetre 5.0 .
+lclc:20  rule:maxAxleLoad 18.0 ; rule:maxMassPerMetre 5.0 .
+lclc:30  rule:maxAxleLoad 18.0 ; rule:maxMassPerMetre 6.4 .
+lclc:40  rule:maxAxleLoad 20.0 ; rule:maxMassPerMetre 6.4 .
+lclc:50  rule:maxAxleLoad 20.0 ; rule:maxMassPerMetre 7.2 .
+lclc:60  rule:maxAxleLoad 20.0 ; rule:maxMassPerMetre 8.0 .
+lclc:70  rule:maxAxleLoad 22.5 ; rule:maxMassPerMetre 6.4 .
+lclc:80  rule:maxAxleLoad 22.5 ; rule:maxMassPerMetre 7.2 .
+lclc:90  rule:maxAxleLoad 22.5 ; rule:maxMassPerMetre 8.0 .
+lclc:100 rule:maxAxleLoad 22.5 ; rule:maxMassPerMetre 8.0 .
+lclc:110 rule:maxAxleLoad 25.0 ; rule:maxMassPerMetre 8.0 .
+lclc:120 rule:maxAxleLoad 25.0 ; rule:maxMassPerMetre 8.8 .
+
+# ---- length and speed ----
+
+rule:trainLength a compat:Rule ;
+    rdfs:label "Train length"@en ;
+    rdfs:comment "The track's maximum permitted train length is not below the train's length (m), the sum of its vehicles."@en ;
+    rr:key "trainLength" ;
+    rr:group "length" ;
+    compat:vehiclePath era:lengthOfVehicle ;
+    compat:edgePath era:maxPermittedTrainLength ;
+    compat:constraint sh:minInclusive ;
+    rr:combineBy rr:Sum ;
+    rr:category rr:Operational ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The maximum train length here is {edge} m and the train is {vehicle} m."@en ;
+    rr:messageWhenMissing "RINF has no maximum train length for this track."@en .
+
+rule:maxDeceleration a compat:Rule ;
+    rdfs:label "Maximum deceleration"@en ;
+    rdfs:comment "The track's maximum train deceleration is not below the train's highest deceleration when braking (m/s²), entered for the whole train (ERA has no vehicle type property for it)."@en ;
+    rr:key "maxDeceleration" ;
+    rr:group "speed" ;
+    compat:vehiclePath rr:maximumDeceleration ;
+    compat:edgePath era:maximumTrainDeceleration ;
+    compat:constraint sh:minInclusive ;
+    rr:category rr:Operational ;
+    rr:scope rr:WholeTrain ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track allows a deceleration of {edge} m/s² and the train brakes at up to {vehicle} m/s²."@en ;
+    rr:messageWhenMissing "RINF has no maximum train deceleration for this track."@en .
