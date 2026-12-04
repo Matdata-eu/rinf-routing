@@ -35,7 +35,7 @@ from rdflib.collection import Collection
 from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
-from ...models import CombinedTrain, CombinedValue, Finding, RuleResult, Train
+from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, RuleResult, Train
 from ...network import rule_data
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -382,15 +382,36 @@ class StopgapReporter:
         self.evaluator = Evaluator(self.graph, self.rules)
         self.chains = rule_data.chains(rules_ttl)
 
-    async def report(self, env: str, route: Route, train: Train) -> dict[str, list[Finding]]:
+    async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
         # an edge without a track (a connector, a border link) names its edge id: no IRI, no findings
-        tracks = [e for e in elements if is_iri(e)]
-        if not tracks:
-            return {e: [] for e in elements}
+        named = [e for e in elements if is_iri(e)]
+        if not named:
+            return {e: {} for e in elements}
+        sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)]
+        tracks = {e: [e] for e in named} | (await self._section_tracks(env, sol) if sol else {})
         combined = combine(self.rules, train)
+        focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
         data = Graph()
-        for i in range(0, len(tracks), BATCH):  # long routes: a few thousand tracks
-            nt = await self.tt.construct(net_dataset(env), data_query(tracks[i : i + BATCH], self.chains))
+        for i in range(0, len(focus), BATCH):  # long routes: a few thousand tracks
+            nt = await self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
             data.parse(data=nt, format="nt")
-        return {e: self.evaluator.evaluate(data, e, combined) if is_iri(e) else [] for e in elements}
+        found = {t: self.evaluator.evaluate(data, t, combined) for t in focus}
+        return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+
+    async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
+        """The running tracks of the section each section-of-line element is on: the tracks of
+        the other section-of-line edges between the same two points (sol-tracks.rq gives one
+        edge per running track). A section without tracks is its own element."""
+        values = " ".join(f"<{e}>" for e in dict.fromkeys(elements))
+        rows = await self.tt.select(
+            net_dataset(env),
+            f"""PREFIX rr: <{RR}>
+SELECT ?el ?t WHERE {{ VALUES ?el {{ {values} }}
+  ?e rr:track ?el ; rr:level "sol" ; rr:source ?a ; rr:target ?b .
+  ?o rr:level "sol" ; rr:source ?a ; rr:target ?b ; rr:track ?t . }}""",
+        )
+        out: dict[str, list[str]] = {}
+        for r in rows:
+            out.setdefault(r["el"], []).append(r["t"])
+        return {e: sorted(set(ts)) for e, ts in out.items()}
