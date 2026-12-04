@@ -20,7 +20,7 @@ Applied to one infrastructure element and one train, a rule returns one result
 | `fail` | Both sides have a value and the constraint does not hold. A track that declares the rule's `compat:noneValue` (for example "not electrified") has a value |
 | `unknown` | The infrastructure has no value |
 | `not_checked` | The train has no value |
-| `not_applicable` | The rule's scope selects no vehicle of the train, or the train declares the `compat:noneValue` as its only value. Never lowers a level |
+| `not_applicable` | The rule's scope selects no vehicle of the train, or the train's values include the `compat:noneValue` (own traction: a diesel or bi-mode train needs no power supply, whatever the track says). Never lowers a level |
 
 ## What a rule carries
 

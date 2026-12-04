@@ -4,7 +4,7 @@ the Reporter asks TripleTrail for every rule's result per element and this evalu
 Until then TripleTrail's routing filter only says whether a track is left out, not why, so the
 planner evaluates the same rules (``rules/rules.ttl``, the ``compat:`` vocabulary as
 TripleTrail's ``crates/tripletrail-shacl/src/compat.rs`` compiles it) in Python, the way RINF
-Atlas's evaluator (``api/app2/compat2.py``) does, and returns four results instead of
+Atlas's evaluator (``api/app2/compat2.py``) does, and returns five results instead of
 TripleTrail's two (ADR 0004):
 
 - ``not_checked``: the train has no value for the rule;
@@ -12,8 +12,9 @@ TripleTrail's two (ADR 0004):
   categories, or only records without the compared field;
 - ``fail``: both have a value and the constraint does not hold, or ``compat:whenMissing
   compat:Fail`` and the track has none;
-- ``pass``: both have a value and it holds, or the train has the rule's ``compat:noneValue``
-  and the track has no value.
+- ``pass``: both have a value and it holds;
+- ``not_applicable``: the train's values include the rule's ``compat:noneValue`` (own traction:
+  a diesel or bi-mode train and the power supply), so the rule does not concern it (ADR 0004).
 
 A route is never filtered here; what passes and fails agrees with TripleTrail's filter
 (``unknown`` is a pass there). Train values are the combined train's (``train.combine``), in
@@ -45,6 +46,7 @@ from .. import Route
 COMPAT = Namespace("http://w3id.org/tripletrail/compat#")
 RR = Namespace("http://w3id.org/rinf-routing/ns#")
 PASS, FAIL, UNKNOWN, NOT_CHECKED = RuleResult.PASS, RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED
+NOT_APPLICABLE = RuleResult.NOT_APPLICABLE
 _WORST = (PASS, UNKNOWN, FAIL)  # a record is its worst field, a train its worst rule
 _ADMITS = {
     "minInclusive": lambda e, v: e >= v,
@@ -131,6 +133,9 @@ class Evaluator:
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
             return f"The train has no value for {rule.label.lower()}, so it is not checked."
+        if out.result is NOT_APPLICABLE:
+            who = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
+            return f"{rule.label}: {who} also runs without it, so the rule does not apply."
         if out.result is UNKNOWN:
             text = _en(self.g, node, RR.messageWhenMissing)
             return text or f"RINF has no value for {rule.label.lower()} on this track."
@@ -168,13 +173,12 @@ class Evaluator:
                 return Outcome(PASS, [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus))
             train = [False]
         nones = {_py(n) for n in g.objects(node, COMPAT.noneValue)}
-        has_none = any(v in nones for v in train)
-        train = [v for v in train if v not in nones]
+        if any(v in nones for v in train):
+            # it also runs without the system (own traction): the rule does not concern it (ADR 0004)
+            return Outcome(NOT_APPLICABLE, [_py(t) for t in data.objects(focus, path)])
         edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
         if not edge:
-            return Outcome(PASS if has_none else FAIL if fail_missing else UNKNOWN, [])
-        if not train:  # only the none value: runs only where the track has none
-            return Outcome(FAIL, edge)
+            return Outcome(FAIL if fail_missing else UNKNOWN, [])
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
         if ranks:
             return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
