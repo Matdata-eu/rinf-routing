@@ -134,6 +134,12 @@ rr:LevelE a rr:OutcomeLevel ; rr:code "E" ; rr:rank 5 ;
     rr:appliesWhen "A technical rule that is not derogable fails."@en ;
     rr:nextStep "Other route, traction change or transloading."@en .
 
+# ---- train characteristics ERA has no vehicle type property for ----
+
+rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "maximum deceleration" ;
+    rdfs:comment "The train's highest deceleration when braking (m/s²), entered for the whole train (rule maxDeceleration)." .
+
 # ---- trains, plans and the rest: classes only for now (see docs/architecture.md) ----
 
 rr:Train a owl:Class .

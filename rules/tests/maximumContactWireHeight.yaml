@@ -1,0 +1,25 @@
+# Maximum contact wire height: the four results of rule maximumContactWireHeight (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: maximumContactWireHeight
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:maximumContactWireHeight 6.2 .
+    train: {"maximumContactWireHeight": 6.5}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:maximumContactWireHeight 6.2 .
+    train: {"maximumContactWireHeight": 6.0}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> .
+    train: {"maximumContactWireHeight": 6.5}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:maximumContactWireHeight 6.2 .
+    train: {}
