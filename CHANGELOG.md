@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: Plan detail. Why a plan has its level: findings as sentences grouped by segment, worst
+  first, with both values, the vehicle that sets the train's value, what you can do, and links
+  to the element in RINF Describe and to the rule; opening a finding marks its segment on the
+  map. A Data and coverage tab lists the datasets with publication dates, the network levels
+  used, sections of line, and missing data. Plans and detail share one planner answer.
 - Web: dark mode. A theme switch in the top bar cycles system, light and dark, and the browser
   remembers the choice; a forced theme applies before the first paint. Dark palette from RINF
   Atlas, level badges with dark tints, a dimmed basemap and map controls that follow the theme.

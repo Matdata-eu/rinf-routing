@@ -40,8 +40,12 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<strin
   return (await r.json()) as T;
 }
 
+let meta: Meta | null = null;
+/** The last /api/meta answer: environments and rule metadata. Null until the shell has loaded it. */
+export const lastMeta = () => meta;
+
 export const api = {
   // /api/meta lists the environments, so it is the one call made without one.
-  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }),
+  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => (meta = m)),
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
 };
