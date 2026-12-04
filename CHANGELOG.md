@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
+  with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
+  applicable requires no category.
 - Rules: pantograph head, contact wire heights and maximum train current pass a bi-mode train on
   a track stated as not electrified (`rr:noneFrom rule:energySupplySystem`, as in RINF Atlas),
   instead of unknown.
@@ -18,18 +21,24 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.
+- Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
+  type `contact-line-systems/40` without an energy supply system: an electric-only train now
+  fails there (level E) instead of unknown.
 - Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
   longer failed by the power supply rule: the rule is not applicable to it, also on a track
   stated as not electrified, where a bi-mode train used to fail (#103).
 - Routing network and place search: hold only the version of each RINF element valid today.
   Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
-  were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and the network is
-  rebuilt on the next date an element's validity changes.
+  were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and routing uses the
+  network of the journey date's validity window (one per window, no rebuild per date).
 - Train combination: axle load (a number) and line categories, the rules over load capability
   records, now combine (their kind comes from the record's field); numbers are accepted for
   rules matching one of several values (track gauge).
 
 ### Added
+- Planner: the candidate report: a route's findings grouped into segments with an outcome level,
+  sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
+  record fields with a missing value (a load capability without a line category).
 - `GET /api/meta` lists the rules with the vehicle parameters each reads (type, unit, editor
   section, ERA code list with English labels), for the vehicle editor; served with an ETag.
 - Rules: options the vehicle picks instead of track values (`rr:option`, ported from RINF

@@ -173,7 +173,7 @@ export interface JourneyRequest {
   destination: PlaceRef;
   via?: PlaceRef[];
   avoid?: PlaceRef[];
-  /** ISO date the journey runs on, past or future; empty means today (ADR 0011) */
+  /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
   date?: string | null;
   /** trains[0] is the main train; others are alternatives */
   trains: Train[];
