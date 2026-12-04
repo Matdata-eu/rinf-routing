@@ -1,9 +1,7 @@
 # 0013. Route on a materialised network in its own dataset; cache vehicle profiles by content
 
-**Status:** Accepted for the dataset split (2026-12-04). The vehicle-profile cache (part 2) is
-*Proposed* for Mathias because it changes what ADR 0007 promises; until he agrees, the
-planner writes a profile per request and deletes it afterwards (part 2, "Fallback").
-Supersedes the `--union-default-graph` note in ADR 0009. Issue #44.
+**Status:** Accepted (2026-12-04), including the vehicle-profile cache (part 2), which Mathias
+approved on 2026-12-04. Supersedes the `--union-default-graph` note in ADR 0009. Issue #44.
 
 ## Context
 Spike #37 on TripleTrail 0.3.4 found that no setup lets the vehicle filter work on data split
@@ -40,7 +38,7 @@ The map, facets, search and OGC API need the union default graph; routing needs 
   (nginx, unchanged); `net-*` is not exposed.
 - Edge queries run against `net-{env}`'s default graph, so `pgr:data_graph` is not needed.
 
-### 2. Vehicle profiles (Proposed)
+### 2. Vehicle profiles
 - The planner writes a train's **combined technical values only** (no label, no ids, no
   vehicle names, no driver data) as a node `urn:rr:profile:<sha256 of the canonical values>`
   into the default graph of `net-{env}`, after an ASK shows it is absent. The same train in a
@@ -48,8 +46,6 @@ The map, facets, search and OGC API need the union default graph; routing needs 
 - Example vehicles and ERATV types the app ships are written at network build time.
 - Profiles not used for 30 days are deleted at the next network rebuild (one write, which the
   rebuild causes anyway).
-- **Fallback until Mathias agrees:** write the profile for the request and delete it afterwards.
-  Correct, but every request pays the filter cost and invalidates other users' caches.
 - Both go away when tripletrail#942 (vehicle values in the query) ships: the Router passes the
   values in the query and writes nothing. The code lives in `engine/stopgap/profiles.py`.
 
