@@ -10,13 +10,16 @@ is left out, and a missing value passes unless the rule says `compat:whenMissing
 ## Decision
 
 ### Tier rule graphs
-The planner generates one rule graph per tier from `rules/rules.ttl` (`rules.py`) and loads them
-as named graphs `urn:rr:rules:tier1` … `tier4` in each `net-{env}` (rebuilt with the network):
+`network/tiers.py` derives one rule graph per tier from `rules/rules.ttl` at each network build
+and writes it into `net-{env}` next to the main rules graph (`rule_data.RULES_GRAPH`, i.e.
+`http://w3id.org/rinf-routing/graph/rules`). Tier 2 reuses that graph; tiers 1, 3 and 4 get
+`<RULES_GRAPH>/tier-1`, `/tier-3` and `/tier-4`; `tiers.graph(tier)` returns the name
+(`None` for tier 5):
 
 | Tier | Rules in the graph | Missing infrastructure value |
 |---|---|---|
 | 1 | all | `compat:whenMissing compat:Fail` added to every rule (unknown leaves the edge out) |
-| 2 | all | as written (unknown passes) |
+| 2 | all (the main rules graph) | as written (unknown passes) |
 | 3 | technical only | as written |
 | 4 | technical, `rr:derogable false` only | as written |
 | 5 | none: no `pgr:vehicle` | — |
@@ -54,7 +57,7 @@ declares the noneValue only, or the rule's scope selects no vehicle).
 - `finding_counts` counts segments per level.
 
 ## Consequences
-Four extra rule graphs per environment; the filtered-network cache in TripleTrail keys on rule
+Three extra rule graphs per environment (tier 2 reuses the main one); the filtered-network cache in TripleTrail keys on rule
 graph and vehicle, so a known train costs one cached filter per tier. ADR 0004's "five filter
 runs per train" stays until TripleTrail grades edges (gap 5), which would replace the tier
 graphs by one call.
