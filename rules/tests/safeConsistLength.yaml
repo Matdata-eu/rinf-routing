@@ -1,0 +1,31 @@
+# Safe consist length information on board: the results of rule safeConsistLength (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values: here the rr:choice IRIs
+# of the rule's rr:option.
+rule: safeConsistLength
+cases:
+  - expect: pass
+    why: the track needs SIL 2 and the leading cab gives SIL 4
+    track: |
+      <urn:track> era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/02> .
+    train: {"safeConsistLength": ["http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"]}
+  - expect: fail
+    why: the track needs SIL 4 and the leading cab gives SIL 2
+    track: |
+      <urn:track> era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/04> .
+    train: {"safeConsistLength": ["http://w3id.org/rinf-routing/ns#SafeConsistLengthSil2"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"safeConsistLength": ["http://w3id.org/rinf-routing/ns#SafeConsistLengthSil2"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/04> .
+    train: {}
+  - expect: pass
+    why: the track needs none and the leading cab has none
+    track: |
+      <urn:track> era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> .
+    train: {"safeConsistLength": ["http://w3id.org/rinf-routing/ns#SafeConsistLengthNone"]}

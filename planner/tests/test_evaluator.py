@@ -9,7 +9,8 @@ import yaml
 from rdflib import Graph
 
 from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError
-from rinf_routing.models import CombinedTrain, CombinedValue, RuleResult
+from rinf_routing.levels import level_of
+from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult
 from rinf_routing.rules import parse_rules
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,17 +56,24 @@ def test_fail_names_both_values_and_who_sets_them():
     assert f.infra_value == "1435" and f.train_value == "1668" and "1435" in f.message and "1668" in f.message
 
 
-def test_none_value_passes_where_the_track_has_none():
-    bimode = {
-        "energySupplySystem": [
-            "http://data.europa.eu/949/concepts/contact-line-systems/40",
-            "http://data.europa.eu/949/concepts/energy-supply-systems/AC25kV50Hz",
-        ]
-    }
-    assert _run("energySupplySystem", "<urn:track> era:trackId 'x' .", bimode).result is RuleResult.PASS
-    only_none = {"energySupplySystem": ["http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+def test_a_train_with_the_none_value_is_not_concerned_by_the_rule():
+    """ADR 0004: own traction (contact-line-systems/40) makes the power supply rule not applicable,
+    whatever the track says; an electric-only train fails a track stated as not electrified."""
+    none = "http://data.europa.eu/949/concepts/contact-line-systems/40"
+    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC25kV50Hz"]}
+    na = RuleResult.NOT_APPLICABLE
+    assert _run("energySupplySystem", "<urn:track> era:trackId 'x' .", bimode).result is na
     wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
-    assert _run("energySupplySystem", wired, only_none).result is RuleResult.FAIL
+    assert _run("energySupplySystem", wired, {"energySupplySystem": [none]}).result is na
+    finding = _run("energySupplySystem", wired, bimode)
+    assert finding.result is na and "does not apply" in finding.message
+    unwired = f"<urn:track> era:contactLineSystem [ era:energySupplySystem <{none}> ] ."
+    electric = _run("energySupplySystem", unwired, {"energySupplySystem": ["urn:ac"]})
+    assert electric.result is RuleResult.FAIL
+    # the levels of #103: bi-mode on /40 and diesel on AC are A, electric-only on /40 is E
+    assert level_of([_run("energySupplySystem", unwired, bimode)]) is Level.A
+    assert level_of([_run("energySupplySystem", wired, {"energySupplySystem": [none]})]) is Level.A
+    assert level_of([electric]) is Level.E
 
 
 def test_records_at_the_train_speed_and_unranked_categories():

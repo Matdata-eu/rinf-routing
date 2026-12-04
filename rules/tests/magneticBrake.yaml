@@ -1,0 +1,41 @@
+# Magnetic track brake: the results of rule magneticBrake (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values: here the rr:choice IRIs
+# of the rule's rr:option.
+rule: magneticBrake
+cases:
+  - expect: pass
+    why: the track allows it only for the emergency brake and the train uses it so
+    track: |
+      <urn:track> era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/40> .
+    train: {"magneticBrake": ["http://w3id.org/rinf-routing/ns#BrakeEmergencyOnly"]}
+  - expect: fail
+    why: the track does not allow it and the train uses it
+    track: |
+      <urn:track> era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/50> .
+    train: {"magneticBrake": ["http://w3id.org/rinf-routing/ns#BrakeEmergencyOnly"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"magneticBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/50> .
+    train: {}
+  - expect: unknown
+    why: the track allows it under conditions RINF does not give
+    track: |
+      <urn:track> era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/20> .
+    train: {"magneticBrake": ["http://w3id.org/rinf-routing/ns#BrakeEmergencyOnly"]}
+  - expect: pass
+    why: a train without the brake runs where it is not allowed
+    track: |
+      <urn:track> era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/50> .
+    train: {"magneticBrake": ["http://w3id.org/rinf-routing/ns#BrakeNotFitted"]}
+  - expect: fail
+    why: one vehicle uses it as a service brake where only the emergency brake is allowed
+    track: |
+      <urn:track> era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/40> .
+    train: {"magneticBrake": ["http://w3id.org/rinf-routing/ns#BrakeNotFitted", "http://w3id.org/rinf-routing/ns#BrakeService"]}
