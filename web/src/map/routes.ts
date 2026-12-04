@@ -76,7 +76,8 @@ function iconImage(l: Level): ImageData {
   return g.getImageData(0, 0, size, size);
 }
 
-/** The casing takes the map's background colour, so routes stand out in both themes. */
+/** Under each route: a 1.5 px halo in the map's background colour (white on the light map), then
+ *  a 2 px outline in a darker shade of the level's colour (#68), then the 5 px line. */
 const casing = () => (isDark() ? '#0d1b29' : '#ffffff');
 
 /** The line of a plan between two kilometre points (the leg that holds them). */
@@ -90,7 +91,8 @@ export function segmentLine(p: Plan, fromKm: number, toKm: number): Pos[] {
   return [];
 }
 
-const LAYERS = ['plan-hl', 'plan-casing', 'plan-line', 'plan-line-b', 'plan-icon'];
+const LAYERS = ['plan-hl', 'plan-casing', 'plan-edge', 'plan-line', 'plan-line-b', 'plan-icon'];
+const edge = ['match', ['get', 'level'], ...LEVEL_ORDER.flatMap((l) => [l, LEVELS[l].edge]), '#444'] as unknown as maplibregl.ExpressionSpecification;
 const colour = ['match', ['get', 'level'], ...LEVEL_ORDER.flatMap((l) => [l, LEVELS[l].colour]), '#888'] as unknown as maplibregl.ExpressionSpecification;
 
 /** Draws plans and keeps one selected (the others fade). Returns a handle to change them. */
@@ -105,7 +107,8 @@ export function showPlans(map: maplibregl.Map) {
     map.addSource('plan-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // The segment a finding is about: a wide signal-amber band under the route.
     map.addLayer({ id: 'plan-hl', type: 'line', source: 'plan-hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#f5b700', 'line-width': 17, 'line-opacity': 0.9 } });
-    map.addLayer({ id: 'plan-casing', type: 'line', source: 'plans', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': casing(), 'line-width': 9 } });
+    map.addLayer({ id: 'plan-casing', type: 'line', source: 'plans', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': casing(), 'line-width': 12 } });
+    map.addLayer({ id: 'plan-edge', type: 'line', source: 'plans', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': edge, 'line-width': 9 } });
     map.addLayer({ id: 'plan-line', type: 'line', source: 'plans', filter: ['!=', ['get', 'level'], 'B'], layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': colour, 'line-width': 5 } });
     map.addLayer({ id: 'plan-line-b', type: 'line', source: 'plans', filter: ['==', ['get', 'level'], 'B'], layout: { 'line-join': 'round' }, paint: { 'line-color': colour, 'line-width': 5, 'line-dasharray': [1.2, 0.8] } });
     map.addLayer({ id: 'plan-icon', type: 'symbol', source: 'plan-icons', layout: { 'icon-image': ['concat', 'lv-', ['get', 'level']], 'icon-allow-overlap': true, 'symbol-sort-key': sort } });
@@ -128,6 +131,7 @@ export function showPlans(map: maplibregl.Map) {
     select(sel: string | null) {
       if (!map.getLayer('plan-line')) return;
       map.setPaintProperty('plan-casing', 'line-opacity', opacity(sel, 1, 0.15));
+      map.setPaintProperty('plan-edge', 'line-opacity', opacity(sel, 1, 0.22));
       map.setPaintProperty('plan-line', 'line-opacity', opacity(sel, 1, 0.22));
       map.setPaintProperty('plan-line-b', 'line-opacity', opacity(sel, 1, 0.22));
       map.setPaintProperty('plan-icon', 'icon-opacity', opacity(sel, 1, 0));
