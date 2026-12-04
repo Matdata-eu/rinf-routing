@@ -4,17 +4,44 @@ import type { JourneyRequest, JourneyResponse, Meta } from './types';
 
 export type * from './types';
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-  const r = await fetch(`/api${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!r.ok) throw new Error(`${method} /api${path}: ${r.status}`);
+/** The RINF environment every planner request is sent for (ADR 0011). Set by the shell. */
+let currentEnv = '';
+export function setEnv(env: string): void {
+  currentEnv = env;
+}
+export function getEnv(): string {
+  return currentEnv;
+}
+
+export class PlannerError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, { withEnv = true } = {}): Promise<T> {
+  // GET carries the environment as `?env=`; POST in the body, as the planner's models define.
+  const url = method === 'GET' && currentEnv && withEnv ? `/api${path}${path.includes('?') ? '&' : '?'}env=${encodeURIComponent(currentEnv)}` : `/api${path}`;
+  const payload = body && currentEnv && body.env === undefined ? { ...body, env: currentEnv } : body;
+  let r: Response;
+  try {
+    r = await fetch(url, {
+      method,
+      headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
+  } catch {
+    throw new PlannerError('The planner cannot be reached.', 0);
+  }
+  if (!r.ok) throw new PlannerError(`${method} /api${path}: ${r.status}`, r.status);
   return (await r.json()) as T;
 }
 
 export const api = {
-  meta: () => call<Meta>('GET', '/meta'),
-  journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req),
+  // /api/meta lists the environments, so it is the one call made without one.
+  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }),
+  journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
 };

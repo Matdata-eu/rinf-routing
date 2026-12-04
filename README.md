@@ -38,6 +38,23 @@ route, another locomotive, a traction change or a transloading point.
 It supports, and does not replace, the route compatibility check a railway undertaking is
 responsible for under Article 23 of Directive (EU) 2016/797.
 
+## Quick start
+
+You need Docker, and Node.js 26 for the web app on its own.
+
+```sh
+cp .env.example .env          # set RR_TRIPLETRAIL_TOKEN
+docker compose up -d --build  # TripleTrail, worker, planner and web app
+```
+
+Open http://localhost:8090. The bar at the top switches between RINF **PROD** and **UAT** data
+and shows the data version of each; the choice is part of the link, so a shared link opens on
+the same data.
+
+To work on the web app alone: `cd web && npm ci && npm run dev`, then open the address Vite
+prints. It sends `/api` to a planner on port 8000. `npm run test:e2e` runs the browser tests,
+which need no planner.
+
 ## How it is built
 
 [TripleTrail](https://github.com/Matdata-eu/tripletrail) holds the RINF data, runs every route
