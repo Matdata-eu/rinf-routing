@@ -59,6 +59,10 @@ class, scope, mitigations, help text and `vehicle`, the values the rule reads fr
   (`era:inSkosConceptScheme`, deprecated concepts left out), with English labels; the rule's
   `compat:noneValue` first, marked `none`. `comment` is the ERA property's `rdfs:comment`, else
   the rule's.
+- An `rr:Input` the rule reads (its `compat:selectBy` or `compat:field` names its `rr:key`) comes
+  after the rule's own parameter (#124): the maximum speed under the load capability rules, the
+  pantograph spacing under raised pantographs. An input is no rule of its own, so the same
+  parameter can come under several rules: the editor shows one field per `key`.
 
 The rules are read once; the code lists, labels and comments come from TripleTrail (the first
 environment's dataset) on the first request that reaches it. Until then the parameters come
