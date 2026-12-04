@@ -186,8 +186,8 @@ maybe passes there, as unknown does. Findings show a choice by its label.
 
 `rr:noneFrom rule:energySupplySystem` (regenerative brake) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value passes when the train has
-that none value (it also runs without a contact line) and the track has no value on that
-rule's path either. It is unknown otherwise. Only the planner's evaluator reads it.
+that none value (it also runs without a contact line) and the track states that value on that
+rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
 
 ### Test cases
 

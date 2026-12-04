@@ -103,6 +103,12 @@ class Evaluator:
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph
         self.rules = list(rules)
+        # rr:option choices by their label, per rule
+        self.labels = {
+            r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
+            for r in self.rules
+            if (opts := list(rules_graph.objects(URIRef(r.iri), RR.option)))
+        }
 
     def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``."""
@@ -114,7 +120,7 @@ class Evaluator:
         node = URIRef(rule.iri)
         out = self._rule(node, data, focus, values, rule.key)
         train_value = _list(cv.value) if cv is not None else []
-        labels = {str(self.g.value(o, RR.choice)): _en(self.g, o, RDFS.label) for o in self.g.objects(node, RR.option)}
+        labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
         return Finding(
             rule=rule.iri,
@@ -223,15 +229,16 @@ class Evaluator:
         return Outcome(PASS if vals <= (ok or set()) else UNKNOWN if vals <= (maybe or set()) else FAIL, edge)
 
     def _missing(self, node, data: Graph, focus, values, fail_missing: bool) -> RuleResult:
-        """A track without a value: rr:noneFrom lets it pass where the system is absent (no
-        contact line) and the train has the none value of that rule (it runs without one)."""
+        """A track without a value: rr:noneFrom lets it pass where the track states that the system
+        is absent (the other rule's noneValue, "not electrified") and the train has that none
+        value too (it runs without one). A track that says nothing stays unknown."""
         g = self.g
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
             cv = values.get(str(g.value(other, RR.key)))
             if cv is not None and any(v in nones for v in _list(cv.value)):
                 there = {_py(t) for t in data.objects(focus, shacl_path(g, g.value(other, COMPAT.edgePath)))}
-                if there <= nones:
+                if there and there <= nones:  # explicitly not electrified; no data is unknown
                     return PASS
         return FAIL if fail_missing else UNKNOWN
 

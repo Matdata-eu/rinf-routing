@@ -35,12 +35,17 @@ cases:
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/50> .
     train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeNotFitted"]}
   - expect: pass
-    why: a bi-mode train on a track without a contact line (rr:noneFrom)
+    why: a bi-mode train on a track that is not electrified (rr:noneFrom)
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+  - expect: unknown
+    why: an electric-only train on a track that is not electrified
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+  - expect: unknown
+    why: a bi-mode train on a track without energy data (missing is not "not electrified")
     track: |
       <urn:track> era:trackId "1" .
     train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
-  - expect: unknown
-    why: an electric-only train on a track without a contact line
-    track: |
-      <urn:track> era:trackId "1" .
-    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
