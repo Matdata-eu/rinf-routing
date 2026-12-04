@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- `POST /api/trains/combine`: a train's vehicles combined into one profile per rule, with the
+  vehicles that set each value, ported from RINF Atlas.
 - Web: Plan screen. From, To and via points by name, code or map click (example places until
   the planner's place search exists), a saved or example train, and which outcome levels to
   accept (missing data, operational findings, exceptional transport). Recent and example

@@ -1,0 +1,135 @@
+"""The rule set: rules/rules.ttl read into plain records (ADR 0005, docs/rules.md).
+
+Only what the planner needs to combine a train and to classify a result. The rule file is the
+single source; nothing here hard-codes a rule.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
+
+from rdflib import Graph, Namespace, URIRef
+from rdflib.namespace import RDF, RDFS
+
+from .models import Mitigation, RuleCategory
+
+COMPAT = Namespace("http://w3id.org/tripletrail/compat#")
+RR = Namespace("http://w3id.org/rinf-routing/ns#")
+
+SCOPES = {
+    RR.AllVehicles: "all",
+    RR.TractionUnits: "traction",
+    RR.LeadingCab: "leading",
+    RR.RaisedPantographs: "pantograph",
+    RR.TailVehicle: "tail",
+    RR.WholeTrain: "train",
+}
+COMBINATIONS = {
+    RR.Sum: "sum",
+    RR.Max: "max",
+    RR.Min: "min",
+    RR.Intersection: "intersection",
+    RR.Union: "union",
+    RR.All: "all",
+    RR.PantographSpacing: "spacing",
+}
+MITIGATIONS = {
+    RR.OtherRoute: Mitigation.OTHER_ROUTE,
+    RR.ReplanTrain: Mitigation.REPLAN_TRAIN,
+    RR.TractionChange: Mitigation.TRACTION_CHANGE,
+    RR.Transloading: Mitigation.TRANSLOADING,
+    RR.ExceptionalTransport: Mitigation.EXCEPTIONAL_TRANSPORT,
+    RR.CompleteData: Mitigation.COMPLETE_DATA,
+}
+# compat:constraint local name -> kind of value the train carries
+_TERMS = {"hasValue", "in"}
+_NUMBER = {"minInclusive", "minExclusive", "maxInclusive", "maxExclusive"}
+
+
+class RuleError(ValueError):
+    """The rule file says something the planner cannot use."""
+
+
+@dataclass(frozen=True)
+class Rule:
+    iri: str
+    key: str
+    label: str
+    category: RuleCategory
+    derogable: bool
+    scope: str  # all, traction, leading, pantograph, tail, train
+    constraint: str  # local name of compat:constraint, e.g. minInclusive
+    combine_by: str | None = None  # sum, max, min, intersection, union, all, spacing; None = default
+    vehicle_default: float | None = None
+    length_from: str | None = None
+    group: str = ""
+    mitigation: tuple[Mitigation, ...] = field(default_factory=tuple)
+
+    @property
+    def kind(self) -> str:
+        """terms, number or boolean: the shape of the train's value."""
+        if self.constraint in _NUMBER:
+            return "number"
+        if self.constraint in _TERMS:
+            return "terms"
+        return "boolean"
+
+
+def _local(iri: URIRef | None) -> str:
+    s = str(iri or "")
+    return s.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+
+
+def _one(g: Graph, s: URIRef, p: URIRef) -> object:
+    return g.value(s, p)
+
+
+def parse_rules(g: Graph) -> list[Rule]:
+    """Every compat:Rule of `g`, sorted by key."""
+    out = []
+    for s in g.subjects(RDF.type, COMPAT.Rule):
+        key = _one(g, s, RR.key)
+        if key is None:
+            raise RuleError(f"{s} has no rr:key")
+        cat = _one(g, s, RR.category)
+        if cat not in (RR.Technical, RR.Operational):
+            raise RuleError(f"{key}: rr:category must be rr:Technical or rr:Operational")
+        scope = SCOPES.get(_one(g, s, RR.scope))
+        if scope is None:
+            raise RuleError(f"{key}: unknown rr:scope")
+        by = _one(g, s, RR.combineBy)
+        if by is not None and by not in COMBINATIONS:
+            raise RuleError(f"{key}: unknown rr:combineBy {by}")
+        dv = _one(g, s, RR.vehicleDefault)
+        lf = _one(g, s, RR.lengthFrom)
+        label = g.value(s, RDFS.label)
+        mit = sorted(
+            (MITIGATIONS[m] for m in g.objects(s, RR.mitigation) if m in MITIGATIONS),
+            key=list(MITIGATIONS.values()).index,
+        )
+        constraint = _one(g, s, COMPAT.constraint)
+        out.append(
+            Rule(
+                iri=str(s),
+                key=str(key),
+                label=str(label) if label is not None else str(key),
+                category=RuleCategory.TECHNICAL if cat == RR.Technical else RuleCategory.OPERATIONAL,
+                derogable=bool(getattr(_one(g, s, RR.derogable), "toPython", lambda: False)()),
+                scope=scope,
+                constraint=_local(constraint) if constraint is not None else "",
+                combine_by=COMBINATIONS[by] if by is not None else None,
+                vehicle_default=float(dv) if dv is not None else None,
+                length_from=str(lf) if lf is not None else None,
+                group=str(_one(g, s, RR.group) or ""),
+                mitigation=tuple(mit),
+            )
+        )
+    return sorted(out, key=lambda r: r.key)
+
+
+@cache
+def load_rules(path: str) -> tuple[Rule, ...]:
+    """The rules of the file at `path`, read once per process."""
+    return tuple(parse_rules(Graph().parse(Path(path), format="turtle")))

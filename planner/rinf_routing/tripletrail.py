@@ -48,6 +48,18 @@ class TripleTrail:
         rows = r.json()["results"]["bindings"]
         return [{k: v.get("value") for k, v in row.items()} for row in rows]
 
+    async def construct(self, dataset: str, query: str, timeout: float | None = None) -> str:
+        """Run a SPARQL CONSTRUCT and return the graph as N-Triples."""
+        r = await self._client.post(
+            self._url(dataset, "query"),
+            data={"query": query},
+            headers={"Accept": "application/n-triples", **self._auth()},
+            **({"timeout": timeout} if timeout else {}),
+        )
+        if r.status_code != 200:
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
+        return r.text
+
     async def update(self, dataset: str, update: str, timeout: float | None = None) -> None:
         r = await self._client.post(
             self._url(dataset, "update"),

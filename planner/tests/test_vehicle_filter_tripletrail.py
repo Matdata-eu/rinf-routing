@@ -1,0 +1,105 @@
+"""Vehicle filtering on a materialised net-{env} (ADR 0013, issue #44), on a real TripleTrail.
+
+Fixtureland's FX-06 case: from Alpha to Foxtrot the 20 km way via Bravo is 1520 mm, so a
+1435 mm train must take the 40 km way via Golf, while the unfiltered network takes the short one.
+
+Runs only when RR_TEST_TRIPLETRAIL_URL points at a TripleTrail 0.3.4 or later with the datasets
+of test_network_tripletrail.py (``test`` with a union default graph, ``net-test``, ``routing``):
+
+    RR_TEST_TRIPLETRAIL_URL=http://localhost:7878 RR_TEST_TRIPLETRAIL_TOKEN=... \
+        pytest planner/tests/test_vehicle_filter_tripletrail.py
+"""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from rinf_routing.config import Settings
+from rinf_routing.engine.stopgap import profiles
+from rinf_routing.network import build, rule_data, sync
+from rinf_routing.network.queries import HYBRID, PGR, net_dataset
+from rinf_routing.tripletrail import TripleTrail
+
+URL = os.environ.get("RR_TEST_TRIPLETRAIL_URL")
+DS = os.environ.get("RR_TEST_DATASET", "test")
+FIXTURELAND = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "fixtureland" / "network.ttl"
+GRAPH = "http://data.europa.eu/949/graph/9100"
+OTHER_TEST_GRAPHS = ["9001", "9002", "9003"]  # test_network_tripletrail.py's mini network
+FX = "http://example.org/fixtureland/"
+ERA = "http://data.europa.eu/949/"
+G1435 = ERA + "concepts/nominal-track-gauges/30"
+AC25 = ERA + "concepts/energy-supply-systems/AC25"
+
+pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
+
+
+@pytest.fixture
+async def tt():
+    client = TripleTrail(
+        Settings(tripletrail_url=URL, tripletrail_token=os.environ.get("RR_TEST_TRIPLETRAIL_TOKEN", ""))
+    )
+    for gid in OTHER_TEST_GRAPHS:
+        await client.update(DS, f"DROP SILENT GRAPH <{ERA}graph/{gid}>")
+    await client.put_graph(DS, GRAPH, FIXTURELAND.read_text())
+    version = await sync.data_version(client, "no-such-dataset", DS)
+    await build.build(client, DS, version)
+    yield client
+    await client.update(DS, f"DROP SILENT GRAPH <{GRAPH}>")
+    await client.aclose()
+
+
+async def op(tt: TripleTrail, uopid: str) -> str:
+    rows = await tt.select(DS, f'SELECT ?op WHERE {{ ?op <{ERA}uopid> "{uopid}" }}')
+    return rows[0]["op"]
+
+
+async def route(tt: TripleTrail, start: str, end: str, vehicle: str | None = None) -> tuple[float, list[str]]:
+    filt = f'pgr:vehicle <{vehicle}> ; pgr:rules <{rule_data.RULES_GRAPH}> ; pgr:focus "c_track" ;' if vehicle else ""
+    rows = await tt.select(
+        net_dataset(DS),
+        f"""PREFIX pgr: <{PGR}>
+SELECT ?seq ?node ?agg_cost WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
+  [] pgr:function pgr:pgr_dijkstra ; pgr:network <{HYBRID}> ; pgr:directed true ;
+     pgr:start_vid "{start}" ; pgr:end_vid "{end}" ; {filt}
+     pgr:seq ?seq ; pgr:node ?node ; pgr:agg_cost ?agg_cost . }} }} ORDER BY ?seq""",
+    )
+    return (float(rows[-1]["agg_cost"]) if rows else -1.0), [r["node"] for r in rows]
+
+
+async def test_the_build_copies_rule_data_and_rules_into_net(tt):
+    net = net_dataset(DS)
+    gauges = await tt.select(net, f"SELECT (COUNT(*) AS ?n) WHERE {{ ?t <{ERA}wheelSetGauge> ?g }}")
+    assert int(gauges[0]["n"]) >= 13  # one running track per Fixtureland section
+    supply = await tt.select(
+        net, f"SELECT ?e WHERE {{ ?t <{ERA}contactLineSystem>/<{ERA}energySupplySystem> ?e }} LIMIT 1"
+    )
+    assert supply
+    rules = await tt.select(
+        net, f"SELECT ?k WHERE {{ GRAPH <{rule_data.RULES_GRAPH}> {{ ?r <http://w3id.org/rinf-routing/ns#key> ?k }} }}"
+    )
+    assert {r["k"] for r in rules} >= {"wheelSetGauge", "energySupplySystem"}
+
+
+async def test_a_1435_train_detours_around_the_1520_track(tt):
+    a, b, f, g = [await op(tt, u) for u in ("FXA", "FXB", "FXF", "FXG")]
+    cost, nodes = await route(tt, a, f)
+    assert nodes[:1] == [a] and b in nodes and g not in nodes
+
+    paths = rule_data.vehicle_paths(rule_data.read_rules())
+    p = profiles.profile({"wheelSetGauge": [G1435], "energySupplySystem": [AC25]}, paths)
+    assert await profiles.ensure(tt, DS, p) is True
+    assert await profiles.ensure(tt, DS, p) is False  # the same train reuses the node
+
+    filtered, nodes = await route(tt, a, f, p.iri)
+    assert g in nodes and b not in nodes
+    assert filtered == pytest.approx(2 * cost)  # 40 km against 20 km
+
+
+async def test_a_1520_train_takes_the_short_way(tt):
+    a, b, f = [await op(tt, u) for u in ("FXA", "FXB", "FXF")]
+    paths = rule_data.vehicle_paths(rule_data.read_rules())
+    p = profiles.profile({"wheelSetGauge": [G1435, ERA + "concepts/nominal-track-gauges/40"]}, paths)
+    await profiles.ensure(tt, DS, p)
+    _, nodes = await route(tt, a, f, p.iri)
+    assert b in nodes

@@ -27,7 +27,7 @@ rr:Operational a rr:RuleCategory ; rdfs:label "operational" ;
 
 rr:key a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "key" ;
-    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. trackGauge). Never renamed." .
+    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. wheelSetGauge). Never renamed." .
 rr:category a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:RuleCategory ;
     rdfs:label "category" .
 rr:derogable a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
@@ -179,3 +179,6 @@ rr:track a owl:ObjectProperty ;
 rr:trackDerived a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
     rdfs:comment "The element has no track of its own; rr:track was taken from its navigable neighbours." .
 rr:trackMissing a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:comment "No track could be found for the element." .
+
+rr:TrainProfile a owl:Class ;
+    rdfs:comment "A train's combined technical values, only those the rules read, in the default graph of net-{env}; named urn:rr:profile:<sha256 of the values> and reused by every request for the same values (ADR 0013, part 2). No label, ids or vehicle names." .
