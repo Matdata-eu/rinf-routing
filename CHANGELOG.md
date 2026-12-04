@@ -23,3 +23,5 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Routing network per environment (micro topology where published, sections of line elsewhere)
   with derived border links, track/country/IM/level/speed on every edge, rebuilt after each
   data sync (#17).
+- Place search by name or code (`GET /api/places`), map clicks to the nearest operational point
+  (`GET /api/places/nearest`), and snapping to micro topology or sections of line (#18).
