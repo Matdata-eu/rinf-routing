@@ -197,7 +197,7 @@ export interface ValidationError {
   ctx?: Record<string, unknown>;
 }
 
-/** One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key (the rr:key of a rule, e.g. "trackGauge") to the vehicle's value(s). */
+/** One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key (the rr:key of a rule, e.g. "wheelSetGauge") to the vehicle's value(s). */
 export interface Vehicle {
   /** Client id, stable within a request */
   id: string;

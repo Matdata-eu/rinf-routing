@@ -1,8 +1,8 @@
 """The planner's HTTP contract.
 
 These pydantic models are the single source of truth for the API (ADR 0008). The OpenAPI
-document is generated from them, and web/src/api/schema.d.ts is generated from that OpenAPI
-(`npm run gen:api` in web/). Change a model here, regenerate, and commit both in the same PR.
+document is generated from them, and web/src/api/types.ts is generated from the same schemas
+by tsgen.py (`npm run gen:api` in web/). Change a model here, regenerate, and commit both in the same PR.
 
 Naming follows the plan's vocabulary (docs/architecture.md, "Glossary"). Additive changes are
 free; renaming or removing a field is a breaking change and needs an ADR.
@@ -79,7 +79,7 @@ class GroupKind(StrEnum):
 
 class Vehicle(_Model):
     """One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key
-    (the rr:key of a rule, e.g. "trackGauge") to the vehicle's value(s)."""
+    (the rr:key of a rule, e.g. "wheelSetGauge") to the vehicle's value(s)."""
 
     id: str = Field(description="Client id, stable within a request")
     label: str

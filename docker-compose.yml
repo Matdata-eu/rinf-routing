@@ -1,5 +1,5 @@
 # RINF Routing: TripleTrail, the RINF Atlas worker that fills it from ERA, the planner and the
-# web app on http://<host>:${RR_PORT:-8090}. See docs/architecture.md and docs/deployment.md.
+# web app on http://<host>:${RR_PORT:-8090}. See docs/architecture.md and .env.example.
 #
 #   cp .env.example .env && docker compose up -d --build
 name: rinf-routing

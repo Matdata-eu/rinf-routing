@@ -1,4 +1,4 @@
-"""Settings from the environment. Every variable starts with RR_ (docs/configuration.md)."""
+"""Settings from the environment. Every variable starts with RR_ (listed in .env.example)."""
 
 from __future__ import annotations
 
