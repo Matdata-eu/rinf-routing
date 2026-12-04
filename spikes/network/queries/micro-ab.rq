@@ -1,0 +1,11 @@
+# Micro topology, a move from element A into element B through a navigable relation.
+# From TripleTrail's profiles/era-micro.rq, limited to the graphs that publish micro topology.
+GRAPH ?g {
+  ?r a era:NetRelation ; era:elementA ?a ; era:elementB ?b ;
+     era:isOnOriginOfElementA ?oa ; era:isOnOriginOfElementB ?ob ; era:navigability ?nav .
+  ?b era:lengthOfNetLinearElement ?cost .
+}
+FILTER(?g IN ({{graphs}}) && ?nav IN (nav:AB, nav:Both))
+BIND(CONCAT(STR(?a), IF(?oa, "#bwd", "#fwd")) AS ?source)
+BIND(CONCAT(STR(?b), IF(?ob, "#fwd", "#bwd")) AS ?target)
+BIND(CONCAT(STR(?r), "#ab") AS ?id)

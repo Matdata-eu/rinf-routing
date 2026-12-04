@@ -10,3 +10,7 @@ web/playwright-report/
 .venv/
 .ruff_cache/
 .pytest_cache/
+
+# network spike outputs
+spikes/network/out/
+data/spike/

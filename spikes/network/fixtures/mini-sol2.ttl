@@ -1,0 +1,9 @@
+# Mini network, graph 9003: Y is a border point 120 m from 9002's X, with another UOPID.
+@prefix era: <http://data.europa.eu/949/> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix ex:  <http://example.org/mini/> .
+@prefix ot:  <http://data.europa.eu/949/concepts/op-types/rinf/> .
+
+ex:Y a era:OperationalPoint ; era:uopid "FI00001" ; era:opType ot:90 ; geo:hasGeometry [ geo:asWKT "POINT (10.4021 59.0000)" ] .
+ex:Z a era:OperationalPoint ; era:uopid "FI00002" ; era:opType ot:10 ; geo:hasGeometry [ geo:asWKT "POINT (10.600 59.000)" ] .
+ex:SolYZ a era:SectionOfLine ; era:opStart ex:Y ; era:opEnd ex:Z ; era:lengthOfSectionOfLine 11.0 .

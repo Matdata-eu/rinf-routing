@@ -1,0 +1,19 @@
+# The track behind a micro element (issue #16): the rules' focus node for an edge.
+# A track names the elements it runs on through its net linear reference's sequence (RINF's
+# NetLinearReference era:hasSequence, an rdf:List of linear elements). The parent says whether
+# it is a line track (part of a section of line) or a station track (part of an operational
+# point); the parent link is era:isPartOf on the track or era:hasPart on the parent (Lithuania
+# publishes only hasPart). An element can have no track, one, or several (a track boundary
+# inside the element: the references' startsAt/endsAt offsets then cover part of it each).
+PREFIX era: <http://data.europa.eu/949/>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+SELECT ?e ?track ?kind ?parent ?parentKind WHERE {
+  GRAPH {{graph}} {
+    ?e a era:LinearElement .
+    OPTIONAL {
+      ?track a era:Track ; era:netReference/era:hasSequence/rdf:rest*/rdf:first ?e .
+      OPTIONAL { ?track a ?kind . FILTER(?kind IN (era:RunningTrack, era:Siding)) }
+      OPTIONAL { ?track (^era:hasPart|era:isPartOf) ?parent . ?parent a ?parentKind . FILTER(?parentKind IN (era:SectionOfLine, era:OperationalPoint)) }
+    }
+  }
+}

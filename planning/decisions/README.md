@@ -19,3 +19,4 @@ new one that supersedes it.
 | [0009](0009-hybrid-network.md) | Hybrid micro and section-of-line network with derived border links | Proposed (phase 0 spike) |
 | [0010](0010-environments-and-hosting.md) | CI on samples, a Hetzner staging server with full PROD data | Proposed |
 | [0011](0011-future-state-and-environments.md) | Plan on any date including future infrastructure; switch PROD and UAT | Accepted |
+| [0012](0012-track-behind-micro-edge.md) | The track behind a micro edge: the track whose net reference lists the element | Proposed (phase 0 spike 2) |

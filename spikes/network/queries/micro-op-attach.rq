@@ -1,0 +1,9 @@
+# Start and end vertices for operational points on micro topology: "<op>#dep" leaves into
+# every element the point is placed on, in both directions; every such element enters
+# "<op>#arr". Cost 0. A route cannot pass through these vertices, only start or end there.
+{{op_elements}}
+VALUES (?dir ?side) { ("#fwd" "dep") ("#bwd" "dep") ("#fwd" "arr") ("#bwd" "arr") }
+BIND(IF(?side = "dep", CONCAT(STR(?op), "#dep"), CONCAT(STR(?e), ?dir)) AS ?source)
+BIND(IF(?side = "dep", CONCAT(STR(?e), ?dir), CONCAT(STR(?op), "#arr")) AS ?target)
+BIND(CONCAT(STR(?op), "#", ?side, "#", STR(?e), ?dir) AS ?id)
+BIND(0 AS ?cost)
