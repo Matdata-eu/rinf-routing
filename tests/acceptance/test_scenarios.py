@@ -139,7 +139,7 @@ def check_plan(p, want: dict) -> None:
 
 def check_findings(p, want: list) -> None:
     if not want:
-        bad = [f for f in p.findings if f.result != "pass"]
+        bad = [f for f in p.findings if f.result not in ("pass", "not_applicable")]
         assert not bad, f"expected no findings, got {[(f.rule, f.result) for f in bad]}"
         return
     for w in want:

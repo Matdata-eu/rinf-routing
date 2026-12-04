@@ -15,6 +15,7 @@
 <http://data.europa.eu/949/concepts/gaugings/20> skos:prefLabel "GB"@en .
 <http://data.europa.eu/949/concepts/gaugings/30> skos:prefLabel "GC"@en .
 <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> skos:prefLabel "AC 25 kV-50 Hz"@en .
+<http://data.europa.eu/949/concepts/contact-line-systems/40> skos:prefLabel "Not electrified"@en .
 
 fx:op-A a era:OperationalPoint ; rdfs:label "Alpha"@en ; era:opName "Alpha"@en ;
     era:uopid "FXA" ; era:inCountry country:XXX ;

@@ -30,7 +30,7 @@ OPTIONS = {
 @dataclass
 class Finding:
     rule: str  # the rule's rr:key
-    result: str  # pass | fail | unknown | not_checked
+    result: str  # pass | fail | unknown | not_checked | not_applicable
     message: str
     category: str | None = None  # technical | operational
     derogable: bool | None = None

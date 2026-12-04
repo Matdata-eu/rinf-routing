@@ -16,6 +16,7 @@ fx:vt-loco-e25 a era:VehicleType ; rdfs:label "Electric locomotive 25 kV"@en ;
 fx:vt-loco-diesel-1435 a era:VehicleType ; rdfs:label "Diesel locomotive 1435"@en ;
     era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     era:lengthOfVehicle "20.0"^^xsd:double .
 
 fx:vt-wagon-1435 a era:VehicleType ; rdfs:label "Flat wagon 1435"@en ;
@@ -30,6 +31,7 @@ fx:vt-wagon-1435-incomplete a era:VehicleType ; rdfs:label "Flat wagon 1435, gau
 fx:vt-loco-m62-1520 a era:VehicleType ; rdfs:label "Diesel locomotive M62 (1520)"@en ;
     era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     era:lengthOfVehicle "17.6"^^xsd:double .
 
 fx:vt-hopper-1520 a era:VehicleType ; rdfs:label "Grain hopper 1520"@en ;

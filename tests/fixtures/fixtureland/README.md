@@ -11,7 +11,7 @@ and run it. CI runs `build.py --check`.
 | File | Load into | Holds |
 |---|---|---|
 | `network.ttl` | `<http://example.org/fixtureland/graph>` | operational points, sections of line, one running track each, contact line systems, labels of the concepts used |
-| `vehicles.ttl` | the app dataset (or the request) | seven `era:VehicleType`s: locomotives and wagons in 1435 and 1520 mm |
+| `vehicles.ttl` | the app dataset (or the request) | seven `era:VehicleType`s: locomotives and wagons in 1435 and 1520 mm. The diesel locomotives declare "not electrified" as their only energy supply, so the energy rule is not applicable to them (ADR 0004) |
 | `vehicles.json` | sent in each request | the same vehicles as the planner's `Vehicle` model, values keyed by rule `rr:key` |
 | `facilities.ttl` | the facilities graph | one transloading facility at Victor (`rr:` terms to align with the architect) |
 

@@ -25,6 +25,9 @@
       "gaugingProfile": [
         "http://data.europa.eu/949/concepts/gaugings/30"
       ],
+      "energySupplySystem": [
+        "http://data.europa.eu/949/concepts/contact-line-systems/40"
+      ],
       "lengthOfVehicle": 20
     }
   },
@@ -60,6 +63,9 @@
       ],
       "gaugingProfile": [
         "http://data.europa.eu/949/concepts/gaugings/10"
+      ],
+      "energySupplySystem": [
+        "http://data.europa.eu/949/concepts/contact-line-systems/40"
       ],
       "lengthOfVehicle": 17.6
     }

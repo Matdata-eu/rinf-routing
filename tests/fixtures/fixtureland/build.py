@@ -33,6 +33,9 @@ GAUGING = {
     "GC": ERA + "concepts/gaugings/30",
 }
 AC25 = (ERA + "concepts/energy-supply-systems/AC25", "AC 25 kV-50 Hz")
+# The energy rule's compat:noneValue: a diesel vehicle declares it as its only value, which
+# makes the energy rule not_applicable instead of not_checked (ADR 0004).
+NOT_ELECTRIFIED = (ERA + "concepts/contact-line-systems/40", "Not electrified")
 
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that
 # nothing on a real basemap is mistaken for them.
@@ -89,11 +92,13 @@ VEHICLES = {
     "loco-e25": {"label": "Electric locomotive 25 kV", "gauge": [1435], "energy": AC25,
                  "gauging": ["GC"], "length": 20},
     "loco-diesel-1435": {"label": "Diesel locomotive 1435", "gauge": [1435], "gauging": ["GC"],
+                         "energy": NOT_ELECTRIFIED,
                          "length": 20},
     "wagon-1435": {"label": "Flat wagon 1435", "gauge": [1435], "gauging": ["GC"], "length": 20},
     "wagon-1435-incomplete": {"label": "Flat wagon 1435, gauging unknown", "gauge": [1435],
                               "length": 20},
     "loco-m62-1520": {"label": "Diesel locomotive M62 (1520)", "gauge": [1520], "gauging": ["GA"],
+                      "energy": NOT_ELECTRIFIED,
                       "length": 17.6},
     "hopper-1520": {"label": "Grain hopper 1520", "gauge": [1520], "gauging": ["GA"], "length": 14},
     "hopper-1435": {"label": "Grain hopper 1435", "gauge": [1435], "gauging": ["GA"], "length": 14},
@@ -114,7 +119,8 @@ def network() -> str:
         out.append(f"<{iri}> skos:prefLabel {lit(label)}@en .")
     for label, iri in GAUGING.items():
         out.append(f"<{iri}> skos:prefLabel {lit(label)}@en .")
-    out.append(f"<{AC25[0]}> skos:prefLabel {lit(AC25[1])}@en .\n")
+    out.append(f"<{AC25[0]}> skos:prefLabel {lit(AC25[1])}@en .")
+    out.append(f"<{NOT_ELECTRIFIED[0]}> skos:prefLabel {lit(NOT_ELECTRIFIED[1])}@en .\n")
     for key, (name, lon, lat) in OPS.items():
         out.append(
             f"fx:op-{key} a era:OperationalPoint ; rdfs:label {lit(name)}@en ; "
