@@ -104,7 +104,7 @@ class Evaluator:
 
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph
-        self.rules = list(rules)
+        self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}

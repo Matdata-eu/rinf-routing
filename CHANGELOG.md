@@ -33,6 +33,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: the train's maximum speed (an `rr:Input`) picks the load capabilities that apply for line
+  category, axle load and the new mass per metre rule, ported from RINF Atlas.
 - Planner: the candidate report: a route's findings grouped into segments with an outcome level,
   sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
   record fields with a missing value (a load capability without a line category).

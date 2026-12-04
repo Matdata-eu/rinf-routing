@@ -136,6 +136,12 @@ rr:LevelE a rr:OutcomeLevel ; rr:code "E" ; rr:rank 5 ;
 
 # ---- train characteristics ERA has no vehicle type property for ----
 
+rr:Input a owl:Class ; rdfs:label "Input" ;
+    rdfs:comment "A train characteristic that is not checked on its own but read by rules: compat: sub-rules name it with rr:key (the maximum speed picks the load capabilities that apply). It carries rr:key, rr:group, rr:scope, a compat:vehiclePath and, optionally, rr:combineBy. Not a compat:Rule, so TripleTrail does not compile it." .
+rr:massPerMetre a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "mass per metre" ;
+    rdfs:comment "Mass per metre of length of the vehicle, loaded (t/m), compared with the EN 15528 line categories (rule massPerMetre; ERA has no vehicle type property for it)." .
+
 # ---- the vehicle editor (RuleInfo.vehicle in /api/meta, issue #90) ----
 
 rr:paramGroup a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
