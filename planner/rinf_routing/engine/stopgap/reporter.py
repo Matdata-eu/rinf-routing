@@ -36,7 +36,7 @@ from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, 
 
 from ...models import CombinedTrain, CombinedValue, Finding, RuleResult, Train
 from ...network import rule_data
-from ...network.queries import net_dataset
+from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
 from ...train import combine
 from ...tripletrail import TripleTrail
@@ -314,6 +314,9 @@ def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) ->
     return f"CONSTRUCT {{ {' '.join(template)} }} WHERE {{ VALUES ?f {{ {focus} }} {' UNION '.join(branches)} }}"
 
 
+BATCH = 500  # elements per CONSTRUCT
+
+
 class StopgapReporter:
     """The Reporter (engine.Reporter) until rail:compatibilityReport: reads what the rules need of
     a route's elements from ``net-{env}`` in one query and evaluates them here."""
@@ -327,9 +330,13 @@ class StopgapReporter:
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, list[Finding]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
-        if not elements:
-            return {}
+        # an edge without a track (a connector, a border link) names its edge id: no IRI, no findings
+        tracks = [e for e in elements if is_iri(e)]
+        if not tracks:
+            return {e: [] for e in elements}
         combined = combine(self.rules, train)
-        nt = await self.tt.construct(net_dataset(env), data_query(elements, self.chains))
-        data = Graph().parse(data=nt, format="nt")
-        return {e: self.evaluator.evaluate(data, e, combined) for e in elements}
+        data = Graph()
+        for i in range(0, len(tracks), BATCH):  # long routes: a few thousand tracks
+            nt = await self.tt.construct(net_dataset(env), data_query(tracks[i : i + BATCH], self.chains))
+            data.parse(data=nt, format="nt")
+        return {e: self.evaluator.evaluate(data, e, combined) if is_iri(e) else [] for e in elements}

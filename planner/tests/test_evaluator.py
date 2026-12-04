@@ -122,6 +122,8 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     tt = TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake)))
     reporter = StopgapReporter(tt, (ROOT / "rules" / "rules.ttl").read_text())
     edges = [RouteEdge(f"e{i}", f"urn:t{i}", 0, 1, NetworkLevel.MICRO) for i in (1, 2, 1)]
+    edges.append(RouteEdge("x", "<http://ex.org/op/A>#dep", 1, 1, NetworkLevel.CONNECTOR))  # an edge id, no track
+    edges.append(RouteEdge("y", "border 7", 1, 1, NetworkLevel.BORDER_LINK))
     train = Train(
         id="t",
         label="t",
@@ -129,8 +131,25 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
         groups=[{"vehicle": "v"}],
     )
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
-    assert list(out) == ["urn:t1", "urn:t2"] and asked == ["/net-prod/query"]
+    assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"] and asked == ["/net-prod/query"]
+    assert out["<http://ex.org/op/A>#dep"] == [] and out["border 7"] == []
+    out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
     by = {e: {f.key: f.result.value for f in fs} for e, fs in out.items()}
     assert by["urn:t1"]["wheelSetGauge"] == "pass" and by["urn:t2"]["wheelSetGauge"] == "fail"
     assert by["urn:t1"]["axleLoad"] == "unknown" and by["urn:t2"]["axleLoad"] == "pass"
     assert by["urn:t1"]["etcsLevel"] == "not_checked"
+
+
+async def test_reporter_without_any_track_asks_nothing():
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+    from rinf_routing.models import NetworkLevel, Train
+
+    class NoCalls:
+        async def construct(self, *a, **k):
+            raise AssertionError("no query for a route without tracks")
+
+    reporter = StopgapReporter(NoCalls(), (ROOT / "rules" / "rules.ttl").read_text())
+    train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
+    route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
+    assert await reporter.report("prod", route, train) == {"op A#dep": []}
