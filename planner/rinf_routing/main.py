@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query
 
-from . import __version__, datasets
+from . import __version__, datasets, eratv
 from .config import get_settings
 from .models import CombinedTrain, DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
 from .network import places, sync
@@ -52,6 +52,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     docs_url="/api/docs",
 )
+app.include_router(eratv.router)
 
 
 @app.get("/api/health", response_model=Health)

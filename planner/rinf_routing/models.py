@@ -11,7 +11,7 @@ free; renaming or removing a field is a breaking change and needs an ADR.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -249,6 +249,46 @@ class JourneyResponse(_Model):
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
     timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+# --- ERATV (ported from RINF Atlas; field names kept in Atlas's camelCase) ----------------
+
+
+class EratvInfo(_Model):
+    lookup: bool = Field(description="Whether types can be looked up in ERATV here (else upload the XML export)")
+    stored: int = Field(description="Types stored from ERATV (uploads not counted)")
+    ready: bool = Field(description="The worker has loaded the ERATV vocabulary")
+    source: str
+
+
+class EratvTypeItem(_Model):
+    typeId: str
+    name: str | None = None
+    category: str | None = None
+    manufacturer: str | None = None
+    fetchedAt: str | None = None
+
+
+class EratvType(_Model):
+    typeId: str
+    summary: dict[str, Any] = Field(default_factory=dict, description="The type's values, converted for the editor")
+    unmapped: list[Any] = Field(default_factory=list, description="ERATV values that were not converted")
+    coverage: float | None = None
+    ttl: str | None = Field(default=None, description="The type as Turtle (ERA ontology)")
+    fetchedAt: str | None = None
+    convertedAt: str | None = None
+    source: str | None = Field(default=None, description="eratv, or upload (a file a user sent: not trusted)")
+    url: str
+
+
+class EratvRequest(_Model):
+    id: str | None = Field(description="Lookup id; null when the type was already stored")
+    typeId: str | None = None
+    status: str | None = Field(default=None, description="queued, running, done or failed")
+    reason: str | None = None
+    message: str | None = None
+    requestedAt: str | None = None
+    finishedAt: str | None = None
 
 
 # --- Datasets ---------------------------------------------------------------------------

@@ -18,8 +18,11 @@ class Settings:
         default_factory=lambda: tuple(e for e in _env("RR_ENVS", "prod,uat").split(",") if e)
     )
     app_dataset: str = field(default_factory=lambda: _env("RR_APP_DATASET", "routing"))
-    rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
     atlas_dataset: str = field(default_factory=lambda: _env("RR_ATLAS_DATASET", "atlas"))
+    eratv_lookup: bool = field(
+        default_factory=lambda: _env("RR_ERATV_LOOKUP", "1").strip().lower() not in ("0", "false", "no", "off")
+    )
+    rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
     # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.
     network_watch_s: float = field(default_factory=lambda: float(_env("RR_NETWORK_WATCH_S", "300")))
     network_lock_path: str = field(default_factory=lambda: _env("RR_NETWORK_LOCK", "/tmp/rinf-routing-network.lock"))
