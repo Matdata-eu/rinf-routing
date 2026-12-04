@@ -97,6 +97,13 @@ rrsh:messageWhenMissing sh:path rr:messageWhenMissing ;
     sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ; sh:qualifiedMinCount 1 ;
     sh:message "rr:messageWhenMissing is a language-tagged template with an English version; placeholders are {edge}, {vehicle}, {setBy} and {element}." .
 
+rrsh:Input a sh:NodeShape ;
+    sh:targetClass rr:Input ;
+    sh:property rrsh:key, rrsh:scope, rrsh:group, rrsh:combineBy ,
+        [ sh:path compat:vehiclePath ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An input has one compat:vehiclePath." ] ;
+    sh:not [ sh:class compat:Rule ] ;
+    sh:message "An rr:Input has a key, a scope, a group and a vehicle path, and is not a compat:Rule." .
+
 rrsh:paramGroup sh:path rr:paramGroup ;
     sh:minCount 1 ;
     sh:languageIn ( "en" ) ;
