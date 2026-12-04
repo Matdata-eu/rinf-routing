@@ -88,11 +88,14 @@ def edges_from_rows(
 
 
 def edges_from_links(links: list[Link], node_of: dict[int, str]) -> list[Edge]:
-    """One edge per arc of a derived link: cost 0, navigable both ways (both arcs)."""
+    """One edge per arc of a derived link: cost 0, navigable both ways (both arcs). An arc whose
+    ends are one vertex (the same point IRI published in two graphs, both on sections of line) is
+    left out: the graphs already meet there."""
     return [
         Edge(id=f"{node_of[i]}#{j}", source=s, target=t, cost=0.0, reverse_cost=None, level="border", link=node_of[i])
         for i, link in enumerate(links)
         for j, (s, t) in enumerate(link.arcs)
+        if s != t
     ]
 
 

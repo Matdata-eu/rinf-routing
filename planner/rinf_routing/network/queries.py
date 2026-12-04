@@ -58,8 +58,10 @@ PREFIX pgr: <{PGR}>
 
 COLUMNS = "?id ?source ?target ?cost ?reverse_cost ?c_track ?c_country ?c_im ?c_level ?c_speed"
 # The source blocks also give the micro element an edge enters, to add its track.
-SOURCE_COLUMNS = COLUMNS + " ?element"
+SOURCE_COLUMNS = COLUMNS + " ?element ?g"
 DEFAULT_REVERSAL_PENALTY_M = 1000.0
+# Longest element a train may reverse on (ADR 0009 after the PROD spike; tuned in phase 1).
+DEFAULT_REVERSAL_MAX_M = 2000.0
 
 
 @cache
@@ -79,13 +81,24 @@ def render(name: str, **params: str) -> str:
 
 
 def graph_list(graphs: list[str]) -> str:
-    return ", ".join(f"<{g}>" for g in sorted(graphs)) or "<urn:rinf-routing:none>"
+    """The graphs for a ``VALUES ?g { ... }`` block (TripleTrail 0.3.4 stalls on FILTER(?g IN ...)
+    around property paths on PROD)."""
+    return " ".join(f"<{g}>" for g in sorted(graphs)) or "<urn:rinf-routing:none>"
 
 
-def source_edge_query(micro_graphs: list[str], reversal_penalty_m: float = DEFAULT_REVERSAL_PENALTY_M) -> str:
-    """Micro topology where a graph publishes it, sections of line elsewhere (links are added by
-    the build). Runs over the environment's union of RINF graphs."""
-    p = {"micro_graphs": graph_list(micro_graphs), "reversal_penalty": f"{reversal_penalty_m:g}"}
+def source_edge_query(
+    micro_graphs: list[str],
+    reversal_penalty_m: float = DEFAULT_REVERSAL_PENALTY_M,
+    reversal_max_m: float = DEFAULT_REVERSAL_MAX_M,
+) -> str:
+    """Micro topology of ``micro_graphs`` and the section-of-line level of every graph; the build
+    keeps one level per graph (the micro quality gate) and adds tracks and links. Each row names
+    its graph (``?g``). Runs over the environment's union of RINF graphs."""
+    p = {
+        "micro_graphs": graph_list(micro_graphs),
+        "reversal_penalty": f"{reversal_penalty_m:g}",
+        "reversal_max_m": f"{reversal_max_m:g}",
+    }
     blocks = ["micro-ab", "micro-ba", "micro-op-attach", "micro-reverse-op", "sol-tracks"]
     body = "\nUNION\n".join("{\n" + render(b, **p) + "\n}" for b in blocks)
     return PREFIXES + f"SELECT {SOURCE_COLUMNS} WHERE {{\n{body}\n}}"

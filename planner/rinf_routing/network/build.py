@@ -3,10 +3,12 @@
 A build reads RINF over the union of the environment's dataset (``prod``/``uat``) and never
 writes there:
 
-1. find the graphs that publish micro topology (era:NetRelation);
+1. find the graphs that publish micro topology (era:NetRelation), run the source edge query (both
+   levels for those graphs) and keep micro topology only for the graphs that pass the quality
+   gate (gate.py);
 2. derive the links between infrastructure managers; keep them in ``routing`` (``urn:rr:links:{env}``);
 3. assign the track behind each micro element; keep it in ``routing`` (``urn:rr:element-tracks:{env}``);
-4. run the source edge query, add tracks and link arcs, and materialise the edges and the
+4. add tracks and link arcs to the kept rows, and materialise the edges and the
    ``pgr:Network`` ``rr:net-hybrid`` into the default graph of ``net-{env}`` in one step
    (materialise.py);
 5. ask TripleTrail for ``pgr:networkInfo`` on ``net-{env}``, which builds and caches the graph and
@@ -25,8 +27,9 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import links, materialise, tracks
+from . import gate, links, materialise, tracks
 from .queries import (
+    DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
     HYBRID,
     NET_EDGE_QUERY,
@@ -51,7 +54,8 @@ class BuildReport:
     data_version: str
     started_at: str
     seconds: float = 0.0
-    micro_graphs: list[str] = field(default_factory=list)
+    micro_graphs: list[str] = field(default_factory=list)  # passed the gate
+    gate: dict = field(default_factory=dict)  # per graph with micro topology
     links: dict = field(default_factory=dict)
     tracks: dict = field(default_factory=dict)
     network: dict = field(default_factory=dict)  # pgr:networkInfo
@@ -104,13 +108,21 @@ async def build(
     threshold_m: float = 300.0,
     reversal_penalty_m: float = DEFAULT_REVERSAL_PENALTY_M,
     routing_dataset: str = ROUTING_DATASET,
+    reversal_max_m: float = DEFAULT_REVERSAL_MAX_M,
 ) -> BuildReport:
     t0 = time.monotonic()
     report = BuildReport(env=env, data_version=data_version, started_at=datetime.now(UTC).isoformat(timespec="seconds"))
     net = net_dataset(env)
 
-    micro = await links.micro_graphs(tt, env, timeout=BUILD_TIMEOUT_S)
+    candidates = await links.micro_graphs(tt, env, timeout=BUILD_TIMEOUT_S)
+    rows = await tt.select(
+        env, source_edge_query(candidates, reversal_penalty_m, reversal_max_m), timeout=BUILD_TIMEOUT_S
+    )
+    gates = gate.evaluate(rows, candidates)
+    report.gate = {g: r.as_dict() for g, r in gates.items()}
+    micro = [g for g in candidates if gates[g].use_micro]
     report.micro_graphs = micro
+    rows = gate.keep(rows, set(micro))
 
     ops = await links.load_ops(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
     dead = await links.load_dead_ends(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
@@ -123,7 +135,6 @@ async def build(
     report.tracks = assignment.stats()
     track_attrs = await tracks.attributes(tt, env, micro, timeout=BUILD_TIMEOUT_S)
 
-    rows = await tt.select(env, source_edge_query(micro, reversal_penalty_m), timeout=BUILD_TIMEOUT_S)
     edges = materialise.edges_from_rows(rows, assignment, track_attrs)
     edges += materialise.edges_from_links(found, {i: links.link_node(env, i) for i in range(len(found))})
     await materialise.publish(tt, net, materialise.subgraph(edges, network_turtle(report)), timeout=BUILD_TIMEOUT_S)

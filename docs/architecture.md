@@ -76,7 +76,7 @@ writes `prod` or `uat`:
 
 | Level (`?c_level`) | Edges | Vertices |
 |---|---|---|
-| `micro` | A move into a linear element through a navigable relation, in graphs that publish micro topology. Reversal only on elements of an operational point (element length + 1 km) | `<element>#fwd`, `<element>#bwd` |
+| `micro` | A move into a linear element through a navigable relation, in graphs whose micro topology passes the quality gate (below). Reversal only on elements an operational point is placed on, up to 2 km long (element length + 1 km) | `<element>#fwd`, `<element>#bwd` |
 | `connector` | From `<op>#dep` into, and from the elements into `<op>#arr`, for points on micro topology, cost 0 | `<op>#dep`, `<op>#arr` |
 | `sol` | One edge per running track of a section of line, in the other graphs | the point's IRI |
 | `border` | Links derived between infrastructure managers: same UOPID, else border points within 300 m, else micro dead ends within 300 m of another graph's point | as above |
@@ -85,6 +85,13 @@ Each edge also carries `?c_track` (the rules' focus node: `pgr:focus "c_track"`)
 `?c_country`, `?c_im` and `?c_speed` (km/h). On micro topology the track is the one whose net
 reference lists the element the edge enters, else the one track of its navigable neighbours
 (marked `rr:trackDerived`), else none; an element on several tracks gives one edge per track.
+
+**Micro quality gate.** A graph with micro topology is routed on it only when, over 100 fixed
+pairs of operational points placed on its elements, at least as many pairs are routable on micro
+topology as on its sections of line; a graph with no point placed on its elements stays on
+sections of line. On PROD (2026-12-04) Norway passes (98 % against 47 %) and Lithuania does not
+(17 % against 100 %). The build report lists the gate per graph. A derived link whose two ends
+are one vertex (the same point published in two graphs) adds no edge.
 
 A build:
 1. reads the source edge query (`network/queries/*.rq`, over the union of RINF graphs), derives

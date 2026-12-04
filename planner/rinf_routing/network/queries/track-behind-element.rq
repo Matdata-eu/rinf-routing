@@ -2,6 +2,7 @@
 # topology. Platform edges also reference elements, so only tracks (era:Track, era:RunningTrack or
 # era:Siding) count.
 SELECT DISTINCT ?e ?track WHERE {
+  VALUES ?g { {{micro_graphs}} }
   GRAPH ?g {
     ?e a era:LinearElement .
     OPTIONAL {
@@ -9,5 +10,4 @@ SELECT DISTINCT ?e ?track WHERE {
       FILTER EXISTS { ?track a ?kind . FILTER(?kind IN (era:Track, era:RunningTrack, era:Siding)) }
     }
   }
-  FILTER(?g IN ({{micro_graphs}}))
 }

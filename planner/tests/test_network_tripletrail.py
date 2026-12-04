@@ -61,6 +61,7 @@ async def test_build_links_tracks_and_routes_across_networks(tt):
     assert version.startswith("hand:")
     report = await build.build(tt, DS, version)
     assert report.micro_graphs == ["http://data.europa.eu/949/graph/9001"]
+    assert report.gate["http://data.europa.eu/949/graph/9001"]["use_micro"]
     assert report.links["links"] == {"uopid": 1, "border": 1}
     assert report.tracks["derived"] == 1  # E5 takes T1 from E1
     assert report.network["vertices"] > 0 and report.network["edges"] > 0

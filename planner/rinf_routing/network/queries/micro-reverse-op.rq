@@ -1,8 +1,10 @@
-# Reversal only on elements inside an operational point (ADR 0009): from "<e>#fwd" to "<e>#bwd"
+# Reversal only on elements an operational point is placed on, up to {{reversal_max_m}} m long
+# (ADR 0009: area references include elements up to 41.6 km on PROD): from "<e>#fwd" to "<e>#bwd"
 # and back, costing the element's length plus a penalty for the train's length and the time to
 # reverse.
 {{op_elements}}
-?e era:lengthOfNetLinearElement ?l .
+GRAPH ?g { ?e era:lengthOfNetLinearElement ?l }
+FILTER(?l <= {{reversal_max_m}})
 BIND(CONCAT(STR(?e), "#fwd") AS ?source)
 BIND(CONCAT(STR(?e), "#bwd") AS ?target)
 BIND(CONCAT(STR(?op), "#reverse#", STR(?e)) AS ?id)

@@ -1,6 +1,7 @@
 # Country, infrastructure manager and maximum speed of the tracks in micro-topology graphs: the
 # columns of the edges into the elements those tracks reference (ADR 0012).
 SELECT ?track (SAMPLE(?c) AS ?country) (SAMPLE(?i) AS ?im) (SAMPLE(?s) AS ?speed) WHERE {
+  VALUES ?g { {{micro_graphs}} }
   GRAPH ?g {
     ?track a ?kind .
     FILTER(?kind IN (era:Track, era:RunningTrack, era:Siding))
@@ -8,5 +9,4 @@ SELECT ?track (SAMPLE(?c) AS ?country) (SAMPLE(?i) AS ?im) (SAMPLE(?s) AS ?speed
     OPTIONAL { ?track era:infrastructureManager ?i }
     OPTIONAL { ?track era:maximumPermittedSpeed ?s }
   }
-  FILTER(?g IN ({{micro_graphs}}))
 } GROUP BY ?track

@@ -7,8 +7,8 @@ import pytest
 from rdflib.plugins.sparql import prepareQuery
 
 from rinf_routing.config import Settings
-from rinf_routing.network import build, materialise, sync
-from rinf_routing.network.links import DeadEnd, Op, coords, haversine, infer
+from rinf_routing.network import build, gate, materialise, sync
+from rinf_routing.network.links import DeadEnd, Link, Op, coords, haversine, infer
 from rinf_routing.network.queries import HYBRID, NET_EDGE_QUERY, query, source_edge_query
 from rinf_routing.network.tracks import TrackAssignment, assign, turtle
 from rinf_routing.tripletrail import TripleTrail, TripleTrailError
@@ -246,3 +246,48 @@ async def test_a_failing_worker_dataset_does_not_trigger_a_build():
     with pytest.raises(TripleTrailError):
         await sync.refresh(tt, "atlas", "prod")
     assert "puts" not in state
+
+
+# --- micro quality gate (ADR 0009 after the PROD spike) -----------------------------------
+
+
+def _row(g, level, s, t, rc=None):
+    return {"g": g, "c_level": level, "source": s, "target": t, "reverse_cost": rc}
+
+
+def _station(g, op, e):
+    return [_row(g, "connector", f"{op}#dep", f"{e}#fwd"), _row(g, "connector", f"{e}#fwd", f"{op}#arr")]
+
+
+def test_gate_keeps_micro_where_it_connects_at_least_as_well():
+    g = "g:micro-good"
+    rows = _station(g, "op:A", "e:1") + _station(g, "op:B", "e:2") + [_row(g, "micro", "e:1#fwd", "e:2#fwd", 1)]
+    rows += [_row(g, "sol", "op:A", "op:C", 1)]  # sections of line do not join A and B
+    result = gate.evaluate(rows, [g], sample=20)[g]
+    assert result.points == 2 and result.micro_share == 1.0 and result.use_micro
+
+
+def test_gate_falls_back_to_sections_of_line_when_micro_is_worse_or_unplaced():
+    bad, unplaced = "g:micro-bad", "g:unplaced"
+    rows = _station(bad, "op:A", "e:1") + _station(bad, "op:B", "e:2")  # no relation joins e:1 and e:2
+    rows += [_row(bad, "sol", "op:A", "op:B", 1)]
+    rows += [_row(unplaced, "micro", "e:8#fwd", "e:9#fwd", 1), _row(unplaced, "sol", "op:X", "op:Y", 1)]
+    result = gate.evaluate(rows, [bad, unplaced], sample=20)
+    assert result[bad].sol_share == 1.0 and not result[bad].use_micro
+    assert result[unplaced].pairs == 0 and not result[unplaced].use_micro
+    kept = gate.keep(rows, set())
+    assert {r["c_level"] for r in kept} == {"sol"} and len(kept) == 2
+
+
+def test_reversal_is_capped_by_element_length():
+    q = source_edge_query(["http://data.europa.eu/949/graph/0076"], reversal_max_m=2000)
+    assert "FILTER(?l <= 2000)" in q
+    assert "FILTER(?g IN" not in q  # TripleTrail 0.3.4 stalls on it around property paths
+
+
+def test_a_link_between_one_vertex_gives_no_edge():
+    a = Op("op:1", "g:1", "XX1", "10", micro=False)
+    b = Op("op:1", "g:2", "XX1", "10", micro=False)
+    link = Link("uopid", a, b, None, arcs=[(a.out_vertex, b.in_vertex), (b.out_vertex, a.in_vertex)])
+    edges = materialise.edges_from_links([link], {0: "urn:rr:link:prod:0"})
+    assert edges == []

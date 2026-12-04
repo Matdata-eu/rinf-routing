@@ -2,8 +2,8 @@
 # route names the track it uses and the rules judge it. A section without tracks is one edge of
 # its own. A track belongs to its section through era:isPartOf or the section's era:hasPart
 # (PROD has no era:track; Lithuania publishes only hasPart). PROD types a track era:Track and
-# era:RunningTrack; either is enough. Graphs routed on micro topology
-# are left out. Both directions; cost in metres.
+# era:RunningTrack; either is enough. Every graph, also those with micro topology: the build
+# keeps these edges for the graphs that fail the micro quality gate. Both directions; metres.
 GRAPH ?g {
   ?sol a era:SectionOfLine ; era:opStart ?a ; era:opEnd ?b ; era:lengthOfSectionOfLine ?km .
   OPTIONAL {
@@ -16,7 +16,6 @@ GRAPH ?g {
   OPTIONAL { ?sol era:inCountry ?solCountry }
   OPTIONAL { ?sol era:infrastructureManager ?solIm }
 }
-FILTER(?g NOT IN ({{micro_graphs}}))
 BIND(COALESCE(?t, ?sol) AS ?id)
 BIND(STR(?a) AS ?source)
 BIND(STR(?b) AS ?target)
