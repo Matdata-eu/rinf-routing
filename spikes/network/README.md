@@ -13,7 +13,7 @@ moves the queries it keeps into `planner/rinf_routing/network/queries/`.
 ## Run
 
 ```sh
-pip install httpx pytest
+pip install httpx pytest rdflib
 TT_BIN=/path/to/tripletrail ENV=prod ./spikes/network/run.sh   # export, load, measure (outputs in spikes/network/out/)
 pytest spikes/network                                         # link rules, no server needed
 ```
@@ -63,5 +63,7 @@ Border points left without a partner are listed as unmatched in `out/<env>/links
 with a branch that needs a reversal, a section-of-line graph sharing a UOPID with it, and a
 third graph whose border point is 120 m from the second's. Load each into graph
 `http://data.europa.eu/949/graph/900N` to try the scripts without ERA data.
-`fixtures/norway-tracks.ttl` is written by `track_behind_edge.py --fixture`: a few Norwegian
-elements per category with their tracks, for the network lane's tests.
+`fixtures/tracks.ttl` has one micro element per track case of ADR 0012, shaped as Norway and
+Lithuania publish them; `test_track_behind_edge.py` runs the query on it with rdflib.
+`track_behind_edge.py --fixture <file>` writes a sample of real elements per category from a
+loaded copy.

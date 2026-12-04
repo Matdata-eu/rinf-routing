@@ -66,8 +66,9 @@ Other findings that change the queries:
   as derived in the explanation.
 - 466 Norwegian and 55 Lithuanian elements stay without a focus node: worth reporting to the
   infrastructure managers through the Datasets dialog.
-- `fixtures/norway-tracks.ttl`, written by `track_behind_edge.py --fixture`, gives the network
-  lane a test with one element per case once the PROD copy is loaded.
+- `spikes/network/fixtures/tracks.ttl` has one element per case, shaped as Norway and Lithuania
+  publish them, and `spikes/network/test_track_behind_edge.py` runs the query on it with
+  rdflib: the network lane's test for the track column starts from it.
 
 ## Alternatives
 - Take the track from the section of line or operational point the element lies in: there is

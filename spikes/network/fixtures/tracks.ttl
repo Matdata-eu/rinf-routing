@@ -1,0 +1,48 @@
+# Track behind a micro element (ADR 0012, issue #16): one element per case, shaped as ERA PROD
+# publishes it on 4 December 2026. Norway-style tracks carry era:isPartOf and their parent
+# era:hasPart; Lithuania-style tracks only the parent's era:hasPart. Sequences are rdf:Lists
+# under a NetLinearReference, as in both graphs. Element and track names say the case.
+@prefix era: <http://data.europa.eu/949/> .
+@prefix nav: <http://data.europa.eu/949/concepts/navigabilities/> .
+@prefix ex:  <http://example.org/tracks/> .
+
+# Elements
+ex:e-line a era:LinearElement ; era:lengthOfNetLinearElement 5078.2 .       # one running track of a section of line
+ex:e-station a era:LinearElement ; era:lengthOfNetLinearElement 310.0 .     # one running track of an operational point
+ex:e-siding a era:LinearElement ; era:lengthOfNetLinearElement 147.0 .      # one siding of an operational point
+ex:e-orphan a era:LinearElement ; era:lengthOfNetLinearElement 206.9 .      # one siding with no parent
+ex:e-both a era:LinearElement ; era:lengthOfNetLinearElement 820.0 .        # one track that is part of a section and a point
+ex:e-several a era:LinearElement ; era:lengthOfNetLinearElement 439.2 .     # two tracks meet inside it (Lithuania)
+ex:e-gap a era:LinearElement ; era:lengthOfNetLinearElement 35.0 .          # no track; both neighbours on t-gap
+ex:e-gap-a a era:LinearElement ; era:lengthOfNetLinearElement 400.0 .
+ex:e-gap-b a era:LinearElement ; era:lengthOfNetLinearElement 400.0 .
+ex:e-stub a era:LinearElement ; era:lengthOfNetLinearElement 24.0 .         # no track, no relation
+
+# Norway style: isPartOf on the track and hasPart on the parent
+ex:sol-1 a era:SectionOfLine ; era:hasPart ex:t-line, ex:t-both .
+ex:op-1 a era:OperationalPoint ; era:hasPart ex:t-station, ex:t-siding, ex:t-both .
+ex:t-line a era:Track, era:RunningTrack ; era:isPartOf ex:sol-1 ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-line ) ] .
+ex:t-station a era:Track, era:RunningTrack ; era:isPartOf ex:op-1 ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-station ) ] .
+ex:t-siding a era:Track, era:Siding ; era:isPartOf ex:op-1 ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-siding ) ] .
+ex:t-orphan a era:Track, era:Siding ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-orphan ) ] .
+ex:t-both a era:Track, era:RunningTrack ; era:isPartOf ex:sol-1, ex:op-1 ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-both ) ] .
+ex:t-gap a era:Track, era:RunningTrack ; era:isPartOf ex:sol-1 ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-gap-a ex:e-gap-b ) ] .
+ex:r-gap-1 a era:NetRelation ; era:elementA ex:e-gap-a ; era:elementB ex:e-gap ;
+  era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
+ex:r-gap-2 a era:NetRelation ; era:elementA ex:e-gap ; era:elementB ex:e-gap-b ;
+  era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
+
+# Lithuania style: only the parent's hasPart; a platform edge also references an element
+ex:op-2 a era:OperationalPoint ; era:hasPart ex:t-lt-1, ex:t-lt-2 .
+ex:t-lt-1 a era:Track, era:Siding ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-several ) ] .
+ex:t-lt-2 a era:Track, era:Siding ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-several ex:e-station ) ] .
+ex:platform-1 a era:PlatformEdge ;
+  era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:e-line ) ] .

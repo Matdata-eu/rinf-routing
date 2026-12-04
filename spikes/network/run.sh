@@ -36,6 +36,6 @@ args=(--tt "http://127.0.0.1:$PORT" --dataset "$ENV" --token "$TOKEN")
 python3 "$here/links.py" "${args[@]}" --out "$OUT/links.json" --write
 python3 "$here/connectivity.py" "${args[@]}" --out "$OUT/connectivity.json"
 python3 "$here/track_behind_edge.py" "${args[@]}" --out "$OUT/track-behind-edge-0076.json" \
-  --fixture "$here/fixtures/norway-tracks.ttl"
+  --fixture "$OUT/norway-tracks.ttl"
 python3 "$here/track_behind_edge.py" "${args[@]}" --graph http://data.europa.eu/949/graph/1224 \
   --out "$OUT/track-behind-edge-1224.json"

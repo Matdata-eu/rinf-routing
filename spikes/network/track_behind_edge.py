@@ -9,6 +9,7 @@ linear element), so a reference form the query misses shows up. Then classifies 
 
 - one-line-track      one running track of a section of line
 - one-station-track   one track (running track or siding) of an operational point
+- one-line-and-station-track  one track that is part of a section and of a point
 - one-other           one track with no section or point as parent
 - several             two or more tracks (which kinds, how often)
 - none                no track references the element
@@ -65,22 +66,32 @@ SELECT ?case (COUNT(DISTINCT ?e) AS ?n) WHERE {{ GRAPH <{graph}> {{
 
 
 def classify(rows: list[dict]) -> dict[str, dict]:
-    tracks: dict[str, dict[str, tuple]] = defaultdict(dict)
+    """Per element: its tracks, each as [kind, parent kinds joined by '+'], and a category."""
+    kinds: dict[str, dict[str, str]] = defaultdict(dict)
+    parents: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for r in rows:
         e = r["e"]
-        tracks.setdefault(e, {})
+        kinds.setdefault(e, {})
         if r.get("track"):
-            tracks[e][r["track"]] = (short(r.get("kind")), short(r.get("parentKind")), r.get("parent"))
+            t = r["track"]
+            if r.get("kind") or t not in kinds[e]:
+                kinds[e][t] = short(r.get("kind"))
+            if r.get("parentKind"):
+                parents[e][t].add(short(r["parentKind"]))
     out = {}
-    for e, ts in tracks.items():
-        if not ts:
+    for e, ts in kinds.items():
+        tracks = {t: [k, "+".join(sorted(parents[e][t])) or "-"] for t, k in ts.items()}
+        if not tracks:
             cat = "none"
-        elif len(ts) > 1:
+        elif len(tracks) > 1:
             cat = "several"
         else:
-            kind, parent_kind, _ = next(iter(ts.values()))
-            cat = {"era:SectionOfLine": "one-line-track", "era:OperationalPoint": "one-station-track"}.get(parent_kind, "one-other")
-        out[e] = {"category": cat, "tracks": {t: list(v) for t, v in ts.items()}}
+            cat = {
+                "era:SectionOfLine": "one-line-track",
+                "era:OperationalPoint": "one-station-track",
+                "era:OperationalPoint+era:SectionOfLine": "one-line-and-station-track",
+            }.get(next(iter(tracks.values()))[1], "one-other")
+        out[e] = {"category": cat, "tracks": tracks}
     return out
 
 
@@ -101,7 +112,7 @@ def main() -> int:
     elements = classify(rows)
     cats = Counter(v["category"] for v in elements.values())
     several = Counter(
-        " + ".join(sorted(f"{k[0]}/{k[1]}" for k in v["tracks"].values()))
+        " + ".join(sorted(f"{k}/{p}" for k, p in v["tracks"].values()))
         for v in elements.values() if v["category"] == "several"
     )
     rng = random.Random(args.seed)
