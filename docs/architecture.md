@@ -13,7 +13,7 @@ ERA ──> worker (rinf-atlas image) ──> TripleTrail ──┬── planne
 | Service | Reads | Writes |
 |---|---|---|
 | worker | ERA | RINF graphs, validation reports, ERATV types |
-| planner | TripleTrail | `routing` dataset: rules graph, networks, border links, facilities |
+| planner | TripleTrail | `routing` dataset: rules graph, facilities. In each environment's dataset: the routing network, its border links and element tracks (`http://w3id.org/rinf-routing/graph/*`) |
 | web | planner, TripleTrail tiles and search (GET only) | browser storage only |
 
 ## Tools around it
@@ -66,6 +66,34 @@ The app links to the others for the element or route at hand and does not copy t
 
 Modules ported from RINF Atlas keep their name and a header comment with the Atlas path and
 commit they came from.
+
+## Routing network
+
+One named network per environment, `rr:net-hybrid`, built by `planner/rinf_routing/network/`
+in that environment's dataset, since its edge query reads RINF there (ADR 0009, 0012):
+
+| Level (`?c_level`) | Edges | Vertices |
+|---|---|---|
+| `micro` | A move into a linear element through a navigable relation, in graphs that publish micro topology. Reversal only on elements of an operational point (element length + 1 km) | `<element>#fwd`, `<element>#bwd` |
+| `connector` | From `<op>#dep` into, and from the elements into `<op>#arr`, for points on micro topology, cost 0 | `<op>#dep`, `<op>#arr` |
+| `sol` | One edge per running track of a section of line, in the other graphs | the point's IRI |
+| `border` | Links derived between infrastructure managers: same UOPID, else border points within 300 m, else micro dead ends within 300 m of another graph's point | as above |
+
+Each edge row also carries `?c_track` (the rules' focus node: `pgr:focus "c_track"`),
+`?c_country`, `?c_im` and `?c_speed` (km/h). On micro topology the track comes from the
+element-tracks graph the build writes: the tracks whose net reference lists the element, else
+the one track of its navigable neighbours (marked `rr:trackDerived`), else none.
+
+A build writes three graphs in the environment's dataset, all under
+`http://w3id.org/rinf-routing/graph/`: `links`, `element-tracks` and `network` (the `pgr:Network`
+with its edge query, `rr:dataVersion` and the build report). It then asks TripleTrail for
+`pgr:networkInfo`, which builds and caches the graph and reports its size and timings.
+
+**Rebuild after a sync.** The planner checks every `RR_NETWORK_WATCH_S` seconds (300; 0 turns it
+off) the worker's records in the `atlas` dataset (`RR_ATLAS_DATASET`): the data version is a
+hash of the (graph, fingerprint) pairs loaded for the environment. When it differs from the
+network's `rr:dataVersion`, the network is rebuilt and the report logged. Data loaded by hand has
+version `manual` and is built once. By hand: `python -m rinf_routing.network build|refresh --env prod`.
 
 ## Request flow: POST /api/journeys
 
