@@ -1,0 +1,14 @@
+[
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/BE00ANR", "label": "Antwerpen-Noord", "uopid": "BE00ANR", "country": "BE", "lon": 4.39, "lat": 51.27 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/BE00FBN", "label": "Bruxelles-Nord / Brussel-Noord", "uopid": "BE00FBN", "country": "BE", "lon": 4.36, "lat": 50.86 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/BE00GKL", "label": "Liège-Guillemins", "uopid": "BE00GKL", "country": "BE", "lon": 5.57, "lat": 50.62 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/DE0KKOE", "label": "Köln Hbf", "uopid": "DE0KKOE", "country": "DE", "lon": 6.96, "lat": 50.94 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/DE0RMAN", "label": "Mannheim Rbf", "uopid": "DE0RMAN", "country": "DE", "lon": 8.48, "lat": 49.47 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/CH00BSL", "label": "Basel SBB RB", "uopid": "CH00BSL", "country": "CH", "lon": 7.61, "lat": 47.54 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/IT00MIS", "label": "Milano Smistamento", "uopid": "IT00MIS", "country": "IT", "lon": 9.24, "lat": 45.53 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/LU00LUX", "label": "Luxembourg", "uopid": "LU00LUX", "country": "LU", "lon": 6.13, "lat": 49.6 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/PL00HRU", "label": "Hrubieszów LHS", "uopid": "PL00HRU", "country": "PL", "lon": 23.89, "lat": 50.81 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/SI00KOP", "label": "Koper tovorna", "uopid": "SI00KOP", "country": "SI", "lon": 13.75, "lat": 45.55 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/NO00OSL", "label": "Oslo S", "uopid": "NO00OSL", "country": "NO", "lon": 10.75, "lat": 59.91 },
+  { "iri": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/NO00BRG", "label": "Bergen", "uopid": "NO00BRG", "country": "NO", "lon": 5.33, "lat": 60.39 }
+]

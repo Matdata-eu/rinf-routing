@@ -1,13 +1,20 @@
 // One module per screen (docs/architecture.md). Until a screen is built it shows a placeholder
 // that says what it will do, so the navigation is complete from the start.
-import type { Screen } from '../state/url';
+import type { RRMap } from '../map';
+import type { LinkStore, Screen } from '../state/url';
+import { planScreen } from './plan';
 import { h } from '../ui/dom';
+
+export interface ScreenContext {
+  store: LinkStore;
+  map: RRMap;
+}
 
 export interface ScreenDef {
   id: Screen;
   label: string;
   /** Renders into the side panel; returns a cleanup function or nothing. */
-  render(panel: HTMLElement): void | (() => void);
+  render(panel: HTMLElement, ctx: ScreenContext): void | (() => void);
 }
 
 function placeholder(id: Screen, label: string, purpose: string): ScreenDef {
@@ -25,7 +32,7 @@ function placeholder(id: Screen, label: string, purpose: string): ScreenDef {
 }
 
 export const SCREEN_DEFS: ScreenDef[] = [
-  placeholder('plan', 'Plan', 'Where from, where to, with what: origin, destination, via points, the train and the options.'),
+  planScreen,
   placeholder('plans', 'Plans', 'The ranked ways to make the journey, each with its route, legs and outcome level.'),
   placeholder('network', 'Network', 'Every section of line coloured by what it means for your train.'),
   placeholder('trains', 'Trains', 'Your vehicles and trains, looked up in ERATV and kept in this browser.'),

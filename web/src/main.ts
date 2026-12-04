@@ -7,8 +7,9 @@ import { createLinkStore } from './state/url';
 // Screens live in src/screens/, one module each; shared widgets in src/ui/; link state in
 // src/state/url.ts (docs/urls.md).
 const store = createLinkStore();
-const { mapEl } = mountShell(document.getElementById('app')!, store);
-const map = createMap(mapEl);
+const shell = mountShell(document.getElementById('app')!, store);
+const map = createMap(shell.mapEl);
 // The RINF network layers follow the environment switch; empty until /api/meta names one.
 map.setEnv(store.get().env);
 store.subscribe((s) => map.setEnv(s.env));
+shell.start(map);
