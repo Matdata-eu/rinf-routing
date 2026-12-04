@@ -27,7 +27,7 @@ def level_of(findings: Iterable[_Classified]) -> Level:
     D  a technical, derogable rule fails
     C  an operational rule fails
     B  no failure, but a result is unknown or not checked
-    A  every applicable rule passes
+    A  every applicable rule passes (not_applicable results are ignored)
     """
     worst = Level.A
     for f in findings:

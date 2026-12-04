@@ -10,7 +10,15 @@ transport may be possible; not compatible.
 
 ## Decision
 - One rule on one element and one train returns `pass`, `fail`, `unknown` (infrastructure has
-  no value) or `not_checked` (train has no value).
+  no value), `not_checked` (train has no value) or `not_applicable` (the rule does not concern
+  this train). `not_applicable` never lowers a level.
+- A rule is `not_applicable` when its `rr:scope` selects no vehicle of the train (for example
+  the pantograph and contact wire rules on a train with no raised pantograph), or when the train
+  declares the rule's `compat:noneValue` as its only value. A diesel vehicle therefore declares
+  energy supply "not electrified" (contact-line-systems/40); the vehicle editor sets it from a
+  traction-type choice, and the energy rule is then `not_applicable` everywhere. Leaving the
+  value empty stays `not_checked` (level B at best), because the app cannot tell a diesel
+  vehicle from an incomplete one.
 - Each rule is classified `technical` or `operational`, and technical rules `derogable` or not.
 - Levels, first that applies wins: **E** non-derogable technical fail; **D** derogable technical
   fail; **C** operational fail; **B** unknown or not checked; **A** all pass.

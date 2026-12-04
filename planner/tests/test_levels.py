@@ -22,6 +22,7 @@ class F:
         ([F(RuleResult.PASS)], Level.A),
         ([F(RuleResult.PASS), F(RuleResult.UNKNOWN)], Level.B),
         ([F(RuleResult.NOT_CHECKED, OP)], Level.B),
+        ([F(RuleResult.NOT_APPLICABLE), F(RuleResult.PASS)], Level.A),
         ([F(RuleResult.FAIL, OP), F(RuleResult.UNKNOWN)], Level.C),
         ([F(RuleResult.FAIL, T, True), F(RuleResult.FAIL, OP)], Level.D),
         ([F(RuleResult.FAIL, T, True), F(RuleResult.FAIL, T, False)], Level.E),
