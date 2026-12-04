@@ -216,6 +216,17 @@ export type Mitigation = "other_route" | "traction_change" | "transloading" | "e
 
 export type NetworkLevel = "micro" | "sol" | "border" | "connector";
 
+/** One value a vehicle parameter can take (a concept of the ERA code list). */
+export interface ParamValue {
+  iri: string;
+  label: string;
+  /** The rule's compat:noneValue: 'runs where the track has none' */
+  none?: boolean;
+  /** The 'without' choice (no ETCS installed) */
+  without?: boolean;
+  without_label?: string | null;
+}
+
 export interface Place {
   iri: string;
   label: string;
@@ -260,6 +271,8 @@ export interface RuleInfo {
   scope?: string | null;
   mitigation?: Mitigation[];
   help?: string | null;
+  /** The vehicle values the rule reads; empty: no vehicle input */
+  vehicle?: VehicleParam[];
 }
 
 /** What one rule returns for one infrastructure element and one train. */
@@ -314,6 +327,26 @@ export interface VehicleGroup {
   count?: number;
   kind?: GroupKind;
   roles?: VehicleRole[];
+}
+
+/** One field of the vehicle editor: a value a rule reads from the vehicle. */
+export interface VehicleParam {
+  /** Key in Vehicle.values (the rule's rr:key) */
+  key: string;
+  /** The ERA vehicle property the value comes from (last step of compat:vehiclePath) */
+  path: string;
+  label: string;
+  datatype: "concept" | "decimal" | "integer" | "boolean" | "string";
+  /** Display symbol, e.g. m, t, A */
+  unit?: string | null;
+  /** The vehicle may list several values */
+  multiple: boolean;
+  /** For concepts: the code list, English labels */
+  values?: ParamValue[];
+  /** The ERA property's rdfs:comment */
+  comment?: string | null;
+  /** Editor section, e.g. Gauge and dimensions, Energy, Signalling */
+  group: string;
 }
 
 export type VehicleRole = "leading_cab" | "pantograph_raised";

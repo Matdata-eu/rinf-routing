@@ -1107,6 +1107,49 @@
     "title": "NetworkLevel",
     "type": "string"
    },
+   "ParamValue": {
+    "additionalProperties": false,
+    "description": "One value a vehicle parameter can take (a concept of the ERA code list).",
+    "properties": {
+     "iri": {
+      "title": "Iri",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "none": {
+      "default": false,
+      "description": "The rule's compat:noneValue: 'runs where the track has none'",
+      "title": "None",
+      "type": "boolean"
+     },
+     "without": {
+      "default": false,
+      "description": "The 'without' choice (no ETCS installed)",
+      "title": "Without",
+      "type": "boolean"
+     },
+     "without_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Without Label"
+     }
+    },
+    "required": [
+     "iri",
+     "label"
+    ],
+    "title": "ParamValue",
+    "type": "object"
+   },
    "Place": {
     "additionalProperties": false,
     "properties": {
@@ -1358,6 +1401,14 @@
        }
       ],
       "title": "Scope"
+     },
+     "vehicle": {
+      "description": "The vehicle values the rule reads; empty: no vehicle input",
+      "items": {
+       "$ref": "#/components/schemas/VehicleParam"
+      },
+      "title": "Vehicle",
+      "type": "array"
      }
     },
     "required": [
@@ -1665,6 +1716,89 @@
      "vehicle"
     ],
     "title": "VehicleGroup",
+    "type": "object"
+   },
+   "VehicleParam": {
+    "additionalProperties": false,
+    "description": "One field of the vehicle editor: a value a rule reads from the vehicle.",
+    "properties": {
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The ERA property's rdfs:comment",
+      "title": "Comment"
+     },
+     "datatype": {
+      "enum": [
+       "concept",
+       "decimal",
+       "integer",
+       "boolean",
+       "string"
+      ],
+      "title": "Datatype",
+      "type": "string"
+     },
+     "group": {
+      "description": "Editor section, e.g. Gauge and dimensions, Energy, Signalling",
+      "title": "Group",
+      "type": "string"
+     },
+     "key": {
+      "description": "Key in Vehicle.values (the rule's rr:key)",
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "multiple": {
+      "description": "The vehicle may list several values",
+      "title": "Multiple",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "The ERA vehicle property the value comes from (last step of compat:vehiclePath)",
+      "title": "Path",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Display symbol, e.g. m, t, A",
+      "title": "Unit"
+     },
+     "values": {
+      "description": "For concepts: the code list, English labels",
+      "items": {
+       "$ref": "#/components/schemas/ParamValue"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "key",
+     "path",
+     "label",
+     "datatype",
+     "multiple",
+     "group"
+    ],
+    "title": "VehicleParam",
     "type": "object"
    },
    "VehicleRole": {
@@ -2043,6 +2177,7 @@
   },
   "/api/meta": {
    "get": {
+    "description": "Environments and rules, with the vehicle parameters each rule reads (docs/api.md).\nServed with an ETag; the ERA code lists are added once TripleTrail answers.",
     "operationId": "meta_api_meta_get",
     "responses": {
      "200": {
