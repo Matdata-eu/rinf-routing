@@ -28,7 +28,70 @@
   --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 4px 12px rgb(16 24 40 / 8%);
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --map-bg: #e8edf1;
+  /* Outcome level tints for badges and chips (contrast 6.6 to 8.0). */
+  --lv-A-bg: #e3f4ea; --lv-A-ink: #0e5c30;
+  --lv-B-bg: #e8eef4; --lv-B-ink: #34506b;
+  --lv-C-bg: #fbf3cc; --lv-C-ink: #5c4700;
+  --lv-D-bg: #fde6dc; --lv-D-ink: #8f3412;
+  --lv-E-bg: #fbe0de; --lv-E-ink: #8c1a14;
   color-scheme: light;
+}
+/* Dark theme (RINF Atlas's dark palette): follows the OS unless the theme switch forces light or
+   dark through data-theme on <html>. Badge inks reach 7.4:1 or more on their tints. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #0a1622;
+    --surface: #0f1e2e;
+    --surface-2: #16293d;
+    --border: #243a51;
+    --text: #e6edf3;
+    --text-2: #c3d0dc;
+    --muted: #a3b3c4;
+    --accent: #8fb6dc;
+    --accent-soft: #19324d;
+    --on-accent: #0a1622;
+    --danger-bg: #451512;
+    --danger-text: #ff9a92;
+    --danger-border: #6e2420;
+    --warn-bg: #33290a;
+    --warn-text: #fdb022;
+    --warn-border: #5c4a12;
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 12px rgb(0 0 0 / 35%);
+    --map-bg: #0d1b29;
+    --lv-A-bg: #0f3a24; --lv-A-ink: #7fdca4;
+    --lv-B-bg: #1e2f40; --lv-B-ink: #a9c1d8;
+    --lv-C-bg: #3a2f05; --lv-C-ink: #f5d453;
+    --lv-D-bg: #43200f; --lv-D-ink: #ffab8a;
+    --lv-E-bg: #451512; --lv-E-ink: #ff9a92;
+    color-scheme: dark;
+  }
+}
+:root[data-theme=dark] {
+  --bg: #0a1622;
+  --surface: #0f1e2e;
+  --surface-2: #16293d;
+  --border: #243a51;
+  --text: #e6edf3;
+  --text-2: #c3d0dc;
+  --muted: #a3b3c4;
+  --accent: #8fb6dc;
+  --accent-soft: #19324d;
+  --on-accent: #0a1622;
+  --danger-bg: #451512;
+  --danger-text: #ff9a92;
+  --danger-border: #6e2420;
+  --warn-bg: #33290a;
+  --warn-text: #fdb022;
+  --warn-border: #5c4a12;
+  --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 12px rgb(0 0 0 / 35%);
+  --map-bg: #0d1b29;
+  --lv-A-bg: #0f3a24; --lv-A-ink: #7fdca4;
+  --lv-B-bg: #1e2f40; --lv-B-ink: #a9c1d8;
+  --lv-C-bg: #3a2f05; --lv-C-ink: #f5d453;
+  --lv-D-bg: #43200f; --lv-D-ink: #ffab8a;
+  --lv-E-bg: #451512; --lv-E-ink: #ff9a92;
+  color-scheme: dark;
 }
 
 html, body { margin: 0; height: 100%; font-family: var(--font); color: var(--text); background: var(--bg); font-size: 14px; line-height: 1.45; }
@@ -41,7 +104,13 @@ button, input, select { font: inherit; color: inherit; }
 #panel { background: var(--surface); padding: 20px 22px; overflow: auto; border-right: 1px solid var(--border); }
 #panel h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
 #panel h2:focus { outline: none; }
-#map { height: 100%; min-height: 0; }
+#map { height: 100%; min-height: 0; background: var(--map-bg); }
+/* Map controls follow the theme; their icons are dark images, so invert them in dark. */
+#map .maplibregl-ctrl-group, #map .maplibregl-ctrl-attrib { background: var(--surface); color: var(--text); }
+#map .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+#map .maplibregl-ctrl-attrib a { color: var(--text); }
+:root[data-theme=dark] .maplibregl-ctrl-icon { filter: invert(1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .maplibregl-ctrl-icon { filter: invert(1); } }
 .muted { color: var(--muted); }
 
 .top {
@@ -65,6 +134,8 @@ button, input, select { font: inherit; color: inherit; }
 .env-switch:empty { display: none; }
 .seg { border: 0; background: transparent; color: var(--bar-muted); padding: 4px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 28px; }
 .seg[aria-pressed='true'] { background: #fff; color: #10273f; }
+.theme-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--bar-muted); cursor: pointer; }
+.theme-btn:hover { background: var(--bar-2); color: var(--bar-text); }
 .env-version { color: var(--bar-muted); font-size: 12.5px; font-family: var(--mono); }
 
 .uat-notice { background: var(--warn-bg); color: var(--warn-text); padding: 8px 16px; font-size: 13.5px; border-bottom: 1px solid var(--warn-border); }
@@ -77,7 +148,8 @@ button, input, select { font: inherit; color: inherit; }
 .skip:focus { left: 0.5rem; top: 0.5rem; z-index: 10; background: var(--surface); padding: 0.3rem 0.6rem; }
 
 .layer-ctrl { color: var(--text); border: 0; padding: 6px 10px; margin: 0; background: var(--surface); font-size: 13px; }
-.layer-ctrl legend { font-weight: 600; padding: 0; color: var(--muted); font-size: 12px; }
+.layer-ctrl legend { float: left; width: 100%; font-weight: 600; padding: 0; margin-bottom: 2px; color: var(--muted); font-size: 12px; }
+.layer-ctrl legend + * { clear: both; }
 .layer-ctrl label { display: block; white-space: nowrap; cursor: pointer; }
 
 @media (max-width: 720px) {
@@ -146,6 +218,11 @@ button, input, select { font: inherit; color: inherit; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
 .small { font-size: 12.5px; }
+.lv-A { background: var(--lv-A-bg); color: var(--lv-A-ink); }
+.lv-B { background: var(--lv-B-bg); color: var(--lv-B-ink); }
+.lv-C { background: var(--lv-C-bg); color: var(--lv-C-ink); }
+.lv-D { background: var(--lv-D-bg); color: var(--lv-D-ink); }
+.lv-E { background: var(--lv-E-bg); color: var(--lv-E-ink); }
 .lv-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px 3px 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .map-legend { color: var(--text); position: absolute; left: 12px; bottom: 28px; z-index: 2; background: var(--surface); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; box-shadow: var(--shadow); max-width: 320px; }
 .lv-legend { display: grid; gap: 2px; }

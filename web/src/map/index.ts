@@ -5,6 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 // MapLibre 6 loads its worker relative to its own module URL, which bundling breaks
 // (rinf-atlas web/src/map.ts @ 46923b5).
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { isDark, onThemeChange } from '../state/theme';
 import { h } from '../ui/dom';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -35,9 +36,17 @@ export const TOGGLES: Toggle[] = [
 ];
 const shown = (id: string) => (TOGGLES.find((t) => t.id === id)!.visible ? ('visible' as const) : ('none' as const));
 
+/** Colours that change with the theme: a dimmed basemap and a lighter network in dark. */
+function themed(dark: boolean) {
+  return dark
+    ? { osm: { 'raster-saturation': -0.5, 'raster-brightness-max': 0.72, 'raster-contrast': 0.1 }, sol: '#8a9bb0', opFill: '#0f1e2e', opStroke: '#c9d6e3' }
+    : { osm: { 'raster-saturation': -0.35, 'raster-brightness-max': 1, 'raster-contrast': 0 }, sol: '#4a5868', opFill: '#ffffff', opStroke: '#10273f' };
+}
+
 export type RRMap = maplibregl.Map & { setEnv(env: string): void };
 
 export function createMap(container: HTMLElement): RRMap {
+  const t = themed(isDark());
   const map = new maplibregl.Map({
     container,
     style: {
@@ -66,18 +75,18 @@ export function createMap(container: HTMLElement): RRMap {
         },
       },
       layers: [
-        { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.35 }, layout: { visibility: shown('osm') } },
+        { id: 'osm', type: 'raster', source: 'osm', paint: t.osm, layout: { visibility: shown('osm') } },
         { id: 'orm', type: 'raster', source: 'orm', layout: { visibility: shown('orm') } },
         {
           id: 'rinf-sol', type: 'line', source: 'rinf', 'source-layer': SOL,
           layout: { 'line-cap': 'round', 'line-join': 'round', visibility: shown('rinf') },
-          paint: { 'line-color': '#4a5868', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 10, 2.5, 15, 4] },
+          paint: { 'line-color': t.sol, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 10, 2.5, 15, 4] },
         },
         {
           id: 'rinf-op', type: 'circle', source: 'rinf', 'source-layer': OP, minzoom: 7,
           layout: { visibility: shown('rinf') },
           paint: {
-            'circle-color': '#fff', 'circle-stroke-color': '#10273f',
+            'circle-color': t.opFill, 'circle-stroke-color': t.opStroke,
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 2, 12, 4.5],
             'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 12, 1.5],
           },
@@ -90,6 +99,17 @@ export function createMap(container: HTMLElement): RRMap {
   });
   map.addControl(new maplibregl.NavigationControl(), 'top-right');
   map.addControl(new LayerControl(), 'top-right');
+  onThemeChange((dark) => {
+    const c = themed(dark);
+    const apply = () => {
+      for (const [k, v] of Object.entries(c.osm)) map.setPaintProperty('osm', k as keyof typeof c.osm, v);
+      map.setPaintProperty('rinf-sol', 'line-color', c.sol);
+      map.setPaintProperty('rinf-op', 'circle-color', c.opFill);
+      map.setPaintProperty('rinf-op', 'circle-stroke-color', c.opStroke);
+    };
+    if (map.isStyleLoaded()) apply();
+    else map.once('load', apply);
+  });
   let env = '';
   return Object.assign(map, {
     /** Points the RINF network layers at another environment's TripleTrail dataset. */

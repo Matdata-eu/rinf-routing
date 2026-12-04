@@ -2,6 +2,7 @@
 // level's icon at the segment's middle, so colour is never the only carrier (ADR 0004).
 import * as maplibregl from 'maplibre-gl';
 import type { Level, Plan } from '../api/types';
+import { isDark, offThemeChange, onThemeChange } from '../state/theme';
 import { LEVEL_ICON, LEVEL_ORDER, LEVELS } from '../ui/levels';
 
 type Pos = [number, number];
@@ -74,6 +75,9 @@ function iconImage(l: Level): ImageData {
   return g.getImageData(0, 0, size, size);
 }
 
+/** The casing takes the map's background colour, so routes stand out in both themes. */
+const casing = () => (isDark() ? '#0d1b29' : '#ffffff');
+
 const LAYERS = ['plan-casing', 'plan-line', 'plan-line-b', 'plan-icon'];
 const colour = ['match', ['get', 'level'], ...LEVEL_ORDER.flatMap((l) => [l, LEVELS[l].colour]), '#888'] as unknown as maplibregl.ExpressionSpecification;
 
@@ -85,13 +89,15 @@ export function showPlans(map: maplibregl.Map) {
     map.addSource('plans', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('plan-icons', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const sort = ['get', 'rank'] as maplibregl.ExpressionSpecification;
-    map.addLayer({ id: 'plan-casing', type: 'line', source: 'plans', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': '#fff', 'line-width': 9 } });
+    map.addLayer({ id: 'plan-casing', type: 'line', source: 'plans', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': casing(), 'line-width': 9 } });
     map.addLayer({ id: 'plan-line', type: 'line', source: 'plans', filter: ['!=', ['get', 'level'], 'B'], layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': colour, 'line-width': 5 } });
     map.addLayer({ id: 'plan-line-b', type: 'line', source: 'plans', filter: ['==', ['get', 'level'], 'B'], layout: { 'line-join': 'round' }, paint: { 'line-color': colour, 'line-width': 5, 'line-dasharray': [1.2, 0.8] } });
     map.addLayer({ id: 'plan-icon', type: 'symbol', source: 'plan-icons', layout: { 'icon-image': ['concat', 'lv-', ['get', 'level']], 'icon-allow-overlap': true, 'symbol-sort-key': sort } });
   };
   if (map.isStyleLoaded()) add();
   else map.once('load', add);
+  const onTheme = () => { if (map.getLayer('plan-casing')) map.setPaintProperty('plan-casing', 'line-color', casing()); };
+  onThemeChange(onTheme);
   const ready = () => (map.isStyleLoaded() && map.getSource('plans') ? Promise.resolve() : new Promise<void>((r) => map.once('idle', () => r())));
 
   return {
@@ -118,6 +124,7 @@ export function showPlans(map: maplibregl.Map) {
       map.fitBounds(b, { padding: wide ? { top: 50, right: 190, bottom: 50, left: 360 } : 40, duration: 0 });
     },
     remove() {
+      offThemeChange(onTheme);
       for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
       for (const id of ['plans', 'plan-icons']) if (map.getSource(id)) map.removeSource(id);
     },
