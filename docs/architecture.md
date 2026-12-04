@@ -67,13 +67,91 @@ The app links to the others for the element or route at hand and does not copy t
 Modules ported from RINF Atlas keep their name and a header comment with the Atlas path and
 commit they came from.
 
-## Network (spike 1 on PROD, ADR 0009)
+## Routing network
 
-One TripleTrail network, `rr:net-hybrid`: micro topology for graphs that pass the quality gate
-(Norway on PROD), sections of line elsewhere, joined by derived border links. On the PROD export
-of 2026-12-04 it has about 161,000 edges and 89,000 vertices, builds in 1.3 s, and connects
-86.5 % of random EU pairs of operational points (17.5 % without border links). Reachability
-queries take 2 to 6 ms. Reversal is allowed on operational-point elements up to 2 km.
+One named network per environment, `rr:net-hybrid`, built by `planner/rinf_routing/network/`
+(ADR 0009, 0012, 0013). The build reads RINF over the union of `prod`/`uat` and materialises
+every edge as an `rr:Edge` in the default graph of `net-{env}`, which routing runs on; it never
+writes `prod` or `uat`:
+
+| Level (`?c_level`) | Edges | Vertices |
+|---|---|---|
+| `micro` | A move into a linear element through a navigable relation, in graphs whose micro topology passes the quality gate (below). Reversal only on elements an operational point is placed on, up to 2 km long (element length + 1 km) | `<element>#fwd`, `<element>#bwd` |
+| `connector` | From `<op>#dep` into, and from the elements into `<op>#arr`, for points on micro topology, cost 0 | `<op>#dep`, `<op>#arr` |
+| `sol` | One edge per running track of a section of line, in the other graphs | the point's IRI |
+| `border` | Links derived between infrastructure managers: same UOPID, else border points within 300 m, else micro dead ends within 300 m of another graph's point | as above |
+
+Each edge also carries `?c_track` (the rules' focus node: `pgr:focus "c_track"`),
+`?c_country`, `?c_im` and `?c_speed` (km/h). On micro topology the track is the one whose net
+reference lists the element the edge enters, else the one track of its navigable neighbours
+(marked `rr:trackDerived`), else none; an element on several tracks gives one edge per track.
+
+**Micro quality gate.** A graph with micro topology is routed on it only when, over 100 fixed
+pairs of operational points placed on its elements, at least as many pairs are routable on micro
+topology as on its sections of line; a graph with no point placed on its elements stays on
+sections of line. On PROD (2026-12-04) Norway passes (98 % against 47 %) and Lithuania does not
+(17 % against 100 %). The build report lists the gate per graph. A derived link whose two ends
+are one vertex (the same point published in two graphs) adds no edge.
+
+A build:
+1. reads the source edge query (`network/queries/*.rq`, over the union of RINF graphs), derives
+   the links and assigns the tracks;
+2. keeps the links (`urn:rr:links:{env}`) and the element tracks (`urn:rr:element-tracks:{env}`)
+   in the `routing` dataset;
+3. copies what the rules read from every track (`network/rule_data.py`: for each
+   `compat:edgePath` of `rules/rules.ttl`, one CONSTRUCT per step over the union of RINF graphs)
+   and loads `rules/rules.ttl` as the named graph `http://w3id.org/rinf-routing/graph/rules` of
+   `net-{env}`, which `pgr:rules` names;
+4. writes the edges, the copied rule data and the `pgr:Network` (whose edge query reads only the
+   default graph) into a named graph of `net-{env}` and moves it to the default graph in one
+   update (`network/materialise.py`);
+5. asks TripleTrail for `pgr:networkInfo` on `net-{env}`, which builds and caches the graph and
+   reports its size and timings, and keeps the build report and data version in `routing`
+   (`urn:rr:network:{env}`).
+
+**Rebuild after a sync.** The planner checks every `RR_NETWORK_WATCH_S` seconds (300; 0 turns it
+off) the worker's records in the `atlas` dataset (`RR_ATLAS_DATASET`): the data version is a
+hash of the (graph, fingerprint) pairs loaded for the environment. When it differs from the
+network's `rr:dataVersion`, the network is rebuilt and the report logged. Without worker records
+(data loaded by hand, the test fixtures) the version is a hash of each data graph's triple count,
+so a load by hand also triggers a rebuild; an environment without data is not built. Errors
+reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
+
+**Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
+`pgr:rules <http://w3id.org/rinf-routing/graph/rules>` and `pgr:focus "c_track"`. The profile is
+written by `engine/stopgap/profiles.py` (until tripletrail#942): an `rr:TrainProfile` holding only
+the train's values for the rules' `compat:vehiclePath`s, named by the SHA-256 of those values and
+written only when absent, so the same train reuses TripleTrail's cached filter. A rebuild drops
+the profiles with the old default graph; the next request writes its profile again. On PROD
+(2026-12-04) the build's `rule_data` stats are 2 paths, 3 queries and 742,066 triples, adding about 25 s, and a
+filtered route takes under 0.2 s: Vilnius to Klaipėda routes for a 1520 mm train and not for a
+1435 mm one, Kaunas to Białystok for 1435 mm only, over Rail Baltica.
+
+**Router (`engine/tt_router.py`, issue #19).** One call searches one tier (ADR 0004) on
+`net-{env}`: `pgr_KSP` with `pgr:K k` from the origin's start vertex to the destination's end
+vertex (`<op>#dep` / `<op>#arr` on micro topology, the point's IRI on sections of line), or one
+Dijkstra per leg when there are via points (a micro via point is two vertices, so
+`pgr_dijkstraVia` does not fit; one route then). Below tier 5 it filters with the train's profile
+and the tier's rules graph, which the build writes next to the rules (`network/tiers.py`):
+
+| Tier | Admits | `pgr:rules` |
+|---|---|---|
+| 1 | A | every rule with `compat:whenMissing compat:Fail` (`…/graph/rules/tier-1`) |
+| 2 | A, B | the rules as written (`…/graph/rules`) |
+| 3 | A to C | technical rules only (`…/tier-3`) |
+| 4 | A to D | non-derogable technical rules only (`…/tier-4`) |
+| 5 | all | no filter |
+
+A rule the train has no value for is not checked in any tier, so the Reporter still computes each
+route's exact level. Each route comes back with its edges (the track behind each, level, country,
+infrastructure manager, line speed, km from the start) and its geometry as GeoJSON, from the
+`rr:geom` of the materialised edges: the element's line in the direction travelled on micro
+topology, the section's line on sections of line, or a straight line between the section's
+operational points where RINF has none. The journey date is not used yet (ADR 0011).
+
+**Spike 1 on PROD (ADR 0009).** On the PROD export of 2026-12-04 the hybrid network has about
+161,000 edges and 89,000 vertices, builds in 1.3 s, and connects 86.5 % of random EU pairs of
+operational points (17.5 % without border links). Reachability queries take 2 to 6 ms.
 
 ## Request flow: POST /api/journeys
 
@@ -93,7 +171,7 @@ lane unless the issue says otherwise; a contract change (`models.py`) is its own
 
 | Lane | Paths | First issues |
 |---|---|---|
-| **Network and routing** | `planner/rinf_routing/network/`, `engine/tt_router.py`, `engine/tt_snapper.py` | Spikes 1 and 2, era-sol network on the sample, snapping, Router on one tier |
+| **Network and routing** | `planner/rinf_routing/network/`, `engine/tt_router.py`, `engine/snapper.py` | Spikes 1 and 2, era-sol network on the sample, snapping, Router on one tier |
 | **Rules and findings** | `rules/`, `planner/rinf_routing/rules/`, `trains.py`, `engine/stopgap/reporter.py` | Port the 29 Atlas rules with classes, the evaluator port, train combination, `/api/meta` rules |
 | **Web** | `web/` | Shell and map, port train editor and vehicle editor with ERATV, Plan form, Plans cards on fixtures, URL state |
 

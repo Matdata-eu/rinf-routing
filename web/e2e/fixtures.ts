@@ -16,7 +16,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 export const isPlanner = (u: URL) => u.pathname.startsWith('/api/');
 
 /** Answers /api/meta with `meta` (or fails it), records every planner request, and keeps map tiles offline. */
-export async function mockPlanner(page: Page, meta: Meta | 'down' = META) {
+export type JourneyAnswer = { status: number; json?: unknown; delayMs?: number };
+
+export async function mockPlanner(page: Page, meta: Meta | 'down' = META, journeys: () => JourneyAnswer = () => ({ status: 501, json: { detail: 'not implemented' } })) {
   const requests: { method: string; url: URL; body: unknown }[] = [];
   await page.route(/tile\.openstreetmap\.org|tiles\.openrailwaymap\.org/, (r) => r.fulfill({ body: PNG, contentType: 'image/png' }));
   // TripleTrail's vector tiles: an empty tile is a valid one.
@@ -25,7 +27,13 @@ export async function mockPlanner(page: Page, meta: Meta | 'down' = META) {
     const req = r.request();
     requests.push({ method: req.method(), url: new URL(req.url()), body: req.postDataJSON?.() ?? null });
     if (meta === 'down') return r.abort('connectionrefused');
-    if (new URL(req.url()).pathname === '/api/meta') return r.fulfill({ json: meta });
+    const path = new URL(req.url()).pathname;
+    if (path === '/api/meta') return r.fulfill({ json: meta });
+    if (path === '/api/journeys') {
+      const a = journeys();
+      if (a.delayMs) await new Promise((res) => setTimeout(res, a.delayMs));
+      return a.status === 0 ? r.abort('connectionrefused') : r.fulfill({ status: a.status, json: a.json ?? {} });
+    }
     return r.fulfill({ status: 501, json: { detail: 'not implemented' } });
   });
   return requests;

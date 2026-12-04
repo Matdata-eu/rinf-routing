@@ -1,0 +1,178 @@
+"""Router on TripleTrail (ADR 0006, issue #19): one route search under one search tier.
+
+A call routes on ``rr:net-hybrid`` in ``net-{env}`` from the origin's start vertex to the
+destination's end vertex (engine.Snapped), with:
+
+- ``pgr_KSP`` and ``pgr:K k`` for up to k loopless alternatives, cheapest first; with via points,
+  one Dijkstra per leg (``<via>#arr`` then ``<via>#dep`` on micro topology are two vertices, so
+  pgr_dijkstraVia's single vertex per stop does not fit) and one route;
+- below tier 5, the train as a vehicle: its combined values (train.combine) stored as a profile
+  by content (engine/stopgap/profiles.py, ADR 0013) and the tier's rules graph
+  (network/tiers.py) with ``pgr:focus "c_track"``. Tier 5, or a train without any rule value,
+  routes without a filter.
+
+Each route comes back with its edges (the track behind each, its level, country, infrastructure
+manager and line speed, from the materialised ``rr:Edge``) and its geometry as GeoJSON. The
+journey date is not used yet: validity dates are a later issue (ADR 0011).
+"""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from collections.abc import Sequence
+
+from rdflib import Graph
+
+from ..models import NetworkLevel, Train
+from ..network import rule_data, tiers
+from ..network.links import coords
+from ..network.queries import HYBRID, PGR, RR, net_dataset
+from ..rules import parse_rules
+from ..train import combine
+from ..tripletrail import TripleTrail
+from . import Route, RouteEdge, Snapped
+from .stopgap import profiles
+
+ROUTE_TIMEOUT_S = 60.0
+
+
+def _country(iri: str | None) -> str | None:
+    return iri.rstrip("/").rsplit("/", 1)[-1] if iri else None
+
+
+def route_query(start: str, end: str, k: int, vehicle: str | None = None, rules_graph: str | None = None) -> str:
+    """pgr_KSP from ``start`` to ``end``; the vertices are strings, written as JSON literals."""
+    filt = (
+        f'pgr:vehicle <{vehicle}> ; pgr:rules <{rules_graph}> ; pgr:focus "c_track" ;\n     '
+        if vehicle and rules_graph
+        else ""
+    )
+    return f"""PREFIX pgr: <{PGR}>
+SELECT ?path ?seq ?edge ?node ?cost ?agg ?geom WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
+  [] pgr:function pgr:pgr_KSP ; pgr:network <{HYBRID}> ; pgr:directed true ; pgr:K {int(k)} ;
+     pgr:start_vid {json.dumps(start)} ; pgr:end_vid {json.dumps(end)} ;
+     {filt}pgr:path_id ?path ; pgr:seq ?seq ; pgr:edge ?edge ; pgr:node ?node ;
+     pgr:cost ?cost ; pgr:agg_cost ?agg ; pgr:geom ?geom . }} }} ORDER BY ?path ?seq"""
+
+
+def paths(rows: list[dict]) -> list[list[dict]]:
+    """The steps of each path, in order, without the closing row (no edge)."""
+    by: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        if r.get("edge") not in (None, "", "-1"):
+            by[r["path"]].append(r)
+    return [sorted(steps, key=lambda r: int(r["seq"])) for _, steps in sorted(by.items(), key=lambda kv: int(kv[0]))]
+
+
+def geometry(geoms: list[str | None]) -> dict | None:
+    """The route's line as GeoJSON: a LineString when its parts join, else a MultiLineString."""
+    parts: list[list[list[float]]] = []
+    for wkt in geoms:
+        pts = [[x, y] for x, y in coords(wkt)] if wkt else []
+        if len(pts) < 2:
+            continue
+        if parts and parts[-1][-1] == pts[0]:
+            parts[-1].extend(pts[1:])
+        else:
+            parts.append(pts)
+    if not parts:
+        return None
+    if len(parts) == 1:
+        return {"type": "LineString", "coordinates": parts[0]}
+    return {"type": "MultiLineString", "coordinates": parts}
+
+
+class TripleTrailRouter:
+    def __init__(self, tt: TripleTrail, rules_ttl: str | None = None) -> None:
+        self._tt = tt
+        ttl = rules_ttl if rules_ttl is not None else rule_data.read_rules()
+        self._vehicle_paths = rule_data.vehicle_paths(ttl)
+        self._rules = tuple(parse_rules(Graph().parse(data=ttl, format="turtle")))
+
+    async def vehicle(self, env: str, train: Train, tier: int) -> str | None:
+        """The profile node routing filters with, written into net-{env} when absent; None for
+        tier 5 or a train without any value a rule reads."""
+        if tiers.graph(tier) is None:
+            return None
+        p = profiles.from_combined(combine(self._rules, train), self._vehicle_paths)
+        if len(p.triples) <= 1:  # only its type: nothing to check
+            return None
+        await profiles.ensure(self._tt, env, p, timeout=ROUTE_TIMEOUT_S)
+        return p.iri
+
+    async def _search(self, env: str, start: str, end: str, k: int, vehicle: str | None, tier: int) -> list[list[dict]]:
+        q = route_query(start, end, k, vehicle, tiers.graph(tier))
+        return paths(await self._tt.select(net_dataset(env), q, timeout=ROUTE_TIMEOUT_S))
+
+    async def _edges(self, env: str, ids: set[str]) -> dict[str, dict]:
+        if not ids:
+            return {}
+        values = " ".join(json.dumps(i) for i in sorted(ids))
+        rows = await self._tt.select(
+            net_dataset(env),
+            f"""PREFIX rr: <{RR}>
+SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?country) (SAMPLE(?i) AS ?im)
+       (SAMPLE(?s) AS ?speed) WHERE {{
+  VALUES ?id {{ {values} }}
+  ?e rr:edgeId ?id ; rr:level ?l .
+  OPTIONAL {{ ?e rr:track ?t }} OPTIONAL {{ ?e rr:country ?c }} OPTIONAL {{ ?e rr:im ?i }}
+  OPTIONAL {{ ?e rr:speed ?s }}
+}} GROUP BY ?id""",
+            timeout=ROUTE_TIMEOUT_S,
+        )
+        return {r["id"]: r for r in rows}
+
+    def _route(self, steps: list[dict], info: dict[str, dict], tier: int, meta: dict) -> Route:
+        edges, km = [], 0.0
+        for s in steps:
+            d = info.get(s["edge"], {})
+            length = float(s["cost"]) / 1000
+            edges.append(
+                RouteEdge(
+                    edge_id=s["edge"],
+                    element=d.get("track") or s["edge"],
+                    from_km=round(km, 3),
+                    to_km=round(km + length, 3),
+                    network_level=NetworkLevel(d.get("level", "sol")),
+                    country=_country(d.get("country")),
+                    infrastructure_manager=d.get("im"),
+                    line_speed_kmh=float(d["speed"]) if d.get("speed") else None,
+                )
+            )
+            km += length
+        nodes = [s["node"] for s in steps]
+        return Route(
+            edges=edges,
+            length_km=round(km, 3),
+            tier=tier,
+            geometry=geometry([s.get("geom") for s in steps]),
+            meta={**meta, "vertices": nodes},
+        )
+
+    async def routes(
+        self,
+        env: str,
+        origin: Snapped,
+        destination: Snapped,
+        via: Sequence[Snapped],
+        train: Train,
+        tier: int,
+        k: int,
+        date: str | None,
+    ) -> list[Route]:
+        vehicle = await self.vehicle(env, train, tier)
+        meta = {"vehicle": vehicle, "rules": tiers.graph(tier) if vehicle else None}
+        stops = [origin, *via, destination]
+        if len(stops) == 2:
+            found = await self._search(env, origin.depart[0], destination.arrive[0], k, vehicle, tier)
+        else:
+            legs = []
+            for a, b in zip(stops, stops[1:], strict=False):
+                leg = await self._search(env, a.depart[0], b.arrive[0], 1, vehicle, tier)
+                if not leg:
+                    return []  # a leg without a route: no route through every via point
+                legs.append(leg[0])
+            found = [[s for leg in legs for s in leg]]
+        info = await self._edges(env, {s["edge"] for p in found for s in p})
+        return [self._route(p, info, tier, meta) for p in found]

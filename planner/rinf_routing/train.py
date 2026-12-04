@@ -1,0 +1,199 @@
+"""A train's vehicles combined into one profile (docs/rules.md, "Combining a train's vehicles").
+
+Ported from RINF Atlas api/app/compat.py (combine, combine_by, _scope, _apply,
+_pantograph_spacing) at commit 46923b5. Differences: the rules come from rules/rules.ttl
+(rr:scope, rr:combineBy, rr:vehicleDefault, rr:lengthFrom instead of atlas:combineOver and
+friends), groups name a vehicle of the train instead of carrying its values, the scope
+"traction" selects the groups of kind traction, and `set_by` names vehicles, not group indexes.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable
+from typing import Any
+
+from .models import CombinedTrain, CombinedValue, GroupKind, Train, VehicleRole
+from .rules import Rule
+
+NO_COMMON = "urn:rinf-routing:no-common-value"  # an empty intersection: matches no track value
+
+
+class TrainError(ValueError):
+    """The train cannot be combined: a group names no vehicle, or a value has the wrong shape."""
+
+
+def is_empty(v: Any) -> bool:
+    return v is None or v == "" or (isinstance(v, list) and not [x for x in v if x is not None and x != ""])
+
+
+def _number(v: Any, key: str) -> float:
+    if isinstance(v, list):
+        if len(v) != 1:
+            raise TrainError(f"{key}: expected one number")
+        v = v[0]
+    if isinstance(v, bool):
+        raise TrainError(f"{key}: expected a number")
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        raise TrainError(f"{key}: expected a number, got {v!r}") from None
+    if not math.isfinite(f):
+        raise TrainError(f"{key}: expected a finite number")
+    return f
+
+
+def _terms(v: Any, key: str, kind: str) -> list:
+    out: list = []
+    for x in v if isinstance(v, list) else [v]:
+        if kind == "boolean" and not isinstance(x, bool):
+            raise TrainError(f"{key}: expected true or false")
+        if kind == "terms" and not isinstance(x, str):
+            raise TrainError(f"{key}: expected IRIs or strings")
+        if x not in out:
+            out.append(x)
+    return out
+
+
+def _norm(rule: Rule, v: Any) -> Any:
+    return _number(v, rule.key) if rule.kind == "number" else _terms(v, rule.key, rule.kind)
+
+
+def combine_by(rule: Rule) -> str:
+    """The rule's rr:combineBy, else what its constraint implies: the most demanding vehicle."""
+    if rule.combine_by:
+        return rule.combine_by
+    if rule.kind == "boolean":
+        return "all"
+    if rule.kind == "terms":
+        return "intersection"
+    return "max" if rule.constraint in ("minInclusive", "minExclusive") else "min"
+
+
+def _scope(rule: Rule, train: Train) -> list[int]:
+    """Indexes of the groups whose value counts for the rule."""
+    groups = train.groups
+    if rule.scope == "leading":
+        lead = [i for i, g in enumerate(groups) if VehicleRole.LEADING_CAB in g.roles]
+        return lead[:1] or [0]
+    if rule.scope == "tail":
+        return [len(groups) - 1]
+    if rule.scope == "pantograph":
+        return [i for i, g in enumerate(groups) if VehicleRole.PANTOGRAPH_RAISED in g.roles]
+    if rule.scope == "traction":
+        return [i for i, g in enumerate(groups) if g.kind is GroupKind.TRACTION]
+    if rule.scope == "train":
+        return []
+    return list(range(len(groups)))
+
+
+def _apply(by: str, vals: list) -> Any:
+    if by == "sum":
+        return sum(vals)
+    if by == "max":
+        return max(vals)
+    if by == "min":
+        return min(vals)
+    if by == "all":
+        return all(x is True for xs in vals for x in xs)
+    if by == "union":
+        return sorted({x for xs in vals for x in xs}, key=str)
+    common = set(vals[0])
+    for xs in vals[1:]:
+        common &= set(xs)
+    return [x for x in vals[0] if x in common] or [NO_COMMON]
+
+
+def _pantograph_spacing(train: Train, values: list[dict], own: list[float], length_key: str) -> float | None:
+    """The shortest distance between raised pantographs: a unit's own spacing (two raised on
+    one unit) and the distance between the centres of consecutive units with one raised."""
+    vals = list(own)
+    pos: list[float] = []
+    at = 0.0
+    for i, g in enumerate(train.groups):
+        ln = values[i].get(length_key)
+        if is_empty(ln):
+            pos = []
+            break
+        ln = _number(ln, length_key)
+        for _ in range(g.count):
+            if VehicleRole.PANTOGRAPH_RAISED in g.roles:
+                pos.append(at + ln / 2)
+            at += ln
+    if len(pos) > 1:
+        vals.append(min(b - a for a, b in zip(pos, pos[1:], strict=False)))
+    return min(vals) if vals else None
+
+
+def _output(v: Any) -> Any:
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    return v
+
+
+def combine(rules: Iterable[Rule], train: Train) -> CombinedTrain:
+    """The train as one profile: per rule the groups that count (rr:scope) and how their values
+    make the train's (rr:combineBy). Identical vehicles count once each for a sum. A value
+    entered for the whole train wins. A rule is not checked (value null) when a vehicle that
+    counts has no value for it."""
+    by_id = {v.id: v for v in train.vehicles}
+    missing_ids = [g.vehicle for g in train.groups if g.vehicle not in by_id]
+    if missing_ids:
+        raise TrainError(f"groups name vehicles the train does not have: {', '.join(missing_ids)}")
+    values = [by_id[g.vehicle].values for g in train.groups]
+    out: list[CombinedValue] = []
+    for r in rules:
+        key, by = r.key, combine_by(r)
+        entered = train.values.get(key)
+        if not is_empty(entered):
+            out.append(CombinedValue(key=key, value=_output(_norm(r, entered))))
+            continue
+        scope = _scope(r, train)
+        default = r.vehicle_default
+        # the default stands in once the train has several vehicles in scope or a value filled in
+        if (
+            default is not None
+            and sum(train.groups[i].count for i in scope) < 2
+            and all(is_empty(values[i].get(key)) for i in scope)
+        ):
+            default = None
+        have, missing = [], []
+        for i in scope:
+            v = values[i].get(key)
+            if is_empty(v) and default is not None:
+                v = default
+            (missing if is_empty(v) else have).append((i, v))
+        if by == "spacing":
+            own = [_number(v, key) for _, v in have]
+            val = _pantograph_spacing(train, values, own, r.length_from or "trainLength")
+            setters = scope if val is not None else []
+            out.append(CombinedValue(key=key, value=_output(val), set_by=_ids(train, setters)))
+            continue
+        if not have or missing:
+            out.append(CombinedValue(key=key, value=None))
+            continue
+        vals = [_norm(r, v) for _, v in have]
+        if by == "sum":
+            result = sum(x * train.groups[i].count for x, (i, _) in zip(vals, have, strict=True))
+            setters = [i for i, _ in have]
+        else:
+            result = _apply(by, vals)
+            # the groups that set the value: without them it would be different
+            setters = [
+                i for k, (i, _) in enumerate(have) if len(have) == 1 or _apply(by, vals[:k] + vals[k + 1 :]) != result
+            ]
+            # tied vehicles (two with the same highest axle load): each of them sets it
+            setters = setters or [
+                i for k, (i, _) in enumerate(have) if by in ("intersection", "union", "all") or vals[k] == result
+            ]
+        out.append(CombinedValue(key=key, value=_output(result), set_by=_ids(train, setters)))
+    return CombinedTrain(train=train.id, values=out)
+
+
+def _ids(train: Train, groups: list[int]) -> list[str]:
+    seen: list[str] = []
+    for i in groups:
+        vid = train.groups[i].vehicle
+        if vid not in seen:
+            seen.append(vid)
+    return seen
