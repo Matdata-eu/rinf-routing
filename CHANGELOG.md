@@ -11,8 +11,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ### Added
 - Planner: the candidate report: a route's findings grouped into segments with an outcome level,
-  sections of line judged by their best running track, and the rule graphs of search tiers 1
-  to 4 generated from the rule file (ADR 0014).
+  sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
+  record fields with a missing value (a load capability without a line category).
 - Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
   compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
   the vehicles that set the train's value and the rule's sentence. Runs every rule test case.
