@@ -6,12 +6,12 @@ import asyncio
 import contextlib
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 from . import __version__
 from .config import get_settings
-from .models import CombinedTrain, Environment, Health, JourneyRequest, JourneyResponse, Meta, Train
-from .network import sync
+from .models import CombinedTrain, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
+from .network import places, sync
 from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail
@@ -84,3 +84,31 @@ async def trains_combine(train: Train) -> CombinedTrain:
 async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/."""
     raise HTTPException(status_code=501, detail="Not implemented yet")
+
+
+def _env(env: str) -> str:
+    if env not in app.state.settings.environments:
+        raise HTTPException(status_code=422, detail=f"unknown environment {env!r}")
+    return env
+
+
+@app.get("/api/places", response_model=list[Place])
+async def search_places(
+    q: str = Query(min_length=1, max_length=100, description="Name or code (UOPID) of an operational point"),
+    env: str = "prod",
+    limit: int = Query(10, ge=1, le=50),
+) -> list[Place]:
+    """Operational points by name or code, best first; an exact code ranks first."""
+    return await places.search(app.state.tt, _env(env), q, limit)
+
+
+@app.get("/api/places/nearest", response_model=Place)
+async def nearest_place(
+    lon: float = Query(ge=-180, le=180), lat: float = Query(ge=-90, le=90), env: str = "prod"
+) -> Place:
+    """The operational point on the routing network nearest a map position (a map click)."""
+    try:
+        snap = await places.snap_position(app.state.tt, _env(env), lon, lat)
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    return snap.place

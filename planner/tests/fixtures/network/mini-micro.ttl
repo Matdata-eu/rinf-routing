@@ -9,23 +9,23 @@
 @prefix ex:  <http://example.org/mini/> .
 @prefix ot:  <http://data.europa.eu/949/concepts/op-types/rinf/> .
 
-ex:E1 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.000 59.000, 10.010 59.000)" ] .
-ex:E2 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.010 59.000, 10.020 59.000)" ] .
-ex:E3 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.020 59.000, 10.030 59.000)" ] .
-ex:E4 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.020 59.000, 10.030 59.010)" ] .
+ex:E1 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.000 59.000, 10.010 59.000)"^^geo:wktLiteral ] .
+ex:E2 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.010 59.000, 10.020 59.000)"^^geo:wktLiteral ] .
+ex:E3 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.020 59.000, 10.030 59.000)"^^geo:wktLiteral ] .
+ex:E4 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.020 59.000, 10.030 59.010)"^^geo:wktLiteral ] .
 
-ex:E5 a era:LinearElement ; era:lengthOfNetLinearElement 500 ; geo:hasGeometry [ geo:asWKT "LINESTRING (9.990 59.000, 10.000 59.000)" ] .
+ex:E5 a era:LinearElement ; era:lengthOfNetLinearElement 500 ; geo:hasGeometry [ geo:asWKT "LINESTRING (9.990 59.000, 10.000 59.000)"^^geo:wktLiteral ] .
 ex:R51 a era:NetRelation ; era:elementA ex:E5 ; era:elementB ex:E1 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
 ex:R12 a era:NetRelation ; era:elementA ex:E1 ; era:elementB ex:E2 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
 ex:R23 a era:NetRelation ; era:elementA ex:E2 ; era:elementB ex:E3 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
 ex:R24 a era:NetRelation ; era:elementA ex:E2 ; era:elementB ex:E4 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
 ex:R34 a era:NetRelation ; era:elementA ex:E3 ; era:elementB ex:E4 ; era:isOnOriginOfElementA true ; era:isOnOriginOfElementB true ; era:navigability nav:None .
 
-ex:A a era:OperationalPoint ; era:uopid "NO00001" ; era:opType ot:10 ;
-  geo:hasGeometry [ geo:asWKT "POINT (10.000 59.000)" ] ;
+ex:A a era:OperationalPoint ; era:opName "Alpha Nord"@en ; era:uopid "NO00001" ; era:opType ot:10 ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.000 59.000)"^^geo:wktLiteral ] ;
   era:netReference [ a era:NetPointReference ; era:hasTopoCoordinate [ era:onLinearElement ex:E1 ; era:offsetFromOrigin 0 ] ] .
-ex:S a era:OperationalPoint ; era:uopid "NO00002" ; era:opType ot:10 ;
-  geo:hasGeometry [ geo:asWKT "POINT (10.025 59.002)" ] ;
+ex:S a era:OperationalPoint ; era:opName "Sierra Junction"@en ; era:uopid "NO00002" ; era:opType ot:10 ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.025 59.002)"^^geo:wktLiteral ] ;
   era:netReference [ a era:NetAreaReference ; era:includes ( [ a era:NetLinearReference ;
       era:startsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E3 ; era:offsetFromOrigin 0 ] ] ;
       era:endsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E3 ; era:offsetFromOrigin 1000 ] ] ]
@@ -33,10 +33,10 @@ ex:S a era:OperationalPoint ; era:uopid "NO00002" ; era:opType ot:10 ;
       era:startsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E4 ; era:offsetFromOrigin 0 ] ] ;
       era:endsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E4 ; era:offsetFromOrigin 1000 ] ] ] ) ] .
 ex:B a era:OperationalPoint ; era:uopid "EU09999" ; era:opType ot:90 ;
-  geo:hasGeometry [ geo:asWKT "POINT (10.030 59.000)" ] ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.030 59.000)"^^geo:wktLiteral ] ;
   era:netReference [ a era:NetPointReference ; era:hasTopoCoordinate [ era:onLinearElement ex:E3 ; era:offsetFromOrigin 1000 ] ] .
-ex:F a era:OperationalPoint ; era:uopid "NO00004" ; era:opType ot:10 ;
-  geo:hasGeometry [ geo:asWKT "POINT (10.030 59.010)" ] ;
+ex:F a era:OperationalPoint ; era:opName "Foxtrot"@en ; era:uopid "NO00004" ; era:opType ot:10 ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.030 59.010)"^^geo:wktLiteral ] ;
   era:netReference [ a era:NetPointReference ; era:hasTopoCoordinate [ era:onLinearElement ex:E4 ; era:offsetFromOrigin 1000 ] ] .
 
 ex:SolAB a era:SectionOfLine ; era:opStart ex:A ; era:opEnd ex:B ; era:lengthOfSectionOfLine 3.0 .
