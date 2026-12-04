@@ -44,9 +44,11 @@ def test_four_cases(key):
     for c in doc["cases"]:
         track = Graph().parse(data=TRACK_PREFIXES + c["track"], format="turtle")
         assert len(track) > 0, c
-        assert set(c["train"]) <= {key}, c
+        # a rule with rr:noneFrom also reads the train's value for that rule (power supply)
+        others = {str(RULES.value(r, RR.key)) for r in RULES.objects(_rule(key), RR.noneFrom)}
+        assert set(c["train"]) <= {key} | others, c
         if c["expect"] == "not_checked":
-            assert not c["train"]
+            assert not c["train"].get(key)
         else:
             assert c["train"].get(key) not in (None, [], ""), c
 

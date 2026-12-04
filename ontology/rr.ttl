@@ -44,7 +44,7 @@ rr:messageWhenMissing a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:ra
     rdfs:comment "Message template used when the infrastructure value is absent. sh:message is used otherwise. Both are language-tagged, English required, one per language. Placeholders: {edge}, {vehicle}, {setBy}, {element}." .
 rr:group a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "group" ;
-    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed, equipment)." .
+    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed, equipment, brakes)." .
 
 # ---- scopes: which vehicles set the train's value ----
 
@@ -172,6 +172,42 @@ rr:steadyRedTailLights a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
 rr:quietVehicle a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
     rdfs:label "quiet vehicle" ;
     rdfs:comment "Whether the vehicle meets the noise limits for quieter routes, TSI NOI (rule quiet; ERA has no vehicle type property for it)." .
+
+# ---- options the vehicle picks instead of track values (RINF Atlas atlas:option, atlas:noneFrom) ----
+
+rr:option a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Option ;
+    rdfs:label "option" ;
+    rdfs:comment "One of the choices a vehicle makes for the rule instead of a track value (how it uses a magnetic brake). The train's value is the rr:choice of its vehicles' options (rr:combineBy rr:Union). With compat:constraint sh:in a track passes when each of its values is among the rr:matches of every option the train has, is unknown when some are only among the rr:maybe values, and fails otherwise; an option with rr:anyTrack true accepts every track. For TripleTrail the train profile writes the rr:matches and rr:maybe values at the rule's compat:vehiclePath, and nothing for rr:anyTrack (the rule is then not checked): a maybe is a pass there, as unknown is." .
+rr:Option a owl:Class ; rdfs:label "Option" ;
+    rdfs:comment "A vehicle's choice for a rule with rr:option: its rr:choice, rdfs:label, sh:order and the track values it is compatible with." .
+rr:choice a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "choice" ;
+    rdfs:comment "The IRI the vehicle and the train carry for this option." .
+rr:matches a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "matches" ;
+    rdfs:comment "A track value the option is compatible with." .
+rr:maybe a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "maybe" ;
+    rdfs:comment "A track value the option may be compatible with, under conditions RINF does not give: the result is unknown." .
+rr:anyTrack a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:boolean ; rdfs:label "any track" ;
+    rdfs:comment "true: the option is compatible with every track (a brake that is not fitted)." .
+rr:noneFrom a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:Rule ;
+    rdfs:label "none from" ;
+    rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule passes when the train has that rule's noneValue and the track states only that value on that rule's compat:edgePath (not electrified); it is unknown otherwise, also where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+
+rr:BrakeNotFitted a rr:Choice ; rdfs:label "Not fitted"@en .
+rr:BrakeEmergencyOnly a rr:Choice ; rdfs:label "Emergency brake only"@en .
+rr:BrakeService a rr:Choice ; rdfs:label "Service and emergency brake"@en .
+rr:SafeConsistLengthNone a rr:Choice ; rdfs:label "Not available"@en .
+rr:SafeConsistLengthSil2 a rr:Choice ; rdfs:label "SIL 2"@en .
+rr:SafeConsistLengthSil4 a rr:Choice ; rdfs:label "SIL 4"@en .
+rr:Choice a owl:Class ; rdfs:label "Choice" ; rdfs:comment "A value a vehicle carries for a rule with rr:option." .
+
+rr:safeConsistLength a owl:ObjectProperty ; rdfs:label "safe consist length information on board" ;
+    rdfs:comment "The track values the leading cab's safe consist length information is good for (rule safeConsistLength; ERA has no vehicle type property for it). Written by the train profile from the rr:option picked." .
+rr:magneticBrakeUse a owl:ObjectProperty ; rdfs:label "magnetic track brake use" ;
+    rdfs:comment "The track values the vehicles' use of a magnetic track brake is good for (rule magneticBrake). Written by the train profile from the rr:option picked." .
+rr:eddyCurrentBrakeUse a owl:ObjectProperty ; rdfs:label "eddy current brake use" ;
+    rdfs:comment "The track values the vehicles' use of an eddy current brake is good for (rule eddyCurrentBrake). Written by the train profile from the rr:option picked." .
+rr:regenerativeBrakeUse a owl:ObjectProperty ; rdfs:label "regenerative brake use" ;
+    rdfs:comment "The track values the raised-pantograph units' regenerative braking is good for (rule regenerativeBrake). Written by the train profile from the rr:option picked." .
 
 rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "maximum deceleration" ;
