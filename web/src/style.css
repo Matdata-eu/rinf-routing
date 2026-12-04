@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+#app { display: grid; grid-template-columns: 380px 1fr; height: 100%; }
+#panel { padding: 1rem; overflow: auto; border-right: 1px solid #ddd; }
+#map { height: 100%; }
+.muted { color: #666; }
+@media (max-width: 720px) { #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } }
