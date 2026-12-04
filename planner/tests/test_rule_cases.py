@@ -46,6 +46,9 @@ def test_four_cases(key):
         assert len(track) > 0, c
         # a rule with rr:noneFrom also reads the train's value for that rule (power supply)
         others = {str(RULES.value(r, RR.key)) for r in RULES.objects(_rule(key), RR.noneFrom)}
+        # and a rule with rr:anyOf the values of its alternatives (ETCS or class B)
+        group = RULES.value(_rule(key), RR.anyOf)
+        others |= {str(RULES.value(r, RR.key)) for r in RULES.subjects(RR.anyOf, group)} if group else set()
         assert set(c["train"]) <= {key} | others, c
         if c["expect"] == "not_checked":
             assert not c["train"].get(key)

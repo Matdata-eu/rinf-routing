@@ -23,12 +23,13 @@ import json
 import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ...models import CombinedTrain
 from ...network.queries import net_dataset
 from ...network.rule_data import VehiclePath
+from ...network.tiers import group_predicate
 from ...tripletrail import TripleTrail
 
 PROFILE = "urn:rr:profile:"
@@ -69,6 +70,12 @@ class Profile:
         return "\n".join(self.triples) + "\n"
 
 
+def _values(value: Any) -> list:
+    if value is None:
+        return []
+    return list(value) if isinstance(value, (list, tuple, set)) else [value]
+
+
 def _paths(vehicle_paths: Mapping[str, VehiclePath | str]) -> dict[str, VehiclePath]:
     return {k: v if isinstance(v, VehiclePath) else VehiclePath((v,)) for k, v in vehicle_paths.items()}
 
@@ -91,14 +98,24 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
     whose values include the rule's compat:noneValue (a diesel or bi-mode train for the energy
     rule) gets nothing for that rule: not applicable, so TripleTrail does not check it. A train
     whose values include the rule's rr:withoutValue (No ETCS installed) is also written with the
-    rr:withoutMatches values (levels N, 0 and NTC)."""
+    rr:withoutMatches values (levels N, 0 and NTC). The values of rules with rr:anyOf go to their
+    group's predicate, which the group's rule reads (ETCS or class B, network/tiers.py), unless a
+    rule of the group has its withoutValue picked: then each stays a check of its own."""
     paths = _paths(vehicle_paths)
     pairs = set()  # (predicates, term)
+    # rr:anyOf groups checked as one rule: none of their rules has its withoutValue picked
+    own = {
+        vp.any_of
+        for key, vp in paths.items()
+        if vp.any_of and vp.without and vp.without in {str(v) for v in _values(values.get(key))}
+    }
     for key, value in values.items():
         vp = paths.get(key)
         if vp is None or value is None:
             continue
-        vals = list(value) if isinstance(value, (list, tuple, set)) else [value]
+        vals = _values(value)
+        if vp.any_of and vp.any_of not in own:
+            vp = replace(vp, predicates=(group_predicate(vp.any_of),))
         if vp.none_values & {str(v) for v in vals}:
             continue  # the train has the rule's none value: not applicable, not checked (#103)
         if vp.requires:

@@ -35,10 +35,12 @@ def _train(values: dict) -> CombinedTrain:
 
 
 def _run(key: str, track: str, train: dict, rules_graph: Graph = RULES):
-    rule = next(r for r in ALL if r.key == key)
+    """The finding of rule ``key``, run with the rules the train has values for (its rr:anyOf
+    alternatives among them)."""
+    rules = [r for r in ALL if r.key == key or r.key in train]
     data = Graph().parse(data=PREFIXES + track, format="turtle")
-    (f,) = Evaluator(rules_graph, [rule]).evaluate(data, "urn:track", _train(train))
-    return f
+    findings = Evaluator(rules_graph, rules).evaluate(data, "urn:track", _train(train))
+    return next(f for f in findings if f.key == key)
 
 
 @pytest.mark.parametrize(("key", "i", "case"), CASES, ids=[f"{k}-{c['expect']}" for k, _, c in CASES])

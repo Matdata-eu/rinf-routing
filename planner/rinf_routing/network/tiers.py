@@ -11,6 +11,11 @@ rule filter can tell from the train and the track:
 | 4 | A to D | technical rules that are not derogable: a derogable fail passes |
 | 5 | all | none: no filter, the unconstrained shortest route |
 
+Every graph, ``RULES_GRAPH`` too, also holds one rule per ``rr:anyOf`` group (ETCS or class B):
+TripleTrail cannot take the best of two rules, so the group's rule compares the train's values of
+all its alternatives (written by the profile at ``rr:<group>``) with the values on any of their
+paths. The alternatives stay as written for a train that picked a ``rr:withoutValue``.
+
 A rule the train has no value for is not checked in any tier (TripleTrail), so tier 1 can admit
 a level-B edge for such a rule; the Reporter computes the exact level of every route. The
 graphs are written into ``net-{env}`` next to ``RULES_GRAPH`` and, like it, are left alone by
@@ -19,9 +24,12 @@ the network's move to the default graph.
 
 from __future__ import annotations
 
-from rdflib import RDF, Graph, Literal
+from rdflib import RDF, SH, BNode, Graph, Literal, URIRef
+from rdflib.collection import Collection
 
 from .rule_data import COMPAT, RR, RULES_GRAPH
+
+RULE = "http://w3id.org/rinf-routing/rules#"
 
 TIERS = (1, 2, 3, 4, 5)
 
@@ -56,11 +64,48 @@ def _keeps(g: Graph, rule, tier: int) -> bool:
     return True
 
 
+def group_predicate(name: str) -> str:
+    """Where the profile writes the values of an rr:anyOf group's alternatives."""
+    return f"{RR}{name}"
+
+
+def _alternatives(g: Graph) -> None:
+    """Add one rule per rr:anyOf group: the alternatives' values against any of their paths."""
+    groups: dict[str, list] = {}
+    for rule in _top_rules(g):
+        if (name := g.value(rule, RR.anyOf)) is not None:
+            groups.setdefault(str(name), []).append(rule)
+    for name, members in sorted(groups.items()):
+        if any(g.value(m, COMPAT.constraint) != SH.hasValue for m in members):
+            raise ValueError(f"rr:anyOf {name}: only sh:hasValue rules can be alternatives")
+        rule, alt = URIRef(f"{RULE}anyOf-{name}"), BNode()
+        Collection(g, paths := BNode(), [g.value(m, COMPAT.edgePath) for m in members])
+        g.add((alt, SH.alternativePath, paths))
+        technical = all((m, RR.category, RR.Technical) in g for m in members)
+        derogable = any((m, RR.derogable, Literal(True)) in g for m in members)
+        for p, o in (
+            (RDF.type, COMPAT.Rule),
+            (RR.key, Literal(name)),
+            (COMPAT.vehiclePath, URIRef(group_predicate(name))),
+            (COMPAT.edgePath, alt),
+            (COMPAT.constraint, SH.hasValue),
+            (RR.category, RR.Technical if technical else RR.Operational),
+            (RR.derogable, Literal(derogable)),
+        ):
+            g.add((rule, p, o))
+
+
+def tripletrail_rules(rules_ttl: str) -> str:
+    """RULES_GRAPH (tier 2): the rules as written plus the rr:anyOf groups' rules."""
+    return rules(rules_ttl, 2) or ""
+
+
 def rules(rules_ttl: str, tier: int) -> str | None:
     """The rules graph of a tier as Turtle; None for tier 5."""
     if graph(tier) is None:
         return None
     g = Graph().parse(data=rules_ttl, format="turtle")
+    _alternatives(g)
     for rule in _top_rules(g):
         if not _keeps(g, rule, tier):
             _drop(g, rule)

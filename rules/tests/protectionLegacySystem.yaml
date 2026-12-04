@@ -23,3 +23,13 @@ cases:
     track: |
       <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
     train: {}
+  - expect: pass
+    why: ETCS or class B (rr:anyOf), a PZB train with level 2 on a level 2 track with another class B system runs on ETCS
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/PZB"]}
+  - expect: fail
+    why: a train without ETCS checks its class B system on its own, even on a track with level 0
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/50> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/10"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/PZB"]}

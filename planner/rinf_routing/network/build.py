@@ -165,7 +165,7 @@ async def build(
     rules_ttl = rule_data.read_rules()
     copied = await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S)
     report.rule_data = copied.stats
-    await tt.put_graph(net, rule_data.RULES_GRAPH, rules_ttl, timeout=BUILD_TIMEOUT_S)
+    await tt.put_graph(net, rule_data.RULES_GRAPH, tiers.tripletrail_rules(rules_ttl), timeout=BUILD_TIMEOUT_S)
     for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
         await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
     await materialise.publish(

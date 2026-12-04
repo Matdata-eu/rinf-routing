@@ -8,6 +8,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: a "No ETCS installed" choice for the ETCS level (`rr:withoutValue`, ported from RINF
   Atlas): the vehicle runs where the track has level N, 0 or NTC. A track that declares ETCS
   not applicable counts as level N (#110).
+- Rules: ETCS or class B train protection as alternatives (`rr:anyOf`, from RINF Atlas): a train
+  with both runs where the track has either, in the findings and in the route search (#110).
 - Rules: pantograph head, contact wire heights and maximum train current pass a bi-mode train on
   a track stated as not electrified (`rr:noneFrom rule:energySupplySystem`, as in RINF Atlas),
   instead of unknown.

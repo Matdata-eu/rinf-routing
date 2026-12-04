@@ -143,6 +143,9 @@ class VehiclePath:
     # track has one of the rr:withoutMatches values (levels N, 0 and NTC), so the profile writes them.
     without: str | None = None
     without_matches: frozenset[str] = frozenset()
+    # rr:anyOf (ETCS or class B): the group's name; the profile writes the values of all the
+    # group's rules at the group's predicate (network/tiers.py), unless one picked its withoutValue.
+    any_of: str | None = None
 
     def with_without(self, values: list) -> list:
         """The train's values plus rr:withoutMatches when they include the rule's withoutValue."""
@@ -220,6 +223,7 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
                 none_values=frozenset(str(v) for v in g.objects(rule, COMPAT.noneValue)),
                 without=str(w) if (w := g.value(rule, RR.withoutValue)) is not None else None,
                 without_matches=frozenset(str(v) for v in g.objects(rule, RR.withoutMatches)),
+                any_of=str(a) if (a := g.value(rule, RR.anyOf)) is not None else None,
             )
     return out
 
