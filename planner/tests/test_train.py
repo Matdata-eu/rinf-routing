@@ -180,3 +180,23 @@ def test_endpoint(monkeypatch):
         assert got["energySupplySystem"]["value"] is None
         bad = c.post("/api/trains/combine", json={**train, "groups": [{"vehicle": "zz"}]})
         assert bad.status_code == 422 and "zz" in bad.json()["detail"]
+
+
+def test_shipped_record_rules_combine_numbers_and_categories():
+    shipped = load_rules(str(Path(__file__).resolve().parents[2] / "rules" / "rules.ttl"))
+    lc = "http://data.europa.eu/949/concepts/load-capability-line-categories/"
+    train = _train(
+        [
+            {
+                "id": "a",
+                "label": "A",
+                "values": {"axleLoad": 20, "lineCategory": [lc + "40", lc + "50"], "wheelSetGauge": 1435},
+            },
+            {"id": "b", "label": "B", "values": {"axleLoad": 22.5, "lineCategory": [lc + "50"], "wheelSetGauge": 1435}},
+        ],
+        [{"vehicle": "a"}, {"vehicle": "b"}],
+    )
+    got = _by_key(combine(shipped, train))
+    assert got["axleLoad"].value == 22.5 and got["axleLoad"].set_by == ["b"]
+    assert got["lineCategory"].value == [lc + "50"]
+    assert got["wheelSetGauge"].value == [1435]

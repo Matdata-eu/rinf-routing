@@ -4,12 +4,20 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Train combination: axle load (a number) and line categories, the rules over load capability
+  records, now combine (their kind comes from the record's field); numbers are accepted for
+  rules matching one of several values (track gauge).
+
 ### Added
 - Web: Plan detail. Why a plan has its level: findings as sentences grouped by segment, worst
   first, with both values, the vehicle that sets the train's value, what you can do, and links
   to the element in RINF Describe and to the rule; opening a finding marks its segment on the
   map. A Data and coverage tab lists the datasets with publication dates, the network levels
   used, sections of line, and missing data. Plans and detail share one planner answer.
+- Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
+  compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
+  the vehicles that set the train's value and the rule's sentence. Runs every rule test case.
 - Planner: RINF Atlas's ERATV endpoints (`/api/eratv/...`): stored vehicle types, lookups at
   ERATV and XML uploads queued for Atlas's worker. See `docs/api.md`.
 - Web: dark mode. A theme switch in the top bar cycles system, light and dark, and the browser
