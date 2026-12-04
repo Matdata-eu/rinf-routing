@@ -12,8 +12,9 @@ Vehicles, trains, journeys and drivers are the user's. Driver records are person
   logged, and never part of a shareable link.
 - Sharing is a link (journey request and the train's values, never drivers) or a file.
 - No accounts and no server-side storage in 1.0.
-- A train given in a request must not be stored in TripleTrail beyond the request; how to pass
-  it to `pgr:vehicle` is phase 0 spike 3 (gap 3).
+- A train given in a request is not stored in TripleTrail, except its combined technical values
+  as an anonymous, content-addressed profile (no labels, ids or names), kept until unused for
+  30 days so routing stays fast (ADR 0013, approved by Mathias 2026-12-04).
 
 ## Consequences
 The planner is stateless apart from caches and can scale horizontally.
