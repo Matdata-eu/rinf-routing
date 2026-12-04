@@ -1,0 +1,319 @@
+"""tripletrail#864 (rail:compatibilityReport, enterprise decision 0015) replaces this module: then
+the Reporter asks TripleTrail for every rule's result per element and this evaluator goes.
+
+Until then TripleTrail's routing filter only says whether a track is left out, not why, so the
+planner evaluates the same rules (``rules/rules.ttl``, the ``compat:`` vocabulary as
+TripleTrail's ``crates/tripletrail-shacl/src/compat.rs`` compiles it) in Python, the way RINF
+Atlas's evaluator (``api/app2/compat2.py``) does, and returns four results instead of
+TripleTrail's two (ADR 0004):
+
+- ``not_checked``: the train has no value for the rule;
+- ``unknown``: the track has none (where TripleTrail lets it pass), or only unranked
+  categories, or only records without the compared field;
+- ``fail``: both have a value and the constraint does not hold, or ``compat:whenMissing
+  compat:Fail`` and the track has none;
+- ``pass``: both have a value and it holds, or the train has the rule's ``compat:noneValue``
+  and the track has no value.
+
+A route is never filtered here; what passes and fails agrees with TripleTrail's filter
+(``unknown`` is a pass there). Train values are the combined train's (``train.combine``), in
+the units the track uses, so ``compat:factor`` is not applied: it converts the ERATV vehicle's
+units for TripleTrail. A sub-rule (``compat:field``, ``compat:selectBy``) reads the train value
+under its own ``rr:key``; a rule's only field without one reads the rule's.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+from rdflib import Graph, Literal, Namespace, URIRef
+from rdflib.collection import Collection
+from rdflib.namespace import RDF, SH
+from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
+
+from ...models import CombinedTrain, CombinedValue, Finding, RuleResult, Train
+from ...network import rule_data
+from ...network.queries import net_dataset
+from ...rules import Rule, parse_rules
+from ...train import combine
+from ...tripletrail import TripleTrail
+from .. import Route
+
+COMPAT = Namespace("http://w3id.org/tripletrail/compat#")
+RR = Namespace("http://w3id.org/rinf-routing/ns#")
+PASS, FAIL, UNKNOWN, NOT_CHECKED = RuleResult.PASS, RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED
+_WORST = (PASS, UNKNOWN, FAIL)  # a record is its worst field, a train its worst rule
+_ADMITS = {
+    "minInclusive": lambda e, v: e >= v,
+    "minExclusive": lambda e, v: e > v,
+    "maxInclusive": lambda e, v: e <= v,
+    "maxExclusive": lambda e, v: e < v,
+}
+_HIGHEST = {"minInclusive", "minExclusive"}  # compared with the train's highest value, else its lowest
+
+
+class EvaluatorError(ValueError):
+    """A rule the evaluator cannot run (a construct beyond compat:, or a malformed value)."""
+
+
+def shacl_path(g: Graph, node) -> URIRef | Path:
+    """A SHACL path node of ``g`` as an rdflib path."""
+    if isinstance(node, URIRef):
+        return node
+    if (node, RDF.first, None) in g:
+        return SequencePath(*(shacl_path(g, x) for x in Collection(g, node)))
+    if (x := g.value(node, SH.inversePath)) is not None:
+        return InvPath(shacl_path(g, x))
+    if (x := g.value(node, SH.alternativePath)) is not None:
+        return AlternativePath(*(shacl_path(g, y) for y in Collection(g, x)))
+    for p, mod in ((SH.zeroOrMorePath, ZeroOrMore), (SH.oneOrMorePath, "+"), (SH.zeroOrOnePath, ZeroOrOne)):
+        if (x := g.value(node, p)) is not None:
+            return MulPath(shacl_path(g, x), mod)
+    raise EvaluatorError(f"not a SHACL path: {node}")
+
+
+def _py(t) -> Any:
+    """A term as the train carries it: an IRI as its string, a literal as its Python value."""
+    if isinstance(t, Literal):
+        v = t.toPython()
+        return float(v) if isinstance(v, int | float | Decimal) and not isinstance(v, bool) else v
+    return str(t)
+
+
+def _num(v: Any) -> float | None:
+    return float(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
+
+
+def _list(v: Any) -> list:
+    return [] if v is None or v == "" else list(v) if isinstance(v, list | tuple) else [v]
+
+
+@dataclass
+class Outcome:
+    result: RuleResult
+    edge: list[Any]  # the track values compared (records: the field values)
+
+
+class Evaluator:
+    """The rules of a rules graph, run against tracks in a data graph."""
+
+    def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
+        self.g = rules_graph
+        self.rules = list(rules)
+
+    def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
+        """Every rule's finding for one track (or section) ``element`` of ``data``."""
+        values = {v.key: v for v in train.values}
+        focus = URIRef(element)
+        return [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules]
+
+    def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
+        node = URIRef(rule.iri)
+        out = self._rule(node, data, focus, values, rule.key)
+        train_value = _list(cv.value) if cv is not None else []
+        return Finding(
+            rule=rule.iri,
+            key=rule.key,
+            result=out.result,
+            category=rule.category,
+            derogable=rule.derogable,
+            mitigation=list(rule.mitigation),
+            message=self._message(node, rule, out, train_value, cv),
+            infra_value=_show(out.edge) or None,
+            train_value=_show(train_value) or None,
+            set_by=list(cv.set_by) if cv is not None and out.result is not NOT_CHECKED else [],
+            elements=[str(focus)],
+        )
+
+    def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
+        if out.result is NOT_CHECKED:
+            return f"The train has no value for {rule.label.lower()}, so it is not checked."
+        if out.result is UNKNOWN:
+            text = _en(self.g, node, RR.messageWhenMissing)
+            return text or f"RINF has no value for {rule.label.lower()} on this track."
+        if out.result is PASS:
+            return (
+                f"{rule.label}: the track ({_show(out.edge) or 'no value'}) accepts the train ({_show(train_value)})."
+            )
+        text = _en(self.g, node, SH.message) or "{label}: the track has {edge} and the train {vehicle}."
+        fill = {"edge": _show(out.edge) or "no value", "vehicle": _show(train_value), "label": rule.label}
+        fill["setBy"] = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
+        return text.format_map(fill)
+
+    # --- one rule ---------------------------------------------------------------------
+
+    def _rule(self, node, data: Graph, focus, values: Mapping[str, CombinedValue], key: str | None) -> Outcome:
+        g = self.g
+        constraint = g.value(node, COMPAT.constraint)
+        kind = str(constraint).rsplit("#", 1)[-1] if constraint is not None else ""
+        if kind not in _ADMITS and kind not in ("hasValue", "in"):
+            raise EvaluatorError(f"{node}: compat:constraint {constraint} is not supported")
+        path = shacl_path(g, g.value(node, COMPAT.edgePath))
+        fail_missing = g.value(node, COMPAT.whenMissing) == COMPAT.Fail
+        fields = list(g.objects(node, COMPAT.field))
+        if fields:
+            return self._records(node, data, focus, path, kind, fail_missing, fields, values, key)
+        cv = values.get(key) if key else None
+        train = _list(cv.value) if cv is not None else []
+        if not train:
+            return Outcome(NOT_CHECKED, [])
+        nones = {_py(n) for n in g.objects(node, COMPAT.noneValue)}
+        has_none = any(v in nones for v in train)
+        train = [v for v in train if v not in nones]
+        edge = [_py(t) for t in data.objects(focus, path)]
+        if not edge:
+            return Outcome(PASS if has_none else FAIL if fail_missing else UNKNOWN, [])
+        if not train:  # only the none value: runs only where the track has none
+            return Outcome(FAIL, edge)
+        ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
+        if ranks:
+            return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
+        if kind in _ADMITS:
+            nums = [_num(v) for v in train]
+            if None in nums:
+                raise EvaluatorError(f"{key}: the train's value {train} is not a number")
+            bound = max(nums) if kind in _HIGHEST else min(nums)
+            edge_nums = [n for n in map(_num, edge) if n is not None]
+            if not edge_nums:
+                return Outcome(UNKNOWN, edge)
+            return Outcome(PASS if all(_ADMITS[kind](e, bound) for e in edge_nums) else FAIL, edge)
+        want = set(map(_key, train))
+        if kind == "hasValue":
+            return Outcome(PASS if any(_key(e) in want for e in edge) else FAIL, edge)
+        return Outcome(PASS if all(_key(e) in want for e in edge) else FAIL, edge)  # sh:in
+
+    def _ranks_of(self, ranks, value) -> list[list[float]] | None:
+        out = []
+        for r in ranks:
+            ns = [n for n in (_num(_py(t)) for t in self.g.objects(URIRef(value), r)) if n is not None]
+            if not ns:
+                return None
+            out.append(ns)
+        return out
+
+    def _ranked(self, node, ranks, kind: str, train: list, edge: list) -> RuleResult:
+        if kind not in _ADMITS:
+            raise EvaluatorError(f"{node}: compat:rank goes with a range constraint")
+        wanted = []
+        for v in train:
+            if (n := _num(v)) is not None:
+                if len(ranks) != 1:
+                    raise EvaluatorError(f"{node}: a number needs a single compat:rank")
+                wanted.append([[n]])
+            elif isinstance(v, str) and (r := self._ranks_of(ranks, v)) is not None:
+                wanted.append(r)
+        if not wanted:
+            return NOT_CHECKED
+        admits = _ADMITS[kind]
+        seen = []
+        for e in edge:
+            have = self._ranks_of(ranks, e) if isinstance(e, str) else None
+            if have is None:
+                continue  # an unranked track value is like a missing one
+            seen.append(
+                any(
+                    all(all(admits(h, w) for h in hs for w in ws) for hs, ws in zip(have, want, strict=True))
+                    for want in wanted
+                )
+            )
+        if not seen:
+            return UNKNOWN
+        return PASS if all(seen) else FAIL
+
+    def _records(self, node, data, focus, path, kind, fail_missing, fields, values, key) -> Outcome:
+        if kind not in ("hasValue", "in"):
+            raise EvaluatorError(f"{node}: a rule with compat:field has sh:hasValue or sh:in")
+
+        def sub_key(sub) -> str | None:
+            own = self.g.value(sub, RR.key)
+            return str(own) if own is not None else key if len(fields) == 1 and sub in fields else None
+
+        selects = list(self.g.objects(node, COMPAT.selectBy))
+        records = list(data.objects(focus, path))
+        results, shown = [], []
+        for rec in records:
+            outs = [self._rule(f, data, rec, values, sub_key(f)) for f in fields]
+            checked = [o for o in outs if o.result is not NOT_CHECKED]
+            if not checked:
+                return Outcome(NOT_CHECKED, [])
+            shown += [v for o in checked for v in o.edge]
+            sel = [self._rule(s, data, rec, values, sub_key(s)).result for s in selects]
+            if FAIL in sel:
+                continue  # the record does not apply to this train (a lower speed)
+            results.append(max((o.result for o in checked), key=_WORST.index))
+        if not records:
+            if not any(_list(getattr(values.get(sub_key(f) or ""), "value", None)) for f in fields):
+                return Outcome(NOT_CHECKED, [])
+            return Outcome(FAIL if fail_missing else UNKNOWN, [])
+        if not results:
+            return Outcome(FAIL, shown)  # records, none at the train's speed
+        pick = min if kind == "hasValue" else max
+        return Outcome(pick(results, key=_WORST.index), shown)
+
+
+def _key(v: Any) -> tuple:
+    """A value compared as the store does: true is not 1, 2 is 2.0."""
+    n = _num(v)
+    return ("n", n) if n is not None else (type(v).__name__, v)
+
+
+def _en(g: Graph, node, p) -> str | None:
+    texts = [o for o in g.objects(node, p) if isinstance(o, Literal)]
+    best = [t for t in texts if t.language == "en"] or texts
+    return str(best[0]) if best else None
+
+
+def _show(vals: Iterable[Any]) -> str:
+    """Values for a sentence: an IRI by its last segment, a whole number without .0."""
+
+    def one(v: Any) -> str:
+        if isinstance(v, str) and ("://" in v or v.startswith("urn:")):
+            return v.rstrip("/").rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+        if isinstance(v, float) and v.is_integer():
+            return str(int(v))
+        return str(v)
+
+    return ", ".join(dict.fromkeys(one(v) for v in vals))
+
+
+def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) -> str:
+    """One CONSTRUCT of every triple the rules read from ``elements`` (``rule_data.chains``);
+    each chain has its own variables, so a branch only fills its own triples."""
+    template, branches = [], []
+    for c, chain in enumerate(rule_chains):
+
+        def var(i: int, c: int = c) -> str:
+            return "?f" if i == 0 else f"?c{c}_{i}"
+
+        steps = [
+            f"{var(i + 1)} <{s.predicate}> {var(i)} ." if s.inverse else f"{var(i)} <{s.predicate}> {var(i + 1)} ."
+            for i, s in enumerate(chain)
+        ]
+        template += steps
+        branches.append("{ " + " ".join(steps) + " }")
+    focus = " ".join(f"<{e}>" for e in elements)
+    return f"CONSTRUCT {{ {' '.join(template)} }} WHERE {{ VALUES ?f {{ {focus} }} {' UNION '.join(branches)} }}"
+
+
+class StopgapReporter:
+    """The Reporter (engine.Reporter) until rail:compatibilityReport: reads what the rules need of
+    a route's elements from ``net-{env}`` in one query and evaluates them here."""
+
+    def __init__(self, tt: TripleTrail, rules_ttl: str):
+        self.tt = tt
+        self.graph = Graph().parse(data=rules_ttl, format="turtle")
+        self.rules = parse_rules(self.graph)
+        self.evaluator = Evaluator(self.graph, self.rules)
+        self.chains = rule_data.chains(rules_ttl)
+
+    async def report(self, env: str, route: Route, train: Train) -> dict[str, list[Finding]]:
+        elements = list(dict.fromkeys(e.element for e in route.edges))
+        if not elements:
+            return {}
+        combined = combine(self.rules, train)
+        nt = await self.tt.construct(net_dataset(env), data_query(elements, self.chains))
+        data = Graph().parse(data=nt, format="nt")
+        return {e: self.evaluator.evaluate(data, e, combined) for e in elements}

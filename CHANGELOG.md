@@ -4,7 +4,15 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Train combination: axle load (a number) and line categories, the rules over load capability
+  records, now combine (their kind comes from the record's field); numbers are accepted for
+  rules matching one of several values (track gauge).
+
 ### Added
+- Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
+  compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
+  the vehicles that set the train's value and the rule's sentence. Runs every rule test case.
 - 15 compatibility rules ported from RINF Atlas into `rules/rules.ttl` (gauge, gauging profile,
   wheel diameter, power supply, pantograph head, contact wire heights, train current, ETCS,
   class B, train detection, line category, axle load, train length, deceleration), classified,
