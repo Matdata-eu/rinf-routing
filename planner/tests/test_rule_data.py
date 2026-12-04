@@ -216,3 +216,28 @@ ex:axle a compat:Rule ; rr:key "axleLoad" ; compat:edgePath ex:loadCapability ;
     speed = next(line for line in nt.splitlines() if f"<{ex}speed>" in line)
     assert speed.endswith(' "100"^^<http://www.w3.org/2001/XMLSchema#integer> .')
     assert f"<{ex}speeds>" in nt
+
+
+def test_option_rules_write_the_values_every_picked_choice_accepts():
+    ttl = (
+        HEAD
+        + """
+ex:brake a compat:Rule ; rr:key "brake" ; compat:vehiclePath ex:brakeUse ; compat:edgePath ex:braking ;
+    compat:constraint sh:in ;
+    rr:option [ rr:choice ex:NotFitted ; rr:anyTrack true ] ,
+        [ rr:choice ex:EmergencyOnly ; rr:matches ex:yes, ex:emergency ; rr:maybe ex:conditions ] ,
+        [ rr:choice ex:Service ; rr:matches ex:yes ; rr:maybe ex:conditions ] .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    vp = paths["brake"]
+    assert vp.option_values([ex + "EmergencyOnly"]) == [ex + "conditions", ex + "emergency", ex + "yes"]
+    assert vp.option_values([ex + "EmergencyOnly", ex + "Service"]) == [ex + "conditions", ex + "yes"]
+    assert vp.option_values([ex + "NotFitted", ex + "Service"]) == [ex + "conditions", ex + "yes"]
+    assert vp.option_values([ex + "NotFitted"]) == []
+    with pytest.raises(ValueError):
+        vp.option_values([ex + "Unknown"])
+    nt = profiles.profile({"brake": [ex + "Service"]}, paths).ntriples
+    assert f"<{ex}brakeUse> <{ex}yes> ." in nt and f"<{ex}emergency>" not in nt
+    assert f"<{ex}brakeUse>" not in profiles.profile({"brake": [ex + "NotFitted"]}, paths).ntriples
