@@ -13,7 +13,8 @@ destination's end vertex (engine.Snapped), with:
 
 Each route comes back with its edges (the track behind each, its level, country, infrastructure
 manager and line speed, from the materialised ``rr:Edge``) and its geometry as GeoJSON. The
-journey date is not used yet: validity dates are a later issue (ADR 0011).
+journey date picks the network of its validity window (issue #92), today by default: the edges
+valid on that date, so the rules read the track version of that date too.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from collections.abc import Sequence
 from rdflib import Graph
 
 from ..models import NetworkLevel, Train
-from ..network import rule_data, tiers
+from ..network import build, rule_data, tiers, validity
 from ..network.links import coords
 from ..network.queries import HYBRID, PGR, RR, net_dataset
 from ..rules import parse_rules
@@ -35,6 +36,10 @@ from . import Route, RouteEdge, Snapped
 from .stopgap import profiles
 
 ROUTE_TIMEOUT_S = 60.0
+
+
+class DateOutOfRange(LookupError):
+    """The journey date is before the network's first validity window."""
 
 
 def vertex_place(v: str) -> str | None:
@@ -60,7 +65,14 @@ def _country(iri: str | None) -> str | None:
     return iri.rstrip("/").rsplit("/", 1)[-1] if iri else None
 
 
-def route_query(start: str, end: str, k: int, vehicle: str | None = None, rules_graph: str | None = None) -> str:
+def route_query(
+    start: str,
+    end: str,
+    k: int,
+    vehicle: str | None = None,
+    rules_graph: str | None = None,
+    network: str = HYBRID,
+) -> str:
     """pgr_KSP from ``start`` to ``end``; the vertices are strings, written as JSON literals."""
     filt = (
         f'pgr:vehicle <{vehicle}> ; pgr:rules <{rules_graph}> ; pgr:focus "c_track" ;\n     '
@@ -69,7 +81,7 @@ def route_query(start: str, end: str, k: int, vehicle: str | None = None, rules_
     )
     return f"""PREFIX pgr: <{PGR}>
 SELECT ?path ?seq ?edge ?node ?cost ?agg ?geom WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
-  [] pgr:function pgr:pgr_KSP ; pgr:network <{HYBRID}> ; pgr:directed true ; pgr:K {int(k)} ;
+  [] pgr:function pgr:pgr_KSP ; pgr:network <{network}> ; pgr:directed true ; pgr:K {int(k)} ;
      pgr:start_vid {json.dumps(start)} ; pgr:end_vid {json.dumps(end)} ;
      {filt}pgr:path_id ?path ; pgr:seq ?seq ; pgr:edge ?edge ; pgr:node ?node ;
      pgr:cost ?cost ; pgr:agg_cost ?agg ; pgr:geom ?geom . }} }} ORDER BY ?path ?seq"""
@@ -120,8 +132,10 @@ class TripleTrailRouter:
         await profiles.ensure(self._tt, env, p, timeout=ROUTE_TIMEOUT_S)
         return p.iri
 
-    async def _search(self, env: str, start: str, end: str, k: int, vehicle: str | None, tier: int) -> list[list[dict]]:
-        q = route_query(start, end, k, vehicle, tiers.graph(tier))
+    async def _search(
+        self, env: str, start: str, end: str, k: int, vehicle: str | None, tier: int, network: str = HYBRID
+    ) -> list[list[dict]]:
+        q = route_query(start, end, k, vehicle, tiers.graph(tier), network)
         return paths(await self._tt.select(net_dataset(env), q, timeout=ROUTE_TIMEOUT_S))
 
     async def _edges(self, env: str, ids: set[str]) -> dict[str, dict]:
@@ -181,15 +195,19 @@ SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?count
         k: int,
         date: str | None,
     ) -> list[Route]:
+        day = date or validity.today()
+        network = await build.network_for(self._tt, env, day)
+        if network is None:
+            raise DateOutOfRange(f"no network for {day} in {env}: before its first validity window")
         vehicle = await self.vehicle(env, train, tier)
-        meta = {"vehicle": vehicle, "rules": tiers.graph(tier) if vehicle else None}
+        meta = {"vehicle": vehicle, "rules": tiers.graph(tier) if vehicle else None, "network": network}
         stops = [origin, *via, destination]
         if len(stops) == 2:
-            found = await self._search(env, origin.depart[0], destination.arrive[0], k, vehicle, tier)
+            found = await self._search(env, origin.depart[0], destination.arrive[0], k, vehicle, tier, network)
         else:
             legs = []
             for a, b in zip(stops, stops[1:], strict=False):
-                leg = await self._search(env, a.depart[0], b.arrive[0], 1, vehicle, tier)
+                leg = await self._search(env, a.depart[0], b.arrive[0], 1, vehicle, tier, network)
                 if not leg:
                     return []  # a leg without a route: no route through every via point
                 legs.append(leg[0])

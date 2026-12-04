@@ -44,7 +44,7 @@ rr:messageWhenMissing a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:ra
     rdfs:comment "Message template used when the infrastructure value is absent. sh:message is used otherwise. Both are language-tagged, English required, one per language. Placeholders: {edge}, {vehicle}, {setBy}, {element}." .
 rr:group a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "group" ;
-    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed)." .
+    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed, equipment, brakes)." .
 
 # ---- scopes: which vehicles set the train's value ----
 
@@ -136,6 +136,91 @@ rr:LevelE a rr:OutcomeLevel ; rr:code "E" ; rr:rank 5 ;
 
 # ---- train characteristics ERA has no vehicle type property for ----
 
+# ---- the vehicle editor (RuleInfo.vehicle in /api/meta, issue #90) ----
+
+rr:paramGroup a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "parameter group" ;
+    rdfs:comment "The vehicle editor's section for the rule's vehicle value (Gauge and dimensions, Energy, Signalling, Load, Speed and braking, Equipment the track may require), with a language tag." .
+rr:unit a owl:AnnotationProperty ; rdfs:range xsd:string ;
+    rdfs:label "unit" ;
+    rdfs:comment "Display symbol of the vehicle value's unit (m, t, A), in the units the train's values use." .
+rr:datatype a owl:AnnotationProperty ;
+    rdfs:label "datatype" ;
+    rdfs:comment "xsd:integer for a whole number; a number is a decimal otherwise. Concepts and booleans follow from compat:constraint." .
+rr:withoutLabel a owl:AnnotationProperty ; rdfs:range xsd:string ;
+    rdfs:label "without label" ;
+    rdfs:comment "Label of the rule's 'without' choice in the vehicle editor (No ETCS installed)." .
+
+# ---- equipment the track may require (RINF Atlas atlas:requires, atlas:impliedValue) ----
+
+rr:requires a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
+    rdfs:label "requires" ;
+    rdfs:comment "true: the rule compares a piece of equipment the track may require. The train says true or false, the track true where it requires it. With compat:constraint sh:in the train's true means the values (true false) and its false (false), so TripleTrail leaves out a track that requires the equipment for a train without it, and a train with it runs everywhere." .
+rr:impliedValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "implied value" ;
+    rdfs:comment "A track value said another way: a track without a value on the edge path that has rr:when on rr:path (era:notApplicable era:redLightsRequired) has rr:value. Read by the planner's evaluator only; TripleTrail lets the track pass as if it had no value." .
+rr:path a owl:ObjectProperty ; rdfs:label "path" ; rdfs:comment "A SHACL path from the track, for rr:impliedValue." .
+rr:when a owl:ObjectProperty ; rdfs:label "when" ; rdfs:comment "The value rr:path must reach, for rr:impliedValue." .
+rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue." .
+
+rr:currentLimitation a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:label "current limitation on board" ;
+    rdfs:comment "Whether the vehicle limits the current or power it draws (rule currentLimitation; ERA has no vehicle type property for it)." .
+rr:steadyRedTailLights a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:label "steady red tail lights" ;
+    rdfs:comment "Whether the end of the train shows steady red lights (rule redTailLights; ERA has no vehicle type property for it)." .
+rr:quietVehicle a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:label "quiet vehicle" ;
+    rdfs:comment "Whether the vehicle meets the noise limits for quieter routes, TSI NOI (rule quiet; ERA has no vehicle type property for it)." .
+
+# ---- options the vehicle picks instead of track values (RINF Atlas atlas:option, atlas:noneFrom) ----
+
+rr:option a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Option ;
+    rdfs:label "option" ;
+    rdfs:comment "One of the choices a vehicle makes for the rule instead of a track value (how it uses a magnetic brake). The train's value is the rr:choice of its vehicles' options (rr:combineBy rr:Union). With compat:constraint sh:in a track passes when each of its values is among the rr:matches of every option the train has, is unknown when some are only among the rr:maybe values, and fails otherwise; an option with rr:anyTrack true accepts every track. For TripleTrail the train profile writes the rr:matches and rr:maybe values at the rule's compat:vehiclePath, and nothing for rr:anyTrack (the rule is then not checked): a maybe is a pass there, as unknown is." .
+rr:Option a owl:Class ; rdfs:label "Option" ;
+    rdfs:comment "A vehicle's choice for a rule with rr:option: its rr:choice, rdfs:label, sh:order and the track values it is compatible with." .
+rr:choice a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "choice" ;
+    rdfs:comment "The IRI the vehicle and the train carry for this option." .
+rr:matches a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "matches" ;
+    rdfs:comment "A track value the option is compatible with." .
+rr:maybe a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "maybe" ;
+    rdfs:comment "A track value the option may be compatible with, under conditions RINF does not give: the result is unknown." .
+rr:anyTrack a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:boolean ; rdfs:label "any track" ;
+    rdfs:comment "true: the option is compatible with every track (a brake that is not fitted)." .
+rr:noneFrom a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:Rule ;
+    rdfs:label "none from" ;
+    rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule passes when the train has that rule's noneValue and the track states only that value on that rule's compat:edgePath (not electrified); it is unknown otherwise, also where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+
+rr:linked a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "linked" ;
+    rdfs:comment "[ rr:path ; rr:featureClass ; rr:valuePath ]: the rule compares the values of the features of rr:featureClass that rr:path reaches from the track (its tunnels), each on rr:valuePath or else by the rule's rr:impliedValue read on that feature. A track without such a feature passes. compat:edgePath is rr:path followed by rr:valuePath, so that TripleTrail compares the same values (a track without them passes there too). Read by the planner's evaluator." .
+rr:featureClass a owl:ObjectProperty ; rdfs:label "feature class" ; rdfs:comment "The class of the linked features, for rr:linked." .
+rr:valuePath a owl:ObjectProperty ; rdfs:label "value path" ; rdfs:comment "A SHACL path from a linked feature to the compared value, for rr:linked." .
+
+rr:FireCategoryB a rr:Choice ; rdfs:label "Category B"@en .
+rr:FireCategoryA a rr:Choice ; rdfs:label "Category A"@en .
+rr:FireCategoryNone a rr:Choice ; rdfs:label "No category"@en .
+rr:tunnelFireCategories a owl:ObjectProperty ; rdfs:label "tunnel fire categories accepted" ;
+    rdfs:comment "The tunnel fire categories the train's fire safety category is good for (rule fireCategory). Written by the train profile from the rr:option picked." .
+
+rr:BrakeNotFitted a rr:Choice ; rdfs:label "Not fitted"@en .
+rr:BrakeEmergencyOnly a rr:Choice ; rdfs:label "Emergency brake only"@en .
+rr:BrakeService a rr:Choice ; rdfs:label "Service and emergency brake"@en .
+rr:SafeConsistLengthNone a rr:Choice ; rdfs:label "Not available"@en .
+rr:SafeConsistLengthSil2 a rr:Choice ; rdfs:label "SIL 2"@en .
+rr:SafeConsistLengthSil4 a rr:Choice ; rdfs:label "SIL 4"@en .
+rr:Choice a owl:Class ; rdfs:label "Choice" ; rdfs:comment "A value a vehicle carries for a rule with rr:option." .
+
+rr:safeConsistLength a owl:ObjectProperty ; rdfs:label "safe consist length information on board" ;
+    rdfs:comment "The track values the leading cab's safe consist length information is good for (rule safeConsistLength; ERA has no vehicle type property for it). Written by the train profile from the rr:option picked." .
+rr:magneticBrakeUse a owl:ObjectProperty ; rdfs:label "magnetic track brake use" ;
+    rdfs:comment "The track values the vehicles' use of a magnetic track brake is good for (rule magneticBrake). Written by the train profile from the rr:option picked." .
+rr:eddyCurrentBrakeUse a owl:ObjectProperty ; rdfs:label "eddy current brake use" ;
+    rdfs:comment "The track values the vehicles' use of an eddy current brake is good for (rule eddyCurrentBrake). Written by the train profile from the rr:option picked." .
+rr:regenerativeBrakeUse a owl:ObjectProperty ; rdfs:label "regenerative brake use" ;
+    rdfs:comment "The track values the raised-pantograph units' regenerative braking is good for (rule regenerativeBrake). Written by the train profile from the rr:option picked." .
+
 rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "maximum deceleration" ;
     rdfs:comment "The train's highest deceleration when braking (m/s²), entered for the whole train (rule maxDeceleration)." .
@@ -178,12 +263,12 @@ rr:level a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "micro, con
 rr:country a owl:ObjectProperty ; rdfs:domain rr:Edge .
 rr:im a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "Infrastructure manager." .
 rr:speed a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "Maximum permitted speed of the track, km/h." .
-rr:validFrom a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:range xsd:date ;
-    rdfs:comment "First day the edge is valid (inclusive): the latest start of the era:validity of every RINF entity it names. Absent: valid from always." .
-rr:validUntil a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:range xsd:date ;
-    rdfs:comment "Last day the edge is valid (inclusive): the earliest end of the era:validity of every RINF entity it names. Absent: valid until further notice." .
-rr:rebuildOn a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:date ;
-    rdfs:comment "The first day after the build date on which a RINF element becomes or stops being valid: the network is rebuilt then." .
+rr:validFrom a owl:DatatypeProperty ; rdfs:range xsd:date ;
+    rdfs:comment "First day valid (inclusive). On an rr:Edge: the latest start of the era:validity of every RINF entity it names, or of the windows a link was found in; absent: always. On an rr:DatedNetwork: the window's first day." .
+rr:validUntil a owl:DatatypeProperty ; rdfs:range xsd:date ;
+    rdfs:comment "Last day valid (inclusive). On an rr:Edge: the earliest end of the era:validity of every RINF entity it names; absent: until further notice. On an rr:DatedNetwork: the window's last day; absent for the last window." .
+rr:DatedNetwork a owl:Class ; rdfs:subClassOf rr:RoutingNetwork ;
+    rdfs:comment "The routing network of one validity window: no RINF element becomes or stops being valid between its rr:validFrom and rr:validUntil, so its edges are those valid on every day of it (issue #92)." .
 rr:link a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:range rr:BorderLink ; rdfs:comment "The derived link a border edge is one direction of." .
 rr:geom a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "The edge's line from source to target (geo:wktLiteral); absent on connectors and reversals." .
 rr:op a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "An operational point placed on the micro element the edge enters: the points a route passes (ADR 0014 signature)." .

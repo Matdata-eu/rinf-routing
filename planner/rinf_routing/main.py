@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 
 from . import __version__, datasets, eratv
 from .config import get_settings
@@ -16,8 +16,9 @@ from .engine.snapper import NetworkSnapper
 from .engine.stopgap.reporter import StopgapReporter
 from .engine.tt_router import TripleTrailRouter
 from .journeys import search
+from .meta import MetaBuilder, etag
 from .models import CombinedTrain, DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
-from .network import places, sync
+from .network import places, rule_data, sync
 from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail
@@ -68,14 +69,30 @@ async def health() -> Health:
     return Health(status="ok" if ok else "degraded", tripletrail=ok)
 
 
+def _meta_builder() -> MetaBuilder:
+    if getattr(app.state, "meta", None) is None:
+        app.state.meta = MetaBuilder(rule_data.read_rules())
+    return app.state.meta
+
+
 @app.get("/api/meta", response_model=Meta)
-async def meta() -> Meta:
+async def meta(request: Request, response: Response) -> Meta | Response:
+    """Environments and rules, with the vehicle parameters each rule reads (docs/api.md).
+    Served with an ETag; the ERA code lists are added once TripleTrail answers."""
     s = app.state.settings
-    return Meta(
+    builder = _meta_builder()
+    if s.environments:
+        await builder.load_vocabulary(app.state.tt, s.environments[0])
+    out = Meta(
         version=__version__,
         environments=[Environment(id=e, label=e.upper(), describe_url=s.describe_url(e)) for e in s.environments],
-        rules=[],  # filled from rules/rules.ttl by the rules module (phase 0 issue)
+        rules=builder.rule_infos(),
     )
+    tag = etag(out)
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers={"ETag": tag})
+    response.headers["ETag"] = tag
+    return out
 
 
 @app.get("/api/datasets", response_model=DatasetList)

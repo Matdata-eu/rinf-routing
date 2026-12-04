@@ -7,7 +7,7 @@ describes behaviour. ADR 0008 governs changes.
 | Method and path | Status | Purpose |
 |---|---|---|
 | `GET /api/health` | done | `ok` when TripleTrail answers |
-| `GET /api/meta` | skeleton | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
+| `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
@@ -44,6 +44,25 @@ nearest point as above) to vertices of the routing network (`rinf_routing/networ
 | On the section-of-line level (no micro topology, or its graph fails the quality gate) | the point's IRI | the point's IRI |
 
 Points along an edge (between operational points) are not snapped yet.
+
+## GET /api/meta
+
+Response: `Meta`: the environments, and every rule of `rules/rules.ttl` as a `RuleInfo` with its
+class, scope, mitigations, help text and `vehicle`, the values the rule reads from a vehicle
+(issue #90). The vehicle editor draws one field per `VehicleParam`:
+
+- `key`: where the value goes in `Vehicle.values` (the rule's `rr:key`); `path`: the ERA vehicle
+  property it comes from (the last step of the rule's `compat:vehiclePath`, or its field's).
+- `datatype`: `concept` (pick from `values`, several allowed: `multiple`), `decimal`, `integer`
+  (`rr:datatype xsd:integer`) or `boolean`; `unit` from `rr:unit`; `group` from `rr:paramGroup`.
+- `values` (concepts): the ERA code list of the track property the rule compares with
+  (`era:inSkosConceptScheme`, deprecated concepts left out), with English labels; the rule's
+  `compat:noneValue` first, marked `none`. `comment` is the ERA property's `rdfs:comment`, else
+  the rule's.
+
+The rules are read once; the code lists, labels and comments come from TripleTrail (the first
+environment's dataset) on the first request that reaches it. Until then the parameters come
+without them. The response carries an `ETag`; `If-None-Match` with it gives 304.
 
 ## POST /api/trains/combine
 
@@ -87,7 +106,7 @@ level, handovers, length and tier. `plan.tier` is the tier that found it. `timin
 `snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
 
 For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
-0.3.0, `avoid` is not used yet, and `date` is passed to the router but not used (ADR 0011).
+0.3.0, and `avoid` is not used yet. `date` picks the network of its validity window (ADR 0011, #92).
 
 ### Plan structure
 
