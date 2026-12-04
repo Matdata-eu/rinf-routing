@@ -221,3 +221,12 @@ def test_endpoint_rejects_an_invalid_request(bad):
     with TestClient(main.app) as c:
         r = c.post("/api/journeys", json=request().model_dump(mode="json") | bad)
     assert r.status_code == 422
+
+
+def test_connector_edge_ids_are_not_iris():
+    """A route edge without a track names its edge id; a connector's id has two '#' and must
+    not reach the Reporter's query (PROD: Oslo S to Bergen failed on it)."""
+    from rinf_routing.network.queries import is_iri
+
+    assert not is_iri("https://data.banenor.no/op#dep#https://data.banenor.no/ne_1#fwd")
+    assert is_iri("https://data.banenor.no/ne_1") and is_iri("http://example.org/v#fwd")
