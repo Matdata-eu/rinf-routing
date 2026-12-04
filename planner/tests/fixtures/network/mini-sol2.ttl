@@ -4,6 +4,6 @@
 @prefix ex:  <http://example.org/mini/> .
 @prefix ot:  <http://data.europa.eu/949/concepts/op-types/rinf/> .
 
-ex:Y a era:OperationalPoint ; era:uopid "FI00001" ; era:opType ot:90 ; geo:hasGeometry [ geo:asWKT "POINT (10.4021 59.0000)" ] .
-ex:Z a era:OperationalPoint ; era:uopid "FI00002" ; era:opType ot:10 ; geo:hasGeometry [ geo:asWKT "POINT (10.600 59.000)" ] .
+ex:Y a era:OperationalPoint ; era:uopid "FI00001" ; era:opType ot:90 ; geo:hasGeometry [ geo:asWKT "POINT (10.4021 59.0000)"^^geo:wktLiteral ] .
+ex:Z a era:OperationalPoint ; era:opName "Zulu"@en ; era:uopid "FI00002" ; era:opType ot:10 ; geo:hasGeometry [ geo:asWKT "POINT (10.600 59.000)"^^geo:wktLiteral ] .
 ex:SolYZ a era:SectionOfLine ; era:opStart ex:Y ; era:opEnd ex:Z ; era:lengthOfSectionOfLine 11.0 .

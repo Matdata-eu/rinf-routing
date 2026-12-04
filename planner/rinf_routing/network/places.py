@@ -1,0 +1,195 @@
+"""Place search and snapping to the routing network (issue #18).
+
+- ``search``: operational points by name or code, from TripleTrail's full-text index over the
+  environment's RINF graphs (``tt:search``; compose indexes ``era:opName`` and ``era:uopid``). An
+  exact code ranks first.
+- ``nearest``: operational points nearest a map position (``geof:distance`` ordered with
+  ``LIMIT``, which TripleTrail answers from its spatial index).
+- ``snap``: an operational point, or a map position (its nearest operational point on the
+  network), to vertices of ``rr:net-hybrid`` in ``net-{env}``:
+
+  - on micro topology, a route starts at ``<op>#dep`` and ends at ``<op>#arr``. Those connect to
+    the elements the point is placed on, through its net point reference, else its net area
+    reference, in both directions (``#fwd`` and ``#bwd``; see micro-op-attach.rq);
+  - on the section-of-line level (no micro topology, or its graph failed the gate), the point's
+    IRI is both the start and the end vertex.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+
+from ..models import NetworkLevel, Place
+from ..tripletrail import TripleTrail
+from .links import coords
+from .queries import PREFIXES, RR, net_dataset
+
+TT_FN = "http://w3id.org/tripletrail/fn#"
+GEO = """PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX uom: <http://www.opengis.net/def/uom/OGC/1.0/>
+"""
+NEAREST_CANDIDATES = 10
+
+
+class NotSnappable(LookupError):
+    """The place is not an operational point on the routing network."""
+
+
+@dataclass
+class Snap:
+    place: Place
+    network_level: NetworkLevel
+    depart: list[str]  # vertices a route may start from
+    arrive: list[str]  # vertices a route may end at
+    method: str  # "point" or "area" (net reference used), "sol"
+    entries: list[str] = field(default_factory=list)  # micro: element directions left from depart
+
+
+def _words(q: str) -> str:
+    """The query as words for tt:search, the last one as a prefix (search as you type)."""
+    words = re.findall(r"\w+", q, flags=re.UNICODE)
+    return " ".join(words[:-1] + [words[-1] + "*"]) if words else ""
+
+
+def _country(iri: str | None) -> str | None:
+    return iri.rstrip("/").rsplit("/", 1)[-1] if iri else None
+
+
+def _place(r: dict) -> Place:
+    lon = lat = None
+    if r.get("wkt"):
+        pts = coords(r["wkt"])
+        if pts:
+            lon, lat = pts[0]
+    return Place(
+        iri=r["op"],
+        label=r.get("label") or r.get("uopid") or r["op"],
+        uopid=r.get("uopid"),
+        country=_country(r.get("country")),
+        lon=lon,
+        lat=lat,
+    )
+
+
+_DETAILS = """  OPTIONAL { ?op era:opName ?name }
+  OPTIONAL { ?op era:uopid ?u }
+  OPTIONAL { ?op era:inCountry ?c }
+  OPTIONAL { ?op geo:hasGeometry/geo:asWKT ?w }"""
+_AGG = "(SAMPLE(?name) AS ?label) (SAMPLE(?u) AS ?uopid) (SAMPLE(?c) AS ?country) (SAMPLE(?w) AS ?wkt)"
+
+
+async def search(tt: TripleTrail, env: str, q: str, limit: int = 10) -> list[Place]:
+    words = _words(q)
+    if not words:
+        return []
+    rows = await tt.select(
+        env,
+        PREFIXES
+        + GEO
+        + f"""PREFIX tt: <{TT_FN}>
+SELECT ?op {_AGG} (MAX(?score) AS ?best) WHERE {{
+  ?op tt:search ({json.dumps(words)} ?score ?lit {limit * 5}) .
+  ?op a era:OperationalPoint .
+{_DETAILS}
+}} GROUP BY ?op ORDER BY DESC(?best) LIMIT {limit * 2}""",
+    )
+    code = q.strip().upper()
+    places = [_place(r) for r in rows]
+    # An exact code first, then names that start with the query, then the search's order.
+    start = q.strip().casefold()
+    places.sort(key=lambda p: (p.uopid != code, not p.label.casefold().startswith(start)))
+    return places[:limit]
+
+
+async def details(tt: TripleTrail, env: str, op: str) -> Place | None:
+    rows = await tt.select(
+        env,
+        PREFIXES
+        + GEO
+        + f"""SELECT ?op {_AGG} WHERE {{
+  VALUES ?op {{ <{op}> }}
+  ?op a era:OperationalPoint .
+{_DETAILS}
+}} GROUP BY ?op""",
+    )
+    return _place(rows[0]) if rows else None
+
+
+async def nearest(tt: TripleTrail, env: str, lon: float, lat: float, k: int = NEAREST_CANDIDATES) -> list[Place]:
+    """The ``k`` operational points nearest a position, nearest first."""
+    point = f'"POINT({lon:.7f} {lat:.7f})"^^geo:wktLiteral'
+    rows = await tt.select(
+        env,
+        PREFIXES
+        + GEO
+        + f"""SELECT ?op ?w ?d WHERE {{
+  ?op a era:OperationalPoint ; geo:hasGeometry ?geom .
+  ?geom geo:asWKT ?w .
+  BIND(geof:distance(?w, {point}, uom:metre) AS ?d)
+}} ORDER BY ?d LIMIT {k}""",
+    )
+    seen, out = set(), []
+    for r in rows:
+        if r["op"] in seen:
+            continue
+        seen.add(r["op"])
+        out.append(_place({"op": r["op"], "wkt": r["w"]}))
+    return out
+
+
+async def _vertices(tt: TripleTrail, env: str, op: str) -> dict[str, list[str]]:
+    """Which of the point's vertices the network has, with the targets of ``<op>#dep``."""
+    rows = await tt.select(
+        net_dataset(env),
+        f"""PREFIX rr: <{RR}>
+SELECT DISTINCT ?v ?next WHERE {{
+  VALUES ?v {{ {json.dumps(op + "#dep")} {json.dumps(op + "#arr")} {json.dumps(op)} }}
+  {{ ?e rr:source ?v . OPTIONAL {{ ?e rr:target ?next }} }} UNION {{ ?e rr:target ?v }}
+}}""",
+    )
+    out: dict[str, list[str]] = {}
+    for r in rows:
+        out.setdefault(r["v"], [])
+        if r.get("next"):
+            out[r["v"]].append(r["next"])
+    return out
+
+
+async def _net_reference(tt: TripleTrail, env: str, op: str) -> str:
+    rows = await tt.select(
+        env,
+        PREFIXES + f"SELECT ?x WHERE {{ <{op}> era:netReference/era:hasTopoCoordinate ?x }} LIMIT 1",
+    )
+    return "point" if rows else "area"
+
+
+async def snap_point(tt: TripleTrail, env: str, op: str, place: Place | None = None) -> Snap:
+    found = await _vertices(tt, env, op)
+    place = place or await details(tt, env, op) or Place(iri=op, label=op)
+    dep, arr = op + "#dep", op + "#arr"
+    if dep in found and arr in found:
+        return Snap(
+            place=place,
+            network_level=NetworkLevel.MICRO,
+            depart=[dep],
+            arrive=[arr],
+            method=await _net_reference(tt, env, op),
+            entries=sorted(found[dep]),
+        )
+    if op in found:
+        return Snap(place=place, network_level=NetworkLevel.SECTION_OF_LINE, depart=[op], arrive=[op], method="sol")
+    raise NotSnappable(f"{place.label} ({op}) is not on the routing network of {env}")
+
+
+async def snap_position(tt: TripleTrail, env: str, lon: float, lat: float) -> Snap:
+    """The nearest operational point on the network to a map position."""
+    for place in await nearest(tt, env, lon, lat):
+        try:
+            full = await details(tt, env, place.iri) or place
+            return await snap_point(tt, env, place.iri, full)
+        except NotSnappable:
+            continue
+    raise NotSnappable(f"no operational point on the routing network of {env} near {lon:.5f}, {lat:.5f}")
