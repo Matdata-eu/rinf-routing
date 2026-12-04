@@ -14,7 +14,9 @@ from .config import Settings
 
 
 class TripleTrailError(RuntimeError):
-    pass
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class TripleTrail:
@@ -30,22 +32,43 @@ class TripleTrail:
     def _auth(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._s.tripletrail_token}"} if self._s.tripletrail_token else {}
 
-    async def select(self, dataset: str, query: str) -> list[dict[str, Any]]:
-        """Run a SPARQL SELECT and return the bindings as plain dicts of values."""
+    async def select(self, dataset: str, query: str, timeout: float | None = None) -> list[dict[str, Any]]:
+        """Run a SPARQL SELECT and return the bindings as plain dicts of values.
+
+        ``timeout`` (seconds) overrides the default for slow background work such as a network build.
+        """
         r = await self._client.post(
             self._url(dataset, "query"),
             data={"query": query},
             headers={"Accept": "application/sparql-results+json", **self._auth()},
+            **({"timeout": timeout} if timeout else {}),
         )
         if r.status_code != 200:
-            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}")
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
         rows = r.json()["results"]["bindings"]
         return [{k: v.get("value") for k, v in row.items()} for row in rows]
 
-    async def update(self, dataset: str, update: str) -> None:
-        r = await self._client.post(self._url(dataset, "update"), data={"update": update}, headers=self._auth())
+    async def update(self, dataset: str, update: str, timeout: float | None = None) -> None:
+        r = await self._client.post(
+            self._url(dataset, "update"),
+            data={"update": update},
+            headers=self._auth(),
+            **({"timeout": timeout} if timeout else {}),
+        )
         if r.status_code not in (200, 204):
-            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}")
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
+
+    async def put_graph(self, dataset: str, graph: str, turtle: str, timeout: float | None = None) -> None:
+        """Replace one named graph with a Turtle document (Graph Store Protocol PUT)."""
+        r = await self._client.put(
+            self._url(dataset, "data"),
+            params={"graph": graph},
+            content=turtle.encode(),
+            headers={"Content-Type": "text/turtle", **self._auth()},
+            **({"timeout": timeout} if timeout else {}),
+        )
+        if r.status_code not in (200, 201, 204):
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
 
     async def healthy(self) -> bool:
         try:
