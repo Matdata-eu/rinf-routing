@@ -9,15 +9,24 @@ infrastructure in ERA's Register of Infrastructure (RINF), and explains every fi
 plain sentence. When the first answer is "no", it offers what would make it "yes": another
 route, another locomotive, a traction change or a transloading point.
 
-> Status: early development (phase 0). Nothing to run for users yet.
+> **Status:** phase 0 (foundations). Nothing to run for users yet. Releases are in
+> [planning/roadmap.md](planning/roadmap.md); work is tracked on the
+> [RINF apps board](https://github.com/orgs/Matdata-eu/projects/4).
 
 ## What it will do
 
 - **Journey first:** origin, destination and a train in; three to five ranked plans out, each
   with its route on the map and an outcome level.
-- **Five outcome levels:** compatible; no incompatibility found but data missing; technically
-  compatible but operational rules not respected; exceptional transport may be possible; not
-  compatible. Every level comes from classified rules, never by hand.
+- **Five outcome levels**, computed from classified rules, never set by hand:
+
+  | Level | Meaning |
+  |---|---|
+  | A | Compatible with the infrastructure and its operational rules |
+  | B | No incompatibility found, but data is missing (infrastructure or vehicle) |
+  | C | Technically compatible, but not all operational rules are respected |
+  | D | Not technically compatible; exceptional transport may be possible |
+  | E | Not compatible |
+
 - **Explanations:** "The track is not electrified and the vehicle expects 25 kV AC."
 - **When nothing connects:** which rule cuts the network, and where.
 - **Staged journeys:** traction change and transloading points (phase 3).
@@ -36,10 +45,10 @@ search and rule filter, and serves the map. A small Python planner orchestrates 
 queries into journey plans; a TypeScript and MapLibre web app shows them. Vehicles, trains and
 drivers stay in your browser.
 
-- [Architecture](docs/architecture.md) and [decision records](docs/adr/README.md)
+- [Architecture](docs/architecture.md) and [decision records](planning/decisions/README.md)
 - [Planner API](docs/api.md), [shareable links](docs/urls.md)
 - [Rules](rules/README.md)
-- [Contributing](CONTRIBUTING.md)
+- [Contributing](CONTRIBUTING.md) and the agent roles in [planning/agents/](planning/agents/)
 
 ## Related tools
 

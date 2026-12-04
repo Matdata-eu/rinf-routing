@@ -1,0 +1,77 @@
+"""The engine seam (ADR 0006).
+
+Each capability the planner needs is a Protocol here. An implementation either calls a
+TripleTrail function (preferred) or carries a temporary planner-side implementation until
+TripleTrail ships it. Endpoints depend on these Protocols only, so swapping the implementation
+never changes the HTTP contract or the web app.
+
+| Protocol        | Phase | TripleTrail target                     | Temporary implementation         |
+|-----------------|-------|----------------------------------------|----------------------------------|
+| Router          | 1     | rail:route with pgr:vehicle, pgr_KSP   | none needed                      |
+| Reporter        | 1     | rail:compatibilityReport (#864, 0015)  | rules evaluator ported from Atlas|
+| Snapper         | 1     | search + pgr_findCloseEdges            | none needed                      |
+| Diagnoser       | 2     | gap 7 (no-route diagnosis)             | two rail:reachable + join        |
+| StagedSearch    | 3     | gap 9 (layered search)                 | cost matrices + small search     |
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from ..models import Finding, NetworkLevel, PlaceRef, Train
+
+
+@dataclass
+class RouteEdge:
+    """One edge of a route as the router returns it."""
+
+    edge_id: str
+    element: str  # focus node of the rules: a track (micro) or a section of line (sol)
+    from_km: float
+    to_km: float
+    network_level: NetworkLevel
+    country: str | None = None
+    infrastructure_manager: str | None = None
+    line_speed_kmh: float | None = None
+
+
+@dataclass
+class Route:
+    edges: list[RouteEdge]
+    length_km: float
+    tier: int
+    geometry: dict | None = None
+    meta: dict = field(default_factory=dict)
+
+
+@dataclass
+class Snapped:
+    ref: PlaceRef
+    vertices: list[str]
+    label: str
+
+
+class Snapper(Protocol):
+    async def snap(self, env: str, ref: PlaceRef) -> Snapped: ...
+
+
+class Router(Protocol):
+    async def routes(
+        self,
+        env: str,
+        origin: Snapped,
+        destination: Snapped,
+        via: Sequence[Snapped],
+        train: Train,
+        tier: int,
+        k: int,
+        date: str | None,
+    ) -> list[Route]: ...
+
+
+class Reporter(Protocol):
+    async def report(self, env: str, route: Route, train: Train) -> dict[str, list[Finding]]:
+        """Findings per RouteEdge.element."""
+        ...

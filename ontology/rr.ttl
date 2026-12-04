@@ -1,0 +1,65 @@
+# RINF Routing application vocabulary (prefix rr:).
+#
+# Terms ERA has no words for: rule classes, trains, journeys, plans, findings, facilities,
+# drivers. Infrastructure and vehicles use the ERA ontology as published. ADR 0005 and 0009.
+# The namespace is to be registered at w3id.org before 1.0 (issue to file).
+
+@prefix rr:   <http://w3id.org/rinf-routing/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix compat: <http://w3id.org/tripletrail/compat#> .
+
+<http://w3id.org/rinf-routing/ns> a owl:Ontology ;
+    rdfs:label "RINF Routing vocabulary" ;
+    owl:versionInfo "0.0.1" .
+
+# ---- rule classification (annotations on compat:Rule) ----
+
+rr:RuleCategory a owl:Class ; rdfs:label "Rule category" .
+rr:Technical a rr:RuleCategory ; rdfs:label "technical" ;
+    rdfs:comment "The train physically or electrically fits the track." .
+rr:Operational a rr:RuleCategory ; rdfs:label "operational" ;
+    rdfs:comment "The train fits the rules under which traffic runs." .
+
+rr:key a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. trackGauge)." .
+rr:category a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:RuleCategory .
+rr:derogable a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
+    rdfs:comment "For a technical rule: an infrastructure manager can lift a failure through an exceptional transport authorisation." .
+rr:scope a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Scope ;
+    rdfs:comment "Which vehicles set the train's value. Drives the mitigation hint." .
+rr:mitigation a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Mitigation .
+rr:messageWhenMissing a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
+    rdfs:comment "Message template used when the infrastructure value is absent. sh:message is used otherwise. Placeholders: {edge}, {vehicle}, {setBy}, {element}." .
+rr:group a owl:DatatypeProperty ; rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed)." .
+
+rr:Scope a owl:Class .
+rr:AllVehicles a rr:Scope .
+rr:TractionUnits a rr:Scope .
+rr:LeadingCab a rr:Scope .
+rr:RaisedPantographs a rr:Scope .
+rr:WholeTrain a rr:Scope .
+
+rr:Mitigation a owl:Class .
+rr:OtherRoute a rr:Mitigation .
+rr:TractionChange a rr:Mitigation .
+rr:Transloading a rr:Mitigation .
+rr:ExceptionalTransport a rr:Mitigation .
+rr:ReplanTrain a rr:Mitigation .
+rr:CompleteData a rr:Mitigation .
+
+# ---- trains, plans and the rest: classes only for now (see docs/architecture.md) ----
+
+rr:Train a owl:Class .
+rr:VehicleGroup a owl:Class .
+rr:JourneyRequest a owl:Class .
+rr:Plan a owl:Class .
+rr:Leg a owl:Class .
+rr:Handover a owl:Class .
+rr:Segment a owl:Class .
+rr:Finding a owl:Class ; rdfs:subClassOf sh:ValidationResult .
+rr:Facility a owl:Class .
+rr:BorderLink a owl:Class .
+rr:Driver a owl:Class .
