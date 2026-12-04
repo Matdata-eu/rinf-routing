@@ -340,6 +340,30 @@ class DatasetList(_Model):
 # --- Meta -------------------------------------------------------------------------------
 
 
+class ParamValue(_Model):
+    """One value a vehicle parameter can take (a concept of the ERA code list)."""
+
+    iri: str
+    label: str
+    none: bool = Field(default=False, description="The rule's compat:noneValue: 'runs where the track has none'")
+    without: bool = Field(default=False, description="The 'without' choice (no ETCS installed)")
+    without_label: str | None = None
+
+
+class VehicleParam(_Model):
+    """One field of the vehicle editor: a value a rule reads from the vehicle."""
+
+    key: str = Field(description="Key in Vehicle.values (the rule's rr:key)")
+    path: str = Field(description="The ERA vehicle property the value comes from (last step of compat:vehiclePath)")
+    label: str
+    datatype: Literal["concept", "decimal", "integer", "boolean", "string"]
+    unit: str | None = Field(default=None, description="Display symbol, e.g. m, t, A")
+    multiple: bool = Field(description="The vehicle may list several values")
+    values: list[ParamValue] = Field(default_factory=list, description="For concepts: the code list, English labels")
+    comment: str | None = Field(default=None, description="The ERA property's rdfs:comment")
+    group: str = Field(description="Editor section, e.g. Gauge and dimensions, Energy, Signalling")
+
+
 class RuleInfo(_Model):
     iri: str
     key: str
@@ -349,6 +373,9 @@ class RuleInfo(_Model):
     scope: str | None = None
     mitigation: list[Mitigation] = Field(default_factory=list)
     help: str | None = None
+    vehicle: list[VehicleParam] = Field(
+        default_factory=list, description="The vehicle values the rule reads; empty: no vehicle input"
+    )
 
 
 class Environment(_Model):

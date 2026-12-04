@@ -136,6 +136,21 @@ rr:LevelE a rr:OutcomeLevel ; rr:code "E" ; rr:rank 5 ;
 
 # ---- train characteristics ERA has no vehicle type property for ----
 
+# ---- the vehicle editor (RuleInfo.vehicle in /api/meta, issue #90) ----
+
+rr:paramGroup a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "parameter group" ;
+    rdfs:comment "The vehicle editor's section for the rule's vehicle value (Gauge and dimensions, Energy, Signalling, Load, Speed and braking), with a language tag." .
+rr:unit a owl:AnnotationProperty ; rdfs:range xsd:string ;
+    rdfs:label "unit" ;
+    rdfs:comment "Display symbol of the vehicle value's unit (m, t, A), in the units the train's values use." .
+rr:datatype a owl:AnnotationProperty ;
+    rdfs:label "datatype" ;
+    rdfs:comment "xsd:integer for a whole number; a number is a decimal otherwise. Concepts and booleans follow from compat:constraint." .
+rr:withoutLabel a owl:AnnotationProperty ; rdfs:range xsd:string ;
+    rdfs:label "without label" ;
+    rdfs:comment "Label of the rule's 'without' choice in the vehicle editor (No ETCS installed)." .
+
 rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "maximum deceleration" ;
     rdfs:comment "The train's highest deceleration when braking (m/s²), entered for the whole train (rule maxDeceleration)." .

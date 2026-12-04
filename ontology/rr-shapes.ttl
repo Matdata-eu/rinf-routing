@@ -19,7 +19,8 @@ rrsh: a owl:Ontology ;
 rrsh:Rule a sh:NodeShape ;
     sh:targetClass compat:Rule ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
-        rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom .
+        rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
+        rrsh:paramGroup, rrsh:unit, rrsh:datatype .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -94,3 +95,18 @@ rrsh:messageWhenMissing sh:path rr:messageWhenMissing ;
     sh:pattern "^(?:[^{}]|\\{(?:edge|vehicle|setBy|element)\\})*$" ;
     sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ; sh:qualifiedMinCount 1 ;
     sh:message "rr:messageWhenMissing is a language-tagged template with an English version; placeholders are {edge}, {vehicle}, {setBy} and {element}." .
+
+rrsh:paramGroup sh:path rr:paramGroup ;
+    sh:minCount 1 ;
+    sh:languageIn ( "en" ) ;
+    sh:message "A rule has an English rr:paramGroup: its section in the vehicle editor." .
+
+rrsh:unit sh:path rr:unit ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:message "A rule has at most one rr:unit, a display symbol." .
+
+rrsh:datatype sh:path rr:datatype ;
+    sh:maxCount 1 ;
+    sh:in ( xsd:integer ) ;
+    sh:message "rr:datatype is xsd:integer when given (a number is a decimal otherwise)." .
