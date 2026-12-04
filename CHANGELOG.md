@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: app shell with Plan, Plans, Network, Trains and Drivers screens (placeholders for now),
+  a MapLibre map with the RINF network (sections of line, operational points) from TripleTrail's
+  vector tiles over OpenStreetMap, with OpenRailwayMap as an option, and a PROD / UAT switch filled
+  from `/api/meta`, labelled with the data version, kept in the link and sent with every
+  planner request. A clear message, with a retry, when the planner cannot be reached.
 - Rule vocabulary: scopes, how a train's vehicles combine, mitigations (with display order) and the five outcome levels in
   `ontology/rr.ttl`, SHACL shapes for what every rule carries (`ontology/rr-shapes.ttl`), and the
   rule authoring guide `docs/rules.md`.
