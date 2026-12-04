@@ -1,0 +1,13 @@
+id: FX-07
+title: Not electrified blocks the electric train, not the diesel one
+milestone: M1
+cases:
+  - request: {origin: FXA, destination: FXH, train: e-freight-600}
+    expect:
+      best: {level: E, route: [FXA, FXB, FXH]}
+      findings:
+        - {rule: energySupplySystem, result: fail, at: [FXB, FXH], message: "(?i)not electrified.*25 kV"}
+      suggestions_include: [traction-change]
+  - request: {origin: FXA, destination: FXH, train: d-freight-600}
+    expect:
+      best: {level: A, route: [FXA, FXB, FXH]}

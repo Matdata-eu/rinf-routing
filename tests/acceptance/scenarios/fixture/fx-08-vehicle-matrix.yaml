@@ -1,0 +1,8 @@
+id: FX-08
+title: Which of my trains can take this route (routes by vehicles)
+milestone: M2
+request: {origin: FXA, destination: FXH, trains: [e-freight-600, d-freight-600], mode: matrix}
+expect:
+  matrix:
+    e-freight-600: E
+    d-freight-600: A

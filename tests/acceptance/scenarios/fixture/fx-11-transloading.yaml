@@ -1,0 +1,19 @@
+id: FX-11
+title: Grain train in miniature, transload at the only facility, not at the nearer place
+milestone: M3
+request:
+  origin: FXU1
+  destination: FXU3
+  train: grain-1520
+  alternatives: [grain-1435]
+  options: {allowTransloading: true, maxHandovers: 1}
+expect:
+  best:
+    level: A
+    legs:
+      - {train: grain-1520, route: [FXU1, FXU2]}
+      - {train: grain-1435, route: [FXU2, FXU3]}
+    handovers:
+      - {at: FXU2, kind: transloading}
+  not_handover_at: [FXU4]         # Yankee is shorter but has no facility
+  max_seconds: 5

@@ -1,0 +1,68 @@
+# Trains used by the acceptance scenarios. Vehicles are the Fixtureland vehicle types
+# (tests/fixtures/fixtureland/vehicles.ttl, fx:vt-<key>) for fixture scenarios, and ERATV
+# type numbers or inline values for the scenarios on real RINF data.
+# Groups are listed front to back. role: traction | load; cab marks the leading cab.
+fixture:
+  e-freight-600:            # 20 + 29 x 20 = 600 m, AC 25 kV, 1435 mm, GC
+    groups:
+      - {vehicle: loco-e25, count: 1, role: traction, cab: true}
+      - {vehicle: wagon-1435, count: 29, role: load}
+  d-freight-600:            # the same train behind a diesel locomotive
+    groups:
+      - {vehicle: loco-diesel-1435, count: 1, role: traction, cab: true}
+      - {vehicle: wagon-1435, count: 29, role: load}
+  e-freight-incomplete:     # wagons without a gauging profile: "not checked"
+    groups:
+      - {vehicle: loco-e25, count: 1, role: traction, cab: true}
+      - {vehicle: wagon-1435-incomplete, count: 5, role: load}
+  grain-1520:               # 17.6 + 32 x 14 = 465.6 m, diesel, 1520 mm
+    groups:
+      - {vehicle: loco-m62-1520, count: 1, role: traction, cab: true}
+      - {vehicle: hopper-1520, count: 32, role: load}
+  grain-1435:               # the alternative load and traction after transloading
+    groups:
+      - {vehicle: loco-diesel-1435, count: 1, role: traction, cab: true}
+      - {vehicle: hopper-1435, count: 32, role: load}
+
+rinf:
+  # TODO(qa): replace the inline values with ERATV type numbers once the ERATV lookup works
+  # in rinf-routing, so the scenarios also test the import path.
+  emu-norway-15kv:
+    groups:
+      - vehicle: {label: "EMU 15 kV 16.7 Hz", gauge: "1435", energy: "AC15", gauging: "GC", length: 108}
+        count: 1
+        role: traction
+        cab: true
+  diesel-norway:
+    groups:
+      - vehicle: {label: "Diesel multiple unit", gauge: "1435", gauging: "GC", length: 60}
+        count: 1
+        role: traction
+        cab: true
+  freight-multisystem-600:
+    groups:
+      - vehicle: {label: "Multi-system locomotive", gauge: "1435", energy: ["AC15", "AC25", "DC30"], gauging: "GC", length: 19}
+        count: 1
+        role: traction
+        cab: true
+      - vehicle: {label: "Intermodal wagon", gauge: "1435", gauging: "GC", length: 20}
+        count: 29
+        role: load
+  grain-ua-m62:             # ERA webinar of 3 December 2026, slides 28 to 42
+    groups:
+      - vehicle: {label: "M62 diesel locomotive", gauge: "1520", length: 17.6}
+        count: 1
+        role: traction
+        cab: true
+      - vehicle: {label: "Grain hopper wagon 1520", gauge: "1520", length: 14}
+        count: 32
+        role: load
+  grain-eu-1435:
+    groups:
+      - vehicle: {label: "Diesel locomotive 1435", gauge: "1435", gauging: "GC", length: 20}
+        count: 1
+        role: traction
+        cab: true
+      - vehicle: {label: "Grain hopper wagon 1435", gauge: "1435", gauging: "GA", length: 14}
+        count: 32
+        role: load

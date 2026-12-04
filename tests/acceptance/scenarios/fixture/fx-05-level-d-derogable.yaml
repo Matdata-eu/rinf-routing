@@ -1,0 +1,9 @@
+id: FX-05
+title: Gauging profile too small, level D (exceptional transport may be possible)
+milestone: M1
+request: {origin: FXA, destination: FXE, train: e-freight-600}
+expect:
+  best: {level: D, route: [FXA, FXB, FXE]}
+  findings:
+    - {rule: gaugingProfile, result: fail, category: technical, derogable: true, at: [FXB, FXE], message: "GA.*GC|GC.*GA"}
+  max_seconds: 2

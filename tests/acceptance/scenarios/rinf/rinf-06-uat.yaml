@@ -1,0 +1,7 @@
+id: RINF-06
+title: The same journeys answer on UAT (ontology 4.0.0) as on PROD (3.3.4)
+milestone: M1
+data: rinf-uat
+repeat_of: [RINF-01, RINF-02]
+expect:
+  no_errors: true                   # levels may differ, queries must not break

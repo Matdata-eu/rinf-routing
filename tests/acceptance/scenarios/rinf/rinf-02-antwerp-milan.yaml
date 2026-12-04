@@ -1,0 +1,15 @@
+id: RINF-02
+title: Antwerp to Milan on sections of line, across three borders
+milestone: M1
+data: rinf-prod
+request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: freight-multisystem-600}
+expect:
+  plans_min: 1
+  best:
+    network_level: section-of-line
+    countries_include: [BEL, CHE, ITA]
+    level_in: [A, B, C, D]
+    length_km: [950, 1300]
+  border_links_used: true          # derived links are flagged as derived on the plan
+  every_finding_has: [message, rule, element, dataset]
+  max_seconds: 3

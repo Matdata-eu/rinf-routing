@@ -1,0 +1,8 @@
+id: FX-01
+title: Every rule passes, level A
+milestone: M1
+request: {origin: FXA, destination: FXB, train: e-freight-600}
+expect:
+  best: {level: A, route: [FXA, FXB], length_km: 10}
+  findings: []          # no failures and no unknowns on the best plan
+  max_seconds: 2

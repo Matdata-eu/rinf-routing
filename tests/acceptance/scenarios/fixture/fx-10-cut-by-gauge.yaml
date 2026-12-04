@@ -1,0 +1,12 @@
+id: FX-10
+title: No compatible route without handover, the cut is named by rule and place
+milestone: M2
+request: {origin: FXU1, destination: FXU3, train: grain-1520}
+expect:
+  best: {level: E}                # only the shortest reference, with its blocker
+  diagnosis:
+    kind: cut-by-rule
+    rule: wheelSetGauge
+    frontier: [FXU2, FXU4]        # where 1520 mm ends
+    message: "(?i)track gauge.*(Victor|Yankee)"
+  max_seconds: 3

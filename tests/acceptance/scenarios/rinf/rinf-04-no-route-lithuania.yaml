@@ -1,0 +1,13 @@
+id: RINF-04
+title: Fragmented micro topology answers with a reason, not an empty list
+milestone: M2
+data: rinf-prod
+# Lithuania's micro topology has 228 components (TripleTrail phase 0). Pick ten random pairs
+# of operational points in different components; each must come back with a diagnosis.
+generate: {country: LTU, pairs: 10, seed: 20261204, different_components: true}
+request: {train: diesel-norway}
+expect:
+  each:
+    plans_or_diagnosis: true
+    diagnosis_kind_in: [not-connected, cut-by-rule]
+    max_seconds: 3

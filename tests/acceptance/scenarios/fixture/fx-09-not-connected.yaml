@@ -1,0 +1,10 @@
+id: FX-09
+title: No route because the networks do not touch, explained
+milestone: M2
+request: {origin: FXA, destination: FXX, train: d-freight-600}
+expect:
+  plans: 0
+  diagnosis:
+    kind: not-connected          # not cut by a rule: no edge exists at all
+    message: "(?i)not connected|do not (touch|connect)"
+  max_seconds: 3

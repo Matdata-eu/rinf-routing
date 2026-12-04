@@ -1,0 +1,9 @@
+id: FX-03
+title: Vehicle value missing, level B (not checked)
+milestone: M1
+request: {origin: FXA, destination: FXB, train: e-freight-incomplete}
+expect:
+  best: {level: B, route: [FXA, FXB]}
+  findings:
+    - {rule: gaugingProfile, result: not_checked, message: "(?i)gauging profile"}
+  max_seconds: 2

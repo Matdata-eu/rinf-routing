@@ -1,0 +1,11 @@
+id: RINF-05
+title: Reversal only where plausible, main tracks first
+milestone: M1
+data: rinf-prod
+# Phase 0: 16 % of Norwegian pairs connect without reversing, 89 % with reversing anywhere.
+generate: {country: NOR, pairs: 50, seed: 20261204}
+request: {train: diesel-norway}
+expect:
+  connected_share: [0.75, 0.95]     # calibrate after spike 1
+  reversals_outside_operational_points: 0
+  sidings_share_of_length_max: 0.05

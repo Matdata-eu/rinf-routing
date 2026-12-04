@@ -1,0 +1,232 @@
+"""Acceptance scenarios against a running planner.
+
+    RR_URL=http://localhost:8090 RR_DATA=fixture pytest tests/acceptance
+
+RR_DATA selects which scenarios run: `fixture` (Fixtureland, every PR) or `rinf-prod` /
+`rinf-uat` (real RINF data, nightly). Without RR_URL only the static checks in
+test_scenario_files.py run. Scenarios of a milestone that is not reached yet are expected to
+fail (xfail, not strict) until RR_MILESTONE includes it, so they show progress without
+breaking the build.
+"""
+from __future__ import annotations
+
+import os
+import re
+import time
+
+import pytest
+from adapter import Answer, from_response, to_request
+from loader import load_scenarios, load_trains
+
+URL = os.environ.get("RR_URL", "").rstrip("/")
+DATA = os.environ.get("RR_DATA", "fixture")
+REACHED = {m.strip() for m in os.environ.get("RR_MILESTONE", "").split(",") if m.strip()}
+
+SCENARIOS = [s for s in load_scenarios() if s.get("data", "fixture") == DATA and s.get("kind") != "browser"]
+
+
+def cases(s: dict):
+    if "cases" in s:
+        for i, c in enumerate(s["cases"]):
+            yield f"{s['id']}.{i + 1}", c["request"], c["expect"]
+    elif "request" in s and "generate" not in s and "repeat_of" not in s:
+        yield s["id"], s["request"], s["expect"]
+
+
+PARAMS = []
+for s in SCENARIOS:
+    for cid, req, exp in cases(s):
+        marks = []
+        if s.get("milestone") not in REACHED:
+            marks.append(pytest.mark.xfail(reason=f"milestone {s.get('milestone')} not reached", strict=False))
+        PARAMS.append(pytest.param(req, exp, id=f"{cid} {s['title']}", marks=marks))
+
+
+@pytest.fixture(scope="session")
+def client():
+    if not URL:
+        pytest.skip("RR_URL not set: no planner to test against")
+    httpx = pytest.importorskip("httpx")
+    with httpx.Client(base_url=URL, timeout=60) as c:
+        yield c
+
+
+def resolver(client):
+    """Real places are named in the scenarios; /api/places turns a name into an IRI."""
+
+    def resolve(name: str) -> str:
+        r = client.get("/api/places", params={"q": name, "env": "uat" if DATA == "rinf-uat" else "prod"})
+        if r.status_code == 404:
+            pytest.skip("/api/places is not there yet: real places cannot be resolved")
+        r.raise_for_status()
+        hits = r.json()
+        assert hits, f"no place called {name!r}"
+        exact = [h for h in hits if h.get("label", "").casefold() == name.casefold()]
+        return (exact or hits)[0]["iri"]
+
+    return resolve
+
+
+@pytest.mark.parametrize("req,exp", PARAMS)
+def test_scenario(client, req, exp):
+    body = to_request(req, load_trains()[DATA if DATA == "fixture" else "rinf"], DATA, resolver(client))
+    t0 = time.perf_counter()
+    r = client.post("/api/journeys", json=body)
+    elapsed = time.perf_counter() - t0
+    assert r.status_code == 200, f"{r.status_code}: {r.text[:500]}"
+    diagnosis = None
+    if "diagnosis" in exp:
+        d = client.post("/api/journeys/diagnose", json=body)
+        assert d.status_code == 200, f"diagnose: {d.status_code}: {d.text[:500]}"
+        diagnosis = d.json()
+    check(from_response(r.json(), diagnosis), exp, elapsed)
+
+
+# ---- expectations -------------------------------------------------------------------------
+
+def check(ans: Answer, exp: dict, elapsed: float) -> None:
+    unknown = set(exp) - set(CHECKS)
+    assert not unknown, f"the runner does not check {sorted(unknown)} yet: add it to CHECKS"
+    for key, value in exp.items():
+        CHECKS[key](ans, value, elapsed)
+
+
+def best(ans: Answer):
+    ranked = [p for p in ans.plans if not p.reference] or ans.plans
+    assert ranked, f"no plan; diagnosis: {ans.diagnosis}"
+    return ranked[0]
+
+
+def in_range(actual: float, want) -> bool:
+    if isinstance(want, list):
+        return want[0] <= actual <= want[1]
+    return abs(actual - want) <= max(0.5, 0.02 * want)
+
+
+def check_plan(p, want: dict) -> None:
+    for k, v in want.items():
+        if k == "level":
+            assert p.level == v, f"level {p.level}, expected {v}"
+        elif k == "level_in":
+            assert p.level in v, f"level {p.level}, expected one of {v}"
+        elif k == "route":
+            assert p.route == v, f"route {p.route}, expected {v}"
+        elif k == "length_km":
+            assert in_range(p.length_km, v), f"length {p.length_km:.1f} km, expected {v}"
+        elif k == "network_level":
+            assert v in p.network_levels, f"network levels {p.network_levels}, expected {v}"
+        elif k == "countries_include":
+            assert set(v) <= p.countries, f"countries {p.countries}, expected {v}"
+        elif k == "legs":
+            assert len(p.legs) == len(v), f"{len(p.legs)} legs, expected {len(v)}"
+            for got, w in zip(p.legs, v):
+                for lk, lv in w.items():
+                    assert got.get(lk) == lv, f"leg {lk} {got.get(lk)}, expected {lv}"
+        elif k == "handovers":
+            assert len(p.handovers) == len(v), f"handovers {p.handovers}, expected {v}"
+            for got, w in zip(p.handovers, v):
+                if "at" in w:
+                    assert got["at"] == w["at"], f"handover at {got['at']}, expected {w['at']}"
+                if "at_one_of" in w:
+                    assert got["at"] in w["at_one_of"], f"handover at {got['at']}, expected one of {w['at_one_of']}"
+                if "kind" in w:
+                    assert got["kind"] == w["kind"]
+        elif k == "findings":
+            check_findings(p, v)
+        else:
+            raise AssertionError(f"the runner does not check plan.{k} yet")
+
+
+def check_findings(p, want: list) -> None:
+    if not want:
+        bad = [f for f in p.findings if f.result not in ("pass", "not_applicable")]
+        assert not bad, f"expected no findings, got {[(f.rule, f.result) for f in bad]}"
+        return
+    for w in want:
+        hits = [f for f in p.findings if f.rule == w["rule"] and f.result == w["result"]]
+        assert hits, f"no {w['result']} finding for {w['rule']}; got {[(f.rule, f.result) for f in p.findings]}"
+        f = hits[0]
+        if "category" in w:
+            assert f.category == w["category"], f"{f.rule} category {f.category}"
+        if "derogable" in w:
+            assert f.derogable == w["derogable"], f"{f.rule} derogable {f.derogable}"
+        if "at" in w and f.at:
+            assert set(f.at) == set(w["at"]), f"{f.rule} at {f.at}, expected {w['at']}"
+        if "message" in w:
+            assert re.search(w["message"], f.message), f"message {f.message!r} !~ {w['message']!r}"
+        assert f.message.strip(), f"{f.rule}: every finding needs a sentence"
+
+
+def _diagnosis(ans, want, _):
+    d = ans.diagnosis
+    assert d, "expected a diagnosis, got none"
+    for k, v in want.items():
+        if k == "message":
+            assert re.search(v, d.get("message", "")), f"diagnosis {d.get('message')!r} !~ {v!r}"
+        elif k == "frontier":
+            got = {o.get("uopid", o.get("name")) if isinstance(o, dict) else o for o in d.get("frontier", [])}
+            assert set(v) <= got, f"frontier {got}, expected {v}"
+        else:
+            assert d.get(k) == v, f"diagnosis {k} {d.get(k)}, expected {v}"
+
+
+def _reference(ans, want, _):
+    refs = [p for p in ans.plans if p.reference]
+    assert refs, "the shortest route must be shown as reference"
+    check_plan(refs[0], want)
+
+
+def _seconds(_, want, elapsed):
+    assert elapsed <= want, f"took {elapsed:.2f} s, budget {want} s"
+
+
+def _suggestions(ans, want, _):
+    got = set(best(ans).suggestions)
+    assert set(want) <= got, f"suggestions {got}, expected {want}"
+
+
+def _not_handover(ans, want, _):
+    at = {h["at"] for h in best(ans).handovers}
+    assert not at & set(want), f"handover at {at & set(want)}, which has no facility"
+
+
+def _plans(ans, want, _):
+    assert len(ans.plans) == want, f"{len(ans.plans)} plans, expected {want}"
+
+
+def _plans_min(ans, want, _):
+    assert len(ans.plans) >= want, f"{len(ans.plans)} plans, expected at least {want}"
+
+
+def _every_finding_has(ans, want, _):
+    for p in ans.plans:
+        for f in p.findings:
+            for k in want:
+                assert getattr(f, k, None), f"finding {f.rule} has no {k}"
+
+
+def _rules_not_failed(ans, want, _):
+    failed = {f.rule for f in best(ans).findings if f.result == "fail"}
+    assert not failed & set(want), f"{failed & set(want)} failed"
+
+
+def _matrix(ans, want, _):
+    got = ans.raw.get("matrix", {})
+    for train_id, level in want.items():
+        assert got.get(train_id) == level, f"{train_id}: {got.get(train_id)}, expected {level}"
+
+
+CHECKS = {
+    "best": lambda ans, w, _: check_plan(best(ans), w),
+    "findings": lambda ans, w, _: check_findings(best(ans), w),
+    "reference": _reference,
+    "diagnosis": _diagnosis,
+    "max_seconds": _seconds,
+    "suggestions_include": _suggestions,
+    "not_handover_at": _not_handover,
+    "plans": _plans,
+    "plans_min": _plans_min,
+    "every_finding_has": _every_finding_has,
+    "findings_rules_not_failed": _rules_not_failed,
+    "matrix": _matrix,
+}
