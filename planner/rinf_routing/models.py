@@ -109,6 +109,9 @@ class CombinedValue(_Model):
     key: str
     value: str | float | int | bool | list[str] | list[float] | None
     set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the value")
+    applicable: bool = Field(
+        True, description="False when the rule's scope selects no vehicle of the train: the rule is not_applicable"
+    )
 
 
 class CombinedTrain(_Model):
@@ -211,6 +214,9 @@ class Leg(_Model):
     length_km: float
     est_minutes: float | None = None
     segments: list[Segment]
+    places: list[str] = Field(
+        default_factory=list, description="IRIs of the operational points the leg passes, in order, first to last"
+    )
     geometry: dict | None = Field(default=None, description="GeoJSON LineString or MultiLineString")
 
 

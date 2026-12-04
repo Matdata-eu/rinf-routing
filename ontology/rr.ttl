@@ -276,6 +276,8 @@ rr:validUntil a owl:DatatypeProperty ; rdfs:range xsd:date ;
 rr:DatedNetwork a owl:Class ; rdfs:subClassOf rr:RoutingNetwork ;
     rdfs:comment "The routing network of one validity window: no RINF element becomes or stops being valid between its rr:validFrom and rr:validUntil, so its edges are those valid on every day of it (issue #92)." .
 rr:link a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:range rr:BorderLink ; rdfs:comment "The derived link a border edge is one direction of." .
+rr:geom a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "The edge's line from source to target (geo:wktLiteral); absent on connectors and reversals." .
+rr:op a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "An operational point placed on the micro element the edge enters: the points a route passes (ADR 0014 signature)." .
 
 rr:track a owl:ObjectProperty ;
     rdfs:comment "From a micro linear element, or from an rr:Edge, to the era:Track behind it: the rules' focus node (ADR 0012)." .
