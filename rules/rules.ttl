@@ -6,6 +6,10 @@
 # from this same file. Rule classes are a domain judgement, reviewed with Mathias: the values
 # below follow the plan's first proposal ("Proposed classification of the existing rules").
 #
+# Missing infrastructure values are `unknown` (level B), never a failure (ADR 0004): no rule
+# uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue)
+# is a real value and fails for an electric-only vehicle with the sh:message.
+#
 # Two rules are filled in as the pattern to follow. The other 27 characteristics of
 # rinf-atlas shapes/compatibility.ttl are ported by the issue "rules: port the Atlas rules".
 
@@ -38,10 +42,9 @@ rule:energySupplySystem a compat:Rule ;
     compat:vehiclePath era:energySupplySystem ;
     compat:edgePath ( era:contactLineSystem era:energySupplySystem ) ;
     compat:constraint sh:hasValue ;
-    compat:whenMissing compat:Fail ;
     compat:noneValue <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:RaisedPantographs ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
     sh:message "The track supplies {edge} and the vehicle expects {vehicle}."@en ;
-    rr:messageWhenMissing "The track is not electrified and the vehicle expects {vehicle}."@en .
+    rr:messageWhenMissing "RINF has no power supply system for this track."@en .
