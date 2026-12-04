@@ -10,6 +10,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   levels used; routes on the map coloured per segment, with a dashed line for B and the level's
   icon on every segment that is not A. A legend explains each level. Loading, no-plan and error
   states; example plans, clearly marked, while the planner cannot compute journeys yet.
+- Planner: `GET /api/datasets?env=` lists an environment's datasets with a routing column: whether
+  micro topology is published, the level the dataset is routed on, the micro quality gate's
+  numbers, and why a dataset is not routable or falls back to sections of line.
 - 15 compatibility rules ported from RINF Atlas into `rules/rules.ttl` (gauge, gauging profile,
   wheel diameter, power supply, pantograph head, contact wire heights, train current, ETCS,
   class B, train detection, line category, axle load, train length, deceleration), classified,
