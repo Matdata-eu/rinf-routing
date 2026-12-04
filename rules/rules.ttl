@@ -8,7 +8,9 @@
 #
 # Missing infrastructure values are `unknown` (level B), never a failure (ADR 0004): no rule
 # uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue)
-# is a real value and fails for an electric-only vehicle with the sh:message.
+# is a real value and fails for an electric-only vehicle with the sh:message. A train whose
+# values include the noneValue (own traction: diesel or bi-mode) is not concerned by the rule:
+# not_applicable, whatever the track says (ADR 0004, #103).
 #
 # Ported from RINF Atlas shapes/compatibility.ttl (46923b5) by way of TripleTrail's
 # profiles/rinf-compatibility.ttl (ffedff2): the 15 characteristics compat: can say today.

@@ -12,6 +12,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
+  longer failed by the power supply rule: the rule is not applicable to it, also on a track
+  stated as not electrified, where a bi-mode train used to fail (#103).
 - Routing network and place search: hold only the version of each RINF element valid today.
   Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
   were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and the network is
