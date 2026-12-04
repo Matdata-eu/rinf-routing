@@ -90,6 +90,7 @@ jobs:
         if: steps.token.outputs.present == 'true'
         env:
           RR_URL: http://127.0.0.1:8090
+          RR_MILESTONE: ${{ vars.RR_MILESTONE }}   # milestones not listed are expected failures (docs/qa)
         run: |
           pip install -r tests/acceptance/requirements.txt
           ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8090:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
