@@ -1,0 +1,46 @@
+# Regenerative brake: the results of rule regenerativeBrake (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values: here the rr:choice IRIs
+# of the rule's rr:option.
+rule: regenerativeBrake
+cases:
+  - expect: pass
+    why: the contact line takes the energy back
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"]}
+  - expect: fail
+    why: the contact line does not take it back
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/50> .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"]}
+  - expect: unknown
+    why: the contact line has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/50> .
+    train: {}
+  - expect: unknown
+    why: the contact line takes it back under conditions
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/20> .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"]}
+  - expect: pass
+    why: a train that does not feed energy back runs anywhere
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/50> .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeNotFitted"]}
+  - expect: pass
+    why: a bi-mode train on a track without a contact line (rr:noneFrom)
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+  - expect: unknown
+    why: an electric-only train on a track without a contact line
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"regenerativeBrake": ["http://w3id.org/rinf-routing/ns#BrakeService"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}

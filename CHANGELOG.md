@@ -10,6 +10,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: options the vehicle picks instead of track values (`rr:option`, ported from RINF
+  Atlas): safe consist length information and the magnetic, eddy current and regenerative
+  brakes, where "allowed under conditions" is unknown; `rr:noneFrom` lets a bi-mode train's
+  regenerative brake pass on a track without a contact line.
 - Rules: equipment the track may require, ported from RINF Atlas: train integrity on board,
   current limitation, steady red tail lights and quiet vehicle (`rr:requires`, with
   `rr:impliedValue` for a track that declares red lights not applicable), with their cases.
