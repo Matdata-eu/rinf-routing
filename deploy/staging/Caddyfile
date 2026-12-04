@@ -1,0 +1,9 @@
+# TLS from Let's Encrypt for RR_STAGING_HOST; everything behind basic auth (staging is not public).
+{$RR_STAGING_HOST} {
+	encode gzip
+	basic_auth {
+		{$RR_STAGING_USER} {$RR_STAGING_PASSWORD_HASH}
+	}
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy web:80
+}

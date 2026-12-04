@@ -1,0 +1,22 @@
+# Staging overlay (ADR 0010): full PROD and UAT, HTTPS with basic auth in front of the web app.
+#   docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml up -d --build
+services:
+  web:
+    ports: !reset []
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RR_STAGING_HOST: ${RR_STAGING_HOST:?set RR_STAGING_HOST in .env}
+      RR_STAGING_USER: ${RR_STAGING_USER:-qa}
+      RR_STAGING_PASSWORD_HASH: ${RR_STAGING_PASSWORD_HASH:?set RR_STAGING_PASSWORD_HASH in .env}
+    volumes:
+      - ./deploy/staging/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [web]
+
+volumes:
+  caddy:
