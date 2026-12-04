@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
+  environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
+  micro topology or sections of line, the quality gate's numbers, and why a dataset is not
+  routable or falls back. Sort, filter, and a short explanation of how routing uses a dataset.
 - Web: Plan detail. Why a plan has its level: findings as sentences grouped by segment, worst
   first, with both values, the vehicle that sets the train's value, what you can do, and links
   to the element in RINF Describe and to the rule; opening a finding marks its segment on the

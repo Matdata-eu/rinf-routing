@@ -1,6 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { JourneyRequest, JourneyResponse, Meta } from './types';
+import type { DatasetList, JourneyRequest, JourneyResponse, Meta } from './types';
 
 export type * from './types';
 
@@ -47,5 +47,7 @@ export const lastMeta = () => meta;
 export const api = {
   // /api/meta lists the environments, so it is the one call made without one.
   meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => (meta = m)),
+  /** The environment's datasets with the routing column (docs/api.md). */
+  datasets: () => call<DatasetList>('GET', '/datasets'),
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
 };
