@@ -83,7 +83,8 @@ def _alternatives(g: Graph, node) -> list[Chain]:
 
 
 def chains(rules_ttl: str) -> list[Chain]:
-    """Every chain of steps a rule (or a sub-rule, after its rule's path) reads from a track."""
+    """Every chain of steps a rule (or a sub-rule, after its rule's path) reads from a track, and the
+    rr:impliedValue paths, which the evaluator reads from the same node as the rule's own path."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out: set[Chain] = set()
@@ -92,11 +93,14 @@ def chains(rules_ttl: str) -> list[Chain]:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
+        for imp in g.objects(rule, RR.impliedValue):
+            out.update(prefix + c for c in _alternatives(g, g.value(imp, RR.path)))
         for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
             for c in here:
                 walk(sub, c)
 
-    for rule in g.subjects(RDF.type, COMPAT.Rule):
+    rules = [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]
+    for rule in rules:
         if rule not in subs:
             walk(rule, ())
     return sorted(out)
@@ -129,6 +133,33 @@ class VehiclePath:
     # has it (compat:constraint sh:in over booleans). A vehicle that has it runs on tracks that
     # require it and on those that do not, so the profile writes true as both true and false.
     requires: bool = False
+    # rr:option: the train's value is a list of rr:choice IRIs, each accepting the track values
+    # rr:matches and rr:maybe, or every value of the rule's options with rr:anyTrack true (None).
+    options: tuple[tuple[str, frozenset[str] | None], ...] = ()
+
+    def option_values(self, choices: list) -> list[str]:
+        """The track values every picked choice accepts: the intersection of their sets, none
+        when every choice accepts any track (the rule is then not checked). An unknown choice
+        is a ValueError."""
+        known = dict(self.options)
+        every = frozenset().union(*(m for m in known.values() if m is not None))
+        sets = []
+        for c in choices:
+            if c not in known:
+                raise ValueError(f"unknown choice {c!r}")
+            sets.append(known[c])
+        if all(m is None for m in sets):
+            return []
+        return sorted(frozenset.intersection(*(every if m is None else m for m in sets)))
+
+
+def _options(g: Graph, rule) -> tuple[tuple[str, frozenset[str] | None], ...]:
+    out = []
+    for o in g.objects(rule, RR.option):
+        any_track = g.value(o, RR.anyTrack)
+        accepted = frozenset(str(x) for p in (RR.matches, RR.maybe) for x in g.objects(o, p))
+        out.append((str(g.value(o, RR.choice)), None if any_track is not None and any_track.toPython() else accepted))
+    return tuple(sorted(out, key=lambda x: x[0]))
 
 
 def _vehicle_path(g: Graph, node) -> VehiclePath | None:
@@ -150,23 +181,28 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
     """Rule key to where the rule reads the vehicle's value (profiles, ADR 0013).
 
     A rule with compat:field sub-rules and no vehiclePath of its own (line category, axle load)
-    reads the train's value through its one field; the selectBy sub-rules read nothing the
-    combined train has yet. A rule with several fields is left out: the combined train gives
-    one value per rule key."""
+    reads the train's value through its one field without an rr:key (a field with one reads an
+    rr:Input, written under the input's own key: raised pantographs' spacing). A rule with several
+    such fields is left out: the combined train gives one value per rule key. An rr:Input (maximum speed) is not checked on its own, but the
+    selectBy sub-rules read its value under its vehiclePath, so the profile writes it too."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out = {}
-    for rule in g.subjects(RDF.type, COMPAT.Rule):
+    rules = [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]
+    for rule in rules:
         key = g.value(rule, RR.key)
         if key is None or rule in subs:
             continue
         vp = _vehicle_path(g, rule)
         fields = list(g.objects(rule, COMPAT.field))
-        if vp is None and len(fields) == 1:
-            vp = _vehicle_path(g, fields[0])
+        own = [f for f in fields if g.value(f, RR.key) is None]  # a field with rr:key reads an input
+        if vp is None and len(own) == 1:
+            vp = _vehicle_path(g, own[0])
         if vp is not None:
             requires = g.value(rule, RR.requires)
-            out[str(key)] = replace(vp, requires=bool(requires is not None and requires.toPython() is True))
+            out[str(key)] = replace(
+                vp, requires=bool(requires is not None and requires.toPython() is True), options=_options(g, rule)
+            )
     return out
 
 

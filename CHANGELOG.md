@@ -4,6 +4,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
+  a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
+  cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's
+  combined value per rule shows with the vehicles that set it. Saved trains appear on the Plan
+  screen.
+
 ### Fixed
 - Routing network and place search: hold only the version of each RINF element valid today.
   Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
@@ -14,6 +21,25 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: options the vehicle picks instead of track values (`rr:option`, ported from RINF
+  Atlas): safe consist length information and the magnetic, eddy current and regenerative
+  brakes, where "allowed under conditions" is unknown; `rr:noneFrom` lets a bi-mode train's
+  regenerative brake pass on a track that is not electrified.
+- Rules: equipment the track may require, ported from RINF Atlas: train integrity on board,
+  current limitation, steady red tail lights and quiet vehicle (`rr:requires`, with
+  `rr:impliedValue` for a track that declares red lights not applicable), with their cases.
+  The network build copies `rr:impliedValue` paths into `net-{env}` too.
+- Web: route lines have a 2 px outline in a darker shade of their level's colour over a white
+  halo on the light map, so levels C and D stand out against the basemap (#68). The level
+  colours are unchanged; the legend shows the outline too.
+- Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
+  environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
+  micro topology or sections of line, the quality gate's numbers, and why a dataset is not
+  routable or falls back. Sort, filter, and a short explanation of how routing uses a dataset.
+- Web: Trains screen, first part. Look a vehicle type up in ERATV by Type ID or link, pick one
+  loaded before, or upload ERATV's XML export (RINF Atlas's lookup, following the queued
+  request); each configuration becomes a vehicle kept in this browser. Parameter values follow
+  once `/api/meta` describes each rule's vehicle parameter.
 - Web: Plan detail. Why a plan has its level: findings as sentences grouped by segment, worst
   first, with both values, the vehicle that sets the train's value, what you can do, and links
   to the element in RINF Describe and to the rule; opening a finding marks its segment on the

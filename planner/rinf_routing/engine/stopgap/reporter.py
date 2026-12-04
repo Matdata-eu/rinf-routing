@@ -31,7 +31,7 @@ from typing import Any
 
 from rdflib import Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import RDF, SH
+from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
 from ...models import CombinedTrain, CombinedValue, Finding, RuleResult, Train
@@ -103,6 +103,12 @@ class Evaluator:
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph
         self.rules = list(rules)
+        # rr:option choices by their label, per rule
+        self.labels = {
+            r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
+            for r in self.rules
+            if (opts := list(rules_graph.objects(URIRef(r.iri), RR.option)))
+        }
 
     def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``."""
@@ -114,6 +120,8 @@ class Evaluator:
         node = URIRef(rule.iri)
         out = self._rule(node, data, focus, values, rule.key)
         train_value = _list(cv.value) if cv is not None else []
+        labels = self.labels.get(rule.iri, {})
+        train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
         return Finding(
             rule=rule.iri,
             key=rule.key,
@@ -160,10 +168,19 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if g.value(node, RR.requires) == Literal(True):
+            # equipment: a train with it accepts every track value, one without it only false
+            if any(not isinstance(v, bool) for v in train):
+                raise EvaluatorError(f"{key}: expected true or false")
+            if True in train:
+                return Outcome(PASS, [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus))
+            train = [False]
+        if (node, RR.option, None) in g:
+            return self._optioned(node, data, focus, path, train, values, fail_missing, key)
         nones = {_py(n) for n in g.objects(node, COMPAT.noneValue)}
         has_none = any(v in nones for v in train)
         train = [v for v in train if v not in nones]
-        edge = [_py(t) for t in data.objects(focus, path)]
+        edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
         if not edge:
             return Outcome(PASS if has_none else FAIL if fail_missing else UNKNOWN, [])
         if not train:  # only the none value: runs only where the track has none
@@ -184,6 +201,55 @@ class Evaluator:
         if kind == "hasValue":
             return Outcome(PASS if any(_key(e) in want for e in edge) else FAIL, edge)
         return Outcome(PASS if all(_key(e) in want for e in edge) else FAIL, edge)  # sh:in
+
+    def _optioned(self, node, data: Graph, focus, path, train: list, values, fail_missing: bool, key) -> Outcome:
+        """rr:option: the train carries the choices of its vehicles; each must suit the track."""
+        g = self.g
+        options = {str(g.value(o, RR.choice)): o for o in g.objects(node, RR.option)}
+        picked = []
+        for v in train:
+            if str(v) not in options:
+                raise EvaluatorError(f"{key}: {v!r} is not one of the rule's options")
+            picked.append(options[str(v)])
+        edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
+        if all(anyt):
+            return Outcome(PASS, edge)
+        every = {str(x) for o in options.values() for p in (RR.matches, RR.maybe) for x in g.objects(o, p)}
+        ok: set[str] | None = None
+        maybe: set[str] | None = None
+        for o, a in zip(picked, anyt, strict=True):
+            m = every if a else {str(x) for x in g.objects(o, RR.matches)}
+            mm = m | {str(x) for x in g.objects(o, RR.maybe)}
+            ok = m if ok is None else ok & m
+            maybe = mm if maybe is None else maybe & mm
+        if not edge:
+            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
+        vals = {str(e) for e in edge}
+        return Outcome(PASS if vals <= (ok or set()) else UNKNOWN if vals <= (maybe or set()) else FAIL, edge)
+
+    def _missing(self, node, data: Graph, focus, values, fail_missing: bool) -> RuleResult:
+        """A track without a value: rr:noneFrom lets it pass where the track states that the system
+        is absent (the other rule's noneValue, "not electrified") and the train has that none
+        value too (it runs without one). A track that says nothing stays unknown."""
+        g = self.g
+        for other in g.objects(node, RR.noneFrom):
+            nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
+            cv = values.get(str(g.value(other, RR.key)))
+            if cv is not None and any(v in nones for v in _list(cv.value)):
+                there = {_py(t) for t in data.objects(focus, shacl_path(g, g.value(other, COMPAT.edgePath)))}
+                if there and there <= nones:  # explicitly not electrified; no data is unknown
+                    return PASS
+        return FAIL if fail_missing else UNKNOWN
+
+    def _implied(self, node, data: Graph, focus) -> list:
+        """rr:impliedValue: the values a track without one says another way (not applicable)."""
+        out = []
+        for imp in self.g.objects(node, RR.impliedValue):
+            path, when = shacl_path(self.g, self.g.value(imp, RR.path)), self.g.value(imp, RR.when)
+            if (focus, path, when) in data if isinstance(path, URIRef) else when in set(data.objects(focus, path)):
+                out.append(_py(self.g.value(imp, RR.value)))
+        return out
 
     def _ranks_of(self, ranks, value) -> list[list[float]] | None:
         out = []

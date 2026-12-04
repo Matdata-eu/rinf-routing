@@ -120,9 +120,9 @@ expect its level.
 ## The rules
 
 The rule file holds these rules, each with its four cases in `rules/tests/<key>.yaml`. The RINF
-Atlas characteristics that need more than `compat:` can say (equipment the track requires, brake
-options, braking distance, raised pantographs, the tunnels' fire category, the ETCS "no ETCS"
-choice and ETCS or class B as alternatives) follow in #58.
+Atlas characteristics that need more than `compat:` can say follow: maximum speed and mass per metre (#74), braking distance and raised pantographs
+(#75), the tunnels' fire category, the ETCS "no ETCS" choice and ETCS or class B as
+alternatives (#76).
 
 | Group | Key | Rule | Class | Scope | Combined by |
 |---|---|---|---|---|---|
@@ -141,6 +141,53 @@ choice and ETCS or class B as alternatives) follow in #58.
 | load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
+| equipment | `currentLimitation` | Current or power limitation on board | Operational | RaisedPantographs | default (all) |
+| equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
+| equipment | `redTailLights` | Steady red tail lights | Operational | TailVehicle | default (all) |
+| equipment | `trainIntegrity` | Train integrity confirmed on board | Operational | LeadingCab | default (all) |
+| equipment | `safeConsistLength` | Safe consist length information on board | Operational | LeadingCab | Union (options) |
+| brakes | `eddyCurrentBrake` | Eddy current brake | Operational | AllVehicles | Union (options) |
+| brakes | `magneticBrake` | Magnetic track brake | Operational | AllVehicles | Union (options) |
+| brakes | `regenerativeBrake` | Regenerative brake | Operational | RaisedPantographs | Union (options) |
+
+### Equipment the track may require
+
+A rule with `rr:requires true` compares a piece of equipment: the train says `true` or `false`,
+the track `true` where it requires it. It is written as `compat:constraint sh:in`, and the
+train's `true` stands for the values `(true false)`, its `false` for `(false)`: a track that
+requires the equipment fails a train without it, a train with it passes everywhere (even where
+RINF says nothing), and TripleTrail's filter agrees once the vehicle profile writes those
+values. A train combines to `true` only when every vehicle in scope has the equipment.
+
+`rr:impliedValue [ rr:path era:notApplicable ; rr:when era:redLightsRequired ; rr:value false ]`
+says a track value another way: a track that declares the parameter not applicable does not
+require red tail lights. Only the planner's evaluator reads it; TripleTrail lets such a track
+pass as if it had no value, which gives the same route.
+
+### Options the vehicle picks
+
+Some track values say how the track allows a piece of equipment ("magnetic brake allowed only
+for the emergency brake"), and a vehicle cannot carry them as such. A rule with `rr:option`
+lists the vehicle's choices instead:
+
+```turtle
+rr:option [ rr:choice rr:BrakeNotFitted ; rdfs:label "Not fitted"@en ; sh:order 1 ; rr:anyTrack true ] ,
+    [ rr:choice rr:BrakeEmergencyOnly ; rdfs:label "Emergency brake only"@en ; sh:order 2 ;
+        rr:matches mb:10, mb:40 ; rr:maybe mb:20, mb:30 ] ;
+```
+
+The train carries the `rr:choice` of each vehicle in scope (`rr:combineBy rr:Union`), and every
+choice must suit the track: a track passes when its values are among the `rr:matches` of each,
+is unknown when some are only among the `rr:maybe` values ("allowed under conditions"), and
+fails otherwise. `rr:anyTrack true` accepts every track. For TripleTrail the train profile writes
+the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBrakeUse`, ...) and
+nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
+maybe passes there, as unknown does. Findings show a choice by its label.
+
+`rr:noneFrom rule:energySupplySystem` (regenerative brake) names the rule whose
+`compat:noneValue` says the system is absent: a track without a value passes when the train has
+that none value (it also runs without a contact line) and the track states that value on that
+rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
 
 ### Test cases
 
