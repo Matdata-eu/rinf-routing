@@ -23,6 +23,16 @@ export function savedTrains(): Train[] {
   return read<Train[]>(TRAINS, []);
 }
 
+/** False when the browser refused to store them (full or blocked). */
+export function saveTrains(list: Train[]): boolean {
+  try {
+    localStorage.setItem(TRAINS, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A vehicle the user keeps, with where it came from. */
 export interface SavedVehicle extends Vehicle {
   note?: string;

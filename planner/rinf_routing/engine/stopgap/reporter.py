@@ -160,10 +160,17 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if g.value(node, RR.requires) == Literal(True):
+            # equipment: a train with it accepts every track value, one without it only false
+            if any(not isinstance(v, bool) for v in train):
+                raise EvaluatorError(f"{key}: expected true or false")
+            if True in train:
+                return Outcome(PASS, [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus))
+            train = [False]
         nones = {_py(n) for n in g.objects(node, COMPAT.noneValue)}
         has_none = any(v in nones for v in train)
         train = [v for v in train if v not in nones]
-        edge = [_py(t) for t in data.objects(focus, path)]
+        edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
         if not edge:
             return Outcome(PASS if has_none else FAIL if fail_missing else UNKNOWN, [])
         if not train:  # only the none value: runs only where the track has none
@@ -184,6 +191,15 @@ class Evaluator:
         if kind == "hasValue":
             return Outcome(PASS if any(_key(e) in want for e in edge) else FAIL, edge)
         return Outcome(PASS if all(_key(e) in want for e in edge) else FAIL, edge)  # sh:in
+
+    def _implied(self, node, data: Graph, focus) -> list:
+        """rr:impliedValue: the values a track without one says another way (not applicable)."""
+        out = []
+        for imp in self.g.objects(node, RR.impliedValue):
+            path, when = shacl_path(self.g, self.g.value(imp, RR.path)), self.g.value(imp, RR.when)
+            if (focus, path, when) in data if isinstance(path, URIRef) else when in set(data.objects(focus, path)):
+                out.append(_py(self.g.value(imp, RR.value)))
+        return out
 
     def _ranks_of(self, ranks, value) -> list[list[float]] | None:
         out = []

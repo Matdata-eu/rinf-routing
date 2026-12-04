@@ -283,6 +283,43 @@ button, input, select { font: inherit; color: inherit; }
 .datasets td { padding: 4px; border-top: 1px solid var(--border); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* Train builder (RINF Atlas's train editor) */
+.train-builder { display: grid; gap: 8px; margin-top: 16px; }
+.train-builder .row { flex-wrap: wrap; }
+.train-builder .row .fld { flex: 1; min-width: 160px; }
+.train-edit { display: grid; gap: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface); }
+.train-drawing { margin: 0; display: grid; gap: 4px; }
+.train-dir { font-size: 12px; font-weight: 600; color: var(--muted); }
+.train-strip-wrap { overflow-x: auto; padding: 14px 0 4px; }
+.train-strip { display: flex; gap: 3px; align-items: flex-end; width: max-content; }
+.tv { position: relative; height: 30px; border-radius: 4px; background: var(--accent-soft); border: 1.5px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text); box-sizing: border-box; }
+.tv.cab { border-top-left-radius: 14px; background: var(--accent); color: var(--on-accent); }
+.tv.tail::after { content: ''; position: absolute; right: -4px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--lv-E-ink); }
+.tv.no-length { border-style: dashed; }
+.tv.fold { background: none; border: 1.5px dashed var(--border); color: var(--muted); padding: 0 6px; width: auto; }
+.tv-panto { position: absolute; top: -12px; left: 30%; width: 18px; height: 10px; border: 2px solid var(--text); border-bottom: 0; transform: skewX(-25deg); }
+.tv-axles { position: absolute; bottom: -5px; left: 4px; right: 4px; display: flex; justify-content: space-between; }
+.tv-axles i { width: 7px; height: 7px; border-radius: 50%; background: var(--text); }
+.tv-axles i:nth-child(2) { margin-right: auto; margin-left: 2px; }
+.tv-axles i:nth-child(3) { margin-right: 2px; }
+.groups { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; counter-reset: g; }
+.group { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; display: grid; gap: 6px; background: var(--surface); }
+.group:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.group.drop { border-color: var(--accent); background: var(--accent-soft); }
+.group-head { display: flex; align-items: center; gap: 6px; }
+.group-head .btn.small { min-width: 32px; min-height: 32px; padding: 0 8px; }
+.grip { cursor: grab; color: var(--muted); letter-spacing: -2px; }
+.group-fields { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
+.fld-inline { display: inline-flex; align-items: center; gap: 6px; }
+.fld-inline .fld { width: auto; min-height: 32px; padding: 4px 8px; }
+.fld.num { width: 72px; }
+.chk { display: inline-flex; align-items: center; gap: 5px; }
+.chk input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.combined { display: grid; gap: 6px; }
+.combined-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.combined-table th, .combined-table td { text-align: left; padding: 4px 6px; border-top: 1px solid var(--border); vertical-align: top; }
+.combined-table thead th { border-top: 0; color: var(--muted); font-weight: 600; }
+.combined-table tbody th { font-weight: 500; }
 /* Datasets dialog (RINF Atlas's, with the routing column) */
 .env-version { border: 0; background: transparent; cursor: pointer; border-radius: 6px; padding: 4px 6px; min-height: 32px; text-decoration: underline dotted; text-underline-offset: 3px; }
 .env-version:hover { background: var(--bar-2); color: var(--bar-text); }

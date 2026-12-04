@@ -2,10 +2,12 @@
 // "Start from something"). This first part looks vehicle types up in ERATV, as RINF Atlas does
 // (rinf-atlas web/src/eratv.ts @ 46923b5): search the stored types, look one up by Type ID or
 // link (the worker fetches it; we follow the queued request), or upload ERATV's XML export.
-// The parameter cards come when /api/meta describes each rule's vehicle parameter.
+// The parameter cards come when /api/meta describes each rule's vehicle parameter (#90).
+// Trains are composed from these vehicles in ui/train-builder.ts.
 import { api, PlannerError, type EratvInfo, type EratvRequest, type EratvType, type EratvTypeItem } from '../api/client';
 import { savedVehicles, saveVehicles, type SavedVehicle } from '../state/storage';
 import { h } from '../ui/dom';
+import { trainBuilder } from '../ui/train-builder';
 import type { ScreenDef } from './index';
 
 const TYPE_ID = /\d{2}-\d{3}-\d{4}-\d(?:-\d{3}){1,2}/;
@@ -57,7 +59,7 @@ export const trainsScreen: ScreenDef = {
     const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, 'Trains');
     const vehiclesBox = h('section', { class: 'vehicles', 'aria-labelledby': 'vehicles-title' });
     const eratvBox = h('section', { class: 'eratv', 'aria-labelledby': 'eratv-title' });
-    panel.replaceChildren(heading, h('p', { class: 'muted' }, 'Your vehicles, kept in this browser only. Start from an authorised type in ERATV rather than typing every value.'), eratvBox, vehiclesBox);
+    panel.replaceChildren(heading, h('p', { class: 'muted' }, 'Your trains and vehicles, kept in this browser only. Start from an authorised type in ERATV rather than typing every value.'), trainBuilder(), eratvBox, vehiclesBox);
 
     // ---- saved vehicles ----
     function drawVehicles() {

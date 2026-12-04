@@ -8,7 +8,7 @@ test('shell shows every screen in the navigation and switches between them', asy
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
 
   await nav.getByRole('link', { name: 'Trains' }).click();
-  await expect(page.getByRole('heading', { name: 'Trains' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Trains', exact: true })).toBeFocused();
   await expect(page).toHaveURL(/screen=trains/);
   await page.goBack();
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
