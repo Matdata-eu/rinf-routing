@@ -1,0 +1,50 @@
+# RINF Routing rule set: the single source of compatibility rules (ADR 0005).
+#
+# Rules use TripleTrail's compat: vocabulary (profiles/rinf-compatibility.ttl in tripletrail)
+# and carry the rr: classification annotations (ontology/rr.ttl). TripleTrail executes what it
+# can; the planner's ported evaluator executes the constructs TripleTrail does not cover yet,
+# from this same file. Rule classes are a domain judgement, reviewed with Mathias: the values
+# below follow the plan's first proposal ("Proposed classification of the existing rules").
+#
+# Missing infrastructure values are `unknown` (level B), never a failure (ADR 0004): no rule
+# uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue)
+# is a real value and fails for an electric-only vehicle with the sh:message.
+#
+# Two rules are filled in as the pattern to follow. The other 27 characteristics of
+# rinf-atlas shapes/compatibility.ttl are ported by the issue "rules: port the Atlas rules".
+
+PREFIX compat: <http://w3id.org/tripletrail/compat#>
+PREFIX sh:     <http://www.w3.org/ns/shacl#>
+PREFIX era:    <http://data.europa.eu/949/>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX rr:     <http://w3id.org/rinf-routing/ns#>
+PREFIX rule:   <http://w3id.org/rinf-routing/rules#>
+
+rule:wheelSetGauge a compat:Rule ;
+    rdfs:label "Track gauge"@en ;
+    rdfs:comment "The track has one of the gauges the wheelsets run on."@en ;
+    rr:key "wheelSetGauge" ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:wheelSetGauge ;
+    compat:edgePath era:wheelSetGauge ;
+    compat:constraint sh:hasValue ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:Transloading ;
+    sh:message "The track gauge is {edge} and the train runs on {vehicle}."@en ;
+    rr:messageWhenMissing "RINF has no track gauge for this track."@en .
+
+rule:energySupplySystem a compat:Rule ;
+    rdfs:label "Power supply"@en ;
+    rdfs:comment "The track's contact line has one of the energy supply systems the vehicle draws from."@en ;
+    rr:key "energySupplySystem" ;
+    rr:group "energy" ;
+    compat:vehiclePath era:energySupplySystem ;
+    compat:edgePath ( era:contactLineSystem era:energySupplySystem ) ;
+    compat:constraint sh:hasValue ;
+    compat:noneValue <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track supplies {edge} and the vehicle expects {vehicle}."@en ;
+    rr:messageWhenMissing "RINF has no power supply system for this track."@en .

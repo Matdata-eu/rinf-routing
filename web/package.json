@@ -1,0 +1,25 @@
+{
+  "name": "rinf-routing-web",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "gen:api": "cd ../planner && python -m rinf_routing.openapi > openapi.json && python -m rinf_routing.tsgen > ../web/src/api/types.ts",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.19.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.7",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.8"
+  }
+}

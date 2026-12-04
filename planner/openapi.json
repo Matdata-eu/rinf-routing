@@ -1,0 +1,1180 @@
+{
+ "components": {
+  "schemas": {
+   "DatasetUsed": {
+    "additionalProperties": false,
+    "properties": {
+     "graph": {
+      "title": "Graph",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "published": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published"
+     }
+    },
+    "required": [
+     "graph",
+     "label"
+    ],
+    "title": "DatasetUsed",
+    "type": "object"
+   },
+   "Environment": {
+    "additionalProperties": false,
+    "properties": {
+     "data_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Version"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "Environment",
+    "type": "object"
+   },
+   "Finding": {
+    "additionalProperties": false,
+    "description": "One rule's result on one segment. Also expressible as a sh:ValidationResult.",
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/RuleCategory"
+     },
+     "dataset": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset"
+     },
+     "derogable": {
+      "title": "Derogable",
+      "type": "boolean"
+     },
+     "elements": {
+      "description": "IRIs of the tracks or sections concerned",
+      "items": {
+       "type": "string"
+      },
+      "title": "Elements",
+      "type": "array"
+     },
+     "infra_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Infra Value"
+     },
+     "key": {
+      "description": "Rule characteristic key, e.g. trackGauge",
+      "title": "Key",
+      "type": "string"
+     },
+     "message": {
+      "description": "Plain sentence, e.g. 'The track is not electrified and ...'",
+      "title": "Message",
+      "type": "string"
+     },
+     "mitigation": {
+      "items": {
+       "$ref": "#/components/schemas/Mitigation"
+      },
+      "title": "Mitigation",
+      "type": "array"
+     },
+     "result": {
+      "$ref": "#/components/schemas/RuleResult"
+     },
+     "rule": {
+      "description": "Rule IRI",
+      "title": "Rule",
+      "type": "string"
+     },
+     "set_by": {
+      "description": "Vehicle ids that set the train value",
+      "items": {
+       "type": "string"
+      },
+      "title": "Set By",
+      "type": "array"
+     },
+     "train_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Train Value"
+     }
+    },
+    "required": [
+     "rule",
+     "key",
+     "result",
+     "category",
+     "derogable",
+     "message"
+    ],
+    "title": "Finding",
+    "type": "object"
+   },
+   "GroupKind": {
+    "enum": [
+     "traction",
+     "load"
+    ],
+    "title": "GroupKind",
+    "type": "string"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "Handover": {
+    "additionalProperties": false,
+    "properties": {
+     "after_leg": {
+      "title": "After Leg",
+      "type": "integer"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/HandoverKind"
+     },
+     "place": {
+      "$ref": "#/components/schemas/Place"
+     }
+    },
+    "required": [
+     "place",
+     "kind",
+     "after_leg"
+    ],
+    "title": "Handover",
+    "type": "object"
+   },
+   "HandoverKind": {
+    "enum": [
+     "traction_change",
+     "transloading",
+     "change_of_trains"
+    ],
+    "title": "HandoverKind",
+    "type": "string"
+   },
+   "Health": {
+    "additionalProperties": false,
+    "properties": {
+     "status": {
+      "enum": [
+       "ok",
+       "degraded"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "tripletrail": {
+      "title": "Tripletrail",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "status",
+     "tripletrail"
+    ],
+    "title": "Health",
+    "type": "object"
+   },
+   "JourneyOptions": {
+    "additionalProperties": false,
+    "properties": {
+     "accept_exceptional_transport": {
+      "default": false,
+      "title": "Accept Exceptional Transport",
+      "type": "boolean"
+     },
+     "accept_missing_data": {
+      "default": true,
+      "title": "Accept Missing Data",
+      "type": "boolean"
+     },
+     "accept_operational": {
+      "default": false,
+      "title": "Accept Operational",
+      "type": "boolean"
+     },
+     "allow_traction_change": {
+      "default": false,
+      "title": "Allow Traction Change",
+      "type": "boolean"
+     },
+     "allow_transloading": {
+      "default": false,
+      "title": "Allow Transloading",
+      "type": "boolean"
+     },
+     "max_handovers": {
+      "default": 2,
+      "maximum": 4.0,
+      "minimum": 0.0,
+      "title": "Max Handovers",
+      "type": "integer"
+     },
+     "max_plans": {
+      "default": 5,
+      "maximum": 8.0,
+      "minimum": 1.0,
+      "title": "Max Plans",
+      "type": "integer"
+     }
+    },
+    "title": "JourneyOptions",
+    "type": "object"
+   },
+   "JourneyRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "avoid": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceRef"
+      },
+      "title": "Avoid",
+      "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date the journey runs on, past or future; empty means today (ADR 0011)",
+      "title": "Date"
+     },
+     "destination": {
+      "$ref": "#/components/schemas/PlaceRef"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "options": {
+      "$ref": "#/components/schemas/JourneyOptions"
+     },
+     "origin": {
+      "$ref": "#/components/schemas/PlaceRef"
+     },
+     "trains": {
+      "description": "trains[0] is the main train; others are alternatives",
+      "items": {
+       "$ref": "#/components/schemas/Train"
+      },
+      "minItems": 1,
+      "title": "Trains",
+      "type": "array"
+     },
+     "via": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceRef"
+      },
+      "title": "Via",
+      "type": "array"
+     }
+    },
+    "required": [
+     "origin",
+     "destination",
+     "trains"
+    ],
+    "title": "JourneyRequest",
+    "type": "object"
+   },
+   "JourneyResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "datasets": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetUsed"
+      },
+      "title": "Datasets",
+      "type": "array"
+     },
+     "diagnosis_available": {
+      "default": false,
+      "description": "True when no plan reaches the requested level; call /api/journeys/diagnose",
+      "title": "Diagnosis Available",
+      "type": "boolean"
+     },
+     "plans": {
+      "items": {
+       "$ref": "#/components/schemas/Plan"
+      },
+      "title": "Plans",
+      "type": "array"
+     },
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     },
+     "timings_ms": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Timings Ms",
+      "type": "object"
+     }
+    },
+    "required": [
+     "request_id",
+     "plans"
+    ],
+    "title": "JourneyResponse",
+    "type": "object"
+   },
+   "Leg": {
+    "additionalProperties": false,
+    "properties": {
+     "est_minutes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Est Minutes"
+     },
+     "geometry": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "GeoJSON LineString or MultiLineString",
+      "title": "Geometry"
+     },
+     "length_km": {
+      "title": "Length Km",
+      "type": "number"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level"
+     },
+     "segments": {
+      "items": {
+       "$ref": "#/components/schemas/Segment"
+      },
+      "title": "Segments",
+      "type": "array"
+     },
+     "train": {
+      "description": "Train.id used on this leg",
+      "title": "Train",
+      "type": "string"
+     }
+    },
+    "required": [
+     "train",
+     "level",
+     "length_km",
+     "segments"
+    ],
+    "title": "Leg",
+    "type": "object"
+   },
+   "Level": {
+    "description": "The five outcome levels, best first. Computed, never assigned (levels.py).",
+    "enum": [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E"
+    ],
+    "title": "Level",
+    "type": "string"
+   },
+   "LevelCount": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level"
+     }
+    },
+    "required": [
+     "level",
+     "count"
+    ],
+    "title": "LevelCount",
+    "type": "object"
+   },
+   "Meta": {
+    "additionalProperties": false,
+    "properties": {
+     "environments": {
+      "items": {
+       "$ref": "#/components/schemas/Environment"
+      },
+      "title": "Environments",
+      "type": "array"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/RuleInfo"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "environments",
+     "rules"
+    ],
+    "title": "Meta",
+    "type": "object"
+   },
+   "Mitigation": {
+    "enum": [
+     "other_route",
+     "traction_change",
+     "transloading",
+     "exceptional_transport",
+     "replan_train",
+     "complete_data"
+    ],
+    "title": "Mitigation",
+    "type": "string"
+   },
+   "NetworkLevel": {
+    "enum": [
+     "micro",
+     "sol",
+     "border",
+     "connector"
+    ],
+    "title": "NetworkLevel",
+    "type": "string"
+   },
+   "Place": {
+    "additionalProperties": false,
+    "properties": {
+     "country": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Country"
+     },
+     "iri": {
+      "title": "Iri",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat"
+     },
+     "lon": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lon"
+     },
+     "uopid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Uopid"
+     }
+    },
+    "required": [
+     "iri",
+     "label"
+    ],
+    "title": "Place",
+    "type": "object"
+   },
+   "PlaceRef": {
+    "additionalProperties": false,
+    "description": "An endpoint or via point: an operational point IRI, or a map position.",
+    "properties": {
+     "iri": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Iri"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat"
+     },
+     "lon": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lon"
+     }
+    },
+    "title": "PlaceRef",
+    "type": "object"
+   },
+   "Plan": {
+    "additionalProperties": false,
+    "properties": {
+     "countries": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Countries",
+      "type": "array"
+     },
+     "est_minutes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Est Minutes"
+     },
+     "finding_counts": {
+      "items": {
+       "$ref": "#/components/schemas/LevelCount"
+      },
+      "title": "Finding Counts",
+      "type": "array"
+     },
+     "handovers": {
+      "items": {
+       "$ref": "#/components/schemas/Handover"
+      },
+      "title": "Handovers",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "is_shortest": {
+      "description": "The unconstrained shortest route, always included as reference",
+      "title": "Is Shortest",
+      "type": "boolean"
+     },
+     "legs": {
+      "items": {
+       "$ref": "#/components/schemas/Leg"
+      },
+      "title": "Legs",
+      "type": "array"
+     },
+     "length_km": {
+      "title": "Length Km",
+      "type": "number"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level"
+     },
+     "network_levels": {
+      "items": {
+       "$ref": "#/components/schemas/NetworkLevel"
+      },
+      "title": "Network Levels",
+      "type": "array"
+     },
+     "rank": {
+      "title": "Rank",
+      "type": "integer"
+     },
+     "tier": {
+      "description": "Search tier that found it (ADR 0004)",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Tier",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "rank",
+     "level",
+     "is_shortest",
+     "tier",
+     "length_km",
+     "legs"
+    ],
+    "title": "Plan",
+    "type": "object"
+   },
+   "RuleCategory": {
+    "enum": [
+     "technical",
+     "operational"
+    ],
+    "title": "RuleCategory",
+    "type": "string"
+   },
+   "RuleInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/RuleCategory"
+     },
+     "derogable": {
+      "title": "Derogable",
+      "type": "boolean"
+     },
+     "help": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Help"
+     },
+     "iri": {
+      "title": "Iri",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "mitigation": {
+      "items": {
+       "$ref": "#/components/schemas/Mitigation"
+      },
+      "title": "Mitigation",
+      "type": "array"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scope"
+     }
+    },
+    "required": [
+     "iri",
+     "key",
+     "label",
+     "category",
+     "derogable"
+    ],
+    "title": "RuleInfo",
+    "type": "object"
+   },
+   "RuleResult": {
+    "description": "What one rule returns for one infrastructure element and one train.",
+    "enum": [
+     "pass",
+     "fail",
+     "unknown",
+     "not_checked",
+     "not_applicable"
+    ],
+    "title": "RuleResult",
+    "type": "string"
+   },
+   "Segment": {
+    "additionalProperties": false,
+    "description": "Consecutive route elements with the same findings.",
+    "properties": {
+     "country": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Country"
+     },
+     "elements": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Elements",
+      "type": "array"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "from_km": {
+      "title": "From Km",
+      "type": "number"
+     },
+     "from_place": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Place"
+     },
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "infrastructure_manager": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Infrastructure Manager"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level"
+     },
+     "network_level": {
+      "$ref": "#/components/schemas/NetworkLevel"
+     },
+     "to_km": {
+      "title": "To Km",
+      "type": "number"
+     },
+     "to_place": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Place"
+     }
+    },
+    "required": [
+     "index",
+     "from_km",
+     "to_km",
+     "level",
+     "network_level"
+    ],
+    "title": "Segment",
+    "type": "object"
+   },
+   "Train": {
+    "additionalProperties": false,
+    "properties": {
+     "groups": {
+      "description": "Front to back",
+      "items": {
+       "$ref": "#/components/schemas/VehicleGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "values": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "boolean"
+        }
+       ]
+      },
+      "description": "Train-level values (e.g. maximum speed planned)",
+      "title": "Values",
+      "type": "object"
+     },
+     "vehicles": {
+      "items": {
+       "$ref": "#/components/schemas/Vehicle"
+      },
+      "title": "Vehicles",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "vehicles",
+     "groups"
+    ],
+    "title": "Train",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "Vehicle": {
+    "additionalProperties": false,
+    "description": "One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key\n(the rr:key of a rule, e.g. \"wheelSetGauge\") to the vehicle's value(s).",
+    "properties": {
+     "eratv": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ERATV type id when loaded from ERATV",
+      "title": "Eratv"
+     },
+     "id": {
+      "description": "Client id, stable within a request",
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "values": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        }
+       ]
+      },
+      "title": "Values",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "Vehicle",
+    "type": "object"
+   },
+   "VehicleGroup": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "default": 1,
+      "minimum": 1.0,
+      "title": "Count",
+      "type": "integer"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/GroupKind",
+      "default": "load"
+     },
+     "roles": {
+      "items": {
+       "$ref": "#/components/schemas/VehicleRole"
+      },
+      "title": "Roles",
+      "type": "array"
+     },
+     "vehicle": {
+      "description": "Vehicle.id",
+      "title": "Vehicle",
+      "type": "string"
+     }
+    },
+    "required": [
+     "vehicle"
+    ],
+    "title": "VehicleGroup",
+    "type": "object"
+   },
+   "VehicleRole": {
+    "enum": [
+     "leading_cab",
+     "pantograph_raised"
+    ],
+    "title": "VehicleRole",
+    "type": "string"
+   }
+  }
+ },
+ "info": {
+  "title": "RINF Routing planner",
+  "version": "0.0.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/health": {
+   "get": {
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health"
+   }
+  },
+  "/api/journeys": {
+   "post": {
+    "description": "Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/.",
+    "operationId": "journeys_api_journeys_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JourneyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JourneyResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journeys"
+   }
+  },
+  "/api/meta": {
+   "get": {
+    "operationId": "meta_api_meta_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Meta"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Meta"
+   }
+  }
+ }
+}

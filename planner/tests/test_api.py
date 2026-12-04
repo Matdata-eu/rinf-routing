@@ -1,0 +1,45 @@
+from fastapi.testclient import TestClient
+
+from rinf_routing.main import app
+
+
+def test_meta_and_openapi():
+    with TestClient(app) as c:
+        assert c.get("/api/meta").status_code == 200
+        spec = c.get("/api/openapi.json").json()
+        schemas = spec["components"]["schemas"]
+        assert {"Plan", "JourneyRequest", "JourneyResponse", "Finding"} <= set(schemas)
+        assert "/api/journeys" in spec["paths"]
+
+
+def test_health_degraded_without_tripletrail():
+    with TestClient(app) as c:
+        body = c.get("/api/health").json()
+        assert body["status"] in ("ok", "degraded")
+
+
+async def test_tripletrail_urls():
+    import httpx
+
+    from rinf_routing.config import Settings
+    from rinf_routing.tripletrail import TripleTrail
+
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url)))
+        if request.url.path.endswith("/query"):
+            return httpx.Response(200, json={"results": {"bindings": [{"x": {"value": "1"}}]}})
+        return httpx.Response(200 if request.url.path.endswith("/ready") else 204)
+
+    for base in ("http://tt:7878", "http://tt:7878/"):
+        seen.clear()
+        tt = TripleTrail(Settings(tripletrail_url=base), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+        assert await tt.select("prod", "SELECT * {}") == [{"x": "1"}]
+        await tt.update("routing", "INSERT DATA {}")
+        assert await tt.healthy()
+        assert seen == [
+            ("POST", "http://tt:7878/prod/query"),
+            ("POST", "http://tt:7878/routing/update"),
+            ("GET", "http://tt:7878/$/ready"),
+        ]

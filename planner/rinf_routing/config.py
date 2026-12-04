@@ -1,0 +1,26 @@
+"""Settings from the environment. Every variable starts with RR_ (listed in .env.example)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
+@dataclass(frozen=True)
+class Settings:
+    tripletrail_url: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_URL", "http://tripletrail:7878"))
+    tripletrail_token: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_TOKEN", ""))
+    environments: tuple[str, ...] = field(
+        default_factory=lambda: tuple(e for e in _env("RR_ENVS", "prod,uat").split(",") if e)
+    )
+    app_dataset: str = field(default_factory=lambda: _env("RR_APP_DATASET", "routing"))
+    rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
+    request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
+
+
+def get_settings() -> Settings:
+    return Settings()
