@@ -12,6 +12,15 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   levels used; routes on the map coloured per segment, with a dashed line for B and the level's
   icon on every segment that is not A. A legend explains each level. Loading, no-plan and error
   states; example plans, clearly marked, while the planner cannot compute journeys yet.
+- Planner: `GET /api/datasets?env=` lists an environment's datasets with a routing column: whether
+  micro topology is published, the level the dataset is routed on, the micro quality gate's
+  numbers, and why a dataset is not routable or falls back to sections of line.
+- 15 compatibility rules ported from RINF Atlas into `rules/rules.ttl` (gauge, gauging profile,
+  wheel diameter, power supply, pantograph head, contact wire heights, train current, ETCS,
+  class B, train detection, line category, axle load, train length, deceleration), classified,
+  with messages and four test cases each.
+- `POST /api/trains/combine`: a train's vehicles combined into one profile per rule, with the
+  vehicles that set each value, ported from RINF Atlas.
 - Web: Plan screen. From, To and via points by name, code or map click (example places until
   the planner's place search exists), a saved or example train, and which outcome levels to
   accept (missing data, operational findings, exceptional transport). Recent and example
@@ -27,3 +36,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Project skeleton: planner (FastAPI) with the journey contract and outcome levels, web shell
   (Vite, MapLibre), rules file and `rr:` vocabulary, compose stack, CI, architecture document
   and decision records 0001 to 0010.
+- Routing network per environment (micro topology where published, sections of line elsewhere)
+  with derived border links, track/country/IM/level/speed on every edge, rebuilt after each
+  data sync (#17).
+- Place search by name or code (`GET /api/places`), map clicks to the nearest operational point
+  (`GET /api/places/nearest`), and snapping to micro topology or sections of line (#18).

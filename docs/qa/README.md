@@ -62,7 +62,8 @@ needs nothing from ERA, so it runs on every pull request. It was checked against
 Each scenario names its milestone (M1 to M5 from the plan). The runner marks scenarios of a
 milestone not yet reached as expected failures, so the dashboard shows progress towards the
 next milestone without turning CI red. When the PM declares a milestone reached, its
-scenarios become required (`RR_MILESTONE=M1,M2` in the workflow).
+scenarios become required (the repository variable `RR_MILESTONE`, e.g. `M1,M2`, read by
+`acceptance.yml` and `staging.yml`).
 
 Only `tests/acceptance/adapter.py` knows the shape of `POST /api/journeys`; when the planner's
 models change, that file changes and the scenarios do not.
@@ -100,10 +101,11 @@ A budget missed twice in a row is an issue with the label `perf`.
 
 - **Every PR**: lint, unit, rule and scenario-file tests, then the compose stack with
   Fixtureland and the fixture scenarios and browser tests.
-- **Nightly**: the real-data scenarios against a staging instance with the current PROD and
-  UAT exports (about 6 GB in TripleTrail), and the exploratory run in `planning/agents/04-qa.md`. The
-  staging instance is proposed on the Hetzner server; until it exists, the nightly real-data
-  job is skipped and says so.
+- **Nightly and on demand**: `staging.yml` rents a Hetzner server with a persistent data volume,
+  starts the stack at the commit under test, waits for the PROD and UAT sync (about 6 GB in
+  TripleTrail), runs the real-data scenarios for `rinf-prod` and `rinf-uat` through an SSH
+  tunnel, and deletes the server (ADR 0010). The exploratory run in
+  `planning/agents/04-qa.md` uses the same workflow, started by hand.
 
 ## Reporting a defect
 

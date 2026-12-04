@@ -15,6 +15,7 @@ PORT="${PORT:-7878}"
 
 python3 "$here/era_export.py" --env "$ENV" --out "$DATA"
 
+mkdir -p "$OUT"
 if [ ! -d "$STORE/$ENV" ]; then
   start=$(date +%s)
   for f in "$DATA"/*.nt; do

@@ -1,0 +1,146 @@
+"""What the compatibility rules read, copied into ``net-{env}`` (ADR 0013, issue #44).
+
+TripleTrail 0.3.4 validates an edge's focus node (``pgr:focus "c_track"``, the track behind the
+edge) against the rules only in the default graph of the dataset it routes on. The network build
+therefore copies, from the union of ``prod``/``uat``, every triple a rule's ``compat:edgePath``
+reaches from a track, and loads the rules file itself as the named graph ``RULES_GRAPH``
+(``pgr:rules`` reads it by name, and ``compat:rank`` paths are read there too).
+
+The paths come from ``rules/rules.ttl``, so a new rule needs no code here (ADR 0005). Each path
+is split into chains of steps (a predicate, or its inverse); a chain of n steps gives n CONSTRUCT
+queries, one per step, each copying the triples of that step for every track. Sub-rules
+(``compat:field``, ``compat:selectBy``) start at the record their rule's path reaches, so their
+chains continue the rule's. Repeated paths (``sh:zeroOrMorePath`` and the like) have no bounded
+copy and are refused, so a rule that needs one fails the build loudly instead of filtering
+nothing.
+"""
+
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass
+from pathlib import Path
+
+from rdflib import RDF, Graph, Namespace, URIRef
+from rdflib.collection import Collection
+
+from ..config import get_settings
+from ..tripletrail import TripleTrail
+
+COMPAT = Namespace("http://w3id.org/tripletrail/compat#")
+SH = Namespace("http://www.w3.org/ns/shacl#")
+RR = Namespace("http://w3id.org/rinf-routing/ns#")
+# What a focus node (an rr:track) can be: PROD types tracks era:Track and era:RunningTrack
+# (408,710 running tracks, 38,417 tracks on 2026-12-04), micro graphs also era:Siding.
+TRACK_CLASSES = tuple("http://data.europa.eu/949/" + c for c in ("Track", "RunningTrack", "Siding"))
+
+# The named graph of net-{env} holding rules/rules.ttl; pgr:rules names it.
+RULES_GRAPH = "http://w3id.org/rinf-routing/graph/rules"
+
+# rules/rules.ttl in a checkout (planner/rinf_routing/network -> repository root).
+_REPO_RULES = Path(__file__).resolve().parents[3] / "rules" / "rules.ttl"
+
+
+class UnsupportedPath(ValueError):
+    """A SHACL path the build cannot copy a bounded subgraph for."""
+
+
+@dataclass(frozen=True, order=True)
+class Step:
+    predicate: str
+    inverse: bool = False
+
+
+Chain = tuple[Step, ...]
+
+
+def rules_path() -> Path:
+    """The rules file: the configured RR_RULES_PATH when it exists (the image's /app/rules/rules.ttl), else
+    the checkout's."""
+    configured = get_settings().rules_path
+    return Path(configured) if Path(configured).exists() else _REPO_RULES
+
+
+def read_rules() -> str:
+    return rules_path().read_text()
+
+
+def _alternatives(g: Graph, node) -> list[Chain]:
+    """A SHACL path as the step chains it may follow (an alternative path gives several)."""
+    if isinstance(node, URIRef):
+        return [(Step(str(node)),)]
+    if (node, RDF.first, None) in g:
+        parts = [_alternatives(g, item) for item in Collection(g, node)]
+        return [tuple(itertools.chain.from_iterable(combo)) for combo in itertools.product(*parts)]
+    if (inner := g.value(node, SH.inversePath)) is not None:
+        return [tuple(Step(s.predicate, not s.inverse) for s in reversed(c)) for c in _alternatives(g, inner)]
+    if (alts := g.value(node, SH.alternativePath)) is not None:
+        return [c for item in Collection(g, alts) for c in _alternatives(g, item)]
+    for repeated in (SH.zeroOrMorePath, SH.oneOrMorePath, SH.zeroOrOnePath):
+        if g.value(node, repeated) is not None:
+            raise UnsupportedPath(f"{repeated.fragment} in a compat:edgePath cannot be copied into net-{{env}}")
+    raise UnsupportedPath(f"not a SHACL path: {node}")
+
+
+def chains(rules_ttl: str) -> list[Chain]:
+    """Every chain of steps a rule (or a sub-rule, after its rule's path) reads from a track."""
+    g = Graph().parse(data=rules_ttl, format="turtle")
+    subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
+    out: set[Chain] = set()
+
+    def walk(rule, prefix: Chain) -> None:
+        path = g.value(rule, COMPAT.edgePath)
+        here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
+        out.update(c for c in here if c)
+        for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
+            for c in here:
+                walk(sub, c)
+
+    for rule in g.subjects(RDF.type, COMPAT.Rule):
+        if rule not in subs:
+            walk(rule, ())
+    return sorted(out)
+
+
+def _triple(step: Step, a: str, b: str) -> str:
+    return f"?{b} <{step.predicate}> ?{a} ." if step.inverse else f"?{a} <{step.predicate}> ?{b} ."
+
+
+def queries(rule_chains: list[Chain], focus_classes: tuple[str, ...] = TRACK_CLASSES) -> list[str]:
+    """One CONSTRUCT per distinct chain prefix, copying its last step for every focus node."""
+    prefixes = sorted({c[:n] for c in rule_chains for n in range(1, len(c) + 1)})
+    kinds = " ".join(f"<{c}>" for c in focus_classes)
+    out = []
+    for p in prefixes:
+        pattern = [f"VALUES ?kind {{ {kinds} }} ?x0 a ?kind ."]
+        pattern += [_triple(s, f"x{i}", f"x{i + 1}") for i, s in enumerate(p)]
+        out.append(f"CONSTRUCT {{ {pattern[-1]} }} WHERE {{ {' '.join(pattern)} }}")
+    return out
+
+
+def vehicle_paths(rules_ttl: str) -> dict[str, str]:
+    """Rule key to the vehicle predicate its compat:vehiclePath names (profiles, ADR 0013)."""
+    g = Graph().parse(data=rules_ttl, format="turtle")
+    out = {}
+    for rule in g.subjects(RDF.type, COMPAT.Rule):
+        key, path = g.value(rule, RR.key), g.value(rule, COMPAT.vehiclePath)
+        if key is not None and isinstance(path, URIRef):
+            out[str(key)] = str(path)
+    return out
+
+
+@dataclass
+class RuleData:
+    ntriples: str
+    stats: dict
+
+
+async def load(tt: TripleTrail, env: str, rules_ttl: str, timeout: float | None = None) -> RuleData:
+    """The triples the rules read from every track of ``env``, as N-Triples."""
+    rule_chains = chains(rules_ttl)
+    parts = [await tt.construct(env, q, timeout=timeout) for q in queries(rule_chains)]
+    text = "".join(p if p.endswith("\n") or not p else p + "\n" for p in parts)
+    lines = {line for line in text.splitlines() if line.strip()}
+    return RuleData(
+        "\n".join(sorted(lines)) + "\n", {"paths": len(rule_chains), "queries": len(parts), "triples": len(lines)}
+    )
