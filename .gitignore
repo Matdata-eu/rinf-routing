@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+.venv/
+.ruff_cache/
+.pytest_cache/

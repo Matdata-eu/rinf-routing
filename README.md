@@ -1,0 +1,56 @@
+# RINF Routing
+
+[![CI](https://github.com/Matdata-eu/rinf-routing/actions/workflows/ci.yml/badge.svg)](https://github.com/Matdata-eu/rinf-routing/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**How do I move this cargo or these passengers from A to B by rail?** RINF Routing finds routes
+across the European rail network for a given vehicle or train, checks each route against the
+infrastructure in ERA's Register of Infrastructure (RINF), and explains every finding in a
+plain sentence. When the first answer is "no", it offers what would make it "yes": another
+route, another locomotive, a traction change or a transloading point.
+
+> Status: early development (phase 0). Nothing to run for users yet.
+
+## What it will do
+
+- **Journey first:** origin, destination and a train in; three to five ranked plans out, each
+  with its route on the map and an outcome level.
+- **Five outcome levels:** compatible; no incompatibility found but data missing; technically
+  compatible but operational rules not respected; exceptional transport may be possible; not
+  compatible. Every level comes from classified rules, never by hand.
+- **Explanations:** "The track is not electrified and the vehicle expects 25 kV AC."
+- **When nothing connects:** which rule cuts the network, and where.
+- **Staged journeys:** traction change and transloading points (phase 3).
+- **Driver analysis:** which of your drivers can take which part of a plan (phase 4).
+- **Network view:** every section of line in the EU coloured for your train.
+- Kept from RINF Atlas: ERATV vehicle lookup, import and export, shareable links, tour,
+  What's new, dataset information.
+
+It supports, and does not replace, the route compatibility check a railway undertaking is
+responsible for under Article 23 of Directive (EU) 2016/797.
+
+## How it is built
+
+[TripleTrail](https://github.com/Matdata-eu/tripletrail) holds the RINF data, runs every route
+search and rule filter, and serves the map. A small Python planner orchestrates TripleTrail
+queries into journey plans; a TypeScript and MapLibre web app shows them. Vehicles, trains and
+drivers stay in your browser.
+
+- [Architecture](docs/architecture.md) and [decision records](docs/adr/README.md)
+- [Planner API](docs/api.md), [shareable links](docs/urls.md)
+- [Rules](rules/README.md)
+- [Contributing](CONTRIBUTING.md)
+
+## Related tools
+
+| Tool | Job |
+|---|---|
+| [RINF Atlas](https://github.com/Matdata-eu/rinf-atlas) | Explore the whole network |
+| [RINF Describe](https://github.com/Matdata-eu/rinf-describe) | Explain one element |
+| [Routebook](https://github.com/Matdata-eu/rinf-routebook) | What a driver meets along a route |
+| **RINF Routing** | Which route and which train |
+
+## Licence
+
+MIT. RINF data © the infrastructure managers, published by the European Union Agency for
+Railways.
