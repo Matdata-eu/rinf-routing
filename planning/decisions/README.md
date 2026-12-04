@@ -21,3 +21,4 @@ new one that supersedes it.
 | [0011](0011-future-state-and-environments.md) | Plan on any date including future infrastructure; switch PROD and UAT | Accepted |
 | [0012](0012-track-behind-micro-edge.md) | The track behind a micro edge: the track whose net reference lists the element | Proposed (phase 0 spike 2) |
 | [0013](0013-routing-datasets.md) | Route on a materialised network in `net-{env}` datasets; cache vehicle profiles by content | Accepted |
+| [0014](0014-tiered-search-and-report.md) | Tiered search with generated rule graphs; segments from per-edge findings | Accepted |

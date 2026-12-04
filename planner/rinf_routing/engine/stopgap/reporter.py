@@ -36,7 +36,7 @@ from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, 
 
 from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, RuleResult, Train
 from ...network import rule_data
-from ...network.queries import net_dataset
+from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
 from ...train import combine
 from ...tripletrail import TripleTrail
@@ -298,6 +298,9 @@ def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) ->
     return f"CONSTRUCT {{ {' '.join(template)} }} WHERE {{ VALUES ?f {{ {focus} }} {' UNION '.join(branches)} }}"
 
 
+BATCH = 500  # elements per CONSTRUCT
+
+
 class StopgapReporter:
     """The Reporter (engine.Reporter) until rail:compatibilityReport: reads what the rules need of
     a route's elements from ``net-{env}`` in one query and evaluates them here."""
@@ -311,16 +314,20 @@ class StopgapReporter:
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
-        if not elements:
-            return {}
-        sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE]
-        tracks = {e: [e] for e in elements} | (await self._section_tracks(env, sol) if sol else {})
+        # an edge without a track (a connector, a border link) names its edge id: no IRI, no findings
+        named = [e for e in elements if is_iri(e)]
+        if not named:
+            return {e: {} for e in elements}
+        sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)]
+        tracks = {e: [e] for e in named} | (await self._section_tracks(env, sol) if sol else {})
         combined = combine(self.rules, train)
         focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
-        nt = await self.tt.construct(net_dataset(env), data_query(focus, self.chains))
-        data = Graph().parse(data=nt, format="nt")
+        data = Graph()
+        for i in range(0, len(focus), BATCH):  # long routes: a few thousand tracks
+            nt = await self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
+            data.parse(data=nt, format="nt")
         found = {t: self.evaluator.evaluate(data, t, combined) for t in focus}
-        return {e: {t: found[t] for t in tracks[e]} for e in elements}
+        return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
 
     async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of
