@@ -41,10 +41,13 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<strin
 let meta: Meta | null = null;
 /** The last /api/meta answer: environments and rule metadata. Null until the shell has loaded it. */
 export const lastMeta = () => meta;
+const metaWaiters: ((m: Meta) => void)[] = [];
+/** Resolves once /api/meta has answered (at once when it has). */
+export const whenMeta = (): Promise<Meta> => (meta ? Promise.resolve(meta) : new Promise((ok) => metaWaiters.push(ok)));
 
 export const api = {
   // /api/meta lists the environments, so it is the one call made without one.
-  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => (meta = m)),
+  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => { meta = m; metaWaiters.splice(0).forEach((ok) => ok(m)); return m; }),
   /** The environment's datasets with the routing column (docs/api.md). */
   datasets: () => call<DatasetList>('GET', '/datasets'),
   // ERATV, ported from RINF Atlas (docs/api.md, ERATV): not per environment.

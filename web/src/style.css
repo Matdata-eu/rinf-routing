@@ -96,7 +96,7 @@
 
 html, body { margin: 0; height: 100%; font-family: var(--font); color: var(--text); background: var(--bg); font-size: 14px; line-height: 1.45; }
 a { color: var(--accent); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .top :focus-visible { outline-color: var(--signal); }
 #app { display: flex; flex-direction: column; height: 100%; }
@@ -359,3 +359,28 @@ button, input, select { font: inherit; color: inherit; }
 .route-pill.micro { background: var(--lv-A-bg); color: var(--lv-A-ink); }
 .route-pill.sol { background: var(--lv-B-bg); color: var(--lv-B-ink); }
 .route-pill.no { background: var(--lv-E-bg); color: var(--lv-E-ink); }
+
+/* Vehicle editor: one card per parameter, grouped (RINF Atlas's vehicle form) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.veditor-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.vehicle-editor { display: grid; gap: 10px; }
+.vehicle-editor .field { display: grid; gap: 4px; }
+.vehicle-list .row { display: flex; gap: 12px; }
+.checkable { margin: 4px 0; font-size: 14px; }
+.vgroup { display: grid; gap: 6px; }
+.vgroup-title { margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.vcard { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.vcard.filled { border-left: 3px solid var(--accent); }
+.vcard > summary { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; cursor: pointer; min-height: 32px; align-items: center; }
+.vcard > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vcard-name { font-weight: 600; flex: 1 1 55%; }
+.vcard-body > div > .row { display: flex; gap: 16px; }
+.vcard-state { font-size: 13px; text-align: right; }
+.vcard-body { display: grid; gap: 8px; padding: 0 10px 10px; }
+.vcard .num-row { display: flex; gap: 6px; align-items: center; }
+.vcard .num-row input { max-width: 10rem; }
+.vcard .choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.vcard .choices .chk { display: flex; gap: 8px; align-items: flex-start; min-height: 28px; }
+.vcard .how { font-size: 13px; }
+.vcard .how > summary { cursor: pointer; color: var(--accent); }
+.vcard .how-rule { margin-top: 4px; color: var(--text-2); }

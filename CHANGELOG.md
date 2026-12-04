@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
+  rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
+  "How is this checked?" from the rule, validation per field, code lists with a filter, and how
+  many rules can check the vehicle. An empty value is not checked.
 - Web: shareable journeys. A planned journey goes into the link (places, options, date and the
   whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
   plans in another browser, with a shared train that can be saved. **Copy link** on the Plans
