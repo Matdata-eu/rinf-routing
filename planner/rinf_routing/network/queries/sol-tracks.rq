@@ -1,0 +1,27 @@
+# Section-of-line level, track-aware: one edge per running track of a section of line, so a
+# route names the track it uses and the rules judge it. A section without tracks is one edge of
+# its own. A track belongs to its section through era:isPartOf or the section's era:hasPart
+# (PROD has no era:track; Lithuania publishes only hasPart). PROD types a track era:Track and
+# era:RunningTrack; either is enough. Every graph, also those with micro topology: the build
+# keeps these edges for the graphs that fail the micro quality gate. Both directions; metres.
+GRAPH ?g {
+  ?sol a era:SectionOfLine ; era:opStart ?a ; era:opEnd ?b ; era:lengthOfSectionOfLine ?km .
+  OPTIONAL {
+    ?t (^era:hasPart|era:isPartOf) ?sol .
+    FILTER EXISTS { ?t a ?kind . FILTER(?kind IN (era:Track, era:RunningTrack)) }
+    OPTIONAL { ?t era:inCountry ?trackCountry }
+    OPTIONAL { ?t era:infrastructureManager ?trackIm }
+    OPTIONAL { ?t era:maximumPermittedSpeed ?c_speed }
+  }
+  OPTIONAL { ?sol era:inCountry ?solCountry }
+  OPTIONAL { ?sol era:infrastructureManager ?solIm }
+}
+BIND(COALESCE(?t, ?sol) AS ?id)
+BIND(STR(?a) AS ?source)
+BIND(STR(?b) AS ?target)
+BIND(?km * 1000 AS ?cost)
+BIND(?cost AS ?reverse_cost)
+BIND(?t AS ?c_track)
+BIND(COALESCE(?trackCountry, ?solCountry) AS ?c_country)
+BIND(COALESCE(?trackIm, ?solIm) AS ?c_im)
+BIND("sol" AS ?c_level)

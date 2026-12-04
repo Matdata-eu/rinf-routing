@@ -64,6 +64,7 @@ services:
       RR_TRIPLETRAIL_URL: ${RR_TRIPLETRAIL_URL:-http://tripletrail:7878}
       RR_TRIPLETRAIL_TOKEN: ${RR_TRIPLETRAIL_TOKEN:?set RR_TRIPLETRAIL_TOKEN in .env}
       RR_ENVS: ${RR_ENVS:-prod,uat}
+      RR_NETWORK_WATCH_S: ${RR_NETWORK_WATCH_S:-300}
     ports:
       - "127.0.0.1:${RR_PLANNER_PORT:-8000}:8000"
     depends_on: [tripletrail]
