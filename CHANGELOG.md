@@ -12,6 +12,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
+  longer failed by the power supply rule: the rule is not applicable to it, also on a track
+  stated as not electrified, where a bi-mode train used to fail (#103).
 - Routing network and place search: hold only the version of each RINF element valid today.
   Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
   were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and the network is
@@ -21,6 +24,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: options the vehicle picks instead of track values (`rr:option`, ported from RINF
+  Atlas): safe consist length information and the magnetic, eddy current and regenerative
+  brakes, where "allowed under conditions" is unknown; `rr:noneFrom` lets a bi-mode train's
+  regenerative brake pass on a track that is not electrified.
 - Rules: equipment the track may require, ported from RINF Atlas: train integrity on board,
   current limitation, steady red tail lights and quiet vehicle (`rr:requires`, with
   `rr:impliedValue` for a track that declares red lights not applicable), with their cases.

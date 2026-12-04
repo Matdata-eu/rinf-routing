@@ -184,9 +184,9 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
     """Rule key to where the rule reads the vehicle's value (profiles, ADR 0013).
 
     A rule with compat:field sub-rules and no vehiclePath of its own (line category, axle load)
-    reads the train's value through its one field; the selectBy sub-rules read nothing the
-    combined train has yet. A rule with several fields is left out: the combined train gives
-    one value per rule key. An rr:Input (maximum speed) is not checked on its own, but the
+    reads the train's value through its one field without an rr:key (a field with one reads an
+    rr:Input, written under the input's own key: raised pantographs' spacing). A rule with several
+    such fields is left out: the combined train gives one value per rule key. An rr:Input (maximum speed) is not checked on its own, but the
     selectBy sub-rules read its value under its vehiclePath, so the profile writes it too."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
@@ -198,8 +198,9 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
             continue  # a braking distance rule is the evaluator's alone: compat cannot compute it
         vp = _vehicle_path(g, rule)
         fields = list(g.objects(rule, COMPAT.field))
-        if vp is None and len(fields) == 1:
-            vp = _vehicle_path(g, fields[0])
+        own = [f for f in fields if g.value(f, RR.key) is None]  # a field with rr:key reads an input
+        if vp is None and len(own) == 1:
+            vp = _vehicle_path(g, own[0])
         if vp is not None:
             requires = g.value(rule, RR.requires)
             out[str(key)] = replace(
