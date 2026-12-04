@@ -41,6 +41,9 @@ fx:op-G a era:OperationalPoint ; rdfs:label "Golf"@en ; era:opName "Golf"@en ;
 fx:op-H a era:OperationalPoint ; rdfs:label "Hotel"@en ; era:opName "Hotel"@en ;
     era:uopid "FXH" ; era:inCountry country:XXX ;
     geo:hasGeometry [ geo:asWKT "POINT(3.15 56.15)"^^geo:wktLiteral ] .
+fx:op-I a era:OperationalPoint ; rdfs:label "India"@en ; era:opName "India"@en ;
+    era:uopid "FXI" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(3.0 56.15)"^^geo:wktLiteral ] .
 fx:op-X a era:OperationalPoint ; rdfs:label "Xray"@en ; era:opName "Xray"@en ;
     era:uopid "FXX" ; era:inCountry country:XXX ;
     geo:hasGeometry [ geo:asWKT "POINT(3.6 56.0)"^^geo:wktLiteral ] .
@@ -169,6 +172,20 @@ fx:track-B-H a era:RunningTrack ; rdfs:label "B-H track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double .
+
+# Alpha - India: no contact line data: unknown, B for electric
+fx:sol-A-I a era:SectionOfLine ; rdfs:label "Alpha <-> India"@en ;
+    era:opStart fx:op-A ; era:opEnd fx:op-I ;
+    era:lengthOfSectionOfLine "10.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-A-I .
+fx:track-A-I a era:RunningTrack ; rdfs:label "A-I track 1"@en ;
+    era:isPartOf fx:sol-A-I ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
     era:maxPermittedTrainLength "750.0"^^xsd:double .
 
 # Uniform - Victor: grain leg 1: 1520 mm to the transloading point
@@ -182,6 +199,7 @@ fx:track-U1-U2 a era:RunningTrack ; rdfs:label "U1-U2 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     era:maxPermittedTrainLength "1050.0"^^xsd:double .
 
 # Victor - Whiskey: grain leg 2: 1435 mm to the port
@@ -195,6 +213,7 @@ fx:track-U2-U3 a era:RunningTrack ; rdfs:label "U2-U3 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     era:maxPermittedTrainLength "750.0"^^xsd:double .
 
 # Uniform - Yankee: the shorter 1520 mm way, to a place without facility
@@ -208,6 +227,7 @@ fx:track-U1-U4 a era:RunningTrack ; rdfs:label "U1-U4 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     era:maxPermittedTrainLength "1050.0"^^xsd:double .
 
 # Yankee - Whiskey: the shorter 1435 mm way from that place
@@ -221,6 +241,7 @@ fx:track-U4-U3 a era:RunningTrack ; rdfs:label "U4-U3 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     era:maxPermittedTrainLength "750.0"^^xsd:double .
 
 fx:im rdfs:label "Fixtureland Infrastructure"@en .

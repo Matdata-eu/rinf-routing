@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Load Fixtureland into a TripleTrail dataset over the Graph Store Protocol.
-#   TT=http://localhost:7879/tt/prod tests/acceptance/load-fixtureland.sh
+#   TT=http://localhost:7879/prod tests/acceptance/load-fixtureland.sh
 # TT_TOKEN, when set, is sent as a bearer token (an admin or write token).
 set -euo pipefail
-TT="${TT:-http://localhost:7879/tt/prod}"
+TT="${TT:-http://localhost:7879/prod}"
 here="$(cd "$(dirname "$0")" && pwd)"
 fx="$here/../fixtures/fixtureland"
 auth=()

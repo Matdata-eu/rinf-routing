@@ -76,7 +76,7 @@ jobs:
       - name: Load Fixtureland
         if: steps.stack.outputs.present == 'true'
         env:
-          TT: http://localhost:7879/tt/prod
+          TT: http://localhost:7879/prod
           TT_TOKEN: ci-only-token
         run: tests/acceptance/load-fixtureland.sh
       - name: Fixture scenarios

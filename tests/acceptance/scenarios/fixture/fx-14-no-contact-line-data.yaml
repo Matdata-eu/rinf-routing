@@ -1,0 +1,9 @@
+id: FX-14
+title: No contact line data is unknown (B), not "not electrified"
+milestone: M1
+request: {origin: FXA, destination: FXI, train: e-freight-600}
+expect:
+  best: {level: B, route: [FXA, FXI]}
+  findings:
+    - {rule: energySupplySystem, result: unknown, at: [FXA, FXI], message: "(?i)contact line|energy supply|power supply"}
+  max_seconds: 2

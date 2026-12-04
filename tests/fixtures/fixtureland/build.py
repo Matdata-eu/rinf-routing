@@ -48,6 +48,7 @@ OPS = {
     "F": ("Foxtrot", 3.30, 55.92),
     "G": ("Golf", 3.15, 55.85),
     "H": ("Hotel", 3.15, 56.15),
+    "I": ("India", 3.00, 56.15),      # no contact line data at all
     "X": ("Xray", 3.60, 56.00),       # no section of line touches it
     "U1": ("Uniform", 2.00, 55.50),   # 1520 mm origin of the grain train
     "U2": ("Victor", 2.40, 55.50),    # transloading facility, 1520 meets 1435
@@ -61,8 +62,8 @@ GOOD = {
     "gauging": ["GA", "GB", "GC"],
     "maxLength": 750,
 }
-DIESEL_1520 = {"gauge": [1520], "energy": None, "gauging": ["GA", "GB", "GC"], "maxLength": 1050}
-DIESEL_1435 = {"gauge": [1435], "energy": None, "gauging": ["GA", "GB", "GC"], "maxLength": 750}
+DIESEL_1520 = {"gauge": [1520], "energy": NOT_ELECTRIFIED, "gauging": ["GA", "GB", "GC"], "maxLength": 1050}
+DIESEL_1435 = {"gauge": [1435], "energy": NOT_ELECTRIFIED, "gauging": ["GA", "GB", "GC"], "maxLength": 750}
 
 # Sections of line: (start, end, km, track parameters, what the section is for)
 SOLS = [
@@ -74,7 +75,8 @@ SOLS = [
     ("B", "F", 10, {**GOOD, "gauge": [1520]}, "level E: 1520 mm, the short way to Foxtrot"),
     ("A", "G", 20, GOOD, "level A: the long way to Foxtrot, first half"),
     ("G", "F", 20, GOOD, "level A: the long way to Foxtrot, second half"),
-    ("B", "H", 10, {**GOOD, "energy": None}, "not electrified: E for electric, A for diesel"),
+    ("B", "H", 10, {**GOOD, "energy": NOT_ELECTRIFIED}, "not electrified: E for electric, A for diesel"),
+    ("A", "I", 10, {**GOOD, "energy": None}, "no contact line data: unknown, B for electric"),
     ("U1", "U2", 30, DIESEL_1520, "grain leg 1: 1520 mm to the transloading point"),
     ("U2", "U3", 50, DIESEL_1435, "grain leg 2: 1435 mm to the port"),
     ("U1", "U4", 10, DIESEL_1520, "the shorter 1520 mm way, to a place without facility"),
@@ -145,14 +147,16 @@ def network() -> str:
             t.append(f"era:wheelSetGauge <{GAUGE[g][0]}>")
         for g in p.get("gauging") or []:
             t.append(f"era:gaugingProfile <{GAUGING[g]}>")
-        if p.get("energy"):
+        if p.get("energy") == NOT_ELECTRIFIED:
+            t.append(f"era:contactLineSystem <{NOT_ELECTRIFIED[0]}>")
+        elif p.get("energy"):
             t.append(f"era:contactLineSystem fx:cls-{start}-{end}")
         if p.get("maxLength") is not None:
             t.append(f"era:maxPermittedTrainLength {lit(p['maxLength'])}")
         for prop in p.get("notYetAvailable", []):
             t.append(f"era:notYetAvailable era:{prop}")
         out.append(" ;\n    ".join(t) + " .")
-        if p.get("energy"):
+        if p.get("energy") and p["energy"] != NOT_ELECTRIFIED:
             out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
                        f"era:energySupplySystem <{p['energy'][0]}> .")
         out.append("")

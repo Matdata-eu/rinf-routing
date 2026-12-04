@@ -1,6 +1,6 @@
 # Fixtureland
 
-A synthetic RINF network of 13 operational points and 12 sections of line, built so that every
+A synthetic RINF network of 14 operational points and 13 sections of line, built so that every
 outcome level, the detour case, the "not connected" case and a transloading journey each have
 exactly one known answer. It runs in seconds in CI, needs no download and never changes when
 ERA publishes new data.
@@ -18,8 +18,9 @@ and run it. CI runs `build.py --check`.
 ## The map
 
 ```
-                      Hotel (not electrified)
-                        |
+  India                Hotel (contact-line-systems/40: not electrified)
+  (no contact line data)  |
+    |                     |
  Alpha ---10--- Bravo --+--10-- Charlie   (gauging profile not yet available: B)
    |              |  \--10-- Delta        (max train length 400 m: C)
    20             |  \--10-- Echo         (gauging GA only: D)
@@ -33,7 +34,9 @@ and run it. CI runs `build.py --check`.
 ```
 
 A plain track is 1435 mm, AC 25 kV, gauging GA/GB/GC, maximum train length 750 m. The Uniform
-corner is not electrified; its 1520 mm tracks allow 1050 m.
+corner is declared not electrified (contact-line-systems/40); its 1520 mm tracks allow 1050 m.
+Alpha to India is the only track with no contact line data at all: unknown, never "not
+electrified" (ADR 0004).
 
 ## Expected answers
 
@@ -47,7 +50,8 @@ The scenarios in `tests/acceptance/scenarios/fixture/` hold the answers; the tab
 | Alpha to Delta | electric 600 m | C | 600 m train on a 400 m section (operational) |
 | Alpha to Echo | electric 600 m | D | GC train on GA-only track (technical, derogable) |
 | Alpha to Foxtrot | electric 600 m | A via Golf, 40 km | the 20 km way is 1520 mm (E), shown as reference |
-| Alpha to Hotel | electric / diesel | E / A | not electrified |
+| Alpha to Hotel | electric / diesel | E / A | declared not electrified |
+| Alpha to India | electric 600 m | B | no contact line data: unknown |
 | Alpha to Xray | any | no plan | the networks do not touch |
 | Uniform to Whiskey | 1520 grain | E, cut by gauge at Victor and Yankee | no handover allowed |
 | Uniform to Whiskey | 1520 then 1435 grain | A, transload at Victor | Yankee is shorter but has no facility |
@@ -62,7 +66,12 @@ On 2026-12-04 the network was loaded into `tripletrail serve` 0.3.4 with
 - with the electric 600 m train, it takes the 40 km way through Golf;
 - the electric train finds no route to Delta, Echo or Hotel (the engine filters; levels are
   the planner's job), the diesel train reaches Hotel;
-- the 1520 mm grain train reaches Victor but not Whiskey.
+- the 1520 mm grain train reaches Victor but not Whiskey;
+- the electric train finds no route to India either: TripleTrail's profile turns a missing
+  contact line into a failure (`compat:whenMissing compat:Fail`), so telling unknown (B) from
+  not electrified (E) is the planner's job and is what FX-07 and FX-14 check.
+
+Re-checked on 2026-12-04 after Hotel got an explicit "not electrified" contact line.
 
 One trap: the compatibility filter reads the track values and the vehicle from the default
 graph or from one `pgr:data_graph`. With the network and the trains in named graphs, the

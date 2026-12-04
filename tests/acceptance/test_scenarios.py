@@ -1,6 +1,6 @@
 """Acceptance scenarios against a running planner.
 
-    RR_URL=http://localhost:8080 RR_DATA=fixture pytest tests/acceptance
+    RR_URL=http://localhost:8090 RR_DATA=fixture pytest tests/acceptance
 
 RR_DATA selects which scenarios run: `fixture` (Fixtureland, every PR) or `rinf-prod` /
 `rinf-uat` (real RINF data, nightly). Without RR_URL only the static checks in
