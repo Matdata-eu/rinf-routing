@@ -92,8 +92,10 @@ with its edge query, `rr:dataVersion` and the build report). It then asks Triple
 **Rebuild after a sync.** The planner checks every `RR_NETWORK_WATCH_S` seconds (300; 0 turns it
 off) the worker's records in the `atlas` dataset (`RR_ATLAS_DATASET`): the data version is a
 hash of the (graph, fingerprint) pairs loaded for the environment. When it differs from the
-network's `rr:dataVersion`, the network is rebuilt and the report logged. Data loaded by hand has
-version `manual` and is built once. By hand: `python -m rinf_routing.network build|refresh --env prod`.
+network's `rr:dataVersion`, the network is rebuilt and the report logged. Without worker records
+(data loaded by hand, the test fixtures) the version is a hash of each data graph's triple count,
+so a load by hand also triggers a rebuild; an environment without data is not built. Errors
+reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
 
 ## Request flow: POST /api/journeys
 

@@ -55,12 +55,14 @@ async def edge_columns(tt: TripleTrail) -> list[dict]:
 
 
 async def test_build_links_tracks_and_routes_across_networks(tt):
-    report = await build.build(tt, DS, sync.MANUAL)
+    version = await sync.data_version(tt, "no-such-dataset", DS)  # no worker: hand-loaded version
+    assert version.startswith("hand:")
+    report = await build.build(tt, DS, version)
     assert report.micro_graphs == ["http://data.europa.eu/949/graph/9001"]
     assert report.links["links"] == {"uopid": 1, "border": 1}
     assert report.tracks["derived"] == 1  # E5 takes T1 from E1
     assert report.network["vertices"] > 0 and report.network["edges"] > 0
-    assert await build.built_version(tt, DS) == sync.MANUAL
+    assert await build.built_version(tt, DS) == version
 
     # A (micro, Norway-like) to Z (sections of line, two links further).
     path = await route(tt, f"{EX}A#dep", f"{EX}Z")
@@ -83,5 +85,5 @@ async def test_build_links_tracks_and_routes_across_networks(tt):
 
 
 async def test_refresh_is_a_no_op_when_nothing_changed(tt):
-    await build.build(tt, DS, sync.MANUAL)
+    await build.build(tt, DS, await sync.data_version(tt, "no-such-dataset", DS))
     assert await sync.refresh(tt, "no-such-dataset", DS) is None

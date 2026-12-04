@@ -4,8 +4,13 @@ The worker (RINF Atlas's, ADR 0002) records every graph it loads in its own data
 ``dcat:Dataset`` with ``atlas:env``, ``atlas:graph``, ``atlas:status`` and ``atlas:fingerprint``.
 The data version of an environment is a hash of the (graph, fingerprint) pairs it has loaded.
 The watcher compares it with the version the network was built from and rebuilds when they
-differ, one environment at a time, logging the report. Without worker records (a dataset loaded
-by hand, the test fixtures) the version is ``manual``: the network is built once and then kept.
+differ, one environment at a time, logging the report.
+
+Without worker records (no ``atlas`` dataset, or none for this environment: data loaded by hand,
+the test fixtures) the version is a hash of the triple count of each data graph instead, so a
+network built before a hand load is rebuilt after it. An environment without data graphs is not
+built. Any other error reading the worker's records is raised, so the watcher retries next cycle
+instead of building from a wrong version.
 """
 
 from __future__ import annotations
@@ -16,20 +21,33 @@ import hashlib
 import json
 import logging
 
-from ..tripletrail import TripleTrail
+from ..tripletrail import TripleTrail, TripleTrailError
 from . import build
+from .queries import GRAPH_BASE
 
 log = logging.getLogger(__name__)
 
 ATLAS = "https://rinf-atlas.matdata.eu/ns#"
-MANUAL = "manual"
+EMPTY = "empty"
 
 
-def version_of(pairs: list[tuple[str, str]]) -> str:
+def version_of(pairs: list[tuple[str, str]], prefix: str = "sha256") -> str:
     if not pairs:
-        return MANUAL
+        return EMPTY
     h = hashlib.sha256("\n".join(f"{g} {f}" for g, f in sorted(pairs)).encode()).hexdigest()
-    return f"sha256:{h[:16]}"
+    return f"{prefix}:{h[:16]}"
+
+
+async def hand_loaded_version(tt: TripleTrail, env: str) -> str:
+    """Version of data loaded without the worker: (graph, triple count) of every data graph."""
+    rows = await tt.select(
+        env,
+        f"""SELECT ?g (COUNT(*) AS ?n) WHERE {{
+  GRAPH ?g {{ ?s ?p ?o }} FILTER(!STRSTARTS(STR(?g), {json.dumps(GRAPH_BASE)}))
+}} GROUP BY ?g""",
+        timeout=build.BUILD_TIMEOUT_S,
+    )
+    return version_of([(r["g"], r["n"]) for r in rows], prefix="hand")
 
 
 async def data_version(tt: TripleTrail, atlas_dataset: str, env: str) -> str:
@@ -43,9 +61,12 @@ SELECT ?graph ?fp WHERE {{
      atlas:status "loaded" ; atlas:fingerprint ?fp .
 }}""",
         )
-    except Exception as e:  # no worker dataset: hand-loaded data
-        log.debug("no worker state for %s: %s", env, e)
-        return MANUAL
+    except TripleTrailError as e:
+        if e.status != 404:
+            raise
+        rows = []  # no worker dataset
+    if not rows:
+        return await hand_loaded_version(tt, env)
     return version_of([(r["graph"], r["fp"]) for r in rows])
 
 
@@ -53,6 +74,9 @@ async def refresh(tt: TripleTrail, atlas_dataset: str, env: str, **kw) -> build.
     """Rebuild the network of ``env`` when its data changed since the last build. Returns the
     report of a build, or None when the network was up to date."""
     current = await data_version(tt, atlas_dataset, env)
+    if current == EMPTY:
+        log.debug("network %s: no data graphs yet, nothing to build", env)
+        return None
     built = await build.built_version(tt, env)
     if built == current:
         return None

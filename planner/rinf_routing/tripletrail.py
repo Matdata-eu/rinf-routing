@@ -14,7 +14,9 @@ from .config import Settings
 
 
 class TripleTrailError(RuntimeError):
-    pass
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class TripleTrail:
@@ -42,7 +44,7 @@ class TripleTrail:
             **({"timeout": timeout} if timeout else {}),
         )
         if r.status_code != 200:
-            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}")
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
         rows = r.json()["results"]["bindings"]
         return [{k: v.get("value") for k, v in row.items()} for row in rows]
 
@@ -54,7 +56,7 @@ class TripleTrail:
             **({"timeout": timeout} if timeout else {}),
         )
         if r.status_code not in (200, 204):
-            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}")
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
 
     async def put_graph(self, dataset: str, graph: str, turtle: str, timeout: float | None = None) -> None:
         """Replace one named graph with a Turtle document (Graph Store Protocol PUT)."""
@@ -66,7 +68,7 @@ class TripleTrail:
             **({"timeout": timeout} if timeout else {}),
         )
         if r.status_code not in (200, 201, 204):
-            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}")
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
 
     async def healthy(self) -> bool:
         try:

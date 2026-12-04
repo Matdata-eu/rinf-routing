@@ -93,7 +93,7 @@ def op_type_code(t: str | None) -> str:
     return t.rsplit("/", 1)[-1] if t else ""
 
 
-async def load_ops(tt: TripleTrail, dataset: str, micro_graphs: set[str]) -> list[Op]:
+async def load_ops(tt: TripleTrail, dataset: str, micro_graphs: set[str], timeout: float | None = None) -> list[Op]:
     rows = await tt.select(
         dataset,
         PREFIXES
@@ -103,6 +103,7 @@ SELECT ?g ?op ?uopid ?type (SAMPLE(?w) AS ?wkt) WHERE {
     OPTIONAL { ?op era:opType ?type }
     OPTIONAL { ?op geo:hasGeometry/geo:asWKT ?w } }
 } GROUP BY ?g ?op ?uopid ?type""",
+        timeout=timeout,
     )
     ops = []
     for r in rows:
@@ -114,7 +115,9 @@ SELECT ?g ?op ?uopid ?type (SAMPLE(?w) AS ?wkt) WHERE {
     return ops
 
 
-async def load_dead_ends(tt: TripleTrail, dataset: str, micro_graphs: set[str]) -> list[DeadEnd]:
+async def load_dead_ends(
+    tt: TripleTrail, dataset: str, micro_graphs: set[str], timeout: float | None = None
+) -> list[DeadEnd]:
     """Element ends without any navigable relation, with the end's coordinates."""
     if not micro_graphs:
         return []
@@ -125,6 +128,7 @@ async def load_dead_ends(tt: TripleTrail, dataset: str, micro_graphs: set[str]) 
         + f"""PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 SELECT ?g ?e ?wkt WHERE {{ VALUES ?g {{ {values} }}
   GRAPH ?g {{ ?e a era:LinearElement ; geo:hasGeometry/geo:asWKT ?wkt }} }}""",
+        timeout=timeout,
     )
     linked = await tt.select(
         dataset,
@@ -135,6 +139,7 @@ SELECT ?g ?e ?wkt WHERE {{ VALUES ?g {{ {values} }}
     FILTER(?nav != nav:None)
     {{ ?r era:elementA ?e ; era:isOnOriginOfElementA ?origin }} UNION {{ ?r era:elementB ?e ; era:isOnOriginOfElementB ?origin }}
   }} }}""",
+        timeout=timeout,
     )
     connected = {(r["e"], r["origin"] == "true") for r in linked}
     out = []
@@ -247,8 +252,10 @@ def turtle(links: list[Link]) -> str:
     return "\n".join(lines) + "\n"
 
 
-async def micro_graphs(tt: TripleTrail, dataset: str) -> list[str]:
-    rows = await tt.select(dataset, PREFIXES + "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?r a era:NetRelation } }")
+async def micro_graphs(tt: TripleTrail, dataset: str, timeout: float | None = None) -> list[str]:
+    rows = await tt.select(
+        dataset, PREFIXES + "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?r a era:NetRelation } }", timeout=timeout
+    )
     return sorted(r["g"] for r in rows)
 
 

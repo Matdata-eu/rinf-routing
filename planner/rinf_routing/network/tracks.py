@@ -52,10 +52,10 @@ def assign(element_tracks: list[tuple[str, str | None]], neighbours: list[tuple[
     return out
 
 
-async def load(tt: TripleTrail, dataset: str, micro_graphs: list[str]) -> TrackAssignment:
+async def load(tt: TripleTrail, dataset: str, micro_graphs: list[str], timeout: float | None = None) -> TrackAssignment:
     g = graph_list(micro_graphs)
-    rows = await tt.select(dataset, query("track-behind-element", micro_graphs=g))
-    near = await tt.select(dataset, query("neighbours", micro_graphs=g))
+    rows = await tt.select(dataset, query("track-behind-element", micro_graphs=g), timeout=timeout)
+    near = await tt.select(dataset, query("neighbours", micro_graphs=g), timeout=timeout)
     return assign([(r["e"], r.get("track")) for r in rows], [(r["e"], r["n"]) for r in near])
 
 

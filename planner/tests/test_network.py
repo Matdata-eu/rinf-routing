@@ -11,7 +11,7 @@ from rinf_routing.network import build, sync
 from rinf_routing.network.links import DeadEnd, Op, coords, haversine, infer
 from rinf_routing.network.queries import HYBRID, PREFIXES, hybrid_edge_query, query
 from rinf_routing.network.tracks import assign, turtle
-from rinf_routing.tripletrail import TripleTrail
+from rinf_routing.tripletrail import TripleTrail, TripleTrailError
 
 # --- queries ------------------------------------------------------------------------------
 
@@ -102,8 +102,8 @@ def test_track_assignment_cases():
 # --- data version and refresh ---------------------------------------------------------------
 
 
-def test_version_ignores_order_and_is_manual_without_records():
-    assert sync.version_of([]) == sync.MANUAL
+def test_version_ignores_order_and_is_empty_without_records():
+    assert sync.version_of([]) == sync.EMPTY
     assert sync.version_of([("g1", "a"), ("g2", "b")]) == sync.version_of([("g2", "b"), ("g1", "a")])
     assert sync.version_of([("g1", "a")]) != sync.version_of([("g1", "b")])
 
@@ -119,7 +119,11 @@ def fake_tripletrail(state: dict) -> TripleTrail:
         q = dict(httpx.QueryParams(request.content.decode()))["query"]
         rows: list[dict] = []
         if path.startswith("/atlas/"):
-            rows = [{"graph": {"value": g}, "fp": {"value": f}} for g, f in state["loaded"]]
+            if state.get("atlas_status", 200) != 200:
+                return httpx.Response(state["atlas_status"], text="atlas says no")
+            rows = [{"graph": {"value": g}, "fp": {"value": f}} for g, f in state.get("loaded", [])]
+        elif "COUNT(*) AS ?n" in q:
+            rows = [{"g": {"value": g}, "n": {"value": str(n)}} for g, n in state.get("graphs", [])]
         elif "rr:dataVersion" in q:
             rows = [{"v": {"value": state["built"]}}] if state.get("built") else []
         elif "pgr:networkInfo" in q:
@@ -161,3 +165,28 @@ def test_only_one_process_holds_the_watcher_lock(tmp_path):
     again = sync.single_watcher(str(tmp_path / "lock"))
     assert again is not None
     again.close()
+
+
+async def test_hand_loaded_data_is_rebuilt_after_a_new_load():
+    # No worker dataset (404): the compose stack starts before the fixtures are loaded.
+    state = {"atlas_status": 404}
+    tt = fake_tripletrail(state)
+    assert await sync.refresh(tt, "atlas", "test") is None  # nothing loaded yet: no build
+    assert "puts" not in state
+
+    state["graphs"] = [("http://data.europa.eu/949/graph/9001", 151)]
+    report = await sync.refresh(tt, "atlas", "test")
+    assert report is not None and report.data_version.startswith("hand:")
+    state["built"] = report.data_version
+    assert await sync.refresh(tt, "atlas", "test") is None
+
+    state["graphs"].append(("http://data.europa.eu/949/graph/9002", 32))
+    assert await sync.refresh(tt, "atlas", "test") is not None
+
+
+async def test_a_failing_worker_dataset_does_not_trigger_a_build():
+    state = {"atlas_status": 503, "graphs": [("http://data.europa.eu/949/graph/0082", 10)]}
+    tt = fake_tripletrail(state)
+    with pytest.raises(TripleTrailError):
+        await sync.refresh(tt, "atlas", "prod")
+    assert "puts" not in state

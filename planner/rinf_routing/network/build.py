@@ -96,16 +96,16 @@ async def build(
     t0 = time.monotonic()
     report = BuildReport(env=env, data_version=data_version, started_at=datetime.now(UTC).isoformat(timespec="seconds"))
 
-    micro = await links.micro_graphs(tt, env)
+    micro = await links.micro_graphs(tt, env, timeout=BUILD_TIMEOUT_S)
     report.micro_graphs = micro
 
-    ops = await links.load_ops(tt, env, set(micro))
-    dead = await links.load_dead_ends(tt, env, set(micro))
+    ops = await links.load_ops(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
+    dead = await links.load_dead_ends(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
     found, unmatched = links.infer(ops, dead, threshold_m)
     await tt.put_graph(env, LINKS_GRAPH, links.turtle(found), timeout=BUILD_TIMEOUT_S)
     report.links = links.summary(found, unmatched)
 
-    assignment = await tracks.load(tt, env, micro)
+    assignment = await tracks.load(tt, env, micro, timeout=BUILD_TIMEOUT_S)
     await tt.put_graph(env, TRACKS_GRAPH, tracks.turtle(assignment), timeout=BUILD_TIMEOUT_S)
     report.tracks = assignment.stats()
 
