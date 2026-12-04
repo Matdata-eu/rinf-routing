@@ -1,0 +1,81 @@
+"""The candidate report (issue #24, ADR 0014): segments, levels and findings of a route."""
+
+from __future__ import annotations
+
+from rinf_routing.engine import Route, RouteEdge
+from rinf_routing.journeys.report import SECTION_SUFFIX, finding_counts, leg
+from rinf_routing.models import Finding, Level, NetworkLevel, RuleCategory, RuleResult
+
+MICRO, SOL = NetworkLevel.MICRO, NetworkLevel.SECTION_OF_LINE
+
+
+def f(key: str, result: str, cat: str = "technical", derogable: bool = False, infra: str | None = "x") -> Finding:
+    return Finding(
+        rule=f"urn:rule:{key}",
+        key=key,
+        result=RuleResult(result),
+        category=RuleCategory(cat),
+        derogable=derogable,
+        message=f"{key} {result}.",
+        infra_value=infra,
+    )
+
+
+OK = [f("gauge", "pass"), f("current", "pass")]
+# one element per level: A, B (unknown), C (operational fail), D (derogable fail), E (fail)
+FINDINGS = {
+    "t:a1": {"t:a1": OK},
+    "t:a2": {"t:a2": OK},
+    "t:b": {"t:b": [f("gauge", "pass"), f("current", "unknown", infra=None)]},
+    "t:c": {"t:c": [f("gauge", "pass"), f("decel", "fail", cat="operational")]},
+    "t:d": {"t:d": [f("axle", "fail", derogable=True)]},
+    "t:e": {"t:e": [f("gauge", "fail")]},
+}
+
+
+def edges(*elements: str, level: NetworkLevel = MICRO, country: str = "BE") -> list[RouteEdge]:
+    return [RouteEdge(f"e{i}", el, float(i), float(i + 1), level, country=country) for i, el in enumerate(elements)]
+
+
+def test_one_segment_per_level_and_the_route_takes_the_worst():
+    route = Route(edges("t:a1", "t:a2", "t:b", "t:c", "t:d", "t:e"), 6.0, 2)
+    out = leg(route, FINDINGS, "train-1")
+    assert [s.level for s in out.segments] == [Level.A, Level.B, Level.C, Level.D, Level.E]
+    a = out.segments[0]
+    assert (a.from_km, a.to_km, a.elements, a.findings) == (0.0, 2.0, ["t:a1", "t:a2"], [])
+    assert [x.key for x in out.segments[1].findings] == ["current"]  # pass results left out
+    assert out.level is Level.E and out.train == "train-1" and out.length_km == 6.0
+    assert [s.index for s in out.segments] == [0, 1, 2, 3, 4]
+    assert [(c.level, c.count) for c in finding_counts([out])] == [(lvl, 1) for lvl in "ABCDE"]
+
+
+def test_same_findings_merge_and_collect_elements():
+    same = {e: {e: [f("current", "unknown", infra=None)]} for e in ("t:1", "t:2", "t:3")}
+    out = leg(Route(edges("t:1", "t:2", "t:3"), 3.0, 2), same, "t")
+    (seg,) = out.segments
+    assert seg.level is Level.B and seg.elements == ["t:1", "t:2", "t:3"]
+    assert seg.findings[0].elements == []  # findings name elements only when the reporter does
+
+
+def test_a_new_country_starts_a_segment():
+    route = Route(edges("t:a1") + edges("t:a2", country="NL"), 2.0, 1)
+    assert [s.country for s in leg(route, FINDINGS, "t").segments] == ["BE", "NL"]
+
+
+def test_a_section_of_line_takes_its_best_track():
+    per_track = {"t:s1": {"t:s1": [f("gauge", "fail")], "t:s2": [f("current", "unknown", infra=None)]}}
+    (seg,) = leg(Route(edges("t:s1", level=SOL), 1.0, 5), per_track, "t").segments
+    assert seg.level is Level.B and seg.network_level is SOL
+    assert [x.key for x in seg.findings] == ["current"]
+    assert seg.findings[0].message.endswith(SECTION_SUFFIX) and seg.findings[0].elements == ["t:s1"]
+
+
+def test_a_section_without_tracks_reads_as_itself():
+    per = {"sol:1": {"sol:1": [f("gauge", "unknown", infra=None)]}}
+    (seg,) = leg(Route(edges("sol:1", level=SOL), 1.0, 5), per, "t").segments
+    assert seg.level is Level.B and not seg.findings[0].message.endswith(SECTION_SUFFIX)
+
+
+def test_an_element_without_findings_is_level_a():
+    (seg,) = leg(Route(edges("t:x"), 1.0, 5), {}, "t").segments
+    assert seg.level is Level.A and seg.findings == []

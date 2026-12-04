@@ -95,6 +95,11 @@ def chains(rules_ttl: str) -> list[Chain]:
         out.update(c for c in here if c)
         for imp in g.objects(rule, RR.impliedValue):
             out.update(prefix + c for c in _alternatives(g, g.value(imp, RR.path)))
+        for link in g.objects(rule, RR.linked):  # linked features: their type, their implied values
+            reach = [prefix + c for c in _alternatives(g, g.value(link, RR.path))]
+            out.update(c + (Step(str(RDF.type)),) for c in reach)
+            for imp in g.objects(rule, RR.impliedValue):
+                out.update(c + a for c in reach for a in _alternatives(g, g.value(imp, RR.path)))
         for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
             for c in here:
                 walk(sub, c)

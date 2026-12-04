@@ -7,8 +7,8 @@
 # below follow the plan's first proposal ("Proposed classification of the existing rules").
 #
 # Missing infrastructure values are `unknown` (level B), never a failure (ADR 0004): no rule
-# uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue)
-# is a real value and fails for an electric-only vehicle with the sh:message. A train whose
+# uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue,
+# in RINF the contact line's era:contactLineSystemType, read as an rr:impliedValue) is a real value and fails for an electric-only vehicle with the sh:message. A train whose
 # values include the noneValue (own traction: diesel or bi-mode) is not concerned by the rule:
 # not_applicable, whatever the track says (ADR 0004, #103).
 #
@@ -31,6 +31,7 @@ PREFIX scl:    <http://data.europa.eu/949/concepts/safe-consist-length/>
 PREFIX mb:     <http://data.europa.eu/949/concepts/magnetic-braking/>
 PREFIX ecb:    <http://data.europa.eu/949/concepts/eddy-current-braking/>
 PREFIX regb:   <http://data.europa.eu/949/concepts/regenerative-braking/>
+PREFIX rsf:    <http://data.europa.eu/949/concepts/rolling-stock-fire/>
 
 # ---- gauge and dimensions ----
 
@@ -93,6 +94,12 @@ rule:energySupplySystem a compat:Rule ;
     compat:edgePath ( era:contactLineSystem era:energySupplySystem ) ;
     compat:constraint sh:hasValue ;
     compat:noneValue <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    # RINF says "not electrified" with the contact line's type, without an energy supply system
+    rr:impliedValue [
+        rr:path ( era:contactLineSystem era:contactLineSystemType ) ;
+        rr:when <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+        rr:value <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    ] ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:RaisedPantographs ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
@@ -479,3 +486,36 @@ rule:regenerativeBrake a compat:Rule ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
     sh:message "The contact line takes back braking energy as {edge} and the train's regenerative brake is {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF does not say whether this contact line takes back braking energy."@en .
+
+# ---- tunnels ----
+# ERA's rolling-stock-fire concepts for a tunnel: 10 category A, 20 category B, 30 none
+# required. A tunnel declaring the parameter not applicable counts as 30. Linked to the track
+# as its part (era:isPartOf the track, or the track era:hasPart it).
+
+rule:fireCategory a compat:Rule ;
+    rdfs:label "Fire safety category"@en ;
+    rdfs:comment "Every tunnel of the track accepts the fire safety category of the train's passenger rolling stock (TSI SRT). A track without a tunnel is not concerned."@en ;
+    rr:key "fireCategory" ;
+    rr:paramGroup "Equipment the track may require"@en ;
+    rr:group "equipment" ;
+    compat:vehiclePath rr:tunnelFireCategories ;
+    compat:edgePath ( [ sh:alternativePath ( [ sh:inversePath era:isPartOf ] era:hasPart ) ] era:rollingStockFireCategory ) ;
+    compat:constraint sh:in ;
+    rr:linked [
+        rr:path [ sh:alternativePath ( [ sh:inversePath era:isPartOf ] era:hasPart ) ] ;
+        rr:featureClass era:Tunnel ;
+        rr:valuePath era:rollingStockFireCategory ;
+    ] ;
+    rr:impliedValue [ rr:path era:notApplicable ; rr:when era:rollingStockFireCategory ; rr:value rsf:30 ] ;
+    rr:option [ rr:choice rr:FireCategoryB ; rdfs:label "Category B"@en ; sh:order 1 ;
+            rr:matches rsf:10, rsf:20, rsf:30 ] ,
+        [ rr:choice rr:FireCategoryA ; rdfs:label "Category A"@en ; sh:order 2 ;
+            rr:matches rsf:10, rsf:30 ] ,
+        [ rr:choice rr:FireCategoryNone ; rdfs:label "No category"@en ; sh:order 3 ;
+            rr:matches rsf:30 ] ;
+    rr:combineBy rr:Union ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:ReplanTrain ;
+    sh:message "A tunnel of the track requires fire category {edge} and the train is {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no fire safety category for a tunnel of this track."@en .
