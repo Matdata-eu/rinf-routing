@@ -1,6 +1,6 @@
 # Fixtureland
 
-A synthetic RINF network of 14 operational points and 13 sections of line, built so that every
+A synthetic RINF network of 14 operational points and 14 sections of line, built so that every
 outcome level, the detour case, the "not connected" case and a transloading journey each have
 exactly one known answer. It runs in seconds in CI, needs no download and never changes when
 ERA publishes new data.
@@ -27,7 +27,7 @@ and run it. CI runs `build.py --check`.
    |              \----10--- Foxtrot      (1520 mm: E)
  Golf ----------20----------/             (all good: the 40 km detour is A)
 
- Xray (no section of line at all)
+ Xray ...10... Charlie (planned: valid only from 2099-01-01, so not connected today)
 
  Uniform ==1520==30== Victor [transloading] --1435--50-- Whiskey (port)
     \======1520==10== Yankee [no facility] --1435--10----/
@@ -52,7 +52,7 @@ The scenarios in `tests/acceptance/scenarios/fixture/` hold the answers; the tab
 | Alpha to Foxtrot | electric 600 m | A via Golf, 40 km | the 20 km way is 1520 mm (E), shown as reference |
 | Alpha to Hotel | electric / diesel | E / A | declared not electrified |
 | Alpha to India | electric 600 m | B | no contact line data: unknown |
-| Alpha to Xray | any | no plan | the networks do not touch |
+| Alpha to Xray | any | no plan | the networks do not touch today: Charlie - Xray is valid only from 2099-01-01 |
 | Uniform to Whiskey | 1520 grain | E, cut by gauge at Victor and Yankee | no handover allowed |
 | Uniform to Whiskey | 1520 then 1435 grain | A, transload at Victor | Yankee is shorter but has no facility |
 

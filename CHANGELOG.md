@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Routing network and place search: hold only the version of each RINF element valid today.
+  Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
+  were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and the network is
+  rebuilt on the next date an element's validity changes.
 - Train combination: axle load (a number) and line categories, the rules over load capability
   records, now combine (their kind comes from the record's field); numbers are accepted for
   rules matching one of several values (track gauge).
@@ -12,6 +16,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - `GET /api/meta` lists the rules with the vehicle parameters each reads (type, unit, editor
   section, ERA code list with English labels), for the vehicle editor; served with an ETag.
+- Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
+  environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
+  micro topology or sections of line, the quality gate's numbers, and why a dataset is not
+  routable or falls back. Sort, filter, and a short explanation of how routing uses a dataset.
 - Web: Trains screen, first part. Look a vehicle type up in ERATV by Type ID or link, pick one
   loaded before, or upload ERATV's XML export (RINF Atlas's lookup, following the queued
   request); each configuration becomes a vehicle kept in this browser. Parameter values follow
