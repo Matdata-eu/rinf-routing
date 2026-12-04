@@ -20,7 +20,7 @@ Applied to one infrastructure element and one train, a rule returns one result
 | `fail` | Both sides have a value and the constraint does not hold. A track that declares the rule's `compat:noneValue` (for example "not electrified") has a value |
 | `unknown` | The infrastructure has no value |
 | `not_checked` | The train has no value |
-| `not_applicable` | The rule's scope selects no vehicle of the train, or the train declares the `compat:noneValue` as its only value. Never lowers a level |
+| `not_applicable` | The rule's scope selects no vehicle of the train, or the train's values include the `compat:noneValue` (own traction: a diesel or bi-mode train needs no power supply, whatever the track says). Never lowers a level |
 
 ## What a rule carries
 
@@ -120,8 +120,7 @@ expect its level.
 ## The rules
 
 The rule file holds these rules, each with its four cases in `rules/tests/<key>.yaml`. The RINF
-Atlas characteristics that need more than `compat:` can say follow: brake and consist length
-options (#73), maximum speed and mass per metre (#74), braking distance and raised pantographs
+Atlas characteristics that need more than `compat:` can say follow: maximum speed and mass per metre (#74), braking distance and raised pantographs
 (#75), the tunnels' fire category, the ETCS "no ETCS" choice and ETCS or class B as
 alternatives (#76).
 
@@ -146,6 +145,10 @@ alternatives (#76).
 | equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
 | equipment | `redTailLights` | Steady red tail lights | Operational | TailVehicle | default (all) |
 | equipment | `trainIntegrity` | Train integrity confirmed on board | Operational | LeadingCab | default (all) |
+| equipment | `safeConsistLength` | Safe consist length information on board | Operational | LeadingCab | Union (options) |
+| brakes | `eddyCurrentBrake` | Eddy current brake | Operational | AllVehicles | Union (options) |
+| brakes | `magneticBrake` | Magnetic track brake | Operational | AllVehicles | Union (options) |
+| brakes | `regenerativeBrake` | Regenerative brake | Operational | RaisedPantographs | Union (options) |
 
 ### Equipment the track may require
 
@@ -160,6 +163,31 @@ values. A train combines to `true` only when every vehicle in scope has the equi
 says a track value another way: a track that declares the parameter not applicable does not
 require red tail lights. Only the planner's evaluator reads it; TripleTrail lets such a track
 pass as if it had no value, which gives the same route.
+
+### Options the vehicle picks
+
+Some track values say how the track allows a piece of equipment ("magnetic brake allowed only
+for the emergency brake"), and a vehicle cannot carry them as such. A rule with `rr:option`
+lists the vehicle's choices instead:
+
+```turtle
+rr:option [ rr:choice rr:BrakeNotFitted ; rdfs:label "Not fitted"@en ; sh:order 1 ; rr:anyTrack true ] ,
+    [ rr:choice rr:BrakeEmergencyOnly ; rdfs:label "Emergency brake only"@en ; sh:order 2 ;
+        rr:matches mb:10, mb:40 ; rr:maybe mb:20, mb:30 ] ;
+```
+
+The train carries the `rr:choice` of each vehicle in scope (`rr:combineBy rr:Union`), and every
+choice must suit the track: a track passes when its values are among the `rr:matches` of each,
+is unknown when some are only among the `rr:maybe` values ("allowed under conditions"), and
+fails otherwise. `rr:anyTrack true` accepts every track. For TripleTrail the train profile writes
+the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBrakeUse`, ...) and
+nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
+maybe passes there, as unknown does. Findings show a choice by its label.
+
+`rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
+`compat:noneValue` says the system is absent: a track without a value passes when the train has
+that none value (it also runs without a contact line) and the track states that value on that
+rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
 
 ### Test cases
 
