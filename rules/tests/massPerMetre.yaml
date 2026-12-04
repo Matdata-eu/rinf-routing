@@ -1,0 +1,39 @@
+# Mass per metre against the track's line category D4 (8.0 t/m): the four results of rule massPerMetre (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: massPerMetre
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> . <urn:lc> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+    train: {"massPerMetre": 7.0}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> . <urn:lc> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+    train: {"massPerMetre": 8.5}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> .
+    train: {"massPerMetre": 7.0}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> . <urn:lc> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+    train: {}
+  - expect: fail
+    why: at the train's 120 km/h only C2 (6.4 t/m) applies
+    track: |
+      <urn:track> era:trackLoadCapability <urn:d4>, <urn:c2> .
+      <urn:d4> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+      <urn:c2> era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 .
+    train: {"massPerMetre": 7.0, "maxSpeed": 120}
+  - expect: pass
+    why: at the train's 100 km/h D4 applies too
+    track: |
+      <urn:track> era:trackLoadCapability <urn:d4>, <urn:c2> .
+      <urn:d4> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+      <urn:c2> era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 .
+    train: {"massPerMetre": 7.0, "maxSpeed": 100}

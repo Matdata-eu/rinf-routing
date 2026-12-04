@@ -24,6 +24,7 @@ PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 RESULTS = {"pass", "fail", "unknown", "not_checked"}
 
 RULES = Graph().parse(ROOT / "rules" / "rules.ttl", format="turtle")
+INPUTS = {str(RULES.value(r, RR.key)) for r in RULES.subjects(RDF.type, RR.Input)}
 KEYS = sorted(str(RULES.value(r, RR.key)) for r in RULES.subjects(RDF.type, COMPAT.Rule))
 
 
@@ -46,7 +47,7 @@ def test_four_cases(key):
         assert len(track) > 0, c
         # a rule with rr:noneFrom also reads the train's value for that rule (power supply)
         others = {str(RULES.value(r, RR.key)) for r in RULES.objects(_rule(key), RR.noneFrom)}
-        assert set(c["train"]) <= {key} | others, c
+        assert set(c["train"]) <= {key, *INPUTS} | others, c
         if c["expect"] == "not_checked":
             assert not c["train"].get(key)
         else:

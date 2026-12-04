@@ -21,6 +21,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
   tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
   batches of tracks side by side (#25's under-2 s target).
+- Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
+  without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
+  combined train says so with `CombinedValue.applicable`; the train builder shows it.
 - Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
   type `contact-line-systems/40` without an energy supply system: an electric-only train now
   fails there (level E) instead of unknown.
@@ -36,6 +39,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: the train's maximum speed (an `rr:Input`) picks the load capabilities that apply for line
+  category, axle load and the new mass per metre rule, ported from RINF Atlas.
 - Planner: the candidate report: a route's findings grouped into segments with an outcome level,
   sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
   record fields with a missing value (a load capability without a line category).
@@ -111,3 +116,6 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`GET /api/places/nearest`), and snapping to micro topology or sections of line (#18).
 - Router for one search tier on TripleTrail: K alternatives, via points, a rules graph per tier
   (A to E), the train as a stored profile, and the route's edges and geometry (#19).
+- `POST /api/journeys`: the five search tiers at once, routes with the same operational points
+  merged, plans ranked by level, handovers and length, the shortest route always shown, and
+  `leg.places` with the points a leg passes (#25).

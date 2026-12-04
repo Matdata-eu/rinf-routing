@@ -189,7 +189,10 @@ async def build(
 
     geoms = await materialise.geometries(tt, env, micro, timeout=BUILD_TIMEOUT_S)
     op_coords = {o.iri: (o.lon, o.lat) for o in ops if o.lon is not None and o.lat is not None}
-    edges = materialise.edges_from_rows(rows, assignment, track_attrs, geoms, op_coords, periods)
+    element_ops = await materialise.op_elements(tt, env, micro, timeout=BUILD_TIMEOUT_S)
+    edges = materialise.edges_from_rows(
+        rows, assignment, track_attrs, geoms, op_coords, periods, element_ops=element_ops
+    )
     edges += materialise.edges_from_links(
         found, {i: links.link_node(env, i) for i in range(len(found))}, dict(enumerate(link_periods))
     )

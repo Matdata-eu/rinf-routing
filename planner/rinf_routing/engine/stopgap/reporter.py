@@ -8,6 +8,7 @@ Atlas's evaluator (``api/app2/compat2.py``) does, and returns five results inste
 TripleTrail's two (ADR 0004):
 
 - ``not_checked``: the train has no value for the rule;
+- ``not_applicable``: the rule's scope selects no vehicle of the train (no raised pantograph);
 - ``unknown``: the track has none (where TripleTrail lets it pass), or only unranked
   categories, or only records without the compared field;
 - ``fail``: both have a value and the constraint does not hold, or ``compat:whenMissing
@@ -155,7 +156,7 @@ class Evaluator:
 
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph if isinstance(rules_graph, _RulesGraph) else _RulesGraph(rules_graph)
-        self.rules = list(rules)
+        self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -171,7 +172,10 @@ class Evaluator:
 
     def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
         node = URIRef(rule.iri)
-        out = self._rule(node, data, focus, values, rule.key)
+        if cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
+            out = Outcome(NOT_APPLICABLE, [])
+        else:
+            out = self._rule(node, data, focus, values, rule.key)
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
@@ -192,6 +196,8 @@ class Evaluator:
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
             return f"The train has no value for {rule.label.lower()}, so it is not checked."
+        if out.result is NOT_APPLICABLE and cv is not None and not cv.applicable:
+            return f"{rule.label}: the train has no vehicle this rule is about, so it does not apply."
         if out.result is NOT_APPLICABLE:
             who = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
             return f"{rule.label}: {who} also runs without it, so the rule does not apply."

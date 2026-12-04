@@ -135,7 +135,8 @@ def combine(rules: Iterable[Rule], train: Train) -> CombinedTrain:
     """The train as one profile: per rule the groups that count (rr:scope) and how their values
     make the train's (rr:combineBy). Identical vehicles count once each for a sum. A value
     entered for the whole train wins. A rule is not checked (value null) when a vehicle that
-    counts has no value for it."""
+    counts has no value for it, and not applicable (``applicable`` false) when its scope selects
+    no vehicle of the train."""
     by_id = {v.id: v for v in train.vehicles}
     missing_ids = [g.vehicle for g in train.groups if g.vehicle not in by_id]
     if missing_ids:
@@ -149,6 +150,10 @@ def combine(rules: Iterable[Rule], train: Train) -> CombinedTrain:
             out.append(CombinedValue(key=key, value=_output(_norm(r, entered))))
             continue
         scope = _scope(r, train)
+        if not scope and r.scope != "train":
+            # no vehicle the rule is about (no raised pantograph): not applicable (ADR 0004)
+            out.append(CombinedValue(key=key, value=None, applicable=False))
+            continue
         default = r.vehicle_default
         # the default stands in once the train has several vehicles in scope or a value filled in
         if (
