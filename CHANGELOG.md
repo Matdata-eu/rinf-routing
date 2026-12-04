@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
+  with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
+  applicable requires no category.
 - Rules: pantograph head, contact wire heights and maximum train current pass a bi-mode train on
   a track stated as not electrified (`rr:noneFrom rule:energySupplySystem`, as in RINF Atlas),
   instead of unknown.
