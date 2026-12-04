@@ -1,9 +1,10 @@
 // What the user keeps in this browser: saved trains and the last journeys (ADR 0007: never sent
 // anywhere but in a journey request). The Trains screen writes trains; the Plan screen reads them.
 import EXAMPLE_TRAINS from '../api/fixtures/example-trains.json';
-import type { JourneyRequest, Place, Train } from '../api/types';
+import type { JourneyRequest, Place, Train, Vehicle } from '../api/types';
 
 const TRAINS = 'rr.trains';
+const VEHICLES = 'rr.vehicles';
 const RECENT = 'rr.recentJourneys';
 const MAX_RECENT = 5;
 
@@ -20,6 +21,25 @@ export const exampleTrains = EXAMPLE_TRAINS as Train[];
 
 export function savedTrains(): Train[] {
   return read<Train[]>(TRAINS, []);
+}
+
+/** A vehicle the user keeps, with where it came from. */
+export interface SavedVehicle extends Vehicle {
+  note?: string;
+}
+
+export function savedVehicles(): SavedVehicle[] {
+  return read<SavedVehicle[]>(VEHICLES, []);
+}
+
+/** False when the browser refused to store them (full or blocked). */
+export function saveVehicles(list: SavedVehicle[]): boolean {
+  try {
+    localStorage.setItem(VEHICLES, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** A journey as the user asked it, with the place names, so the list reads without a lookup. */
