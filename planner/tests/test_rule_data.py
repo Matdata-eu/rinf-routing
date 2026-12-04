@@ -5,7 +5,7 @@ import pytest
 from rinf_routing.engine.stopgap import profiles
 from rinf_routing.models import CombinedTrain, CombinedValue
 from rinf_routing.network import rule_data
-from rinf_routing.network.rule_data import Step
+from rinf_routing.network.rule_data import Step, VehiclePath
 
 ERA = "http://data.europa.eu/949/"
 HEAD = """PREFIX compat: <http://w3id.org/tripletrail/compat#>
@@ -18,13 +18,34 @@ PREFIX ex: <http://example.org/>
 
 def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     ttl = rule_data.read_rules()
-    assert rule_data.chains(ttl) == [
-        (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")),
-        (Step(ERA + "wheelSetGauge"),),
-    ]
+    chains = rule_data.chains(ttl)
+    assert (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")) in chains
+    assert (Step(ERA + "wheelSetGauge"),) in chains
+    paths = rule_data.vehicle_paths(ttl)
+    assert paths["wheelSetGauge"] == VehiclePath((ERA + "wheelSetGauge",))
+    assert paths["energySupplySystem"] == VehiclePath((ERA + "energySupplySystem",))
+
+
+def test_list_and_field_vehicle_paths_with_factor():
+    ttl = (
+        HEAD
+        + """
+ex:pan a compat:Rule ; rr:key "pantographHead" ; compat:edgePath ex:head ;
+    compat:vehiclePath ( ex:config ex:pantographHead ) .
+ex:wire a compat:Rule ; rr:key "minWire" ; compat:edgePath ex:wire ;
+    compat:vehiclePath ( ex:config ex:minWire ) .
+ex:axle a compat:Rule ; rr:key "axleLoad" ; compat:edgePath ex:loadCapability ;
+    compat:field [ compat:vehiclePath ex:axleLoadKg ; compat:factor 0.001 ; compat:edgePath ex:tonnes ] ;
+    compat:selectBy [ compat:vehiclePath ( ex:speeds ex:speed ) ; compat:edgePath ex:speed ] .
+ex:two a compat:Rule ; rr:key "twoFields" ; compat:edgePath ex:rec ;
+    compat:field [ compat:vehiclePath ex:a ; compat:edgePath ex:a ] , [ compat:vehiclePath ex:b ; compat:edgePath ex:b ] .
+"""
+    )
+    ex = "http://example.org/"
     assert rule_data.vehicle_paths(ttl) == {
-        "wheelSetGauge": ERA + "wheelSetGauge",
-        "energySupplySystem": ERA + "energySupplySystem",
+        "pantographHead": VehiclePath((ex + "config", ex + "pantographHead")),
+        "minWire": VehiclePath((ex + "config", ex + "minWire")),
+        "axleLoad": VehiclePath((ex + "axleLoadKg",), 0.001),
     }
 
 
@@ -124,3 +145,29 @@ def test_a_value_cannot_inject_sparql():
 def test_non_finite_numbers_are_refused(bad):
     with pytest.raises(ValueError):
         profiles.profile({"wheelSetGauge": bad}, PATHS)
+
+
+def test_list_paths_share_one_node_per_prefix_and_factor_divides():
+    ex = "http://example.org/"
+    paths = {
+        "pantographHead": VehiclePath((ex + "config", ex + "pantographHead")),
+        "minWire": VehiclePath((ex + "config", ex + "minWire")),
+        "axleLoad": VehiclePath((ex + "axleLoadKg",), 0.001),
+    }
+    p = profiles.profile({"pantographHead": [ex + "h1600"], "minWire": 5.5, "axleLoad": 20}, paths)
+    node = p.iri + "-1"
+    assert set(p.triples) == {
+        f"<{p.iri}> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://w3id.org/rinf-routing/ns#TrainProfile> .",
+        f"<{p.iri}> <{ex}config> <{node}> .",
+        f"<{node}> <{ex}pantographHead> <{ex}h1600> .",
+        f'<{node}> <{ex}minWire> "5.5"^^<http://www.w3.org/2001/XMLSchema#double> .',
+        f'<{p.iri}> <{ex}axleLoadKg> "20000.0"^^<http://www.w3.org/2001/XMLSchema#double> .',
+    }
+    from rdflib import Graph
+
+    assert len(Graph().parse(data=p.ntriples, format="nt")) == len(p.triples)
+    # Plain predicates still work, and the name still follows the content only.
+    assert profiles.profile({"minWire": 5.5}, paths).iri != profiles.profile({"minWire": 6.0}, paths).iri
+    assert profiles.profile({"wheelSetGauge": [G1435]}, PATHS) == profiles.profile(
+        {"wheelSetGauge": [G1435]}, {"wheelSetGauge": VehiclePath((ERA + "wheelSetGauge",))}
+    )
