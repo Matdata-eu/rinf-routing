@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
 from . import __version__
 from .config import get_settings
-from .models import Environment, Health, JourneyRequest, JourneyResponse, Meta
+from .models import CombinedTrain, Environment, Health, JourneyRequest, JourneyResponse, Meta, Train
+from .network import sync
+from .rules import load_rules
+from .train import TrainError, combine
 from .tripletrail import TripleTrail
 
 
@@ -17,7 +22,26 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
     app.state.tt = TripleTrail(settings)
+    watcher = lock = None
+    if settings.network_watch_s > 0 and (lock := sync.single_watcher(settings.network_lock_path)):
+        # Rebuild each environment's routing network after a data sync (network/sync.py); one
+        # uvicorn worker only.
+        watcher = asyncio.create_task(
+            sync.watch(
+                app.state.tt,
+                settings.atlas_dataset,
+                settings.environments,
+                settings.network_watch_s,
+                routing_dataset=settings.app_dataset,
+            )
+        )
     yield
+    if watcher:
+        watcher.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await watcher
+    if lock:
+        lock.close()
     await app.state.tt.aclose()
 
 
@@ -44,6 +68,16 @@ async def meta() -> Meta:
         environments=[Environment(id=e, label=e.upper()) for e in s.environments],
         rules=[],  # filled from rules/rules.ttl by the rules module (phase 0 issue)
     )
+
+
+@app.post("/api/trains/combine", response_model=CombinedTrain)
+async def trains_combine(train: Train) -> CombinedTrain:
+    """A train's vehicles combined into one profile, with the vehicles that set each value
+    (docs/api.md). Nothing is stored or logged (ADR 0007)."""
+    try:
+        return combine(load_rules(app.state.settings.rules_path), train)
+    except TrainError as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from None
 
 
 @app.post("/api/journeys", response_model=JourneyResponse)

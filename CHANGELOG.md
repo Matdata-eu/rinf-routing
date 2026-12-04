@@ -9,6 +9,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   wheel diameter, power supply, pantograph head, contact wire heights, train current, ETCS,
   class B, train detection, line category, axle load, train length, deceleration), classified,
   with messages and four test cases each.
+- `POST /api/trains/combine`: a train's vehicles combined into one profile per rule, with the
+  vehicles that set each value, ported from RINF Atlas.
 - Web: Plan screen. From, To and via points by name, code or map click (example places until
   the planner's place search exists), a saved or example train, and which outcome levels to
   accept (missing data, operational findings, exceptional transport). Recent and example
@@ -24,3 +26,6 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Project skeleton: planner (FastAPI) with the journey contract and outcome levels, web shell
   (Vite, MapLibre), rules file and `rr:` vocabulary, compose stack, CI, architecture document
   and decision records 0001 to 0010.
+- Routing network per environment (micro topology where published, sections of line elsewhere)
+  with derived border links, track/country/IM/level/speed on every edge, rebuilt after each
+  data sync (#17).
