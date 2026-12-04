@@ -990,7 +990,7 @@
    },
    "Vehicle": {
     "additionalProperties": false,
-    "description": "One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key\n(the rr:key of a rule, e.g. \"trackGauge\") to the vehicle's value(s).",
+    "description": "One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key\n(the rr:key of a rule, e.g. \"wheelSetGauge\") to the vehicle's value(s).",
     "properties": {
      "eratv": {
       "anyOf": [

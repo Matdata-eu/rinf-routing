@@ -22,9 +22,11 @@ class TripleTrail:
         self._s = settings
         self._client = client or httpx.AsyncClient(timeout=settings.request_timeout_s)
 
+    def _base(self) -> str:
+        return self._s.tripletrail_url.rstrip("/") + "/" + self._s.tripletrail_base_path.strip("/")
+
     def _url(self, dataset: str, path: str) -> str:
-        base = self._s.tripletrail_url.rstrip("/") + self._s.tripletrail_base_path.rstrip("/")
-        return f"{base}/{dataset}/{path.lstrip('/')}"
+        return f"{self._base()}/{dataset}/{path.lstrip('/')}"
 
     def _auth(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._s.tripletrail_token}"} if self._s.tripletrail_token else {}
@@ -48,7 +50,7 @@ class TripleTrail:
 
     async def healthy(self) -> bool:
         try:
-            r = await self._client.get(self._s.tripletrail_url.rstrip("/") + self._s.tripletrail_base_path + "/health")
+            r = await self._client.get(f"{self._base()}/health")
             return r.status_code == 200
         except httpx.HTTPError:
             return False

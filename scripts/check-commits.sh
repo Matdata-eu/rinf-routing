@@ -19,6 +19,15 @@ while IFS=$'\t' read -r sha subject; do
   fi
 done <<<"$commits"
 
+# Project rule: no co-author or assistant trailers in commit messages.
+while read -r sha; do
+  [ -z "$sha" ] && continue
+  if git log -1 --format=%B "$sha" | grep -qiE '^(Co-Authored-By|Claude-Session):'; then
+    echo "::error::${sha:0:7} has a Co-Authored-By or Claude-Session trailer; remove it"
+    bad=1
+  fi
+done < <(git log --no-merges --format=%H "$range")
+
 if [ "$bad" -ne 0 ]; then
   echo "Use <type>(<optional scope>): <description>, with type one of ${types//|/, }."
   echo "Reword with: git rebase -i <base>, then mark the commits as 'reword'."
