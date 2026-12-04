@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Routing network and place search: hold only the version of each RINF element valid today.
+  Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
+  were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and the network is
+  rebuilt on the next date an element's validity changes.
 - Train combination: axle load (a number) and line categories, the rules over load capability
   records, now combine (their kind comes from the record's field); numbers are accepted for
   rules matching one of several values (track gauge).
