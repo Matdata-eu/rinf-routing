@@ -35,7 +35,9 @@ export const TOGGLES: Toggle[] = [
 ];
 const shown = (id: string) => (TOGGLES.find((t) => t.id === id)!.visible ? ('visible' as const) : ('none' as const));
 
-export function createMap(container: HTMLElement): maplibregl.Map & { setEnv(env: string): void } {
+export type RRMap = maplibregl.Map & { setEnv(env: string): void };
+
+export function createMap(container: HTMLElement): RRMap {
   const map = new maplibregl.Map({
     container,
     style: {

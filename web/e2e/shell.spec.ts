@@ -11,7 +11,7 @@ test('shell shows every screen in the navigation and switches between them', asy
   await expect(page.getByRole('heading', { name: 'Trains' })).toBeFocused();
   await expect(page).toHaveURL(/screen=trains/);
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Plan', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 const envSwitch = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'RINF environment' });
