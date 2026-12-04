@@ -17,6 +17,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: the candidate report: a route's findings grouped into segments with an outcome level,
   sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
   record fields with a missing value (a load capability without a line category).
+- Web: route lines have a 2 px outline in a darker shade of their level's colour over a white
+  halo on the light map, so levels C and D stand out against the basemap (#68). The level
+  colours are unchanged; the legend shows the outline too.
 - Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
   environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
   micro topology or sections of line, the quality gate's numbers, and why a dataset is not
