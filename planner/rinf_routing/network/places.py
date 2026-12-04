@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 
 from ..models import NetworkLevel, Place
 from ..tripletrail import TripleTrail
+from . import validity
 from .links import coords
 from .queries import PREFIXES, RR, is_iri, net_dataset
 
@@ -32,6 +33,14 @@ PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
 PREFIX uom: <http://www.opengis.net/def/uom/OGC/1.0/>
 """
 NEAREST_CANDIDATES = 10
+
+
+async def _valid_today(tt: TripleTrail, env: str, places: list[Place]) -> list[Place]:
+    """The places valid today: of a point RINF publishes in two versions (Germany, until and
+    from a timetable change), only today's, as the network holds it (issue #91)."""
+    periods = await validity.load(tt, env, [p.iri for p in places])
+    day = validity.today()
+    return [p for p in places if periods.get(p.iri, validity.ALWAYS).contains(day)]
 
 
 class NotSnappable(LookupError):
@@ -97,7 +106,7 @@ SELECT ?op {_AGG} (MAX(?score) AS ?best) WHERE {{
 }} GROUP BY ?op ORDER BY DESC(?best) LIMIT {limit * 2}""",
     )
     code = q.strip().upper()
-    places = [_place(r) for r in rows]
+    places = await _valid_today(tt, env, [_place(r) for r in rows])
     # An exact code first, then names that start with the query, then the search's order.
     start = q.strip().casefold()
     places.sort(key=lambda p: (p.uopid != code, not p.label.casefold().startswith(start)))
@@ -131,7 +140,7 @@ async def nearest(tt: TripleTrail, env: str, lon: float, lat: float, k: int = NE
   ?op a era:OperationalPoint ; geo:hasGeometry ?geom .
   ?geom geo:asWKT ?w .
   BIND(geof:distance(?w, {point}, uom:metre) AS ?d)
-}} ORDER BY ?d LIMIT {k}""",
+}} ORDER BY ?d LIMIT {k * 2}""",
     )
     seen, out = set(), []
     for r in rows:
@@ -139,7 +148,7 @@ async def nearest(tt: TripleTrail, env: str, lon: float, lat: float, k: int = NE
             continue
         seen.add(r["op"])
         out.append(_place({"op": r["op"], "wkt": r["w"]}))
-    return out
+    return (await _valid_today(tt, env, out))[:k]
 
 
 async def _vertices(tt: TripleTrail, env: str, op: str) -> dict[str, list[str]]:
