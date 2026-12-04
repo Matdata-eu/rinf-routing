@@ -10,10 +10,11 @@ free; renaming or removing a field is a breaking change and needs an ADR.
 
 from __future__ import annotations
 
+from datetime import date as date_type
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class _Model(BaseModel):
@@ -152,8 +153,18 @@ class JourneyRequest(_Model):
     via: list[PlaceRef] = Field(default_factory=list)
     avoid: list[PlaceRef] = Field(default_factory=list)
     date: str | None = Field(
-        default=None, description="ISO date the journey runs on, past or future; empty means today (ADR 0011)"
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011)",
     )
+
+    @field_validator("date")
+    @classmethod
+    def _real_date(cls, v: str | None) -> str | None:
+        if v is not None:
+            date_type.fromisoformat(v)  # 2026-02-30 is a ValueError: a 422
+        return v
+
     trains: list[Train] = Field(min_length=1, description="trains[0] is the main train; others are alternatives")
     options: JourneyOptions = Field(default_factory=JourneyOptions)
 
@@ -340,6 +351,30 @@ class DatasetList(_Model):
 # --- Meta -------------------------------------------------------------------------------
 
 
+class ParamValue(_Model):
+    """One value a vehicle parameter can take (a concept of the ERA code list)."""
+
+    iri: str
+    label: str
+    none: bool = Field(default=False, description="The rule's compat:noneValue: 'runs where the track has none'")
+    without: bool = Field(default=False, description="The 'without' choice (no ETCS installed)")
+    without_label: str | None = None
+
+
+class VehicleParam(_Model):
+    """One field of the vehicle editor: a value a rule reads from the vehicle."""
+
+    key: str = Field(description="Key in Vehicle.values (the rule's rr:key)")
+    path: str = Field(description="The ERA vehicle property the value comes from (last step of compat:vehiclePath)")
+    label: str
+    datatype: Literal["concept", "decimal", "integer", "boolean", "string"]
+    unit: str | None = Field(default=None, description="Display symbol, e.g. m, t, A")
+    multiple: bool = Field(description="The vehicle may list several values")
+    values: list[ParamValue] = Field(default_factory=list, description="For concepts: the code list, English labels")
+    comment: str | None = Field(default=None, description="The ERA property's rdfs:comment")
+    group: str = Field(description="Editor section, e.g. Gauge and dimensions, Energy, Signalling")
+
+
 class RuleInfo(_Model):
     iri: str
     key: str
@@ -349,6 +384,9 @@ class RuleInfo(_Model):
     scope: str | None = None
     mitigation: list[Mitigation] = Field(default_factory=list)
     help: str | None = None
+    vehicle: list[VehicleParam] = Field(
+        default_factory=list, description="The vehicle values the rule reads; empty: no vehicle input"
+    )
 
 
 class Environment(_Model):

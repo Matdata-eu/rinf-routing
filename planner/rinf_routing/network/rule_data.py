@@ -95,6 +95,11 @@ def chains(rules_ttl: str) -> list[Chain]:
         out.update(c for c in here if c)
         for imp in g.objects(rule, RR.impliedValue):
             out.update(prefix + c for c in _alternatives(g, g.value(imp, RR.path)))
+        for link in g.objects(rule, RR.linked):  # linked features: their type, their implied values
+            reach = [prefix + c for c in _alternatives(g, g.value(link, RR.path))]
+            out.update(c + (Step(str(RDF.type)),) for c in reach)
+            for imp in g.objects(rule, RR.impliedValue):
+                out.update(c + a for c in reach for a in _alternatives(g, g.value(imp, RR.path)))
         for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
             for c in here:
                 walk(sub, c)
@@ -136,6 +141,9 @@ class VehiclePath:
     # rr:option: the train's value is a list of rr:choice IRIs, each accepting the track values
     # rr:matches and rr:maybe, or every value of the rule's options with rr:anyTrack true (None).
     options: tuple[tuple[str, frozenset[str] | None], ...] = ()
+    # compat:noneValue: a train whose values include one makes the rule not applicable (#103), so
+    # the profile writes nothing for it and TripleTrail does not check it.
+    none_values: frozenset[str] = frozenset()
 
     def option_values(self, choices: list) -> list[str]:
         """The track values every picked choice accepts: the intersection of their sets, none
@@ -191,8 +199,8 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
     rules = [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]
     for rule in rules:
         key = g.value(rule, RR.key)
-        if key is None or rule in subs:
-            continue
+        if key is None or rule in subs or (rule, RR.brakingDistance, None) in g:
+            continue  # a braking distance rule is the evaluator's alone: compat cannot compute it
         vp = _vehicle_path(g, rule)
         fields = list(g.objects(rule, COMPAT.field))
         own = [f for f in fields if g.value(f, RR.key) is None]  # a field with rr:key reads an input
@@ -201,7 +209,10 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
         if vp is not None:
             requires = g.value(rule, RR.requires)
             out[str(key)] = replace(
-                vp, requires=bool(requires is not None and requires.toPython() is True), options=_options(g, rule)
+                vp,
+                requires=bool(requires is not None and requires.toPython() is True),
+                options=_options(g, rule),
+                none_values=frozenset(str(v) for v in g.objects(rule, COMPAT.noneValue)),
             )
     return out
 

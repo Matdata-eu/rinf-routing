@@ -184,12 +184,14 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
+            return Outcome(PASS, [])  # nothing linked to compare with (a track without a tunnel)
         if g.value(node, RR.requires) == Literal(True):
             # equipment: a train with it accepts every track value, one without it only false
             if any(not isinstance(v, bool) for v in train):
                 raise EvaluatorError(f"{key}: expected true or false")
             if True in train:
-                return Outcome(PASS, [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus))
+                return Outcome(PASS, self._edge(node, data, focus, path))
             train = [False]
         if (node, RR.option, None) in g:
             return self._optioned(node, data, focus, path, train, values, fail_missing, key)
@@ -197,9 +199,9 @@ class Evaluator:
         if any(v in nones for v in train):
             # it also runs without the system (own traction): the rule does not concern it (ADR 0004)
             return Outcome(NOT_APPLICABLE, [_py(t) for t in data.objects(focus, path)])
-        edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        edge = self._edge(node, data, focus, path)
         if not edge:
-            return Outcome(FAIL if fail_missing else UNKNOWN, [])
+            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
         if ranks:
             return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
@@ -226,7 +228,7 @@ class Evaluator:
             if str(v) not in options:
                 raise EvaluatorError(f"{key}: {v!r} is not one of the rule's options")
             picked.append(options[str(v)])
-        edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        edge = self._edge(node, data, focus, path)
         anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
         if all(anyt):
             return Outcome(PASS, edge)
@@ -256,6 +258,25 @@ class Evaluator:
                 if there and there <= nones:  # explicitly not electrified; no data is unknown
                     return PASS
         return FAIL if fail_missing else UNKNOWN
+
+    def _linked(self, link, data: Graph, focus) -> list:
+        """rr:linked: the features of rr:featureClass linked to the track by rr:path (its tunnels)."""
+        g = self.g
+        cls = g.value(link, RR.featureClass)
+        found = data.objects(focus, shacl_path(g, g.value(link, RR.path)))
+        return [f for f in dict.fromkeys(found) if cls is None or (f, RDF.type, cls) in data]
+
+    def _edge(self, node, data: Graph, focus, path) -> list:
+        """The track values a rule compares: on its compat:edgePath, else its rr:impliedValue; with
+        rr:linked, those of each linked feature (rr:valuePath), the implied value per feature."""
+        g = self.g
+        if (link := g.value(node, RR.linked)) is None:
+            return [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        vp = shacl_path(g, g.value(link, RR.valuePath))
+        out = []
+        for f in self._linked(link, data, focus):
+            out += [_py(t) for t in data.objects(f, vp)] or self._implied(node, data, f)
+        return out
 
     def _implied(self, node, data: Graph, focus) -> list:
         """rr:impliedValue: the values a track without one says another way (not applicable)."""

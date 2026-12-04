@@ -17,10 +17,12 @@ import json
 import math
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from ..tripletrail import TripleTrail
 from .queries import PREFIXES
+from .validity import ALWAYS, Period, window_of
 
 BORDER_TYPES = {"90", "140"}
 NUM = r"[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
@@ -225,6 +227,44 @@ def infer(ops: list[Op], dead_ends: list[DeadEnd], threshold: float) -> tuple[li
 
     unmatched = [op for op in borders if op.iri not in linked]
     return links, unmatched
+
+
+def _key(link: Link) -> tuple[str, str, str]:
+    return (link.method, link.a.iri, link.b.iri if link.b else link.dead_end.element)
+
+
+def infer_by_window(
+    ops: list[Op],
+    dead_ends: list[DeadEnd],
+    threshold: float,
+    windows: list[Period],
+    periods: Mapping[str, Period],
+    day: str,
+) -> tuple[list[Link], list[Period], list[Op]]:
+    """``infer`` over the points and dead ends valid in each validity window (issue #92). Returns
+    every link found, the hull of the windows each was found in (its validity), and the border
+    points left unmatched on ``day``. One pass on all versions at once would let a point link to
+    a version of its neighbour that is not valid at the same time.
+
+    The hull is accepted as a simplification: a link found in windows 1 and 3 but not in 2 holds
+    in 2 as well. That takes a point whose nearest neighbour changes and changes back, which is
+    rare, and the link's ends are still valid in 2 or its arcs lead nowhere."""
+    found: dict[tuple[str, str, str], Link] = {}
+    when: dict[tuple[str, str, str], Period] = {}
+    unmatched: list[Op] = []
+    today = window_of(windows, day)
+    for w in windows:
+        live = [o for o in ops if periods.get(o.iri, ALWAYS).contains(w.start)]
+        ends = [d for d in dead_ends if periods.get(d.element, ALWAYS).contains(w.start)]
+        links, lost = infer(live, ends, threshold)
+        for link in links:
+            k = _key(link)
+            found.setdefault(k, link)
+            when[k] = when[k].hull(w) if k in when else w
+        if w == today:
+            unmatched = lost
+    keys = list(found)
+    return [found[k] for k in keys], [when[k] for k in keys], unmatched
 
 
 def lit(s: str) -> str:
