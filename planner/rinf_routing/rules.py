@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
-from rdflib import Graph, Namespace, URIRef
+from rdflib import BNode, Graph, Namespace, URIRef
 from rdflib.namespace import RDF, RDFS
 
 from .models import Mitigation, RuleCategory
@@ -138,3 +138,40 @@ def parse_rules(g: Graph) -> list[Rule]:
 def load_rules(path: str) -> tuple[Rule, ...]:
     """The rules of the file at `path`, read once per process."""
     return tuple(parse_rules(Graph().parse(Path(path), format="turtle")))
+
+
+TIERS = (1, 2, 3, 4)  # tier 5 routes without rules
+
+
+def tier_graph(g: Graph, tier: int) -> Graph:
+    """The rule graph of search tier ``tier`` (ADR 0014), loaded as ``urn:rr:rules:tier<n>``:
+
+    1. every rule, and a missing track value fails (``compat:whenMissing compat:Fail`` on every
+       rule and record field, so an unknown leaves the edge out);
+    2. every rule as written (a missing value passes);
+    3. technical rules only;
+    4. technical rules that are not derogable.
+
+    Everything else of the file (ranks, labels) is kept."""
+    if tier not in TIERS:
+        raise ValueError(f"tier {tier}: rule graphs exist for tiers 1 to 4")
+    out = Graph()
+    for t in g:
+        out.add(t)
+    for rule in list(out.subjects(RDF.type, COMPAT.Rule)):
+        technical = out.value(rule, RR.category) == RR.Technical
+        derogable = bool(getattr(out.value(rule, RR.derogable), "toPython", lambda: False)())
+        if (tier == 3 and not technical) or (tier == 4 and (not technical or derogable)):
+            _drop(out, rule)
+        elif tier == 1:
+            for node in [rule, *out.objects(rule, COMPAT.field)]:
+                out.set((node, COMPAT.whenMissing, COMPAT.Fail))
+    return out
+
+
+def _drop(g: Graph, node) -> None:
+    """``node``'s triples and the blank nodes only it reaches."""
+    for _, _, o in list(g.triples((node, None, None))):
+        g.remove((node, None, o))
+        if isinstance(o, BNode) and not any(g.subjects(None, o)):
+            _drop(g, o)

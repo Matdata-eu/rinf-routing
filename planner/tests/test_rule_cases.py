@@ -60,3 +60,20 @@ def test_messages_render_with_both_values(key):
     assert "EDGE" in text and "TRAIN" in text
     missing = next(m for m in RULES.objects(rule, RR.messageWhenMissing) if m.language == "en")
     assert "{" not in str(missing).format_map(values)
+
+
+def test_tier_graphs():
+    from rinf_routing.rules import parse_rules, tier_graph
+
+    keys = {t: {r.key for r in parse_rules(tier_graph(RULES, t))} for t in (1, 2, 3, 4)}
+    assert keys[1] == keys[2] == set(KEYS)
+    assert "maxDeceleration" not in keys[3] and "axleLoad" in keys[3]  # operational, technical derogable
+    assert "axleLoad" not in keys[4] and "wheelSetGauge" in keys[4]
+    one = tier_graph(RULES, 1)
+    assert all((r, COMPAT.whenMissing, COMPAT.Fail) in one for r in one.subjects(RDF.type, COMPAT.Rule))
+    assert all((f, COMPAT.whenMissing, COMPAT.Fail) in one for f in one.objects(None, COMPAT.field))
+    four = tier_graph(RULES, 4)
+    assert not any(four.objects(None, COMPAT.field))  # axle load and line category dropped whole
+    assert (None, None, None) in four and len(four) < len(RULES) == len(tier_graph(RULES, 2))
+    with pytest.raises(ValueError):
+        tier_graph(RULES, 5)

@@ -34,7 +34,7 @@ from rdflib.collection import Collection
 from rdflib.namespace import RDF, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
-from ...models import CombinedTrain, CombinedValue, Finding, RuleResult, Train
+from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, RuleResult, Train
 from ...network import rule_data
 from ...network.queries import net_dataset
 from ...rules import Rule, parse_rules
@@ -309,11 +309,32 @@ class StopgapReporter:
         self.evaluator = Evaluator(self.graph, self.rules)
         self.chains = rule_data.chains(rules_ttl)
 
-    async def report(self, env: str, route: Route, train: Train) -> dict[str, list[Finding]]:
+    async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
         if not elements:
             return {}
+        sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE]
+        tracks = {e: [e] for e in elements} | (await self._section_tracks(env, sol) if sol else {})
         combined = combine(self.rules, train)
-        nt = await self.tt.construct(net_dataset(env), data_query(elements, self.chains))
+        focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
+        nt = await self.tt.construct(net_dataset(env), data_query(focus, self.chains))
         data = Graph().parse(data=nt, format="nt")
-        return {e: self.evaluator.evaluate(data, e, combined) for e in elements}
+        found = {t: self.evaluator.evaluate(data, t, combined) for t in focus}
+        return {e: {t: found[t] for t in tracks[e]} for e in elements}
+
+    async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
+        """The running tracks of the section each section-of-line element is on: the tracks of
+        the other section-of-line edges between the same two points (sol-tracks.rq gives one
+        edge per running track). A section without tracks is its own element."""
+        values = " ".join(f"<{e}>" for e in dict.fromkeys(elements))
+        rows = await self.tt.select(
+            net_dataset(env),
+            f"""PREFIX rr: <{RR}>
+SELECT ?el ?t WHERE {{ VALUES ?el {{ {values} }}
+  ?e rr:track ?el ; rr:level "sol" ; rr:source ?a ; rr:target ?b .
+  ?o rr:level "sol" ; rr:source ?a ; rr:target ?b ; rr:track ?t . }}""",
+        )
+        out: dict[str, list[str]] = {}
+        for r in rows:
+            out.setdefault(r["el"], []).append(r["t"])
+        return {e: sorted(set(ts)) for e, ts in out.items()}

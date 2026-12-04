@@ -51,3 +51,19 @@ reaches the level the options accept.
 
 Errors: 422 for an invalid request; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
+
+### Plan structure
+
+A plan has legs (one per train used), a leg has segments, in route order (ADR 0014):
+
+- A **segment** is a run of consecutive edges with the same network level (`micro`, `sol`,
+  `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
+  along the leg; `elements` lists the tracks (or sections without tracks) it covers.
+- `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
+  with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
+  sentence. All results, passes included, come from `/api/journeys/explain`.
+- On a **section of line** the route does not pick a track: the segment takes the running track
+  of the section with the best level, and its sentences end with "(at least one track of this
+  section)". A section without tracks is judged on its own.
+- Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
+  (`levels.py`). `finding_counts` counts a plan's segments per level.
