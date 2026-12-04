@@ -21,13 +21,13 @@ export interface LinkState {
   date: string;
   /** Outcome levels accepted besides A, e.g. `B,C`; `-` for none; empty: the default B,C. */
   acc: string;
-  /** The train's name and its combined values per rule (`key:value,value;key:number`). */
+  /** The train's name, and the train itself, compressed (state/train-link.ts). */
   trn: string;
-  veh: string;
+  train: string;
 }
 
-export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', veh: '' };
-export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'veh'] as const;
+export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', train: '' };
+export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'train'] as const;
 const KEYS = ['screen', 'env', 'plan', ...JOURNEY_KEYS] as const;
 const same = (a: LinkState, b: LinkState) => KEYS.every((k) => a[k] === b[k]);
 

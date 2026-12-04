@@ -1,41 +1,22 @@
-// A journey in the link (docs/urls.md, "Journey"): the request the user asked, and the train as
-// its combined values, as RINF Atlas shares a train. Never drivers (ADR 0007), never the
-// composition: export the train as a file to share its vehicles. The recipient plans with one
-// shared vehicle that carries the combined values.
-import type { CombinedValue, JourneyOptions, JourneyRequest, Train } from '../api/types';
-import { joinItems, parsePlace, parseValues, placeItem, splitItems, valuesText, type Value } from './link-codec';
+// A journey in the link (docs/urls.md, "The journey"): the request the user asked, with the
+// whole train compressed (state/train-link.ts). Never drivers (ADR 0007).
+import type { JourneyOptions, JourneyRequest, Train } from '../api/types';
+import { joinItems, parsePlace, placeItem, splitItems } from './link-codec';
+import { linkTrainCached } from './train-link';
 import { JOURNEY_KEYS, type LinkState } from './url';
 
 export type JourneyLink = Pick<LinkState, (typeof JOURNEY_KEYS)[number]>;
 
-const NO_COMMON = 'urn:rinf-routing:no-common-value';
 export const SHARED_TRAIN = 'shared-train';
-const SHARED_VEHICLE = 'shared-vehicle';
 const LEVEL_OPTION: [string, keyof JourneyOptions][] = [['B', 'accept_missing_data'], ['C', 'accept_operational'], ['D', 'accept_exceptional_transport']];
 const DEFAULT_ACC = 'B,C';
 
 export const hasJourney = (s: LinkState) => !!(s.from && s.to);
 
-/** The values that travel in the link: what the check uses, without values naming vehicles. */
-function linkValues(train: Train, combined: CombinedValue[]): Record<string, Value> {
-  const ids = new Set(train.vehicles.map((v) => v.id));
-  const out: Record<string, Value> = {};
-  for (const c of combined) {
-    const v = c.value;
-    if (v === null || v === undefined) continue;
-    const list = Array.isArray(v) ? (v as (string | number)[]) : [v];
-    if (list.some((x) => typeof x === 'string' && (ids.has(x) || x === NO_COMMON))) continue;
-    out[c.key] = v as Value;
-  }
-  return out;
-}
-
-export function journeyToLink(req: JourneyRequest, combined: CombinedValue[] | null): JourneyLink {
-  const train = req.trains[0];
+/** `train` is the encoded train (encodeTrain), or empty when it does not fit in a link. */
+export function journeyToLink(req: JourneyRequest, train: string): JourneyLink {
   const o = req.options ?? {};
   const acc = LEVEL_OPTION.filter(([, k]) => o[k]).map(([l]) => l).join(',') || '-';
-  // Without combined values the link still names the train; the recipient picks one of theirs.
-  const values = train && combined ? linkValues(train, combined) : null;
   return {
     from: placeItem(req.origin),
     to: placeItem(req.destination),
@@ -43,22 +24,13 @@ export function journeyToLink(req: JourneyRequest, combined: CombinedValue[] | n
     avoid: joinItems((req.avoid ?? []).map(placeItem)),
     date: req.date ?? '',
     acc: acc === DEFAULT_ACC ? '' : acc,
-    trn: train?.label ?? '',
-    veh: values ? valuesText(values) : '',
+    trn: req.trains[0]?.label ?? '',
+    train,
   };
 }
 
-/** The train a link carries: one shared vehicle with the combined values. */
-export function sharedTrain(s: Pick<LinkState, 'trn' | 'veh'>): Train | null {
-  if (!s.veh) return null;
-  const label = s.trn || 'Shared train';
-  return {
-    id: SHARED_TRAIN,
-    label,
-    vehicles: [{ id: SHARED_VEHICLE, label, values: parseValues(s.veh) as Record<string, string | number | boolean | string[] | number[]> }],
-    groups: [{ vehicle: SHARED_VEHICLE, count: 1, kind: 'traction', roles: ['leading_cab', 'pantograph_raised'] }],
-  };
-}
+/** The train the link carries, once the shell has read it; null when there is none or it is unreadable. */
+export const sharedTrain = (s: Pick<LinkState, 'trn' | 'train'>): Train | null => (s.train ? linkTrainCached(s.train, s.trn) ?? null : null);
 
 /** The request a link describes, with `train` standing for the link's train; null when incomplete. */
 export function linkToJourney(s: LinkState, train: Train | null): JourneyRequest | null {

@@ -53,7 +53,7 @@ function cleanVehicle(x: unknown): SavedVehicle | null {
   return { id: str(x.id, 100) ?? newId('v'), label, ...(eratv ? { eratv } : {}), ...(note ? { note } : {}), values: cleanValues(x.values) };
 }
 
-function cleanTrain(x: unknown): Train | null {
+export function cleanTrain(x: unknown): Train | null {
   if (!isObj(x) || !Array.isArray(x.vehicles) || !Array.isArray(x.groups)) return null;
   const label = str(x.label);
   if (!label) return null;

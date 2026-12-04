@@ -3,11 +3,11 @@
 // goes into the link (state/journey-link.ts), so a link opens it again, also in another browser.
 import * as maplibregl from 'maplibre-gl';
 import EXAMPLES from '../api/fixtures/example-journeys.json';
-import { api } from '../api/client';
 import { placeByCode, placeByIri } from '../api/places';
 import type { JourneyOptions, JourneyRequest, PlaceRef, Train } from '../api/types';
 import { hasJourney, journeyToLink, linkToJourney, SHARED_TRAIN, sameJourney, sharedTrain, type JourneyLink } from '../state/journey-link';
 import { parsePlace, splitItems } from '../state/link-codec';
+import { encodeTrain } from '../state/train-link';
 import { addRecentJourney, exampleTrains, recentJourneys, savedTrains, saveTrains, type RecentJourney } from '../state/storage';
 import type { LinkState } from '../state/url';
 import { h } from '../ui/dom';
@@ -51,14 +51,14 @@ const isSet = (v: PlaceValue) => !!(v.place || v.point);
 const allTrains = (): Train[] => [...(shared ? [shared] : []), ...savedTrains(), ...exampleTrains];
 const titleOf = (r: JourneyRequest) => `${valueText(fromRefValue(r.origin))} to ${valueText(fromRefValue(r.destination))}, ${r.trains[0]?.label ?? ''}`;
 
-/** The train a link names: its combined values as a shared train, else the user's train by that name. */
+/** The train a link names: the train it carries (shared), else the user's train by that name. */
 let sharedKey = '';
 function linkTrain(s: LinkState): Train | null {
-  const key = `${s.trn}\n${s.veh}`;
-  if (s.veh && key !== sharedKey) { sharedKey = key; shared = sharedTrain(s); }
-  return (s.veh ? shared : null) ?? [...savedTrains(), ...exampleTrains].find((t) => t.label === s.trn) ?? null;
+  const key = `${s.trn}\n${s.train}`;
+  if (s.train && key !== sharedKey) { sharedKey = key; shared = sharedTrain(s); }
+  return (s.train ? shared : null) ?? [...savedTrains(), ...exampleTrains].find((t) => t.label === s.trn) ?? null;
 }
-const lastLinkOf = (s: LinkState): JourneyLink => ({ from: s.from, to: s.to, via: s.via, avoid: s.avoid, date: s.date, acc: s.acc, trn: s.trn, veh: s.veh });
+const lastLinkOf = (s: LinkState): JourneyLink => ({ from: s.from, to: s.to, via: s.via, avoid: s.avoid, date: s.date, acc: s.acc, trn: s.trn, train: s.train });
 
 /** The journey the link describes, for the Plans and detail screens: the one asked here, or one
  * rebuilt from the link (opened from a shared link). Null when the link has no journey. */
@@ -70,17 +70,8 @@ export function currentRequest(s: LinkState): JourneyRequest | null {
   return req;
 }
 export const currentTitle = () => lastTitle;
-/** A link's journey whose train this browser does not have (no values, and no train by that name). */
+/** A link's journey whose train this browser does not have (none in the link, and none by that name). */
 export const missingTrain = (s: LinkState) => hasJourney(s) && !linkTrain(s);
-
-/** Values per rule, from the planner, for the link; null when it cannot say (link then names the train only). */
-async function combinedFor(t: Train) {
-  try {
-    return (await Promise.race([api.combine(t), new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 4000))])).values;
-  } catch {
-    return null;
-  }
-}
 
 const SHORT = { B: 'Data missing', C: 'Operational', D: 'Exceptional transport' } as const;
 
@@ -194,7 +185,7 @@ export const planScreen: ScreenDef = {
       document.getElementById('train')?.focus();
     });
     const sharedNote = shared
-      ? h('div', { class: 'help shared-note', role: 'note' }, `“${shared.label}” came with the link as its combined values, one shared vehicle; the composition is not in a link. `, keepShared)
+      ? h('div', { class: 'help shared-note', role: 'note' }, `“${shared.label}” came with the link: its vehicles and composition, as the sender built it. `, keepShared)
       : null;
 
     const options = h('fieldset', { class: 'options' }, h('legend', { class: 'lbl' }, 'Also show plans that'),
@@ -245,11 +236,10 @@ export const planScreen: ScreenDef = {
       lastTitle = `${valueText(draft.origin)} to ${valueText(draft.destination)}, ${train!.label}`;
       const req = lastRequest;
       submit.disabled = true;
-      // The shared train's values are already the combined ones.
-      const combined = train!.id === SHARED_TRAIN ? Object.entries(train!.vehicles[0].values ?? {}).map(([key, value]) => ({ key, value })) : await combinedFor(train!);
+      const packed = await encodeTrain(train!).catch(() => '');
       submit.disabled = false;
       if (req !== lastRequest) return;
-      lastLink = journeyToLink(req, combined);
+      lastLink = journeyToLink(req, packed);
       filledFrom = JSON.stringify(lastLink);
       addRecentJourney({
         label: lastTitle,

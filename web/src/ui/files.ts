@@ -66,7 +66,7 @@ export function filesBox(onImported: () => void): HTMLElement {
 
   box.append(
     h('h3', { id: 'files-title', class: 'lbl' }, 'Files'),
-    h('p', { class: 'muted small' }, 'Move your trains and vehicles to another browser, or share them with a colleague. A link shares a journey and its train’s values, not the vehicles.'),
+    h('p', { class: 'muted small' }, 'Move your trains and vehicles to another browser, or share them with a colleague. A link shares a journey with its train, not your other trains and vehicles.'),
     h('div', { class: 'row' }, json, ttl),
     h('label', { class: 'lbl', for: 'import-file' }, 'Import a file'),
     input,

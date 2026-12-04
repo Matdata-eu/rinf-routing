@@ -1,8 +1,8 @@
 # Shareable links
 
 Everything that shapes the view is in the address after `#`. Old links keep working: a change
-here adds keys, it does not rename them. A link carries the journey request and the train's
-combined values, **never drivers** (ADR 0007).
+here adds keys, it does not rename them. A link carries the journey request and its
+train, **never drivers** (ADR 0007).
 
 The address after `#` is a query string, for example `#screen=plans&env=uat`. Keys with their
 default value are left out. Keys this version does not know are kept untouched, so a link from a
@@ -19,7 +19,7 @@ newer version survives a round trip through an older one.
 | `date` | `YYYY-MM-DD` | today | The day the journey runs, past or future (ADR 0011). |
 | `acc` | levels, `,` separated (`B,C,D`); `-` for none | `B,C` | Plans shown besides level A: B missing data, C operational, D exceptional transport. |
 | `trn` | text | empty | The train's name. |
-| `veh` | [values](#the-train) | none | The train's combined value per rule. |
+| `train` | [the train](#the-train), compressed | none | The train: vehicles, groups and train-level values. |
 
 Following RINF Atlas's `docs/urls.md`, later screens add their own keys here.
 
@@ -27,35 +27,44 @@ Following RINF Atlas's `docs/urls.md`, later screens add their own keys here.
 
 ```
 #env=uat&screen=plans&from=op:BE00ANR&to=op:IT00MIS&acc=B,C,D&trn=Container+train+600+m+(example)
-&veh=wheelSetGauge:1435,;energySupplySystem:erac:energy-supply-systems/AC25,;trainLength:610.6;hasEtcs:!t
+&train=AX2PsW6DMBRFf8W6Sxc3wiUQ1VtEq3ZHyhKhyIUngzA2Mg6BIv69Iu3QLh3PHY7OXTBCnhcYSLwaKoNvSmZc6ToX…
 ```
 
-(One line in practice; broken here for reading.) The keys `from` to `veh` are set when a journey
+(One line in practice; broken here for reading.) The keys `from` to `train` are set when a journey
 is asked on the Plan screen, and stay while the user moves between screens. **Copy link** on the
 Plans screen copies the address.
 
 ## The journey
 
 A link carries the journey request, so it opens the same plans in another browser: places,
-options, date and the train. It never carries drivers (ADR 0007), saved trains or vehicles, or
-the train's composition.
+options, date and the train. It never carries drivers (ADR 0007) or the user's other saved
+trains and vehicles.
 
 ### The train
 
-`veh` holds the train's **combined values**, what the check uses (`POST /api/trains/combine`),
-as `key:value,value;key:number`. Keys are the rules' keys (`rr:key`, `/api/meta`). Values that
-name one of the train's vehicles (the leading cab) and rules that could not be combined (no
-value, or none in common) are left out.
+`train` holds the whole train as the planner takes it (`Train` in `docs/api.md`): its vehicles
+with their values, its groups front to back with count, kind and roles, and train-level values.
+The planner then combines and checks it exactly as it would the sender's train: scoped rules
+find their vehicles by role and kind, and findings name the vehicle that set a value. (Sending
+only the combined values, as RINF Atlas does, was rejected for that reason: architect, #32.)
 
-When the link is opened:
-- With `veh`, the journey runs with a **shared train**: one vehicle carrying these values, with
-  the leading cab and a raised pantograph. The Plan screen shows it as "Shared: name (not saved)",
-  with **Save it to my trains**.
-- Without `veh` (the planner could not combine the train when the link was made), the train is
-  the recipient's own train or example with the name in `trn`. If there is none, the Plans screen
-  asks to choose one.
+The format:
 
-To share the composition itself, export the train as a file ([files.md](files.md)).
+1. Compact JSON: `{"v": [{"l": label, "e": eratv, "x": values}], "g": [{"v": vehicle index, "n": count, "k": kind, "r": roles}], "x": train values}`.
+   Ids are left out: vehicles are named by their position (`v1`, `v2`, … when read back).
+   Defaults are left out (count 1, empty values).
+2. Deflated (raw deflate, `CompressionStream('deflate-raw')`).
+3. One version byte in front, now `1`. A link with another version is not read.
+4. base64url, without padding.
+
+It sits in the fragment (`#`), so it is never sent to a server or written to its logs. Longer
+than 6,000 characters, the ERATV ids are dropped; still longer, the link carries `trn` only.
+
+When the link is opened, the train is read before the screen shows. The journey runs with it as
+a **shared train**, shown on the Plan screen as "Shared: name (not saved)" with **Save it to my
+trains**. Without a readable `train` (none, too long, or another version), the train is the
+recipient's own train or example with the name in `trn`; if there is none, the Plans screen asks
+to choose one.
 
 ### Places
 
@@ -67,15 +76,7 @@ with at most 5 decimals (`4.35213/50.84501`).
 As in RINF Atlas. Values are percent-encoded, except `/ : , ; @ ! ( )`, which are safe after `#`
 and are left as they are to keep links readable. A space is written `+`.
 
-Lists use `,` between items; the train's values use `;` between entries. Inside an item, `%`,
-`,` and `;` are written `%25`, `%2C` and `%3B`; inside a key, also `:` (`%3A`).
-
-Values are typed:
-- `!t` and `!f` are the booleans true and false.
-- A bare number (`1435`, `-2.5`, `1e3`) is a number.
-- A text that would read as one of these starts with `'` (`'12` is the text 12).
-- Anything else is text, or an IRI when it is a shortened or full IRI.
-- A list of one value ends with `,` (`wheelSetGauge:1435,`), so it stays a list.
+Lists use `,` between items. Inside an item, `%`, `,` and `;` are written `%25`, `%2C` and `%3B`.
 
 IRIs in these namespaces are shortened to `prefix:local`; the longest matching namespace wins. A
 mapping is never changed or removed, because old links depend on it. A new one can be added.
@@ -90,4 +91,4 @@ Full IRIs are always accepted too.
 | `eu` | `http://publications.europa.eu/resource/authority/` |
 | `rr` | `http://w3id.org/rinf-routing/` |
 
-The code is `web/src/state/url.ts`, `link-codec.ts` and `journey-link.ts`.
+The code is `web/src/state/url.ts`, `link-codec.ts`, `journey-link.ts` and `train-link.ts`.

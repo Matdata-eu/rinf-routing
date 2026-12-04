@@ -1,5 +1,6 @@
 import { expect, isPlanner, META, mockPlanner, test } from './fixtures';
 import type { Page } from '@playwright/test';
+import fs from 'node:fs';
 import type { Meta } from '../src/api/types';
 
 const ESS = 'http://data.europa.eu/949/concepts/energy-supply-systems/AC25';
@@ -18,7 +19,7 @@ async function withCombine(page: Page, meta: Meta = META) {
   return requests;
 }
 
-test('a journey goes into the link, and the link opens it in another browser with the train’s values', async ({ page, browser }) => {
+test('a journey goes into the link, and the link opens it in another browser with the whole train', async ({ page, browser }) => {
   await withCombine(page);
   await page.goto('/');
   await page.getByRole('button', { name: /^Antwerpen-Noord to Milano Smistamento/ }).click();
@@ -31,10 +32,10 @@ test('a journey goes into the link, and the link opens it in another browser wit
   expect(hash).toContain('to=op:IT00MIS');
   expect(hash).toContain('acc=B,C,D');
   expect(hash).toContain('trn=Container+train+600+m+(example)');
-  expect(hash).toContain('veh=wheelSetGauge:1435,;energySupplySystem:erac:energy-supply-systems/AC25,;trainLength:610.6;hasEtcs:!t');
-  expect(hash).not.toMatch(/leadingCab|trainProtection|driver/);
+  expect(hash).toMatch(/&train=A[Q-f][A-Za-z0-9_-]+$/); // version byte 1, then deflate, base64url
+  expect(hash).not.toMatch(/driver|loco|wagon/); // nothing readable, no vehicle ids
 
-  // Someone else opens it: nothing saved, the journey is asked with one shared vehicle.
+  // Someone else opens it: nothing saved, the journey is asked with the same train.
   const other = await browser.newPage();
   const asked = await withCombine(other);
   await other.goto(url.pathname + hash);
@@ -42,7 +43,12 @@ test('a journey goes into the link, and the link opens it in another browser wit
   const journey = asked.find((r) => r.url.pathname === '/api/journeys')!.body as Record<string, any>;
   expect(journey.origin).toEqual({ iri: 'http://data.europa.eu/949/functionalInfrastructure/operationalPoints/BE00ANR' });
   expect(journey.options).toEqual({ accept_missing_data: true, accept_operational: true, accept_exceptional_transport: true });
-  expect(journey.trains[0].vehicles[0].values).toEqual({ wheelSetGauge: [1435], energySupplySystem: [ESS], trainLength: 610.6, hasEtcs: true });
+  const ex = JSON.parse(fs.readFileSync(new URL('../src/api/fixtures/example-trains.json', import.meta.url), 'utf8'))[0] as { label: string; vehicles: { id: string }[]; groups: { vehicle: string }[] };
+  expect(journey.trains[0]).toEqual({
+    id: 'shared-train', label: ex.label,
+    vehicles: ex.vehicles.map((v, i) => ({ ...v, id: `v${i + 1}` })),
+    groups: [{ ...ex.groups[0], vehicle: 'v1' }, { ...ex.groups[1], vehicle: 'v2' }],
+  });
 
   // The Plan screen shows the shared train, and keeps it on request.
   await other.getByRole('link', { name: 'Change' }).click();
@@ -53,28 +59,50 @@ test('a journey goes into the link, and the link opens it in another browser wit
   await expect(other.locator('#train option:checked')).toHaveText('Container train 600 m (example)');
   const kept = await other.evaluate(() => JSON.parse(localStorage.getItem('rr.trains') ?? '[]'));
   expect(kept).toHaveLength(1);
+  expect(kept[0].groups).toHaveLength(2);
   await other.close();
 });
 
-test('a link whose train has no values asks for a train this browser has', async ({ page }) => {
+test('a link without a readable train asks for a train this browser has', async ({ page }) => {
   await mockPlanner(page);
   await page.goto('/#screen=plans&from=op:BE00ANR&to=4.35/50.85&trn=Not+here');
+  await expect(page.getByText('This link names the train “Not here”, which this browser does not have')).toBeVisible();
+  await page.goto('/#screen=plans&from=op:BE00ANR&to=4.35/50.85&trn=Not+here&train=AQtampered');
   await expect(page.getByText('This link names the train “Not here”, which this browser does not have')).toBeVisible();
   // A map position and a train by name both come back.
   await page.goto('/#screen=plans&from=op:BE00ANR&to=4.35/50.85&trn=Passenger+EMU,+6+cars+(example)');
   await expect(page.getByText(/to Map point 50\.8500, 4\.3500, Passenger EMU/)).toBeVisible();
 });
 
-test('values survive the link encoding', async ({ page }) => {
+test('places, lists and trains survive the link encoding', async ({ page }) => {
   await mockPlanner(page);
   await page.goto('/');
-  const back = await page.evaluate(async (mod) => {
-    const c = await import(mod);
-    const values = { 'a:b': ['x,y', 'semi;colon', '100%'], n: -2.5, one: ['1435'], t: true, f: false, iri: 'http://data.europa.eu/949/concepts/x', num: '12' };
-    return { same: c.parseValues(c.valuesText(values)), place: c.parsePlace(c.placeItem({ lon: 4.123456, lat: 50.5 })) };
-  }, '/src/state/link-codec.ts');
-  expect(back.same).toEqual({ 'a:b': ['x,y', 'semi;colon', '100%'], n: -2.5, one: ['1435'], t: true, f: false, iri: 'http://data.europa.eu/949/concepts/x', num: '12' });
+  const back = await page.evaluate(async ([codec, link]) => {
+    const c = await import(codec);
+    const t = await import(link);
+    const train = {
+      id: 'mine', label: 'Mine',
+      vehicles: [{ id: 'a', label: 'Loco, "big"; 100%', eratv: '12-345-6789-0-001', values: { g: [1435], s: 'x,y', b: true } }, { id: 'b', label: 'Wagon', values: {} }],
+      groups: [{ vehicle: 'a', count: 2, kind: 'traction', roles: ['leading_cab', 'pantograph_raised'] }, { vehicle: 'b', count: 30, kind: 'load' }],
+      values: { maxSpeed: 100 },
+    };
+    const packed = await t.encodeTrain(train);
+    return {
+      items: c.splitItems(c.joinItems(['x,y', 'semi;colon', '100%'])),
+      place: c.parsePlace(c.placeItem({ lon: 4.123456, lat: 50.5 })),
+      train: await t.decodeTrain(packed, 'Mine', 'shared-train'),
+      wrongVersion: await t.decodeTrain(`Ag${packed.slice(2)}`, 'Mine', 'x'), // version byte 2
+    };
+  }, ['/src/state/link-codec.ts', '/src/state/train-link.ts']);
+  expect(back.items).toEqual(['x,y', 'semi;colon', '100%']);
   expect(back.place).toEqual({ lon: 4.12346, lat: 50.5 });
+  expect(back.train).toEqual({
+    id: 'shared-train', label: 'Mine',
+    vehicles: [{ id: 'v1', label: 'Loco, "big"; 100%', eratv: '12-345-6789-0-001', values: { g: [1435], s: 'x,y', b: true } }, { id: 'v2', label: 'Wagon', values: {} }],
+    groups: [{ vehicle: 'v1', count: 2, kind: 'traction', roles: ['leading_cab', 'pantograph_raised'] }, { vehicle: 'v2', count: 30, kind: 'load' }],
+    values: { maxSpeed: 100 },
+  });
+  expect(back.wrongVersion).toBeNull();
 });
 
 const PARAM_META: Meta = {
@@ -139,7 +167,6 @@ test('vehicles round-trip through Turtle as era:VehicleType', async ({ page }) =
   const file = await dl;
   expect(file.suggestedFilename()).toMatch(/\.ttl$/);
   await expect(page.getByRole('status')).toContainText('Left out, no ERA property known: maxSpeed.');
-  const fs = await import('node:fs');
   const ttl = fs.readFileSync(await file.path(), 'utf8');
   expect(ttl).toContain('<urn:rinf-routing:vehicle:v1>\n    a era:VehicleType ;\n    rdfs:label "Loco \\"Vectron\\", 4 axles" ;');
   expect(ttl).toContain('era:wheelSetGauge "1435"^^xsd:integer');

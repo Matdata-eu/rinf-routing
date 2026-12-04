@@ -5,9 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
-- Web: shareable journeys. A planned journey goes into the link (places, options, date, the
-  train's name and combined values, never drivers; docs/urls.md), so a link opens the same plans
-  in another browser, with a shared train that can be saved. **Copy link** on the Plans screen.
+- Web: shareable journeys. A planned journey goes into the link (places, options, date and the
+  whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
+  plans in another browser, with a shared train that can be saved. **Copy link** on the Plans
+  screen.
 - Web: trains and vehicles as files on the Trains screen. Export and import JSON (also RINF
   Atlas's vehicles), and vehicles as Turtle (`era:VehicleType`); docs/files.md.
 - Web: train builder on the Trains screen. Compose a train from your vehicles or an example:

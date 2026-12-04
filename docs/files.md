@@ -2,7 +2,7 @@
 
 Trains and vehicles stay in the browser (ADR 0007). To move them to another browser, or share
 them with a colleague, the Trains screen exports and imports files (**Files**). A link shares a
-journey and its train's combined values, not the vehicles ([urls.md](urls.md)).
+journey with its train ([urls.md](urls.md)), not your other trains and vehicles.
 
 | | JSON | Turtle |
 |---|---|---|
