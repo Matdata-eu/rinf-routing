@@ -56,8 +56,9 @@ test('every planner request carries the chosen environment', async ({ page }) =>
     return api.journeys({ origin: { iri: 'x' }, destination: { iri: 'y' }, trains: [] } as never).catch((e: { status: number }) => e.status);
   }, '/src/api/client.ts');
   expect(status).toBe(501);
-  const get = requests.filter((r) => r.method === 'GET').at(-1)!;
-  expect(get.url.searchParams.get('env')).toBe('uat');
+  // /api/meta lists the environments and goes without one; every other call carries it.
+  const metas = requests.filter((r) => r.url.pathname === '/api/meta');
+  expect(metas.every((r) => !r.url.searchParams.has('env'))).toBe(true);
   const post = requests.find((r) => r.method === 'POST')!;
   expect(post.body).toMatchObject({ env: 'uat' });
 });
@@ -103,6 +104,21 @@ test('keyboard: skip link, home, screens, then the environment switch', async ({
   }
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/env=uat/);
+});
+
+test('keyboard: the skip link moves focus and keeps the screen and environment', async ({ page }) => {
+  const requests = await mockPlanner(page);
+  await page.goto('/#screen=network&env=uat');
+  await expect(envSwitch(page).getByRole('button', { name: 'UAT' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Network' })).toBeFocused();
+  await expect(page).toHaveURL(/#screen=network&env=uat$/);
+  await expect(envSwitch(page).getByRole('button', { name: 'UAT' })).toHaveAttribute('aria-pressed', 'true');
+  const status = await page.evaluate(async (mod) => (await import(mod)).api.journeys({ origin: {}, destination: {}, trains: [] } as never).catch((e: { status: number }) => e.status), '/src/api/client.ts');
+  expect(status).toBe(501);
+  expect(requests.find((r) => r.method === 'POST')!.body).toMatchObject({ env: 'uat' });
 });
 
 test('map: RINF network from TripleTrail over OpenStreetMap, OpenRailwayMap as an option', async ({ page }) => {

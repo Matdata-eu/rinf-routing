@@ -22,9 +22,9 @@ export class PlannerError extends Error {
   }
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>): Promise<T> {
+async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, { withEnv = true } = {}): Promise<T> {
   // GET carries the environment as `?env=`; POST in the body, as the planner's models define.
-  const url = method === 'GET' && currentEnv ? `/api${path}${path.includes('?') ? '&' : '?'}env=${encodeURIComponent(currentEnv)}` : `/api${path}`;
+  const url = method === 'GET' && currentEnv && withEnv ? `/api${path}${path.includes('?') ? '&' : '?'}env=${encodeURIComponent(currentEnv)}` : `/api${path}`;
   const payload = body && currentEnv && body.env === undefined ? { ...body, env: currentEnv } : body;
   let r: Response;
   try {
@@ -41,6 +41,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<strin
 }
 
 export const api = {
-  meta: () => call<Meta>('GET', '/meta'),
+  // /api/meta lists the environments, so it is the one call made without one.
+  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }),
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
 };

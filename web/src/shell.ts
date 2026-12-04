@@ -39,8 +39,15 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   const panel = h('aside', { id: 'panel', 'aria-label': 'Screen' });
   const mapEl = h('main', { id: 'map', 'aria-label': 'Map' });
 
+  // The skip link moves focus without touching the address: the hash holds the link state.
+  const skip = h('a', { class: 'skip', href: '#panel' }, 'Skip to content');
+  skip.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    (document.getElementById('screen-title') ?? panel).focus();
+  });
+
   root.replaceChildren(
-    h('a', { class: 'skip', href: '#panel' }, 'Skip to content'),
+    skip,
     h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox),
     uatNotice,
     banner,
