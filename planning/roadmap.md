@@ -1,7 +1,7 @@
 # RINF Routing roadmap
 
-Status: **draft**, derived from `docs/PLAN.md` (phases and milestones). It becomes the reference
-once Mathias approves it. Weeks are effort, not dates; no start date is set.
+Status: derived from `docs/PLAN.md` (phases and milestones); the plan's decisions table was agreed
+by Mathias on 2026-12-04. Weeks are effort, not dates; no start date is set.
 
 Each release is one or two trackers on the [RINF apps board](https://github.com/orgs/Matdata-eu/projects/4).
 P1 means the current release needs it, P2 the next one, P3 later.
@@ -14,7 +14,7 @@ outcome level and a sentence for every finding.
 - Tracker: Foundations (scaffold, the three spikes, rule classification and the `rr:`
   vocabulary, one rule file, the ported evaluator).
 - Tracker: Route from A to B (network and border links, snapping, tiered search, candidate
-  report, Plan / Plans / Plan detail screens, vehicle editor, train builder, ERATV, shareable
+  report, Plan / Plans / Plan detail screens, PROD/UAT switch, vehicle editor, train builder, ERATV, shareable
   link, import and export, Datasets dialog).
 
 Exit criteria: Oslo S → Bergen with an electric and a diesel train on micro topology, and
@@ -25,7 +25,7 @@ by QA on a running build.
 
 ### 0.2.0: explain and compare (phase 2, about 4 weeks)
 Strip along the route, segments and suggestions; no-route diagnosis; vehicle alternatives
-matrix; via and avoid; validity date; Network view in five levels; plan exports; visual
+matrix; via and avoid; state date, including future infrastructure; Network view in five levels; plan exports; visual
 parameter cards. RINF Atlas reads the shared rule file.
 Exit: for any pair of places the app returns a plan or the rule and place that prevent one.
 
@@ -46,5 +46,6 @@ functions that shipped; a public demo instance (Hetzner) next to RINF Atlas, aft
 
 ## TripleTrail dependencies
 The plan's 13 gaps (`docs/PLAN.md`, "TripleTrail gaps and proposed issues") are tracked as
-`tripletrail`-labelled issues in rinf-routing. None is filed in tripletrail until Mathias says
-which. None blocks 0.1.0: the planner carries a temporary implementation of each.
+tripletrail#941 to #948 and a comment on tripletrail#315 (filed 2026-12-04), tracked in
+rinf-routing#36. Development does not wait for them: the planner carries a stopgap for each and
+switches when they ship.

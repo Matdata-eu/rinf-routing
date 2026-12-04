@@ -1,7 +1,7 @@
 
 # Railway routing application: plan
 
-> Snapshot of the plan document of 4 December 2026, committed so issues can link to it. The plan was written before Mathias reviewed it: the decisions in it are proposals until `planning/decisions/` or `planning/roadmap.md` records them. Two diagrams of the original are not reproduced here.
+> Snapshot of the plan document, refreshed on 4 December 2026 after Mathias's answers (decisions table agreed, inferred links between networks, state date, PROD/UAT switch, topology check). The source is the plan document; where `planning/decisions/` differs, the decision record wins. Diagrams of the original are not reproduced here.
 
 2026-12-04 · Mathias Vanden Auweele
 
@@ -13,11 +13,11 @@ The plan is a new application, working name **RINF Routing**, in its own reposit
 The six decisions that shape everything else:
 
 1. **Journey first.** The home screen asks for an origin, a destination and a train. The result is a ranked list of journey plans, each with its route, its outcome level and plain sentences for every finding. The EU-wide section-of-line view stays available as a second mode.
-2. **Route on the best topology each country publishes.** Only a few countries publish micro topology in RINF today (Norway and Lithuania in the October 2026 export). The router therefore uses a hybrid network: micro topology where it exists, sections of line elsewhere, joined at border points, and every result says which level it was computed on.
+2. **Route on the best topology each country publishes.** Only a few countries publish micro topology in RINF today (Norway and Lithuania in the October 2026 export). The router therefore uses a hybrid network: micro topology where it exists, sections of line with their individual tracks elsewhere, joined by links inferred from shared and nearby border points, and every result says which level it was computed on.
 3. **One rule set in SHACL, classified.** The 29 characteristics of RINF Atlas's `compatibility.ttl` move to one rule file. Each rule gains a category (technical or operational), a statement of whether exceptional transport can lift it, a message template and a mitigation hint. The five outcome levels are computed from these classes, never hard-coded.
 4. **Search in tiers, then explain.** The planner asks TripleTrail for the best route under progressively stricter rule sets, reports each candidate rule by rule, and when nothing connects it shows where the network is cut and by which rule.
 5. **Transloading and traction change are a search over train configurations.** A journey may switch from one configuration to another at an eligible operational point. Driver compatibility is a secondary analysis on top of a chosen plan.
-6. **Generic network features go into TripleTrail, domain orchestration stays in the app.** Thirteen gaps are listed below as proposed issues. None is filed yet.
+6. **Generic network features go into TripleTrail, domain orchestration stays in the app.** Thirteen gaps are listed below. The routing and compatibility ones were filed as TripleTrail issues on 4 December 2026, and development starts on the app's side without waiting for them.
 
 Indicative effort is 17 to 19 working weeks in six phases, with a usable A-to-B product after phase 1 (about week 6).
 
@@ -68,6 +68,24 @@ Measured by TripleTrail's phase 0 on the PROD export of 2026-10-31 (41.1 M tripl
 | Random EU pairs that connect on sections of line | 16 % | Border stitching is a prerequisite for international journeys |
 | Norway pairs routable on micro topology without reversing | 16 %, with reversing 89 % | Reversal must be modelled, and limited to sensible places |
 | Lithuania micro topology | 228 components | "No route" is common and must be explained cheaply |
+
+
+### Topology behind sections of line, checked on ERA PROD on 4 December 2026
+
+Networks that publish only sections of line and operational points have no hidden routable topology underneath. A query of every provider graph on ERA's endpoint gives:
+
+| What the graphs hold | Result |
+|---|---|
+| Linear elements with net relations (routable micro topology) | 5 graphs: Norway (7,759 elements, 12,884 relations), Lithuania (5,683 and 8,933) and three small networks |
+| Linear elements without relations | Greece: one element per section of line, 257 in all. Positions on them, but nothing that connects them |
+| Topological coordinates without any element | Czechia has 71,152 coordinates that carry only an offset. Luxembourg and Poland have one shared placeholder |
+| Sections of line with a linear net reference (start and end point) | 70,435 of 71,738 |
+| Sections whose start has a line and km position | 64,393 |
+| Sections with a line geometry | About 70,200, in 98 graphs |
+| UOPIDs that occur in more than one provider graph | 3,641, of which 347 on border-type operational points |
+| Operational points of a border type | 927, in 90 graphs |
+
+Two consequences. The section-of-line graph is the topology for most of Europe, and what can still be gained there is track choice. And the links between networks are well supported by the data: thousands of operational points are declared by two infrastructure managers.
 
 
 ### The ERA presentation (Dragos Patru, 3 December 2026)
@@ -286,8 +304,8 @@ A journey is found in six steps: build the network once, snap the endpoints, sea
 The router uses one named network that mixes two levels of detail:
 
 - **Micro level** where an infrastructure manager publishes `era:LinearElement` and `era:NetRelation`: TripleTrail's `era-micro` profile, an edge-based graph in which a train never goes from one diverging leg of a switch to the other.
-- **Section-of-line level** elsewhere: operational points as vertices and sections of line as edges (`era-sol`).
-- **Joins**: border links between infrastructure managers, and connector edges where a micro network meets a section-of-line network at an operational point.
+- **Section-of-line level** elsewhere: operational points as vertices and, as edges, each running track of a section of line on its own, so a route names the track it uses and the rules judge that track (a track-aware variant of `era-sol`).
+- **Joins**: inferred links between infrastructure managers (below), and connector edges where a micro network meets a section-of-line network at an operational point.
 
 Three refinements over the shipped profiles, all learned from Routebook and from TripleTrail's phase 0 measurements:
 
@@ -296,6 +314,15 @@ Three refinements over the shipped profiles, all learned from Routebook and from
 - **Edge columns for the report**: the track behind each edge (the focus node of the rules), the country, the infrastructure manager, the network level and the line speed.
 
 Every plan states which parts were computed on which level. On the section-of-line level a finding says "at least one track of this section", and the route is not track-exact.
+
+**Links between networks are inferred.** RINF has no net relation or section of line that crosses from one provider graph to another, so the navigability at a border is not published. The links are derived after every sync, in this order:
+
+1. The same UOPID declared in two graphs is one place (3,641 cases today).
+2. Two border-type operational points of different graphs within a snapping distance (300 m in Routebook) are joined.
+3. Where both sides have micro topology, the link joins the element ends that face out of each network, found by snapping the dead ends to the border point, and is assumed navigable both ways.
+4. Where one side has only sections of line, the link joins the operational points.
+
+Every inferred link is stored with how it was found and the distance, is marked as derived in a plan ("Infrastructure manager change, link inferred"), and can be overridden by a curated list for the cases the rules get wrong.
 
 
 ### 2. Snapping the endpoints
@@ -362,7 +389,13 @@ Passenger journeys use the same mechanism: a change of trains is a handover with
 
 ### Time and validity
 
-RINF publishes validity periods. The request carries a date, and the network profile filters on `era:validity` for it (TripleTrail issue #315 covers doing this in the engine). Estimated time is length over the lower of line speed and train speed, shown as an estimate. Possessions and timetable paths are out of scope.
+A journey is planned for a **state date**, today by default and any future date on request, so traffic can be planned on infrastructure that is not in service yet. RINF publishes validity periods, and future elements are in the data before they open. The date drives three things: which edges the network holds, which version of a track's parameters the rules read, and which version each finding names. A plan for a future date lists what differs from today along its route (a new section, a changed parameter, a closure).
+
+The app filters on `era:validity` in its own edge queries until TripleTrail does it in the engine (issue #315, where this need is now described). Networks are cached per date, so the picker offers today plus the dates on which something in the data changes.
+
+**PROD and UAT.** As in RINF Atlas, the user switches between ERA's published register and its acceptance environment. Each is a dataset in TripleTrail with its own networks, rules installation and caches, and the environment is part of every shareable link. UAT is also a second way to look ahead, since infrastructure managers test upcoming data there.
+
+Estimated time is length over the lower of line speed and train speed, shown as an estimate. Possessions and timetable paths are out of scope.
 
 
 ### Expected performance
@@ -476,7 +509,7 @@ Facets, class filters, data quality rings, exports of raw data and views such as
 
 ## TripleTrail gaps and proposed issues
 
-Thirteen gaps separate TripleTrail 0.3.4 from what this application needs. None blocks phase 1, because the planner can carry a temporary implementation of each. No issue has been filed: the list is for review first.
+Thirteen gaps separate TripleTrail 0.3.4 from what this application needs. None blocks phase 1, because the planner can carry a temporary implementation of each. The app does not wait for any of them and switches to the engine's function when one ships.
 
 | # | Gap | Why the app needs it | Until it exists | Existing issue | Needed by |
 |---|---|---|---|---|---|
@@ -493,6 +526,22 @@ Thirteen gaps separate TripleTrail 0.3.4 from what this application needs. None 
 | 11 | Validity date in routing networks | Routes valid on the journey's date | Filter in the edge query | [#315](https://github.com/Matdata-eu/tripletrail/issues/315) | Phase 2 |
 | 12 | Map shapes for micro topology in the rail pack (linear elements, track-level geometry) | Drawing a track-exact route and its surroundings from tiles | Draw the route from `rail:routeGeometry` as GeoJSON | New (pack) | Phase 2 |
 | 13 | Cacheable tiles with the data version in the URL | A public instance with many map views | Works as it is, slower | [#869](https://github.com/Matdata-eu/tripletrail/issues/869) | Phase 5 |
+
+Filed in the TripleTrail repository on 4 December 2026:
+
+| Gap | Issue |
+|---|---|
+| 2, and the additions to gap 1 | [#941](https://github.com/Matdata-eu/tripletrail/issues/941) three-state results and the rule behind each |
+| 3 | [#942](https://github.com/Matdata-eu/tripletrail/issues/942) a vehicle's values in the query |
+| 4 | [#943](https://github.com/Matdata-eu/tripletrail/issues/943) the missing rule constructs |
+| 5 and 6 | [#944](https://github.com/Matdata-eu/tripletrail/issues/944) graded edges and penalties |
+| 7 | [#945](https://github.com/Matdata-eu/tripletrail/issues/945) the edges that cut the network |
+| 8 | [#946](https://github.com/Matdata-eu/tripletrail/issues/946) dissimilar alternatives |
+| 9 | [#947](https://github.com/Matdata-eu/tripletrail/issues/947) staged routes with handovers |
+| 10 | [#948](https://github.com/Matdata-eu/tripletrail/issues/948) ERA profiles for real RINF data |
+| 11 | A note on [#315](https://github.com/Matdata-eu/tripletrail/issues/315): routing on a chosen state date, including a future one |
+
+Gaps 12 and 13 are about the rail pack and tiles, not routing or compatibility, and are not filed.
 
 Three observations on this list:
 
@@ -590,7 +639,7 @@ The largest risk is data, not software: most of Europe has no published micro to
 | Scope grows into timetabling or rostering | Medium | The plan never finishes | The out-of-scope list in this document is the reference |
 
 
-### Decisions needed
+### Decisions, agreed on 4 December 2026
 
 | Question | Recommendation |
 |---|---|
@@ -600,7 +649,7 @@ The largest risk is data, not software: most of Europe has no published micro to
 | Open or enterprise TripleTrail? | Open edition for the public app. Rule packs beyond public data belong in the enterprise rail pack |
 | Accounts and server-side storage? | None in 1.0. Reconsider for shared driver pools |
 | Licence and name? | MIT like RINF Atlas, name RINF Routing until decided otherwise |
-| Which TripleTrail issues to file, and in what order? | Gaps 3 and 10 first (phase 0), then the additions to #864 |
+| Which TripleTrail issues to file, and in what order? | Filed as #941 to #948 and a note on #315. The app starts on its own side and switches when they ship |
 
 
 ## Sources

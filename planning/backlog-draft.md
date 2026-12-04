@@ -1,4 +1,6 @@
-# Backlog draft (for review, not yet on the board)
+# Backlog draft
+
+> Created as issues on 2026-12-04: trackers #9 (Foundations), #10 (Route from A to B), #11 to #14 (0.2.0 to 1.0.0), sub-issues #15 to #35 and #37, TripleTrail dependencies #36. The issues are the reference now; this file stays as the record of the breakdown.
 
 Drafted by the PM from `docs/PLAN.md` on 2026-12-04. Nothing here is created as an issue until
 Mathias has answered the questions at the end. Effort: L = Low, M = Medium. Every item will get
