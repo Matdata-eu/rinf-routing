@@ -7,6 +7,8 @@ writes there:
    levels for those graphs) and keep micro topology only for the graphs that pass the quality
    gate (gate.py);
 2. derive the links between infrastructure managers; keep them in ``routing`` (``urn:rr:links:{env}``);
+   Every row whose RINF entities are not all valid on the build date is left out (validity.py),
+   so the network holds one version of each element;
 3. assign the track behind each micro element; keep it in ``routing`` (``urn:rr:element-tracks:{env}``);
 4. copy what the rules read from every track (rule_data.py) and load the rules as the named
    graph ``rule_data.RULES_GRAPH`` of ``net-{env}``;
@@ -29,7 +31,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import gate, links, materialise, rule_data, tiers, tracks
+from . import gate, links, materialise, rule_data, tiers, tracks, validity
 from .queries import (
     DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
@@ -59,6 +61,7 @@ class BuildReport:
     micro_graphs: list[str] = field(default_factory=list)  # passed the gate
     gate: dict = field(default_factory=dict)  # per graph with micro topology
     links: dict = field(default_factory=dict)
+    validity: dict = field(default_factory=dict)  # the build date and what it left out (issue #91)
     tracks: dict = field(default_factory=dict)
     rule_data: dict = field(default_factory=dict)  # what the rules read, copied into net-{env}
     network: dict = field(default_factory=dict)  # pgr:networkInfo
@@ -78,12 +81,15 @@ def network_turtle(report: BuildReport) -> str:
 
 
 def report_turtle(report: BuildReport) -> str:
-    """How the network was built, for urn:rr:network:{env} in the routing dataset."""
+    """How the network was built, for urn:rr:network:{env} in the routing dataset. ``rr:rebuildOn``
+    is the first date on which an element's validity changes after the build date."""
+    nxt = report.validity.get("next_change")
+    rebuild = f'\n    rr:rebuildOn "{nxt}"^^xsd:date ;' if nxt else ""
     return f"""@prefix rr: <{RR}> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 <{HYBRID}> rr:dataVersion {_lit(report.data_version)} ;
-    rr:builtAt "{report.started_at}"^^xsd:dateTime ;
+    rr:builtAt "{report.started_at}"^^xsd:dateTime ;{rebuild}
     rr:buildReport {_lit(json.dumps(asdict(report), sort_keys=True))} .
 """
 
@@ -121,6 +127,17 @@ async def build(
     rows = await tt.select(
         env, source_edge_query(candidates, reversal_penalty_m, reversal_max_m), timeout=BUILD_TIMEOUT_S
     )
+    # One version of each element: the one valid on the build date (issue #91).
+    day = report.started_at[:10]
+    periods = await validity.load(tt, env, timeout=BUILD_TIMEOUT_S)
+    before = len(rows)
+    rows = [r for r in rows if validity.period_of(validity.row_entities(r), periods).contains(day)]
+    report.validity = {
+        "date": day,
+        "periods": len(periods),
+        "rows_left_out": before - len(rows),
+        "next_change": validity.next_change(periods.values(), day),
+    }
     gates = gate.evaluate(rows, candidates)
     report.gate = {g: r.as_dict() for g, r in gates.items()}
     micro = [g for g in candidates if gates[g].use_micro]
@@ -128,6 +145,9 @@ async def build(
     rows = gate.keep(rows, set(micro))
 
     ops = await links.load_ops(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
+    n_ops = len(ops)
+    ops = [o for o in ops if periods.get(o.iri, validity.ALWAYS).contains(day)]
+    report.validity["ops_left_out"] = n_ops - len(ops)
     dead = await links.load_dead_ends(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
     found, unmatched = links.infer(ops, dead, threshold_m)
     await tt.put_graph(routing_dataset, links_graph(env), links.turtle(found, env), timeout=BUILD_TIMEOUT_S)
@@ -140,7 +160,7 @@ async def build(
 
     geoms = await materialise.geometries(tt, env, micro, timeout=BUILD_TIMEOUT_S)
     op_coords = {o.iri: (o.lon, o.lat) for o in ops if o.lon is not None and o.lat is not None}
-    edges = materialise.edges_from_rows(rows, assignment, track_attrs, geoms, op_coords)
+    edges = materialise.edges_from_rows(rows, assignment, track_attrs, geoms, op_coords, periods, day)
     edges += materialise.edges_from_links(found, {i: links.link_node(env, i) for i in range(len(found))})
     rules_ttl = rule_data.read_rules()
     copied = await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S)
@@ -162,8 +182,15 @@ async def build(
 
 async def built_version(tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET) -> str | None:
     """The data version the environment's network was last built from, if any."""
+    return (await built(tt, env, routing_dataset))[0]
+
+
+async def built(tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET) -> tuple[str | None, str | None]:
+    """The data version the network was last built from and the date it must be rebuilt on (an
+    element's validity changes), if any."""
     rows = await tt.select(
         routing_dataset,
-        f"PREFIX rr: <{RR}>\nSELECT ?v WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> rr:dataVersion ?v }} }}",
+        f"PREFIX rr: <{RR}>\nSELECT ?v ?on WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> rr:dataVersion ?v "
+        f"OPTIONAL {{ <{HYBRID}> rr:rebuildOn ?on }} }} }}",
     )
-    return rows[0]["v"] if rows else None
+    return (rows[0]["v"], rows[0].get("on")) if rows else (None, None)

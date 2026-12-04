@@ -4,6 +4,7 @@
 @prefix geo: <http://www.opengis.net/ont/geosparql#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix time: <http://www.w3.org/2006/time#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix country: <http://publications.europa.eu/resource/authority/country/> .
 
@@ -243,5 +244,23 @@ fx:track-U4-U3 a era:RunningTrack ; rdfs:label "U4-U3 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
     era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
     era:maxPermittedTrainLength "750.0"^^xsd:double .
+
+# Charlie - Xray: planned: valid only from 2099-01-01, so Xray is not connected today (issue #91)
+fx:sol-C-X a era:SectionOfLine ; rdfs:label "Charlie <-> Xray"@en ;
+    era:opStart fx:op-C ; era:opEnd fx:op-X ;
+    era:lengthOfSectionOfLine "10.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-C-X ;
+    era:validity fx:validity-C-X .
+fx:track-C-X a era:RunningTrack ; rdfs:label "C-X track 1"@en ;
+    era:isPartOf fx:sol-C-X ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-C-X ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double ;
+    era:validity fx:validity-C-X .
+fx:validity-C-X a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
+fx:cls-C-X a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> .
 
 fx:im rdfs:label "Fixtureland Infrastructure"@en .
