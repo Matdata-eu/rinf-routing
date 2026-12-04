@@ -348,6 +348,18 @@
       ],
       "title": "Data Version"
      },
+     "describe_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "RINF Describe's base URL for this environment, to link an element's page; none when not configured",
+      "title": "Describe Url"
+     },
      "id": {
       "title": "Id",
       "type": "string"

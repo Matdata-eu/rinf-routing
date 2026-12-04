@@ -25,6 +25,11 @@ class Settings:
     network_lock_path: str = field(default_factory=lambda: _env("RR_NETWORK_LOCK", "/tmp/rinf-routing-network.lock"))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
 
+    def describe_url(self, env: str) -> str | None:
+        """RINF Describe's base URL for an environment (RR_DESCRIBE_URL_PROD, RR_DESCRIBE_URL_UAT);
+        None when unset or empty."""
+        return _env(f"RR_DESCRIBE_URL_{env.upper()}", "").strip() or None
+
 
 def get_settings() -> Settings:
     return Settings()

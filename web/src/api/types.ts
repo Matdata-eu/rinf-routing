@@ -64,6 +64,8 @@ export interface Environment {
   id: string;
   label: string;
   data_version?: string | null;
+  /** RINF Describe's base URL for this environment, to link an element's page; none when not configured */
+  describe_url?: string | null;
 }
 
 /** One rule's result on one segment. Also expressible as a sh:ValidationResult. */
