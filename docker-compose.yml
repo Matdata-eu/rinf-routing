@@ -1,0 +1,76 @@
+# RINF Routing: TripleTrail, the RINF Atlas worker that fills it from ERA, the planner and the
+# web app on http://<host>:${RR_PORT:-8090}. See docs/architecture.md and docs/deployment.md.
+#
+#   cp .env.example .env && docker compose up -d --build
+name: rinf-routing
+
+services:
+  # One dataset per environment (prod, uat) with a named graph per ERA graph, and the dataset
+  # `routing` for the app's own graphs (rules, networks, border links, facilities), and `atlas`
+  # for the worker's own state (it is RINF Atlas's worker). --union-default-graph: rule filtering
+  # (pgr:vehicle) reads the default graph, and RINF is one named graph per infrastructure manager.
+  tripletrail:
+    image: ghcr.io/matdata-eu/tripletrail:0.3.4
+    restart: unless-stopped
+    command: >
+      serve --bind 0.0.0.0:7878 --location /data
+            --dataset prod --dataset uat --dataset routing --dataset atlas
+            --union-default-graph prod --union-default-graph uat
+            --allowed-host tripletrail --timeout 120
+            --base-path /tt
+            --text-properties "*=http://data.europa.eu/949/opName"
+            --text-properties "*=http://data.europa.eu/949/uopid"
+            --text-properties "*=http://data.europa.eu/949/primaryLocationCode"
+    environment:
+      TRIPLETRAIL_ADMIN_TOKEN: ${RR_TRIPLETRAIL_TOKEN:?set RR_TRIPLETRAIL_TOKEN in .env}
+      TRIPLETRAIL_UPDATE_TOKEN: ${RR_TRIPLETRAIL_TOKEN:?set RR_TRIPLETRAIL_TOKEN in .env}
+    ports:
+      - "127.0.0.1:${RR_TRIPLETRAIL_PORT:-7879}:7878"
+    volumes:
+      - tripletrail:/data
+
+  # RINF Atlas's worker image, unchanged (ADR 0002): polls ERA, loads changed graphs,
+  # validates them, runs ERATV lookups.
+  worker:
+    image: ghcr.io/matdata-eu/rinf-atlas-worker:${RR_ATLAS_VERSION:-latest}
+    restart: unless-stopped
+    hostname: routing-worker
+    environment:
+      ATLAS_TRIPLETRAIL_URL: http://tripletrail:7878
+      ATLAS_TRIPLETRAIL_TOKEN: ${RR_TRIPLETRAIL_TOKEN:?set RR_TRIPLETRAIL_TOKEN in .env}
+      ATLAS_ENVS: ${RR_ENVS:-}
+      ATLAS_ONLY_GRAPHS: ${RR_ONLY_GRAPHS:-}
+      ATLAS_POLL_MINUTES: ${RR_POLL_MINUTES:-30}
+      ATLAS_ERATV_LOOKUP: ${RR_ERATV_LOOKUP:-1}
+      ATLAS_ERATV_CONTACT: ${RR_ERATV_CONTACT:-}
+      ATLAS_TMP: /data/tmp
+    volumes:
+      - worker:/data
+    depends_on: [tripletrail]
+
+  planner:
+    image: ${RR_IMAGE:-ghcr.io/matdata-eu/rinf-routing}-planner:${RR_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: planner/Dockerfile
+    restart: unless-stopped
+    environment:
+      RR_TRIPLETRAIL_URL: ${RR_TRIPLETRAIL_URL:-http://tripletrail:7878}
+      RR_TRIPLETRAIL_TOKEN: ${RR_TRIPLETRAIL_TOKEN:?set RR_TRIPLETRAIL_TOKEN in .env}
+      RR_ENVS: ${RR_ENVS:-prod,uat}
+    ports:
+      - "127.0.0.1:${RR_PLANNER_PORT:-8000}:8000"
+    depends_on: [tripletrail]
+
+  web:
+    image: ${RR_IMAGE:-ghcr.io/matdata-eu/rinf-routing}-web:${RR_VERSION:-latest}
+    build:
+      context: web
+    restart: unless-stopped
+    ports:
+      - "${RR_PORT:-8090}:80"
+    depends_on: [planner]
+
+volumes:
+  tripletrail:
+  worker:

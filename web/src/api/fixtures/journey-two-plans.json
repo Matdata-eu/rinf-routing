@@ -1,0 +1,136 @@
+{
+  "request_id": "fixture-1",
+  "plans": [
+    {
+      "id": "p1",
+      "rank": 1,
+      "level": "B",
+      "is_shortest": false,
+      "tier": 2,
+      "length_km": 395,
+      "countries": [
+        "PL"
+      ],
+      "legs": [
+        {
+          "train": "t1",
+          "level": "B",
+          "length_km": 395,
+          "segments": [
+            {
+              "index": 0,
+              "from_km": 0,
+              "to_km": 120,
+              "level": "A",
+              "network_level": "sol",
+              "country": "PL",
+              "elements": [],
+              "findings": []
+            },
+            {
+              "index": 1,
+              "from_km": 120,
+              "to_km": 395,
+              "level": "B",
+              "network_level": "sol",
+              "country": "PL",
+              "elements": [],
+              "findings": [
+                {
+                  "rule": "http://w3id.org/rinf-routing/rules#gaugingProfile",
+                  "key": "gaugingProfile",
+                  "result": "unknown",
+                  "category": "technical",
+                  "derogable": true,
+                  "mitigation": [
+                    "complete_data"
+                  ],
+                  "message": "RINF has no gauging profile for this track.",
+                  "elements": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "handovers": [],
+      "finding_counts": [],
+      "network_levels": [
+        "sol"
+      ]
+    },
+    {
+      "id": "p2",
+      "rank": 2,
+      "level": "E",
+      "is_shortest": true,
+      "tier": 5,
+      "length_km": 310,
+      "countries": [
+        "PL"
+      ],
+      "legs": [
+        {
+          "train": "t1",
+          "level": "E",
+          "length_km": 310,
+          "segments": [
+            {
+              "index": 0,
+              "from_km": 0,
+              "to_km": 80,
+              "level": "A",
+              "network_level": "sol",
+              "country": "PL",
+              "elements": [],
+              "findings": []
+            },
+            {
+              "index": 1,
+              "from_km": 80,
+              "to_km": 310,
+              "level": "E",
+              "network_level": "sol",
+              "country": "PL",
+              "elements": [],
+              "findings": [
+                {
+                  "rule": "http://w3id.org/rinf-routing/rules#wheelSetGauge",
+                  "key": "wheelSetGauge",
+                  "result": "fail",
+                  "category": "technical",
+                  "derogable": false,
+                  "mitigation": [
+                    "transloading",
+                    "other_route"
+                  ],
+                  "message": "The track gauge is 1435 mm and the train runs on 1520 mm.",
+                  "infra_value": "1435",
+                  "train_value": "1520",
+                  "set_by": [
+                    "wagon"
+                  ],
+                  "elements": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "handovers": [],
+      "finding_counts": [],
+      "network_levels": [
+        "sol"
+      ]
+    }
+  ],
+  "datasets": [
+    {
+      "graph": "0051",
+      "label": "PKP PLK",
+      "published": "2026-11-18"
+    }
+  ],
+  "diagnosis_available": false,
+  "timings_ms": {}
+}
