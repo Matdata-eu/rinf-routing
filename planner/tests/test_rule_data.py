@@ -28,7 +28,9 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     assert (tunnel, Step(ERA + "notApplicable")) in chains
     paths = rule_data.vehicle_paths(ttl)
     assert paths["wheelSetGauge"] == VehiclePath((ERA + "wheelSetGauge",))
-    assert paths["energySupplySystem"] == VehiclePath((ERA + "energySupplySystem",))
+    assert paths["energySupplySystem"] == VehiclePath(
+        (ERA + "energySupplySystem",), none_values=frozenset({ERA + "concepts/contact-line-systems/40"})
+    )
 
 
 def test_list_and_field_vehicle_paths_with_factor():
@@ -258,3 +260,40 @@ ex:brake a compat:Rule ; rr:key "brake" ; compat:vehiclePath ex:brakeUse ; compa
     nt = profiles.profile({"brake": [ex + "Service"]}, paths).ntriples
     assert f"<{ex}brakeUse> <{ex}yes> ." in nt and f"<{ex}emergency>" not in nt
     assert f"<{ex}brakeUse>" not in profiles.profile({"brake": [ex + "NotFitted"]}, paths).ntriples
+
+
+def test_a_none_value_leaves_the_rule_out_and_braking_distance_rules_are_not_written():
+    ttl = (
+        HEAD
+        + """
+ex:energy a compat:Rule ; rr:key "energy" ; compat:vehiclePath ex:supply ; compat:edgePath ex:supply ;
+    compat:constraint sh:hasValue ; compat:noneValue ex:notElectrified .
+ex:braking a compat:Rule ; rr:key "brakingDeceleration" ; compat:vehiclePath ex:decel ;
+    compat:edgePath ex:maxDistance ; rr:brakingDistance [ rr:speedPath ex:speed ] .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    assert "brakingDeceleration" not in paths
+    assert paths["energy"].none_values == frozenset({ex + "notElectrified"})
+    electric = profiles.profile({"energy": [ex + "AC25"]}, paths).ntriples
+    assert f"<{ex}supply> <{ex}AC25> ." in electric
+    for train in ([ex + "AC25", ex + "notElectrified"], [ex + "notElectrified"]):  # bi-mode, diesel
+        assert f"<{ex}supply>" not in profiles.profile({"energy": train}, paths).ntriples
+
+
+def test_a_rule_reads_its_own_field_and_an_input_field_reads_the_input():
+    ttl = (
+        HEAD
+        + """
+ex:spacing a rr:Input ; rr:key "pantographSpacing" ; compat:vehiclePath ex:spacing .
+ex:raised a compat:Rule ; rr:key "raisedPantographs" ; compat:edgePath ex:rule ;
+    compat:field [ compat:vehiclePath ( ex:config ex:raised ) ; compat:edgePath ex:max ] ,
+        [ rr:key "pantographSpacing" ; compat:vehiclePath ex:spacing ; compat:edgePath ex:minSpacing ] .
+"""
+    )
+    ex = "http://example.org/"
+    assert rule_data.vehicle_paths(ttl) == {
+        "pantographSpacing": VehiclePath((ex + "spacing",)),
+        "raisedPantographs": VehiclePath((ex + "config", ex + "raised")),
+    }

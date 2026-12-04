@@ -8,6 +8,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.
+- Rules: pantograph head, contact wire heights and maximum train current pass a bi-mode train on
+  a track stated as not electrified (`rr:noneFrom rule:energySupplySystem`, as in RINF Atlas),
+  instead of unknown.
 - Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
   a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
   cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's
@@ -15,6 +18,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
+  longer failed by the power supply rule: the rule is not applicable to it, also on a track
+  stated as not electrified, where a bi-mode train used to fail (#103).
 - Routing network and place search: hold only the version of each RINF element valid today.
   Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
   were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and the network is
@@ -24,6 +30,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- `GET /api/meta` lists the rules with the vehicle parameters each reads (type, unit, editor
+  section, ERA code list with English labels), for the vehicle editor; served with an ETag.
 - Rules: options the vehicle picks instead of track values (`rr:option`, ported from RINF
   Atlas): safe consist length information and the magnetic, eddy current and regenerative
   brakes, where "allowed under conditions" is unknown; `rr:noneFrom` lets a bi-mode train's
