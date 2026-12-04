@@ -39,11 +39,21 @@ test('plan detail: findings grouped by segment, worst first, with values and lin
   await expect(first.locator('dl')).toContainText('Set byThe whole train');
   await expect(first.locator('dl')).toContainText('SBB Infrastructure (CH)');
   await expect(first.getByRole('link', { name: /EXAMPLE_Brig_Domodossola_1/ })).toHaveAttribute('href', 'http://data.europa.eu/949/functionalInfrastructure/tracks/EXAMPLE_Brig_Domodossola_1');
-  await expect(first.getByRole('link', { name: /maxTrainLength/ })).toHaveAttribute('href', 'http://w3id.org/rinf-routing/rules#maxTrainLength');
+  // Until the planner sends describe_url, element links go to the IRI.
+  await expect(first.locator('dl')).toContainText('RuleMax train length maxTrainLength');
+  await expect(first.getByRole('link', { name: /maxTrainLength/ })).toHaveCount(0);
 
   await expect(page.getByText('4 of 7 segments pass every rule')).toBeVisible();
   // Plans and detail share one answer: the planner was asked once.
   expect(requests.filter((r) => r.url.pathname === '/api/journeys')).toHaveLength(1);
+});
+
+test('plan detail: element links follow the environment\'s describe_url when meta has one', async ({ page }) => {
+  const meta = { ...META, environments: META.environments.map((e) => ({ ...e, describe_url: 'https://describe.example/describe?uri={iri}&env={env}' })) };
+  await openDetail(page, meta);
+  const first = page.locator('.finding').first();
+  await first.getByText('Values, elements and how this is checked').click();
+  await expect(first.getByRole('link', { name: /EXAMPLE_Brig_Domodossola_1/ })).toHaveAttribute('href', `https://describe.example/describe?uri=${encodeURIComponent('http://data.europa.eu/949/functionalInfrastructure/tracks/EXAMPLE_Brig_Domodossola_1')}&env=uat`);
 });
 
 test('plan detail: rule names and help come from /api/meta; actions name the infrastructure manager', async ({ page }) => {

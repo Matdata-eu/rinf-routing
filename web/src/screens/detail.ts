@@ -35,10 +35,12 @@ const ruleHelp = (f: Finding) => lastMeta()?.rules.find((x) => x.key === f.key |
 /** Only http(s) links from planner data reach an href. */
 const safe = (url: string) => (/^https?:\/\//i.test(url) ? url : '#');
 
-/** The element's RINF Describe page. VITE_DESCRIBE_URL is a template with {iri} and {env};
- *  without it the link goes to the IRI itself, which ERA's server resolves. */
+/** The element's RINF Describe page: a template with {iri} and {env}, from the environment's
+ *  describe_url in /api/meta once the planner sends it (#80), else VITE_DESCRIBE_URL; without
+ *  either the link goes to the IRI itself, which ERA's server resolves. */
 function describeUrl(iri: string, env: string): string {
-  const t = import.meta.env.VITE_DESCRIBE_URL;
+  const fromMeta = (lastMeta()?.environments.find((e) => e.id === env) as { describe_url?: string | null } | undefined)?.describe_url;
+  const t = fromMeta || import.meta.env.VITE_DESCRIBE_URL;
   return safe(t ? t.replaceAll('{iri}', encodeURIComponent(iri)).replaceAll('{env}', encodeURIComponent(env)) : iri);
 }
 
@@ -166,7 +168,8 @@ export const detailScreen: ScreenDef = {
           h('dt', {}, 'Set by'), h('dd', {}, setBy(f, req, leg)),
           h('dt', {}, 'Elements'), h('dd', {}, els.length ? h('ul', { class: 'els' }, ...els.map((iri) => h('li', {}, h('a', { href: describeUrl(iri, env), target: '_blank', rel: 'noopener', title: iri }, lastPart(iri)), h('span', { class: 'sr' }, ' (RINF Describe, opens in a new tab)')))) : 'not listed'),
           h('dt', {}, 'Dataset'), h('dd', {}, f.dataset ?? 'not listed'),
-          h('dt', {}, 'Rule'), h('dd', {}, h('a', { href: safe(f.rule), target: '_blank', rel: 'noopener', class: 'mono' }, f.key), h('span', { class: 'sr' }, ' (opens in a new tab)')),
+          // The rule IRIs do not resolve yet (w3id redirect, #81): name the rule, no link.
+          h('dt', {}, 'Rule'), h('dd', {}, ruleLabel(f), ' ', h('span', { class: 'mono' }, f.key)),
         ),
         help ? h('p', {}, h('b', {}, 'How is this checked? '), help) : null,
       );
