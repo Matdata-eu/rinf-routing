@@ -23,6 +23,9 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     assert (Step(ERA + "wheelSetGauge"),) in chains
     assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
     assert (Step(ERA + "notApplicable"),) in chains  # rr:impliedValue of the tail light rule
+    tunnel = Step(ERA + "isPartOf", inverse=True)
+    assert (tunnel, Step("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")) in chains  # rr:linked
+    assert (tunnel, Step(ERA + "notApplicable")) in chains
     paths = rule_data.vehicle_paths(ttl)
     assert paths["wheelSetGauge"] == VehiclePath((ERA + "wheelSetGauge",))
     assert paths["energySupplySystem"] == VehiclePath((ERA + "energySupplySystem",))

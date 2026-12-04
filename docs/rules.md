@@ -145,6 +145,7 @@ alternatives (#76).
 | equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
 | equipment | `redTailLights` | Steady red tail lights | Operational | TailVehicle | default (all) |
 | equipment | `trainIntegrity` | Train integrity confirmed on board | Operational | LeadingCab | default (all) |
+| equipment | `fireCategory` | Fire safety category (tunnels) | Technical, derogable | AllVehicles | Union (options) |
 | equipment | `safeConsistLength` | Safe consist length information on board | Operational | LeadingCab | Union (options) |
 | brakes | `eddyCurrentBrake` | Eddy current brake | Operational | AllVehicles | Union (options) |
 | brakes | `magneticBrake` | Magnetic track brake | Operational | AllVehicles | Union (options) |
@@ -188,6 +189,17 @@ maybe passes there, as unknown does. Findings show a choice by its label.
 `compat:noneValue` says the system is absent: a track without a value passes when the train has
 that none value (it also runs without a contact line) and the track states that value on that
 rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
+
+### Linked features
+
+`rule:fireCategory` compares the train with the track's tunnels, not with the track itself.
+`rr:linked [ rr:path ; rr:featureClass era:Tunnel ; rr:valuePath era:rollingStockFireCategory ]`
+names the features (the track's parts, `era:isPartOf` or `era:hasPart`, of class
+`era:Tunnel`) and the value read on each, or its `rr:impliedValue` (a tunnel that declares the
+parameter not applicable counts as `rsf:30`, no category required). A track without a tunnel
+passes. `compat:edgePath` is the same path followed by the value path, so TripleTrail compares
+the same values; it cannot tell a tunnel from another part of the track, which matters only if
+another part ever carries a fire category.
 
 ### Test cases
 

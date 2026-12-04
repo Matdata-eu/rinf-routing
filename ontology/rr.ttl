@@ -177,6 +177,18 @@ rr:noneFrom a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:R
     rdfs:label "none from" ;
     rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule passes when the train has that rule's noneValue and the track states only that value on that rule's compat:edgePath (not electrified); it is unknown otherwise, also where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
 
+rr:linked a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "linked" ;
+    rdfs:comment "[ rr:path ; rr:featureClass ; rr:valuePath ]: the rule compares the values of the features of rr:featureClass that rr:path reaches from the track (its tunnels), each on rr:valuePath or else by the rule's rr:impliedValue read on that feature. A track without such a feature passes. compat:edgePath is rr:path followed by rr:valuePath, so that TripleTrail compares the same values (a track without them passes there too). Read by the planner's evaluator." .
+rr:featureClass a owl:ObjectProperty ; rdfs:label "feature class" ; rdfs:comment "The class of the linked features, for rr:linked." .
+rr:valuePath a owl:ObjectProperty ; rdfs:label "value path" ; rdfs:comment "A SHACL path from a linked feature to the compared value, for rr:linked." .
+
+rr:FireCategoryB a rr:Choice ; rdfs:label "Category B"@en .
+rr:FireCategoryA a rr:Choice ; rdfs:label "Category A"@en .
+rr:FireCategoryNone a rr:Choice ; rdfs:label "No category"@en .
+rr:tunnelFireCategories a owl:ObjectProperty ; rdfs:label "tunnel fire categories accepted" ;
+    rdfs:comment "The tunnel fire categories the train's fire safety category is good for (rule fireCategory). Written by the train profile from the rr:option picked." .
+
 rr:BrakeNotFitted a rr:Choice ; rdfs:label "Not fitted"@en .
 rr:BrakeEmergencyOnly a rr:Choice ; rdfs:label "Emergency brake only"@en .
 rr:BrakeService a rr:Choice ; rdfs:label "Service and emergency brake"@en .

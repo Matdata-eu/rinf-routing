@@ -20,7 +20,7 @@ rrsh:Rule a sh:NodeShape ;
     sh:targetClass compat:Rule ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
         rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
-        rrsh:requires, rrsh:impliedValue, rrsh:option, rrsh:noneFrom .
+        rrsh:requires, rrsh:impliedValue, rrsh:option, rrsh:noneFrom, rrsh:linked .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -125,3 +125,12 @@ rrsh:noneFrom sh:path rr:noneFrom ;
     sh:maxCount 1 ;
     sh:node [ sh:property [ sh:path compat:noneValue ; sh:minCount 1 ] ] ;
     sh:message "rr:noneFrom names at most one rule, and that rule has a compat:noneValue." .
+
+rrsh:linked sh:path rr:linked ;
+    sh:maxCount 1 ;
+    sh:node [
+        sh:property [ sh:path rr:path ; sh:minCount 1 ; sh:maxCount 1 ] ,
+            [ sh:path rr:featureClass ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rr:valuePath ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    ] ;
+    sh:message "An rr:linked has one rr:path, one IRI rr:featureClass and one rr:valuePath." .

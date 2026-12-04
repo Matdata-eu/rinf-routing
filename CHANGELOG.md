@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
+  with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
+  applicable requires no category.
 - Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
   a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
   cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's
