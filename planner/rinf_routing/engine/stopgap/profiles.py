@@ -83,14 +83,19 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
     through intermediate nodes, one per distinct path prefix, shared by the rules that share it
     (``era:configDependentParameter``) and named after the profile (``<iri>-1``, ...). A number
     is divided by the rule's compat:factor, since the combined value is in the track's units and
-    TripleTrail multiplies the vehicle's value by the factor."""
+    TripleTrail multiplies the vehicle's value by the factor. For a rule with ``rr:requires true``
+    a train that has the equipment is written as both true and false (it runs where the track
+    requires it and where it does not), one that lacks it as false only."""
     paths = _paths(vehicle_paths)
     pairs = set()  # (predicates, term)
     for key, value in values.items():
         vp = paths.get(key)
         if vp is None or value is None:
             continue
-        for v in value if isinstance(value, (list, tuple, set)) else [value]:
+        vals = list(value) if isinstance(value, (list, tuple, set)) else [value]
+        if vp.requires:
+            vals = [True, False] if True in vals else [False] if False in vals else vals
+        for v in vals:
             if vp.factor and isinstance(v, (int, float)) and not isinstance(v, bool):
                 v = float(v) / vp.factor
             pairs.add((vp.predicates, _term(v)))

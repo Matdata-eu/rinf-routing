@@ -64,6 +64,54 @@ export interface Environment {
   id: string;
   label: string;
   data_version?: string | null;
+  /** RINF Describe's base URL for this environment, to link an element's page; none when not configured */
+  describe_url?: string | null;
+}
+
+export interface EratvInfo {
+  /** Whether types can be looked up in ERATV here (else upload the XML export) */
+  lookup: boolean;
+  /** Types stored from ERATV (uploads not counted) */
+  stored: number;
+  /** The worker has loaded the ERATV vocabulary */
+  ready: boolean;
+  source: string;
+}
+
+export interface EratvRequest {
+  /** Lookup id; null when the type was already stored */
+  id: string | null;
+  typeId?: string | null;
+  /** queued, running, done or failed */
+  status?: string | null;
+  reason?: string | null;
+  message?: string | null;
+  requestedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface EratvType {
+  typeId: string;
+  /** The type's values, converted for the editor */
+  summary?: Record<string, unknown>;
+  /** ERATV values that were not converted */
+  unmapped?: unknown[];
+  coverage?: number | null;
+  /** The type as Turtle (ERA ontology) */
+  ttl?: string | null;
+  fetchedAt?: string | null;
+  convertedAt?: string | null;
+  /** eratv, or upload (a file a user sent: not trusted) */
+  source?: string | null;
+  url: string;
+}
+
+export interface EratvTypeItem {
+  typeId: string;
+  name?: string | null;
+  category?: string | null;
+  manufacturer?: string | null;
+  fetchedAt?: string | null;
 }
 
 /** One rule's result on one segment. Also expressible as a sh:ValidationResult. */

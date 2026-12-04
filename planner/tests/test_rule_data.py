@@ -172,3 +172,25 @@ def test_list_paths_share_one_node_per_prefix_and_factor_divides():
     assert profiles.profile({"wheelSetGauge": [G1435]}, PATHS) == profiles.profile(
         {"wheelSetGauge": [G1435]}, {"wheelSetGauge": VehiclePath((ERA + "wheelSetGauge",))}
     )
+
+
+def test_a_requires_rule_writes_true_as_both_values():
+    ttl = (
+        HEAD
+        + """
+ex:quiet a compat:Rule ; rr:key "quiet" ; compat:vehiclePath ex:quietVehicle ; compat:edgePath ex:requiresQuiet ;
+    compat:constraint sh:in ; rr:requires true .
+"""
+    )
+    paths = rule_data.vehicle_paths(ttl)
+    assert paths["quiet"].requires
+    ex = "http://example.org/"
+    true = '"true"^^<http://www.w3.org/2001/XMLSchema#boolean>'
+    false = '"false"^^<http://www.w3.org/2001/XMLSchema#boolean>'
+    has = profiles.profile({"quiet": True}, paths)
+    lacks = profiles.profile({"quiet": [False]}, paths)
+    assert {t for t in has.triples if "quietVehicle" in t} == {
+        f"<{has.iri}> <{ex}quietVehicle> {true} .",
+        f"<{has.iri}> <{ex}quietVehicle> {false} .",
+    }
+    assert {t for t in lacks.triples if "quietVehicle" in t} == {f"<{lacks.iri}> <{ex}quietVehicle> {false} ."}

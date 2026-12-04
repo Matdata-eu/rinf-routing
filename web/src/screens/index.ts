@@ -4,6 +4,7 @@ import type { RRMap } from '../map';
 import type { LinkStore, Screen } from '../state/url';
 import { planScreen } from './plan';
 import { plansScreen } from './plans';
+import { detailScreen } from './detail';
 import { h } from '../ui/dom';
 
 export interface ScreenContext {
@@ -14,6 +15,8 @@ export interface ScreenContext {
 export interface ScreenDef {
   id: Screen;
   label: string;
+  /** A sub-screen: left out of the navigation, which marks this screen as current instead. */
+  navAs?: Screen;
   /** Renders into the side panel; returns a cleanup function or nothing. */
   render(panel: HTMLElement, ctx: ScreenContext): void | (() => void);
 }
@@ -35,6 +38,7 @@ function placeholder(id: Screen, label: string, purpose: string): ScreenDef {
 export const SCREEN_DEFS: ScreenDef[] = [
   planScreen,
   plansScreen,
+  detailScreen,
   placeholder('network', 'Network', 'Every section of line coloured by what it means for your train.'),
   placeholder('trains', 'Trains', 'Your vehicles and trains, looked up in ERATV and kept in this browser.'),
   placeholder('drivers', 'Drivers', 'Your drivers with their routes and vehicle types, kept in this browser.'),
