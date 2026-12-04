@@ -48,6 +48,8 @@ bash scripts/check-commits.sh
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org):
   `feat(planner): …`, `fix(web): …`, `docs(decisions): …`. Scopes: `planner`, `web`, `rules`,
   `network`, `journeys`, `ontology`, `ci`, `deps`, `decisions`, `qa`.
+- Agents commit as Mathias and add no Co-Authored-By or other attribution, in commits or PR
+  bodies (`planning/agents/00-project-instructions.md`).
 - The PR body names its issue on its own line: `Closes Matdata-eu/rinf-routing#<n>`, or
   `Part of …` for one step. A chore without an issue gets the label `no-issue`.
 - Stay in one lane (docs/architecture.md, "Workstreams"). A contract change is its own PR.
