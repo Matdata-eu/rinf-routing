@@ -21,7 +21,8 @@ A route is never filtered here; what passes and fails agrees with TripleTrail's 
 (``unknown`` is a pass there). Train values are the combined train's (``train.combine``), in
 the units the track uses, so ``compat:factor`` is not applied: it converts the ERATV vehicle's
 units for TripleTrail. A sub-rule (``compat:field``, ``compat:selectBy``) reads the train value
-under its own ``rr:key``; a rule's only field without one reads the rule's.
+under its own ``rr:key``; a rule's only field without one reads the rule's (raised pantographs:
+the number of pantographs, beside the field that reads the spacing input).
 """
 
 from __future__ import annotations
@@ -324,9 +325,11 @@ class Evaluator:
         if kind not in ("hasValue", "in"):
             raise EvaluatorError(f"{node}: a rule with compat:field has sh:hasValue or sh:in")
 
+        keyless = [f for f in fields if self.g.value(f, RR.key) is None]
+
         def sub_key(sub) -> str | None:
             own = self.g.value(sub, RR.key)
-            return str(own) if own is not None else key if len(fields) == 1 and sub in fields else None
+            return str(own) if own is not None else key if keyless == [sub] else None
 
         selects = list(self.g.objects(node, COMPAT.selectBy))
         records = list(data.objects(focus, path))

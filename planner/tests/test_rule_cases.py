@@ -66,3 +66,10 @@ def test_messages_render_with_both_values(key):
         assert "EDGE" in text and "TRAIN" in text
     missing = next(m for m in RULES.objects(rule, RR.messageWhenMissing) if m.language == "en")
     assert "{" not in str(missing).format_map(values)
+
+
+def test_a_record_rule_takes_its_kind_from_its_field_without_a_key():
+    from rinf_routing.rules import parse_rules
+
+    rule = next(r for r in parse_rules(RULES) if r.key == "raisedPantographs")
+    assert (rule.constraint, rule.kind, rule.combine_by, rule.vehicle_default) == ("minInclusive", "number", "sum", 1.0)
