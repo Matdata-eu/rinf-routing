@@ -79,6 +79,8 @@ class Router(Protocol):
 
 
 class Reporter(Protocol):
-    async def report(self, env: str, route: Route, train: Train) -> dict[str, list[Finding]]:
-        """Findings per RouteEdge.element."""
+    async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
+        """Every rule's finding per RouteEdge.element, per track: on a micro edge the element's
+        own track; on a section-of-line edge every running track of the section, since the route
+        does not pick one (ADR 0014)."""
         ...

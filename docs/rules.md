@@ -20,7 +20,7 @@ Applied to one infrastructure element and one train, a rule returns one result
 | `fail` | Both sides have a value and the constraint does not hold. A track that declares the rule's `compat:noneValue` (for example "not electrified") has a value |
 | `unknown` | The infrastructure has no value |
 | `not_checked` | The train has no value |
-| `not_applicable` | The rule's scope selects no vehicle of the train, or the train declares the `compat:noneValue` as its only value. Never lowers a level |
+| `not_applicable` | The rule's scope selects no vehicle of the train, or the train's values include the `compat:noneValue` (own traction: a diesel or bi-mode train needs no power supply, whatever the track says). Never lowers a level |
 
 ## What a rule carries
 
@@ -120,9 +120,9 @@ expect its level.
 ## The rules
 
 The rule file holds these rules, each with its four cases in `rules/tests/<key>.yaml`. The RINF
-Atlas characteristics that need more than `compat:` can say (equipment the track requires, brake
-options, braking distance, raised pantographs, the tunnels' fire category, the ETCS "no ETCS"
-choice and ETCS or class B as alternatives) follow in #58.
+Atlas characteristics that need more than `compat:` can say follow: maximum speed and mass per metre (#74), braking distance and raised pantographs
+(#75), the tunnels' fire category, the ETCS "no ETCS" choice and ETCS or class B as
+alternatives (#76).
 
 | Group | Key | Rule | Class | Scope | Combined by |
 |---|---|---|---|---|---|
@@ -144,6 +144,75 @@ choice and ETCS or class B as alternatives) follow in #58.
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
 | speed | `brakingDeceleration` | Braking distance | Operational | WholeTrain | Min |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
+| equipment | `currentLimitation` | Current or power limitation on board | Operational | RaisedPantographs | default (all) |
+| equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
+| equipment | `redTailLights` | Steady red tail lights | Operational | TailVehicle | default (all) |
+| equipment | `trainIntegrity` | Train integrity confirmed on board | Operational | LeadingCab | default (all) |
+| equipment | `fireCategory` | Fire safety category (tunnels) | Technical, derogable | AllVehicles | Union (options) |
+| equipment | `safeConsistLength` | Safe consist length information on board | Operational | LeadingCab | Union (options) |
+| brakes | `eddyCurrentBrake` | Eddy current brake | Operational | AllVehicles | Union (options) |
+| brakes | `magneticBrake` | Magnetic track brake | Operational | AllVehicles | Union (options) |
+| brakes | `regenerativeBrake` | Regenerative brake | Operational | RaisedPantographs | Union (options) |
+
+### Equipment the track may require
+
+A rule with `rr:requires true` compares a piece of equipment: the train says `true` or `false`,
+the track `true` where it requires it. It is written as `compat:constraint sh:in`, and the
+train's `true` stands for the values `(true false)`, its `false` for `(false)`: a track that
+requires the equipment fails a train without it, a train with it passes everywhere (even where
+RINF says nothing), and TripleTrail's filter agrees once the vehicle profile writes those
+values. A train combines to `true` only when every vehicle in scope has the equipment.
+
+`rr:impliedValue [ rr:path era:notApplicable ; rr:when era:redLightsRequired ; rr:value false ]`
+says a track value another way: a track that declares the parameter not applicable does not
+require red tail lights. Only the planner's evaluator reads it; TripleTrail lets such a track
+pass as if it had no value, which gives the same route.
+
+### Inputs
+
+`rule:maxSpeed a rr:Input` is a train characteristic that is not checked on its own: the train's
+maximum speed (km/h), the lowest of its vehicles' (`rr:combineBy rr:Min`) or entered for the
+train. The `compat:selectBy` sub-rules of `lineCategory`, `axleLoad` and `massPerMetre` name it
+with `rr:key "maxSpeed"`, so only the load capabilities at a speed of at least the train's
+apply (a capability without a speed applies at any speed). Without a maximum speed every load
+capability applies. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
+vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
+
+### Options the vehicle picks
+
+Some track values say how the track allows a piece of equipment ("magnetic brake allowed only
+for the emergency brake"), and a vehicle cannot carry them as such. A rule with `rr:option`
+lists the vehicle's choices instead:
+
+```turtle
+rr:option [ rr:choice rr:BrakeNotFitted ; rdfs:label "Not fitted"@en ; sh:order 1 ; rr:anyTrack true ] ,
+    [ rr:choice rr:BrakeEmergencyOnly ; rdfs:label "Emergency brake only"@en ; sh:order 2 ;
+        rr:matches mb:10, mb:40 ; rr:maybe mb:20, mb:30 ] ;
+```
+
+The train carries the `rr:choice` of each vehicle in scope (`rr:combineBy rr:Union`), and every
+choice must suit the track: a track passes when its values are among the `rr:matches` of each,
+is unknown when some are only among the `rr:maybe` values ("allowed under conditions"), and
+fails otherwise. `rr:anyTrack true` accepts every track. For TripleTrail the train profile writes
+the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBrakeUse`, ...) and
+nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
+maybe passes there, as unknown does. Findings show a choice by its label.
+
+`rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
+`compat:noneValue` says the system is absent: a track without a value passes when the train has
+that none value (it also runs without a contact line) and the track states that value on that
+rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
+
+### Linked features
+
+`rule:fireCategory` compares the train with the track's tunnels, not with the track itself.
+`rr:linked [ rr:path ; rr:featureClass era:Tunnel ; rr:valuePath era:rollingStockFireCategory ]`
+names the features (the track's parts, `era:isPartOf` or `era:hasPart`, of class
+`era:Tunnel`) and the value read on each, or its `rr:impliedValue` (a tunnel that declares the
+parameter not applicable counts as `rsf:30`, no category required). A track without a tunnel
+passes. `compat:edgePath` is the same path followed by the value path, so TripleTrail compares
+the same values; it cannot tell a tunnel from another part of the track, which matters only if
+another part ever carries a fire category.
 
 ### Inputs
 

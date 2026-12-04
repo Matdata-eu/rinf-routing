@@ -1,6 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta } from './types';
+import type { CombinedTrain, DatasetList, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Train } from './types';
 
 export type * from './types';
 
@@ -25,7 +25,7 @@ export class PlannerError extends Error {
 async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, { withEnv = true, raw }: { withEnv?: boolean; raw?: Blob } = {}): Promise<T> {
   // GET carries the environment as `?env=`; POST in the body, as the planner's models define.
   const url = method === 'GET' && currentEnv && withEnv ? `/api${path}${path.includes('?') ? '&' : '?'}env=${encodeURIComponent(currentEnv)}` : `/api${path}`;
-  const payload = body && currentEnv && body.env === undefined ? { ...body, env: currentEnv } : body;
+  const payload = body && withEnv && currentEnv && body.env === undefined ? { ...body, env: currentEnv } : body;
   let r: Response;
   try {
     r = await fetch(url, raw
@@ -45,6 +45,8 @@ export const lastMeta = () => meta;
 export const api = {
   // /api/meta lists the environments, so it is the one call made without one.
   meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => (meta = m)),
+  /** The environment's datasets with the routing column (docs/api.md). */
+  datasets: () => call<DatasetList>('GET', '/datasets'),
   // ERATV, ported from RINF Atlas (docs/api.md, ERATV): not per environment.
   eratv: {
     info: () => call<EratvInfo>('GET', '/eratv', undefined, { withEnv: false }),
@@ -54,5 +56,7 @@ export const api = {
     upload: (file: File) => call<EratvRequest>('POST', `/eratv/upload?filename=${encodeURIComponent(file.name)}`, undefined, { withEnv: false, raw: file }),
     request: (id: string) => call<EratvRequest>('GET', `/eratv/requests/${encodeURIComponent(id)}`, undefined, { withEnv: false }),
   },
+  /** One value per rule for the whole train, with the vehicles that set it (docs/api.md). */
+  combine: (train: Train) => call<CombinedTrain>('POST', '/trains/combine', train as unknown as Record<string, unknown>, { withEnv: false }), // a Train has no env
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
 };

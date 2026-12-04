@@ -45,9 +45,11 @@ def test_four_cases(key):
     for c in doc["cases"]:
         track = Graph().parse(data=TRACK_PREFIXES + c["track"], format="turtle")
         assert len(track) > 0, c
-        assert set(c["train"]) <= {key, *INPUTS}, c
+        # a rule with rr:noneFrom also reads the train's value for that rule (power supply)
+        others = {str(RULES.value(r, RR.key)) for r in RULES.objects(_rule(key), RR.noneFrom)}
+        assert set(c["train"]) <= {key, *INPUTS} | others, c
         if c["expect"] == "not_checked":
-            assert not c["train"]
+            assert not c["train"].get(key)
         else:
             assert c["train"].get(key) not in (None, [], ""), c
 
@@ -58,7 +60,10 @@ def test_messages_render_with_both_values(key):
     values = {"edge": "EDGE", "vehicle": "TRAIN", "setBy": "Wagon 12", "element": "track 1"}
     msg = next(m for m in RULES.objects(rule, SH.message) if m.language == "en")
     text = str(msg).format_map(values)
-    assert "EDGE" in text and "TRAIN" in text
+    if (rule, RR.requires, None) in RULES:  # equipment: yes or no, the sentence says which
+        assert "Wagon 12" in text
+    else:
+        assert "EDGE" in text and "TRAIN" in text
     missing = next(m for m in RULES.objects(rule, RR.messageWhenMissing) if m.language == "en")
     assert "{" not in str(missing).format_map(values)
 

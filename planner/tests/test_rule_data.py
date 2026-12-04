@@ -24,9 +24,15 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
     assert (Step(ERA + "maximumPermittedSpeed"),) in chains  # rr:brakingDistance's speed
     assert (Step(ERA + "hasAdditionalBrakingInformation"),) in chains
+    assert (Step(ERA + "notApplicable"),) in chains  # rr:impliedValue of the tail light rule
+    tunnel = Step(ERA + "isPartOf", inverse=True)
+    assert (tunnel, Step("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")) in chains  # rr:linked
+    assert (tunnel, Step(ERA + "notApplicable")) in chains
     paths = rule_data.vehicle_paths(ttl)
     assert paths["wheelSetGauge"] == VehiclePath((ERA + "wheelSetGauge",))
-    assert paths["energySupplySystem"] == VehiclePath((ERA + "energySupplySystem",))
+    assert paths["energySupplySystem"] == VehiclePath(
+        (ERA + "energySupplySystem",), none_values=frozenset({ERA + "concepts/contact-line-systems/40"})
+    )
 
 
 def test_list_and_field_vehicle_paths_with_factor():
@@ -85,6 +91,19 @@ ex:loadSpeed a compat:Rule ; compat:vehiclePath ex:speed ; compat:edgePath ex:sp
     ]
     inverse = rule_data.queries([(Step(ex + "over", inverse=True),)])[0]
     assert inverse.startswith(f"CONSTRUCT {{ ?x1 <{ex}over> ?x0 . }}")
+
+
+def test_an_implied_value_path_is_copied_from_the_track():
+    ttl = (
+        HEAD
+        + """
+ex:r a compat:Rule ; compat:edgePath ( ex:a ex:b ) ; compat:vehiclePath ex:b ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ex:na ; rr:when ex:b ; rr:value false ] ."""
+    )
+    assert set(rule_data.chains(ttl)) == {
+        (Step("http://example.org/a"), Step("http://example.org/b")),
+        (Step("http://example.org/na"),),
+    }
 
 
 def test_a_repeated_path_is_refused():
@@ -218,3 +237,65 @@ ex:axle a compat:Rule ; rr:key "axleLoad" ; compat:edgePath ex:loadCapability ;
     speed = next(line for line in nt.splitlines() if f"<{ex}speed>" in line)
     assert speed.endswith(' "100"^^<http://www.w3.org/2001/XMLSchema#integer> .')
     assert f"<{ex}speeds>" in nt
+
+
+def test_option_rules_write_the_values_every_picked_choice_accepts():
+    ttl = (
+        HEAD
+        + """
+ex:brake a compat:Rule ; rr:key "brake" ; compat:vehiclePath ex:brakeUse ; compat:edgePath ex:braking ;
+    compat:constraint sh:in ;
+    rr:option [ rr:choice ex:NotFitted ; rr:anyTrack true ] ,
+        [ rr:choice ex:EmergencyOnly ; rr:matches ex:yes, ex:emergency ; rr:maybe ex:conditions ] ,
+        [ rr:choice ex:Service ; rr:matches ex:yes ; rr:maybe ex:conditions ] .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    vp = paths["brake"]
+    assert vp.option_values([ex + "EmergencyOnly"]) == [ex + "conditions", ex + "emergency", ex + "yes"]
+    assert vp.option_values([ex + "EmergencyOnly", ex + "Service"]) == [ex + "conditions", ex + "yes"]
+    assert vp.option_values([ex + "NotFitted", ex + "Service"]) == [ex + "conditions", ex + "yes"]
+    assert vp.option_values([ex + "NotFitted"]) == []
+    with pytest.raises(ValueError):
+        vp.option_values([ex + "Unknown"])
+    nt = profiles.profile({"brake": [ex + "Service"]}, paths).ntriples
+    assert f"<{ex}brakeUse> <{ex}yes> ." in nt and f"<{ex}emergency>" not in nt
+    assert f"<{ex}brakeUse>" not in profiles.profile({"brake": [ex + "NotFitted"]}, paths).ntriples
+
+
+def test_a_none_value_leaves_the_rule_out_and_braking_distance_rules_are_not_written():
+    ttl = (
+        HEAD
+        + """
+ex:energy a compat:Rule ; rr:key "energy" ; compat:vehiclePath ex:supply ; compat:edgePath ex:supply ;
+    compat:constraint sh:hasValue ; compat:noneValue ex:notElectrified .
+ex:braking a compat:Rule ; rr:key "brakingDeceleration" ; compat:vehiclePath ex:decel ;
+    compat:edgePath ex:maxDistance ; rr:brakingDistance [ rr:speedPath ex:speed ] .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    assert "brakingDeceleration" not in paths
+    assert paths["energy"].none_values == frozenset({ex + "notElectrified"})
+    electric = profiles.profile({"energy": [ex + "AC25"]}, paths).ntriples
+    assert f"<{ex}supply> <{ex}AC25> ." in electric
+    for train in ([ex + "AC25", ex + "notElectrified"], [ex + "notElectrified"]):  # bi-mode, diesel
+        assert f"<{ex}supply>" not in profiles.profile({"energy": train}, paths).ntriples
+
+
+def test_a_rule_reads_its_own_field_and_an_input_field_reads_the_input():
+    ttl = (
+        HEAD
+        + """
+ex:spacing a rr:Input ; rr:key "pantographSpacing" ; compat:vehiclePath ex:spacing .
+ex:raised a compat:Rule ; rr:key "raisedPantographs" ; compat:edgePath ex:rule ;
+    compat:field [ compat:vehiclePath ( ex:config ex:raised ) ; compat:edgePath ex:max ] ,
+        [ rr:key "pantographSpacing" ; compat:vehiclePath ex:spacing ; compat:edgePath ex:minSpacing ] .
+"""
+    )
+    ex = "http://example.org/"
+    assert rule_data.vehicle_paths(ttl) == {
+        "pantographSpacing": VehiclePath((ex + "spacing",)),
+        "raisedPantographs": VehiclePath((ex + "config", ex + "raised")),
+    }
