@@ -136,7 +136,7 @@ def implied_queries(rules_ttl: str, focus_classes: tuple[str, ...] = TRACK_CLASS
     rr:path and nothing on the edge path from that node, the rest of the edge path is written with
     rr:value at its end (issue #126). A node the edge path still has to reach is minted as
     ``urn:rr:derived:<md5>`` from the node and the predicates leading to it, so the same track
-    always gets the same one. So TripleTrail sees "not electrified" as the energy rule's noneValue,
+    always gets the same one (renaming a predicate on that path renames the node). So TripleTrail sees "not electrified" as the energy rule's noneValue,
     red tail lights' notApplicable as false and ETCS's as level N, like the evaluator. Never over
     a stated value. Other shapes are left to the evaluator."""
     g = Graph().parse(data=rules_ttl, format="turtle")
