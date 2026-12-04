@@ -18,6 +18,10 @@ class Settings:
         default_factory=lambda: tuple(e for e in _env("RR_ENVS", "prod,uat").split(",") if e)
     )
     app_dataset: str = field(default_factory=lambda: _env("RR_APP_DATASET", "routing"))
+    atlas_dataset: str = field(default_factory=lambda: _env("RR_ATLAS_DATASET", "atlas"))
+    eratv_lookup: bool = field(
+        default_factory=lambda: _env("RR_ERATV_LOOKUP", "1").strip().lower() not in ("0", "false", "no", "off")
+    )
     rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
 

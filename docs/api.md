@@ -15,7 +15,7 @@ describes behaviour. ADR 0008 governs changes.
 | `POST /api/journeys/diagnose` | planned (phase 2) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
 | `POST /api/drivers/cover` | planned (phase 4) | Which drivers can take which part of a plan |
-| `/api/eratv/...` | planned | RINF Atlas's ERATV lookups, unchanged |
+| `/api/eratv/...` | done | RINF Atlas's ERATV lookups, unchanged |
 | `POST /api/exports` | planned (phase 2) | PDF, CSV, GeoJSON, Turtle |
 
 ## POST /api/journeys
@@ -34,3 +34,23 @@ reaches the level the options accept.
 
 Errors: 422 for an invalid request; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
+
+## ERATV
+
+Ported unchanged from RINF Atlas (`api/app2/eratv2.py`), so the web app can pick a vehicle type
+from the European Register of Authorised Types of Vehicles. The records live in the Atlas dataset
+(`RR_ATLAS_DATASET`, default `atlas`) and are written by Atlas's worker; the planner only reads
+them and queues requests. Field names stay camelCase, as in Atlas.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/eratv` | `lookup` (lookups on, `RR_ERATV_LOOKUP`), `stored` types, `ready` (vocabulary loaded) |
+| `GET /api/eratv/types?q=&limit=` | Stored types by Type ID, name or manufacturer. Uploads are left out |
+| `GET /api/eratv/types/{typeId}` | One type: summary values, unmapped fields, coverage, Turtle |
+| `POST /api/eratv/types/{typeId}/fetch` | Queue a lookup at ERATV. `done` at once when stored |
+| `POST /api/eratv/upload?filename=` | Queue an ERATV XML export (at most 5 MB). Drafts and cancelled types are refused |
+| `GET /api/eratv/requests/{id}` | A queued lookup or upload and its outcome |
+
+Errors: 400 for a malformed Type ID or upload, 404 for an unknown type or request, 413 for an
+upload over 5 MB, 429 when 20 requests are already queued, 503 when lookups are turned off.
+Uploads are untrusted: they are converted by the worker and never answer a lookup.

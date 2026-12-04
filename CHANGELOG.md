@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Planner: RINF Atlas's ERATV endpoints (`/api/eratv/...`): stored vehicle types, lookups at
+  ERATV and XML uploads queued for Atlas's worker. See `docs/api.md`.
 - Web: Plan screen. From, To and via points by name, code or map click (example places until
   the planner's place search exists), a saved or example train, and which outcome levels to
   accept (missing data, operational findings, exceptional transport). Recent and example
