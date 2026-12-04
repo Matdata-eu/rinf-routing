@@ -1,0 +1,17 @@
+# Mini network, graph 9004: a later version of Zulu (as Germany publishes one version until and
+# one from a timetable change), with a section of line to it. Valid only from 2099-01-01, so the
+# network built today leaves both out and place search finds only today's Zulu (issue #91).
+@prefix era: <http://data.europa.eu/949/> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix time: <http://www.w3.org/2006/time#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:  <http://example.org/mini/> .
+@prefix ot:  <http://data.europa.eu/949/concepts/op-types/rinf/> .
+
+ex:Z2099 a era:OperationalPoint ; era:opName "Zulu"@en ; era:uopid "FI00002" ; era:opType ot:10 ;
+    era:canonicalURI ex:Z ; era:validity ex:from2099 ;
+    geo:hasGeometry [ geo:asWKT "POINT (10.600 59.000)"^^geo:wktLiteral ] .
+ex:SolYZ2099 a era:SectionOfLine ; era:opStart ex:Y ; era:opEnd ex:Z2099 ; era:lengthOfSectionOfLine 9.0 ;
+    era:validity ex:from2099 .
+ex:from2099 a era:TemporalFeature ;
+    time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
