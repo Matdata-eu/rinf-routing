@@ -11,10 +11,7 @@ export function envLabel(e: Environment): string {
 }
 
 function brand() {
-  const a = h('a', { class: 'brand', href: '#' });
-  a.innerHTML =
-    '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 18h18M3 18l7-7h11" fill="none" stroke="#f5b700" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="11" r="2.6" fill="#10273f" stroke="#fff" stroke-width="1.8"/></svg><span><b>RINF</b> Routing</span>';
-  return a;
+  return h('a', { class: 'brand', href: '#' }, h('span', { class: 'logo', 'aria-hidden': 'true' }), h('span', {}, h('b', {}, 'RINF'), ' Routing'));
 }
 
 export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => Promise<Meta> = api.meta) {
