@@ -119,8 +119,8 @@ A build:
 2. keeps the links (`urn:rr:links:{env}`) and the element tracks (`urn:rr:element-tracks:{env}`)
    in the `routing` dataset;
 3. copies what the rules read from every track (`network/rule_data.py`: for each
-   `compat:edgePath` of `rules/rules.ttl`, one CONSTRUCT per step over the union of RINF graphs)
-   and loads `rules/rules.ttl` as the named graph `http://w3id.org/rinf-routing/graph/rules` of
+   `compat:edgePath` of `rules/rules.ttl`, one CONSTRUCT per step over the union of RINF graphs),
+   with the rules' implied values where RINF states none (derived facts, below), and loads `rules/rules.ttl` as the named graph `http://w3id.org/rinf-routing/graph/rules` of
    `net-{env}`, which `pgr:rules` names;
 4. writes the edges, the copied rule data and the `pgr:Network` (whose edge query reads only the
    default graph) into a named graph of `net-{env}` and moves it to the default graph in one
@@ -146,6 +146,22 @@ the profiles with the old default graph; the next request writes its profile aga
 (2026-12-04) the build's `rule_data` stats are 2 paths, 3 queries and 742,066 triples, adding about 25 s, and a
 filtered route takes under 0.2 s: Vilnius to Klaipėda routes for a 1520 mm train and not for a
 1435 mm one, Kaunas to Białystok for 1435 mm only, over Rail Baltica.
+
+**Derived facts (issue #126).** TripleTrail does not read `rr:impliedValue`, so the build writes
+the implied values into `net-{env}` itself: for each implied value whose `rr:path` shares all but
+its last step with the rule's `compat:edgePath`, one CONSTRUCT (`rule_data.implied_queries`) gives
+the node at the end of that shared prefix the `rr:value` on the edge path's last predicate, when
+the node has `rr:when` at the end of `rr:path` and no value of its own there. So a contact line
+whose `era:contactLineSystemType` is "not electrified" (/40) gets `era:energySupplySystem` /40,
+the energy rule's `compat:noneValue`, and an electric-only train is no longer routed over it; a
+track whose `era:notApplicable` names `era:redLightsRequired` gets `era:redLightsRequired false`.
+A stated value always wins: no derived triple goes next to one. The triples go into the default
+graph with the copied rule data (where the filter reads them) and are also recorded in the named
+graph `http://w3id.org/rinf-routing/graph/derived`, which is how to tell them from RINF; they
+carry no annotation of their own. Implied values of another shape stay with the evaluator. The
+build report's `rule_data.derived` counts them; on PROD (2026-12-04) 24,756 contact lines get
+"not electrified" and 15,947 tracks `redLightsRequired false`, in 0.3 s. Stopgap until
+tripletrail#979 ships.
 
 **Router (`engine/tt_router.py`, issue #19).** One call searches one tier (ADR 0004) on
 `net-{env}`: `pgr_KSP` with `pgr:K k` from the origin's start vertex to the destination's end

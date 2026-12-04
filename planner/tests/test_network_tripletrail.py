@@ -102,7 +102,8 @@ async def test_the_build_never_writes_the_environment_dataset(tt):
     # The network reads only net-test's default graph; the named graphs there are the rules
     # graphs pgr:rules reads by name: the rules (issue #44) and those of tiers 1, 3 and 4 (#19).
     named = await tt.select(net_dataset(DS), "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?s ?p ?o } }")
-    assert sorted(r["g"] for r in named) == sorted([rule_data.RULES_GRAPH, *tiers.derived_graphs("")])
+    expected = {rule_data.RULES_GRAPH, *tiers.derived_graphs("")}
+    assert expected <= {r["g"] for r in named} <= expected | {rule_data.DERIVED_GRAPH}
 
 
 async def test_places_and_snapping_on_the_built_network(tt):

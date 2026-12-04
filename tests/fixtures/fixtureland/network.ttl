@@ -173,8 +173,9 @@ fx:track-B-H a era:RunningTrack ; rdfs:label "B-H track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
-    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    era:contactLineSystem fx:cls-B-H ;
     era:maxPermittedTrainLength "750.0"^^xsd:double .
+fx:cls-B-H a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Alpha - India: no contact line data: unknown, B for electric
 fx:sol-A-I a era:SectionOfLine ; rdfs:label "Alpha <-> India"@en ;
@@ -200,8 +201,9 @@ fx:track-U1-U2 a era:RunningTrack ; rdfs:label "U1-U2 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
-    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    era:contactLineSystem fx:cls-U1-U2 ;
     era:maxPermittedTrainLength "1050.0"^^xsd:double .
+fx:cls-U1-U2 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Victor - Whiskey: grain leg 2: 1435 mm to the port
 fx:sol-U2-U3 a era:SectionOfLine ; rdfs:label "Victor <-> Whiskey"@en ;
@@ -214,8 +216,9 @@ fx:track-U2-U3 a era:RunningTrack ; rdfs:label "U2-U3 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
-    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    era:contactLineSystem fx:cls-U2-U3 ;
     era:maxPermittedTrainLength "750.0"^^xsd:double .
+fx:cls-U2-U3 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Uniform - Yankee: the shorter 1520 mm way, to a place without facility
 fx:sol-U1-U4 a era:SectionOfLine ; rdfs:label "Uniform <-> Yankee"@en ;
@@ -228,8 +231,9 @@ fx:track-U1-U4 a era:RunningTrack ; rdfs:label "U1-U4 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
-    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    era:contactLineSystem fx:cls-U1-U4 ;
     era:maxPermittedTrainLength "1050.0"^^xsd:double .
+fx:cls-U1-U4 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Yankee - Whiskey: the shorter 1435 mm way from that place
 fx:sol-U4-U3 a era:SectionOfLine ; rdfs:label "Yankee <-> Whiskey"@en ;
@@ -242,8 +246,9 @@ fx:track-U4-U3 a era:RunningTrack ; rdfs:label "U4-U3 track 1"@en ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
-    era:contactLineSystem <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    era:contactLineSystem fx:cls-U4-U3 ;
     era:maxPermittedTrainLength "750.0"^^xsd:double .
+fx:cls-U4-U3 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Charlie - Xray: planned: valid only from 2099-01-01, so Xray is not connected today (issue #91)
 fx:sol-C-X a era:SectionOfLine ; rdfs:label "Charlie <-> Xray"@en ;

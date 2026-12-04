@@ -150,9 +150,7 @@ def network() -> str:
             t.append(f"era:wheelSetGauge <{GAUGE[g][0]}>")
         for g in p.get("gauging") or []:
             t.append(f"era:gaugingProfile <{GAUGING[g]}>")
-        if p.get("energy") == NOT_ELECTRIFIED:
-            t.append(f"era:contactLineSystem <{NOT_ELECTRIFIED[0]}>")
-        elif p.get("energy"):
+        if p.get("energy"):
             t.append(f"era:contactLineSystem fx:cls-{start}-{end}")
         if p.get("maxLength") is not None:
             t.append(f"era:maxPermittedTrainLength {lit(p['maxLength'])}")
@@ -164,7 +162,10 @@ def network() -> str:
         if p.get("validFrom"):
             out.append(f"fx:validity-{start}-{end} a era:TemporalFeature ; time:hasBeginning "
                        f"[ a time:Instant ; time:inXSDDate {lit(p['validFrom'])}^^xsd:date ] .")
-        if p.get("energy") and p["energy"] != NOT_ELECTRIFIED:
+        if p.get("energy") == NOT_ELECTRIFIED:  # as RINF says it: the type, no supply system (#126)
+            out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
+                       f"era:contactLineSystemType <{NOT_ELECTRIFIED[0]}> .")
+        elif p.get("energy"):
             out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
                        f"era:energySupplySystem <{p['energy'][0]}> .")
         out.append("")
