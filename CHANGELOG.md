@@ -10,6 +10,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: the train's maximum speed (an `rr:Input`) picks the load capabilities that apply for line
+  category, axle load and the new mass per metre rule, ported from RINF Atlas.
 - Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
   compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
   the vehicles that set the train's value and the rule's sentence. Runs every rule test case.

@@ -207,6 +207,7 @@ rule:lineCategory a compat:Rule ;
         compat:rank rule:maxAxleLoad, rule:maxMassPerMetre ;
     ] ;
     compat:selectBy [
+        rr:key "maxSpeed" ;
         compat:vehiclePath ( era:vehicleTypeMaximumSpeedAndCantDeficiency era:vehicleTypeMaximumSpeed ) ;
         compat:edgePath era:loadCapabilitySpeed ;
         compat:constraint sh:minInclusive ;
@@ -232,6 +233,7 @@ rule:axleLoad a compat:Rule ;
         compat:rank rule:maxAxleLoad ;
     ] ;
     compat:selectBy [
+        rr:key "maxSpeed" ;
         compat:vehiclePath ( era:vehicleTypeMaximumSpeedAndCantDeficiency era:vehicleTypeMaximumSpeed ) ;
         compat:edgePath era:loadCapabilitySpeed ;
         compat:constraint sh:minInclusive ;
@@ -240,6 +242,31 @@ rule:axleLoad a compat:Rule ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
     sh:message "The track's line category {edge} allows less than the train's axle load of {vehicle} t, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no load capability for this track."@en .
+
+rule:massPerMetre a compat:Rule ;
+    rdfs:label "Mass per metre"@en ;
+    rdfs:comment "One of the track's load capabilities allows the train's highest mass per metre of length, loaded (t/m), at the train's maximum speed."@en ;
+    rr:key "massPerMetre" ;
+    rr:group "load" ;
+    compat:edgePath era:trackLoadCapability ;
+    compat:constraint sh:hasValue ;
+    compat:field [
+        compat:vehiclePath rr:massPerMetre ;
+        compat:edgePath era:loadCapabilityLineCategory ;
+        compat:constraint sh:minInclusive ;
+        compat:rank rule:maxMassPerMetre ;
+    ] ;
+    compat:selectBy [
+        rr:key "maxSpeed" ;
+        compat:vehiclePath ( era:vehicleTypeMaximumSpeedAndCantDeficiency era:vehicleTypeMaximumSpeed ) ;
+        compat:edgePath era:loadCapabilitySpeed ;
+        compat:constraint sh:minInclusive ;
+    ] ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
+    sh:message "The track's line category {edge} allows less than the train's mass per metre of {vehicle} t/m, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no load capability for this track."@en .
 
 # EN 15528 line categories: maximum axle load (t) and mass per metre (t/m). D4xL ranks as D4.
@@ -272,6 +299,17 @@ rule:trainLength a compat:Rule ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
     sh:message "The maximum train length here is {edge} m and the train is {vehicle} m."@en ;
     rr:messageWhenMissing "RINF has no maximum train length for this track."@en .
+
+# An input: not checked on its own, read by the rules' compat:selectBy sub-rules (rr:key
+# "maxSpeed"): only the load capabilities at a speed of at least the train's apply.
+rule:maxSpeed a rr:Input ;
+    rdfs:label "Maximum speed"@en ;
+    rdfs:comment "The train's maximum speed (km/h): the lowest of its vehicles', or entered for the train. Not checked on its own: the load capability rules read it."@en ;
+    rr:key "maxSpeed" ;
+    rr:group "speed" ;
+    compat:vehiclePath ( era:vehicleTypeMaximumSpeedAndCantDeficiency era:vehicleTypeMaximumSpeed ) ;
+    rr:combineBy rr:Min ;
+    rr:scope rr:AllVehicles .
 
 rule:maxDeceleration a compat:Rule ;
     rdfs:label "Maximum deceleration"@en ;

@@ -102,7 +102,7 @@ class Evaluator:
 
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph
-        self.rules = list(rules)
+        self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
 
     def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``."""

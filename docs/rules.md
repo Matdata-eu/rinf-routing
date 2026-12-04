@@ -139,8 +139,19 @@ choice and ETCS or class B as alternatives) follow in #58.
 | signalling | `trainDetectionSystemType` | Train detection systems | Technical | AllVehicles | default |
 | load | `axleLoad` | Axle load | Technical, derogable | AllVehicles | default |
 | load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
+| load | `massPerMetre` | Mass per metre | Technical, derogable | AllVehicles | default |
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
+
+### Inputs
+
+`rule:maxSpeed a rr:Input` is a train characteristic that is not checked on its own: the train's
+maximum speed (km/h), the lowest of its vehicles' (`rr:combineBy rr:Min`) or entered for the
+train. The `compat:selectBy` sub-rules of `lineCategory`, `axleLoad` and `massPerMetre` name it
+with `rr:key "maxSpeed"`, so only the load capabilities at a speed of at least the train's
+apply (a capability without a speed applies at any speed). Without a maximum speed every load
+capability applies. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
+vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
 
 ### Test cases
 
