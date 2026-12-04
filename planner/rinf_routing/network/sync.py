@@ -4,8 +4,8 @@ The worker (RINF Atlas's, ADR 0002) records every graph it loads in its own data
 ``dcat:Dataset`` with ``atlas:env``, ``atlas:graph``, ``atlas:status`` and ``atlas:fingerprint``.
 The data version of an environment is a hash of the (graph, fingerprint) pairs it has loaded.
 The watcher compares it with the version the network was built from and rebuilds when they
-differ, one environment at a time, logging the report. It also rebuilds on the network's
-``rr:rebuildOn`` date, when an element becomes or stops being valid (issue #91).
+differ, one environment at a time, logging the report. A date needs no rebuild: the network
+holds every version, with one pgr:Network per validity window (issue #92).
 
 Without worker records (no ``atlas`` dataset, or none for this environment: data loaded by hand,
 the test fixtures) the version is a hash of the triple count of each data graph instead, so a
@@ -23,7 +23,7 @@ import json
 import logging
 
 from ..tripletrail import TripleTrail, TripleTrailError
-from . import build, validity
+from . import build
 
 log = logging.getLogger(__name__)
 
@@ -79,11 +79,10 @@ async def refresh(
     if current == EMPTY:
         log.debug("network %s: no data graphs yet, nothing to build", env)
         return None
-    built, rebuild_on = await build.built(tt, env, routing_dataset)
-    if built == current and not (rebuild_on and rebuild_on <= validity.today()):
+    built = await build.built_version(tt, env, routing_dataset)
+    if built == current:
         return None
-    why = f"validity changes on {rebuild_on}" if built == current else f"data version {current}, built from {built}"
-    log.info("network %s: %s: rebuilding", env, why)
+    log.info("network %s: data version %s, built from %s: rebuilding", env, current, built)
     return await build.build(tt, env, current, routing_dataset=routing_dataset, **kw)
 
 

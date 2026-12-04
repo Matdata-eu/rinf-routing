@@ -30,6 +30,7 @@ GOOD = """
 rule:sample a compat:Rule ;
     rr:key "sample" ;
     rr:group "load" ;
+    rr:paramGroup "Load"@en ;
     compat:vehiclePath era:axleLoad ;
     compat:edgePath era:lineCategory ;
     rr:category rr:Technical ; rr:derogable true ;
@@ -70,6 +71,10 @@ def test_vocabulary_parses_and_defines_the_terms():
         "messageWhenMissing",
         "key",
         "group",
+        "paramGroup",
+        "unit",
+        "datatype",
+        "withoutLabel",
     ):
         assert (RR[term], None, None) in g, term
     scopes = set(g.subjects(RDF.type, RR.Scope))

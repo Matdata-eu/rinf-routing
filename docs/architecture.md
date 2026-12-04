@@ -86,18 +86,25 @@ Each edge also carries `?c_track` (the rules' focus node: `pgr:focus "c_track"`)
 reference lists the element the edge enters, else the one track of its navigable neighbours
 (marked `rr:trackDerived`), else none; an element on several tracks gives one edge per track.
 
-**Validity (issue #91).** The network holds one version of each element: the one valid on the
-build date (UTC). RINF gives an element `era:validity` with `time:hasBeginning` and/or `time:hasEnd`
-(`time:inXSDDate` or `time:inXSDDateTimeStamp`); both ends are inclusive, an open end or no
-validity means always. A version is its own IRI: Germany publishes the whole network until
-2026-12-31 and again from 2027-01-01, sharing `era:canonicalURI` and micro topology. An edge is
-valid while every RINF entity it names is (relation, elements, points, section, track) and carries
-that period as `rr:validFrom` / `rr:validUntil`; an element's tracks are filtered the same way,
-and so are the points the links are derived from and the places `/api/places` and
-`/api/places/nearest` return. The build report records the date and what it left out, and
-`rr:rebuildOn`, the next date an element becomes or stops being valid, on which the watcher
-rebuilds. Stopgap until TripleTrail's validity view (tripletrail#315) ships; planning on another
-date is #35.
+**Validity (issues #91, #92).** RINF gives an element `era:validity` with `time:hasBeginning`
+and/or `time:hasEnd` (`time:inXSDDate` or `time:inXSDDateTimeStamp`); both ends are inclusive, an
+open end or no validity means always. A version is its own IRI: Germany publishes the whole
+network until 2026-12-31 and again from 2027-01-01, sharing `era:canonicalURI` and micro topology.
+The build keeps every version (from a year before the build date on), and each edge carries the
+period in which every RINF entity it names is valid (relation, elements, points, section, track)
+as `rr:validFrom` / `rr:validUntil`; an element gives one edge per track version. The dates on
+which some element becomes or stops being valid cut time into **validity windows**. Links are
+derived per window from the points valid in it, and a link holds over the windows it was found
+in. Each window is an `rr:DatedNetwork` (`rr:net-hybrid/<first day>`) whose edge query keeps the
+edges valid on its first day; TripleTrail builds and caches one on its first use. The router
+routes on the window of the journey date (`build.network_for`, today by default), so the rules
+read the track version of that date, and no date needs a rebuild. `rr:net-hybrid` itself is the
+build date's network. `/api/places` and `/api/places/nearest` return the points valid today.
+TripleTrail keeps each dated network it builds in its network cache (about 160k edges each on
+PROD), bounded by `--network-cache-mb` and dropped least recently used first, so many dates
+cost memory up to that bound and then rebuilds (about 2 s each); size the bound once the API
+takes a date (#93). The journey date is validated as an ISO date before it reaches a query.
+Stopgap until TripleTrail's validity view (tripletrail#315) ships; the API date is #93.
 
 **Micro quality gate.** A graph with micro topology is routed on it only when, over 100 fixed
 pairs of operational points placed on its elements, at least as many pairs are routable on micro
