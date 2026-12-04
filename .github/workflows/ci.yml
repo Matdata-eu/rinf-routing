@@ -80,6 +80,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      # Browser tests of the web app alone: each test answers /api itself (web/e2e/fixtures.ts).
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 
   compose:
     name: Compose file and images build

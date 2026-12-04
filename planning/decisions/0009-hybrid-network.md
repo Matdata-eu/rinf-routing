@@ -28,8 +28,8 @@ micro topology 16 % of pairs connect without reversing and 89 % with it.
 ## Engine constraint found by QA (2026-12-04)
 TripleTrail 0.3.4's rule filter (pgr:vehicle) reads the default graph or one pgr:data_graph.
 With tracks in per-IM named graphs and no union default graph it silently filters nothing, or
-finds no route. Datasets therefore run with `--union-default-graph`, and the request-scoped
-vehicle (spike 3) must live where the validator reads it.
+finds no route; with `--union-default-graph` it refuses `pgr:vehicle` queries (spike #37).
+Superseded by ADR 0013: routing runs on a materialised network in its own `net-{env}` dataset.
 
 ## Open until the spike
 The reversal cost, the track-type factors, whether the hybrid network is one TripleTrail

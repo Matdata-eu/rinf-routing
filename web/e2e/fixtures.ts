@@ -1,0 +1,35 @@
+import { test as base, type Page } from '@playwright/test';
+import type { Meta } from '../src/api/types';
+
+export const META: Meta = {
+  version: '0.1.0',
+  environments: [
+    { id: 'prod', label: 'PROD', data_version: '2026-11-28' },
+    { id: 'uat', label: 'UAT', data_version: '2026-12-02' },
+  ],
+  rules: [],
+};
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
+
+/** Planner calls only: Vite serves the app's own modules under /src/api/ too. */
+export const isPlanner = (u: URL) => u.pathname.startsWith('/api/');
+
+/** Answers /api/meta with `meta` (or fails it), records every planner request, and keeps map tiles offline. */
+export async function mockPlanner(page: Page, meta: Meta | 'down' = META) {
+  const requests: { method: string; url: URL; body: unknown }[] = [];
+  await page.route(/tile\.openstreetmap\.org|tiles\.openrailwaymap\.org/, (r) => r.fulfill({ body: PNG, contentType: 'image/png' }));
+  // TripleTrail's vector tiles: an empty tile is a valid one.
+  await page.route((u) => u.pathname.startsWith('/tt/'), (r) => r.fulfill({ body: Buffer.alloc(0), contentType: 'application/vnd.mapbox-vector-tile' }));
+  await page.route(isPlanner, async (r) => {
+    const req = r.request();
+    requests.push({ method: req.method(), url: new URL(req.url()), body: req.postDataJSON?.() ?? null });
+    if (meta === 'down') return r.abort('connectionrefused');
+    if (new URL(req.url()).pathname === '/api/meta') return r.fulfill({ json: meta });
+    return r.fulfill({ status: 501, json: { detail: 'not implemented' } });
+  });
+  return requests;
+}
+
+export const test = base;
+export { expect } from '@playwright/test';
