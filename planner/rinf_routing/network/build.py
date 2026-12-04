@@ -7,12 +7,13 @@ writes there:
    levels for those graphs) and keep micro topology only for the graphs that pass the quality
    gate (gate.py);
 2. derive the links between infrastructure managers; keep them in ``routing`` (``urn:rr:links:{env}``);
+   every version of each element is kept, each edge with its validity (validity.py);
 3. assign the track behind each micro element; keep it in ``routing`` (``urn:rr:element-tracks:{env}``);
 4. copy what the rules read from every track (rule_data.py) and load the rules as the named
    graph ``rule_data.RULES_GRAPH`` of ``net-{env}``;
-5. add tracks and link arcs to the kept rows, and materialise the edges, the copied rule data
-   and the ``pgr:Network`` ``rr:net-hybrid`` into the default graph of ``net-{env}`` in one step
-   (materialise.py);
+5. add tracks and link arcs to the kept rows, and materialise the edges, the copied rule data,
+   the ``pgr:Network`` ``rr:net-hybrid`` (the build date) and one network per validity window
+   (``network_for``) into the default graph of ``net-{env}`` in one step (materialise.py);
 6. ask TripleTrail for ``pgr:networkInfo`` on ``net-{env}``, which builds and caches the graph and
    reports its size and build times.
 
@@ -29,19 +30,20 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import gate, links, materialise, rule_data, tiers, tracks
+from . import gate, links, materialise, rule_data, tiers, tracks, validity
 from .queries import (
     DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
     HYBRID,
-    NET_EDGE_QUERY,
     PGR,
     RR,
+    dated_edge_query,
     links_graph,
     net_dataset,
     network_graph,
     source_edge_query,
     tracks_graph,
+    window_network,
 )
 
 log = logging.getLogger(__name__)
@@ -59,6 +61,7 @@ class BuildReport:
     micro_graphs: list[str] = field(default_factory=list)  # passed the gate
     gate: dict = field(default_factory=dict)  # per graph with micro topology
     links: dict = field(default_factory=dict)
+    validity: dict = field(default_factory=dict)  # the build date and what it left out (issue #91)
     tracks: dict = field(default_factory=dict)
     rule_data: dict = field(default_factory=dict)  # what the rules read, copied into net-{env}
     network: dict = field(default_factory=dict)  # pgr:networkInfo
@@ -69,12 +72,42 @@ def _lit(value: str) -> str:
 
 
 def network_turtle(report: BuildReport) -> str:
-    """The pgr:Network, for the default graph of net-{env}."""
+    """The pgr:Network of the build date, for the default graph of net-{env}."""
     return f"""<{HYBRID}> a pgr:Network, rr:RoutingNetwork ;
     pgr:directed true ;
-    pgr:edgeQuery {_lit(NET_EDGE_QUERY)} ;
+    pgr:edgeQuery {_lit(dated_edge_query(report.started_at[:10]))} ;
     rr:dataVersion {_lit(report.data_version)} .
 """
+
+
+def windows_turtle(windows: list[validity.Period]) -> str:
+    """One pgr:Network per validity window (issue #92), with the window as rr:validFrom and
+    rr:validUntil: its edge query keeps the edges valid on the window's first day, which are the
+    edges valid on every day of it. TripleTrail builds a network on its first use."""
+    out = []
+    for w in windows:
+        until = f' ;\n    rr:validUntil "{w.end}"^^xsd:date' if w.end else ""
+        out.append(
+            f"""<{window_network(w.start)}> a pgr:Network, rr:DatedNetwork ;
+    pgr:directed true ;
+    pgr:edgeQuery {_lit(dated_edge_query(w.start))} ;
+    rr:validFrom "{w.start}"^^xsd:date{until} ."""
+        )
+    return "\n".join(out) + "\n"
+
+
+async def network_for(tt: TripleTrail, env: str, day: str) -> str | None:
+    """The network of the validity window holding ``day`` (an ISO date), or None when the date is
+    before the first window or no network is built. A ``day`` that is not an ISO date is an
+    InvalidDate (it comes from the journey request)."""
+    d = f'"{validity.iso_day(day)}"^^<http://www.w3.org/2001/XMLSchema#date>'
+    rows = await tt.select(
+        net_dataset(env),
+        f"""PREFIX rr: <{RR}>
+SELECT ?n WHERE {{ ?n a rr:DatedNetwork ; rr:validFrom ?f . OPTIONAL {{ ?n rr:validUntil ?u }}
+  FILTER(?f <= {d} && (!BOUND(?u) || ?u >= {d})) }}""",
+    )
+    return rows[0]["n"] if rows else None
 
 
 def report_turtle(report: BuildReport) -> str:
@@ -121,6 +154,21 @@ async def build(
     rows = await tt.select(
         env, source_edge_query(candidates, reversal_penalty_m, reversal_max_m), timeout=BUILD_TIMEOUT_S
     )
+    # Every version of each element, each edge with its validity (issues #91, #92). Rows that
+    # ended before the first validity window are left out.
+    day = report.started_at[:10]
+    periods = await validity.load(tt, env, timeout=BUILD_TIMEOUT_S)
+    windows = validity.windows(periods.values(), day)
+    horizon = validity.Period(windows[0].start)
+    before = len(rows)
+    rows = [r for r in rows if validity.period_of(validity.row_entities(r), periods).overlaps(horizon)]
+    report.validity = {
+        "date": day,
+        "periods": len(periods),
+        "rows_left_out": before - len(rows),
+        "windows": len(windows),
+        "from": horizon.start,
+    }
     gates = gate.evaluate(rows, candidates)
     report.gate = {g: r.as_dict() for g, r in gates.items()}
     micro = [g for g in candidates if gates[g].use_micro]
@@ -129,7 +177,8 @@ async def build(
 
     ops = await links.load_ops(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
     dead = await links.load_dead_ends(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
-    found, unmatched = links.infer(ops, dead, threshold_m)
+    # Links between the points valid in each window; a link holds over the windows it was found in.
+    found, link_periods, unmatched = links.infer_by_window(ops, dead, threshold_m, windows, periods, day)
     await tt.put_graph(routing_dataset, links_graph(env), links.turtle(found, env), timeout=BUILD_TIMEOUT_S)
     report.links = links.summary(found, unmatched)
 
@@ -140,17 +189,18 @@ async def build(
 
     geoms = await materialise.geometries(tt, env, micro, timeout=BUILD_TIMEOUT_S)
     op_coords = {o.iri: (o.lon, o.lat) for o in ops if o.lon is not None and o.lat is not None}
-    edges = materialise.edges_from_rows(rows, assignment, track_attrs, geoms, op_coords)
-    edges += materialise.edges_from_links(found, {i: links.link_node(env, i) for i in range(len(found))})
+    edges = materialise.edges_from_rows(rows, assignment, track_attrs, geoms, op_coords, periods)
+    edges += materialise.edges_from_links(
+        found, {i: links.link_node(env, i) for i in range(len(found))}, dict(enumerate(link_periods))
+    )
     rules_ttl = rule_data.read_rules()
     copied = await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S)
     report.rule_data = copied.stats
     await tt.put_graph(net, rule_data.RULES_GRAPH, rules_ttl, timeout=BUILD_TIMEOUT_S)
     for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
         await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
-    await materialise.publish(
-        tt, net, materialise.subgraph(edges, network_turtle(report), copied.ntriples), timeout=BUILD_TIMEOUT_S
-    )
+    nets = network_turtle(report) + windows_turtle(windows)
+    await materialise.publish(tt, net, materialise.subgraph(edges, nets, copied.ntriples), timeout=BUILD_TIMEOUT_S)
     info = await tt.select(net, NETWORK_INFO, timeout=BUILD_TIMEOUT_S)
     report.network = {"materialised_edges": len(edges)} | {k: _number(v) for k, v in (info[0] if info else {}).items()}
 

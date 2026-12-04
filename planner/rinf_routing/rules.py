@@ -67,6 +67,7 @@ class Rule:
     group: str = ""
     mitigation: tuple[Mitigation, ...] = field(default_factory=tuple)
     ranks: int = 0  # compat:rank paths: with more than one the train gives categories, not a number
+    requires: bool = False  # rr:requires: equipment the track may require, true or false on the train
 
     @property
     def is_input(self) -> bool:
@@ -78,6 +79,8 @@ class Rule:
         """terms, number or boolean: the shape of the train's value."""
         if self.is_input:
             return "number"
+        if self.requires:
+            return "boolean"
         if self.constraint in _NUMBER and self.ranks <= 1:
             return "number"
         if self.constraint in _TERMS or self.constraint in _NUMBER:
@@ -138,6 +141,7 @@ def parse_rules(g: Graph) -> list[Rule]:
                 group=str(_one(g, s, RR.group) or ""),
                 mitigation=tuple(mit),
                 ranks=len(list(g.objects(own, COMPAT.rank))),
+                requires=bool(getattr(_one(g, s, RR.requires), "toPython", lambda: False)()),
             )
         )
     return sorted(out, key=lambda r: r.key)

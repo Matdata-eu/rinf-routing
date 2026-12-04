@@ -1,0 +1,35 @@
+# Steady red tail lights: the four results of rule redTailLights (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: redTailLights
+cases:
+  - expect: pass
+    why: the track requires it and the train has it
+    track: |
+      <urn:track> era:redLightsRequired true .
+    train: {"redTailLights": true}
+  - expect: fail
+    why: the track requires it and the train does not have it
+    track: |
+      <urn:track> era:redLightsRequired true .
+    train: {"redTailLights": false}
+  - expect: unknown
+    why: the track has no value and the train does not have it
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"redTailLights": false}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:redLightsRequired true .
+    train: {}
+  - expect: pass
+    why: the track does not require it
+    track: |
+      <urn:track> era:notApplicable era:redLightsRequired .
+    train: {"redTailLights": false}
+  - expect: pass
+    why: a train with it runs where the track says nothing
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"redTailLights": true}

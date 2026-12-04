@@ -7,7 +7,7 @@ describes behaviour. ADR 0008 governs changes.
 | Method and path | Status | Purpose |
 |---|---|---|
 | `GET /api/health` | done | `ok` when TripleTrail answers |
-| `GET /api/meta` | skeleton | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
+| `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
@@ -45,6 +45,25 @@ nearest point as above) to vertices of the routing network (`rinf_routing/networ
 
 Points along an edge (between operational points) are not snapped yet.
 
+## GET /api/meta
+
+Response: `Meta`: the environments, and every rule of `rules/rules.ttl` as a `RuleInfo` with its
+class, scope, mitigations, help text and `vehicle`, the values the rule reads from a vehicle
+(issue #90). The vehicle editor draws one field per `VehicleParam`:
+
+- `key`: where the value goes in `Vehicle.values` (the rule's `rr:key`); `path`: the ERA vehicle
+  property it comes from (the last step of the rule's `compat:vehiclePath`, or its field's).
+- `datatype`: `concept` (pick from `values`, several allowed: `multiple`), `decimal`, `integer`
+  (`rr:datatype xsd:integer`) or `boolean`; `unit` from `rr:unit`; `group` from `rr:paramGroup`.
+- `values` (concepts): the ERA code list of the track property the rule compares with
+  (`era:inSkosConceptScheme`, deprecated concepts left out), with English labels; the rule's
+  `compat:noneValue` first, marked `none`. `comment` is the ERA property's `rdfs:comment`, else
+  the rule's.
+
+The rules are read once; the code lists, labels and comments come from TripleTrail (the first
+environment's dataset) on the first request that reaches it. Until then the parameters come
+without them. The response carries an `ETag`; `If-None-Match` with it gives 304.
+
 ## POST /api/trains/combine
 
 Request: a `Train` (vehicles, and groups front to back that name a vehicle with a count, a kind
@@ -79,6 +98,22 @@ reaches the level the options accept.
 Errors: 422 for an invalid request; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
 
+### Plan structure
+
+A plan has legs (one per train used), a leg has segments, in route order (ADR 0014):
+
+- A **segment** is a run of consecutive edges with the same network level (`micro`, `sol`,
+  `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
+  along the leg; `elements` lists the tracks (or sections without tracks) it covers.
+- `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
+  with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
+  sentence. All results, passes included, come from `/api/journeys/explain`.
+- On a **section of line** the route does not pick a track: the segment takes the running track
+  of the section with the best level, and its sentences end with "(at least one track of this
+  section)". A section without tracks is judged on its own.
+- Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
+  (`levels.py`). `finding_counts` counts a plan's segments per level.
+
 ## ERATV
 
 Ported unchanged from RINF Atlas (`api/app2/eratv2.py`), so the web app can pick a vehicle type
@@ -98,6 +133,7 @@ them and queues requests. Field names stay camelCase, as in Atlas.
 Errors: 400 for a malformed Type ID or upload, 404 for an unknown type or request, 413 for an
 upload over 5 MB, 429 when 20 requests are already queued, 503 when lookups are turned off.
 Uploads are untrusted: they are converted by the worker and never answer a lookup.
+
 ## GET /api/datasets?env=
 
 Response: `DatasetList`, one `DatasetInfo` per provider graph of `env` (`prod` or `uat`; 404

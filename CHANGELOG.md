@@ -4,7 +4,30 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
+  with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
+  applicable requires no category.
+- Rules: pantograph head, contact wire heights and maximum train current pass a bi-mode train on
+  a track stated as not electrified (`rr:noneFrom rule:energySupplySystem`, as in RINF Atlas),
+  instead of unknown.
+- Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
+  a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
+  cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's
+  combined value per rule shows with the vehicles that set it. Saved trains appear on the Plan
+  screen.
+
 ### Fixed
+- Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
+  type `contact-line-systems/40` without an energy supply system: an electric-only train now
+  fails there (level E) instead of unknown.
+- Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
+  longer failed by the power supply rule: the rule is not applicable to it, also on a track
+  stated as not electrified, where a bi-mode train used to fail (#103).
+- Routing network and place search: hold only the version of each RINF element valid today.
+  Germany publishes its network twice (until 2026-12-31 and from 2027-01-01), and both versions
+  were routed and found. Edges carry `rr:validFrom` / `rr:validUntil`, and routing uses the
+  network of the journey date's validity window (one per window, no rebuild per date).
 - Train combination: axle load (a number) and line categories, the rules over load capability
   records, now combine (their kind comes from the record's field); numbers are accepted for
   rules matching one of several values (track gauge).
@@ -15,6 +38,26 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   pantograph spacing input, at the train's maximum speed.
 - Rules: the train's maximum speed (an `rr:Input`) picks the load capabilities that apply for line
   category, axle load and the new mass per metre rule, ported from RINF Atlas.
+- Planner: the candidate report: a route's findings grouped into segments with an outcome level,
+  sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
+  record fields with a missing value (a load capability without a line category).
+- `GET /api/meta` lists the rules with the vehicle parameters each reads (type, unit, editor
+  section, ERA code list with English labels), for the vehicle editor; served with an ETag.
+- Rules: options the vehicle picks instead of track values (`rr:option`, ported from RINF
+  Atlas): safe consist length information and the magnetic, eddy current and regenerative
+  brakes, where "allowed under conditions" is unknown; `rr:noneFrom` lets a bi-mode train's
+  regenerative brake pass on a track that is not electrified.
+- Rules: equipment the track may require, ported from RINF Atlas: train integrity on board,
+  current limitation, steady red tail lights and quiet vehicle (`rr:requires`, with
+  `rr:impliedValue` for a track that declares red lights not applicable), with their cases.
+  The network build copies `rr:impliedValue` paths into `net-{env}` too.
+- Web: route lines have a 2 px outline in a darker shade of their level's colour over a white
+  halo on the light map, so levels C and D stand out against the basemap (#68). The level
+  colours are unchanged; the legend shows the outline too.
+- Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
+  environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
+  micro topology or sections of line, the quality gate's numbers, and why a dataset is not
+  routable or falls back. Sort, filter, and a short explanation of how routing uses a dataset.
 - Web: Trains screen, first part. Look a vehicle type up in ERATV by Type ID or link, pick one
   loaded before, or upload ERATV's XML export (RINF Atlas's lookup, following the queued
   request); each configuration becomes a vehicle kept in this browser. Parameter values follow

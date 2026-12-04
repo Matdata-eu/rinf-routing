@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from rinf_routing.config import Settings
-from rinf_routing.network import build, places, rule_data, sync, tiers
+from rinf_routing.network import build, places, rule_data, sync, tiers, validity
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
 from rinf_routing.tripletrail import TripleTrail
 
@@ -25,7 +25,7 @@ URL = os.environ.get("RR_TEST_TRIPLETRAIL_URL")
 DS = os.environ.get("RR_TEST_DATASET", "test")
 FIX = Path(__file__).parent / "fixtures" / "network"
 EX = "http://example.org/mini/"
-GRAPHS = {"9001": "mini-micro.ttl", "9002": "mini-sol.ttl", "9003": "mini-sol2.ttl"}
+GRAPHS = {"9001": ["mini-micro.ttl"], "9002": ["mini-sol.ttl"], "9003": ["mini-sol2.ttl", "mini-future.ttl"]}
 
 pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
 
@@ -35,8 +35,10 @@ async def tt():
     client = TripleTrail(
         Settings(tripletrail_url=URL, tripletrail_token=os.environ.get("RR_TEST_TRIPLETRAIL_TOKEN", ""))
     )
-    for gid, name in GRAPHS.items():
-        await client.put_graph(DS, f"http://data.europa.eu/949/graph/{gid}", (FIX / name).read_text())
+    await client.update(DS, "DROP SILENT GRAPH <http://data.europa.eu/949/graph/9004>")  # an older layout
+    for gid, names in GRAPHS.items():
+        ttl = "\n".join((FIX / name).read_text() for name in names)
+        await client.put_graph(DS, f"http://data.europa.eu/949/graph/{gid}", ttl)
     yield client
     await client.aclose()
 
@@ -117,3 +119,27 @@ async def test_places_and_snapping_on_the_built_network(tt):
     assert (c.method, c.depart) == ("sol", [f"{EX}C"])
     near = await places.snap_position(tt, DS, 10.21, 59.001)  # a map click near C
     assert near.place.iri == f"{EX}C" and near.place.label == "Charlie Sud"
+
+
+async def test_one_network_per_validity_window(tt):
+    """Issues #91 and #92: every version is materialised with its dates; the build date's network,
+    and the window network of any date, route only on the versions valid then."""
+    report = await build.build(tt, DS, "hand:validity")
+    assert report.validity["date"] == validity.today() and report.validity["windows"] >= 2
+
+    today = await edge_columns(tt)  # rr:net-hybrid: the build date
+    assert not [r for r in today if "2099" in r["id"] + r["source"] + r["target"]]
+    assert [r for r in today if r["id"] == f"{EX}SolYZ"]
+    assert await build.network_for(tt, DS, validity.today()) is not None
+
+    later = await build.network_for(tt, DS, "2099-06-01")
+    assert later and later != await build.network_for(tt, DS, "2098-12-31")
+    q = await tt.select(net_dataset(DS), f"SELECT ?q WHERE {{ <{later}> <{PGR}edgeQuery> ?q }}")
+    rows = await tt.select(net_dataset(DS), q[0]["q"])
+    assert [r for r in rows if r["id"] == f"{EX}SolYZ2099"] and not [r for r in rows if r["id"] == f"{EX}SolYZ"]
+    assert await build.network_for(tt, DS, "1900-01-01") is None
+
+    zulu = await places.search(tt, DS, "zulu")  # place search: today
+    assert [p.iri for p in zulu] == [f"{EX}Z"]
+    near = await places.nearest(tt, DS, 10.6, 59.0)
+    assert f"{EX}Z2099" not in [p.iri for p in near] and near[0].iri == f"{EX}Z"

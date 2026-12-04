@@ -4,7 +4,7 @@ the Reporter asks TripleTrail for every rule's result per element and this evalu
 Until then TripleTrail's routing filter only says whether a track is left out, not why, so the
 planner evaluates the same rules (``rules/rules.ttl``, the ``compat:`` vocabulary as
 TripleTrail's ``crates/tripletrail-shacl/src/compat.rs`` compiles it) in Python, the way RINF
-Atlas's evaluator (``api/app2/compat2.py``) does, and returns four results instead of
+Atlas's evaluator (``api/app2/compat2.py``) does, and returns five results instead of
 TripleTrail's two (ADR 0004):
 
 - ``not_checked``: the train has no value for the rule;
@@ -12,8 +12,9 @@ TripleTrail's two (ADR 0004):
   categories, or only records without the compared field;
 - ``fail``: both have a value and the constraint does not hold, or ``compat:whenMissing
   compat:Fail`` and the track has none;
-- ``pass``: both have a value and it holds, or the train has the rule's ``compat:noneValue``
-  and the track has no value.
+- ``pass``: both have a value and it holds;
+- ``not_applicable``: the train's values include the rule's ``compat:noneValue`` (own traction:
+  a diesel or bi-mode train and the power supply), so the rule does not concern it (ADR 0004).
 
 A route is never filtered here; what passes and fails agrees with TripleTrail's filter
 (``unknown`` is a pass there). Train values are the combined train's (``train.combine``), in
@@ -32,10 +33,10 @@ from typing import Any
 
 from rdflib import Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import RDF, SH
+from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
-from ...models import CombinedTrain, CombinedValue, Finding, RuleResult, Train
+from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, RuleResult, Train
 from ...network import rule_data
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -46,6 +47,7 @@ from .. import Route
 COMPAT = Namespace("http://w3id.org/tripletrail/compat#")
 RR = Namespace("http://w3id.org/rinf-routing/ns#")
 PASS, FAIL, UNKNOWN, NOT_CHECKED = RuleResult.PASS, RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED
+NOT_APPLICABLE = RuleResult.NOT_APPLICABLE
 _WORST = (PASS, UNKNOWN, FAIL)  # a record is its worst field, a train its worst rule
 _ADMITS = {
     "minInclusive": lambda e, v: e >= v,
@@ -104,6 +106,12 @@ class Evaluator:
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph
         self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
+        # rr:option choices by their label, per rule
+        self.labels = {
+            r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
+            for r in self.rules
+            if (opts := list(rules_graph.objects(URIRef(r.iri), RR.option)))
+        }
 
     def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``."""
@@ -115,6 +123,8 @@ class Evaluator:
         node = URIRef(rule.iri)
         out = self._rule(node, data, focus, values, rule.key)
         train_value = _list(cv.value) if cv is not None else []
+        labels = self.labels.get(rule.iri, {})
+        train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
         return Finding(
             rule=rule.iri,
             key=rule.key,
@@ -132,6 +142,9 @@ class Evaluator:
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
             return f"The train has no value for {rule.label.lower()}, so it is not checked."
+        if out.result is NOT_APPLICABLE:
+            who = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
+            return f"{rule.label}: {who} also runs without it, so the rule does not apply."
         if out.result is UNKNOWN:
             text = _en(self.g, node, RR.messageWhenMissing)
             return text or f"RINF has no value for {rule.label.lower()} on this track."
@@ -161,14 +174,24 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
+            return Outcome(PASS, [])  # nothing linked to compare with (a track without a tunnel)
+        if g.value(node, RR.requires) == Literal(True):
+            # equipment: a train with it accepts every track value, one without it only false
+            if any(not isinstance(v, bool) for v in train):
+                raise EvaluatorError(f"{key}: expected true or false")
+            if True in train:
+                return Outcome(PASS, self._edge(node, data, focus, path))
+            train = [False]
+        if (node, RR.option, None) in g:
+            return self._optioned(node, data, focus, path, train, values, fail_missing, key)
         nones = {_py(n) for n in g.objects(node, COMPAT.noneValue)}
-        has_none = any(v in nones for v in train)
-        train = [v for v in train if v not in nones]
-        edge = [_py(t) for t in data.objects(focus, path)]
+        if any(v in nones for v in train):
+            # it also runs without the system (own traction): the rule does not concern it (ADR 0004)
+            return Outcome(NOT_APPLICABLE, [_py(t) for t in data.objects(focus, path)])
+        edge = self._edge(node, data, focus, path)
         if not edge:
-            return Outcome(PASS if has_none else FAIL if fail_missing else UNKNOWN, [])
-        if not train:  # only the none value: runs only where the track has none
-            return Outcome(FAIL, edge)
+            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
         if ranks:
             return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
@@ -185,6 +208,74 @@ class Evaluator:
         if kind == "hasValue":
             return Outcome(PASS if any(_key(e) in want for e in edge) else FAIL, edge)
         return Outcome(PASS if all(_key(e) in want for e in edge) else FAIL, edge)  # sh:in
+
+    def _optioned(self, node, data: Graph, focus, path, train: list, values, fail_missing: bool, key) -> Outcome:
+        """rr:option: the train carries the choices of its vehicles; each must suit the track."""
+        g = self.g
+        options = {str(g.value(o, RR.choice)): o for o in g.objects(node, RR.option)}
+        picked = []
+        for v in train:
+            if str(v) not in options:
+                raise EvaluatorError(f"{key}: {v!r} is not one of the rule's options")
+            picked.append(options[str(v)])
+        edge = self._edge(node, data, focus, path)
+        anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
+        if all(anyt):
+            return Outcome(PASS, edge)
+        every = {str(x) for o in options.values() for p in (RR.matches, RR.maybe) for x in g.objects(o, p)}
+        ok: set[str] | None = None
+        maybe: set[str] | None = None
+        for o, a in zip(picked, anyt, strict=True):
+            m = every if a else {str(x) for x in g.objects(o, RR.matches)}
+            mm = m | {str(x) for x in g.objects(o, RR.maybe)}
+            ok = m if ok is None else ok & m
+            maybe = mm if maybe is None else maybe & mm
+        if not edge:
+            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
+        vals = {str(e) for e in edge}
+        return Outcome(PASS if vals <= (ok or set()) else UNKNOWN if vals <= (maybe or set()) else FAIL, edge)
+
+    def _missing(self, node, data: Graph, focus, values, fail_missing: bool) -> RuleResult:
+        """A track without a value: rr:noneFrom lets it pass where the track states that the system
+        is absent (the other rule's noneValue, "not electrified") and the train has that none
+        value too (it runs without one). A track that says nothing stays unknown."""
+        g = self.g
+        for other in g.objects(node, RR.noneFrom):
+            nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
+            cv = values.get(str(g.value(other, RR.key)))
+            if cv is not None and any(v in nones for v in _list(cv.value)):
+                there = {_py(t) for t in data.objects(focus, shacl_path(g, g.value(other, COMPAT.edgePath)))}
+                if there and there <= nones:  # explicitly not electrified; no data is unknown
+                    return PASS
+        return FAIL if fail_missing else UNKNOWN
+
+    def _linked(self, link, data: Graph, focus) -> list:
+        """rr:linked: the features of rr:featureClass linked to the track by rr:path (its tunnels)."""
+        g = self.g
+        cls = g.value(link, RR.featureClass)
+        found = data.objects(focus, shacl_path(g, g.value(link, RR.path)))
+        return [f for f in dict.fromkeys(found) if cls is None or (f, RDF.type, cls) in data]
+
+    def _edge(self, node, data: Graph, focus, path) -> list:
+        """The track values a rule compares: on its compat:edgePath, else its rr:impliedValue; with
+        rr:linked, those of each linked feature (rr:valuePath), the implied value per feature."""
+        g = self.g
+        if (link := g.value(node, RR.linked)) is None:
+            return [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        vp = shacl_path(g, g.value(link, RR.valuePath))
+        out = []
+        for f in self._linked(link, data, focus):
+            out += [_py(t) for t in data.objects(f, vp)] or self._implied(node, data, f)
+        return out
+
+    def _implied(self, node, data: Graph, focus) -> list:
+        """rr:impliedValue: the values a track without one says another way (not applicable)."""
+        out = []
+        for imp in self.g.objects(node, RR.impliedValue):
+            path, when = shacl_path(self.g, self.g.value(imp, RR.path)), self.g.value(imp, RR.when)
+            if (focus, path, when) in data if isinstance(path, URIRef) else when in set(data.objects(focus, path)):
+                out.append(_py(self.g.value(imp, RR.value)))
+        return out
 
     def _ranks_of(self, ranks, value) -> list[list[float]] | None:
         out = []
@@ -315,15 +406,36 @@ class StopgapReporter:
         self.evaluator = Evaluator(self.graph, self.rules)
         self.chains = rule_data.chains(rules_ttl)
 
-    async def report(self, env: str, route: Route, train: Train) -> dict[str, list[Finding]]:
+    async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
         # an edge without a track (a connector, a border link) names its edge id: no IRI, no findings
-        tracks = [e for e in elements if is_iri(e)]
-        if not tracks:
-            return {e: [] for e in elements}
+        named = [e for e in elements if is_iri(e)]
+        if not named:
+            return {e: {} for e in elements}
+        sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)]
+        tracks = {e: [e] for e in named} | (await self._section_tracks(env, sol) if sol else {})
         combined = combine(self.rules, train)
+        focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
         data = Graph()
-        for i in range(0, len(tracks), BATCH):  # long routes: a few thousand tracks
-            nt = await self.tt.construct(net_dataset(env), data_query(tracks[i : i + BATCH], self.chains))
+        for i in range(0, len(focus), BATCH):  # long routes: a few thousand tracks
+            nt = await self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
             data.parse(data=nt, format="nt")
-        return {e: self.evaluator.evaluate(data, e, combined) if is_iri(e) else [] for e in elements}
+        found = {t: self.evaluator.evaluate(data, t, combined) for t in focus}
+        return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+
+    async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
+        """The running tracks of the section each section-of-line element is on: the tracks of
+        the other section-of-line edges between the same two points (sol-tracks.rq gives one
+        edge per running track). A section without tracks is its own element."""
+        values = " ".join(f"<{e}>" for e in dict.fromkeys(elements))
+        rows = await self.tt.select(
+            net_dataset(env),
+            f"""PREFIX rr: <{RR}>
+SELECT ?el ?t WHERE {{ VALUES ?el {{ {values} }}
+  ?e rr:track ?el ; rr:level "sol" ; rr:source ?a ; rr:target ?b .
+  ?o rr:level "sol" ; rr:source ?a ; rr:target ?b ; rr:track ?t . }}""",
+        )
+        out: dict[str, list[str]] = {}
+        for r in rows:
+            out.setdefault(r["el"], []).append(r["t"])
+        return {e: sorted(set(ts)) for e, ts in out.items()}

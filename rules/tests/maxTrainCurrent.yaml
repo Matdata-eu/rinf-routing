@@ -23,3 +23,18 @@ cases:
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:maxTrainCurrent 1000 .
     train: {}
+  - expect: pass
+    why: a bi-mode train on a track stated as not electrified (rr:noneFrom)
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"maxTrainCurrent": 800, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+  - expect: unknown
+    why: an electric-only train on a track stated as not electrified
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"maxTrainCurrent": 800, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+  - expect: unknown
+    why: a bi-mode train on a track without energy data
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"maxTrainCurrent": 800, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}

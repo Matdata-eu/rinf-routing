@@ -4,7 +4,8 @@ The worker (RINF Atlas's, ADR 0002) records every graph it loads in its own data
 ``dcat:Dataset`` with ``atlas:env``, ``atlas:graph``, ``atlas:status`` and ``atlas:fingerprint``.
 The data version of an environment is a hash of the (graph, fingerprint) pairs it has loaded.
 The watcher compares it with the version the network was built from and rebuilds when they
-differ, one environment at a time, logging the report.
+differ, one environment at a time, logging the report. A date needs no rebuild: the network
+holds every version, with one pgr:Network per validity window (issue #92).
 
 Without worker records (no ``atlas`` dataset, or none for this environment: data loaded by hand,
 the test fixtures) the version is a hash of the triple count of each data graph instead, so a
