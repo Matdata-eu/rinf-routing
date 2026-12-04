@@ -2,6 +2,7 @@
 // level's icon at the segment's middle, so colour is never the only carrier (ADR 0004).
 import * as maplibregl from 'maplibre-gl';
 import type { Level, Plan } from '../api/types';
+import { whenStyle } from './index';
 import { isDark, offThemeChange, onThemeChange } from '../state/theme';
 import { LEVEL_ICON, LEVEL_ORDER, LEVELS } from '../ui/levels';
 
@@ -78,31 +79,47 @@ function iconImage(l: Level): ImageData {
 /** The casing takes the map's background colour, so routes stand out in both themes. */
 const casing = () => (isDark() ? '#0d1b29' : '#ffffff');
 
-const LAYERS = ['plan-casing', 'plan-line', 'plan-line-b', 'plan-icon'];
+/** The line of a plan between two kilometre points (the leg that holds them). */
+export function segmentLine(p: Plan, fromKm: number, toKm: number): Pos[] {
+  for (const leg of p.legs) {
+    const coords = lines(leg.geometry);
+    const start = leg.segments[0]?.from_km ?? 0;
+    if (coords.length < 2 || !leg.length_km || fromKm < start - 1e-6 || toKm > start + leg.length_km + 1e-6) continue;
+    return sliceLine(coords, (fromKm - start) / leg.length_km, (toKm - start) / leg.length_km);
+  }
+  return [];
+}
+
+const LAYERS = ['plan-hl', 'plan-casing', 'plan-line', 'plan-line-b', 'plan-icon'];
 const colour = ['match', ['get', 'level'], ...LEVEL_ORDER.flatMap((l) => [l, LEVELS[l].colour]), '#888'] as unknown as maplibregl.ExpressionSpecification;
 
 /** Draws plans and keeps one selected (the others fade). Returns a handle to change them. */
 export function showPlans(map: maplibregl.Map) {
   const opacity = (sel: string | null, on: number, off: number) => (sel ? (['case', ['==', ['get', 'plan'], sel], on, off] as maplibregl.ExpressionSpecification) : on);
   const add = () => {
+    if (map.getSource('plans')) return;
     for (const l of LEVEL_ORDER) if (!map.hasImage(`lv-${l}`)) map.addImage(`lv-${l}`, iconImage(l), { pixelRatio: 2 });
     map.addSource('plans', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('plan-icons', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const sort = ['get', 'rank'] as maplibregl.ExpressionSpecification;
+    map.addSource('plan-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    // The segment a finding is about: a wide signal-amber band under the route.
+    map.addLayer({ id: 'plan-hl', type: 'line', source: 'plan-hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#f5b700', 'line-width': 17, 'line-opacity': 0.9 } });
     map.addLayer({ id: 'plan-casing', type: 'line', source: 'plans', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': casing(), 'line-width': 9 } });
     map.addLayer({ id: 'plan-line', type: 'line', source: 'plans', filter: ['!=', ['get', 'level'], 'B'], layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': colour, 'line-width': 5 } });
     map.addLayer({ id: 'plan-line-b', type: 'line', source: 'plans', filter: ['==', ['get', 'level'], 'B'], layout: { 'line-join': 'round' }, paint: { 'line-color': colour, 'line-width': 5, 'line-dasharray': [1.2, 0.8] } });
     map.addLayer({ id: 'plan-icon', type: 'symbol', source: 'plan-icons', layout: { 'icon-image': ['concat', 'lv-', ['get', 'level']], 'icon-allow-overlap': true, 'symbol-sort-key': sort } });
   };
-  if (map.isStyleLoaded()) add();
-  else map.once('load', add);
+  whenStyle(map, add);
   const onTheme = () => { if (map.getLayer('plan-casing')) map.setPaintProperty('plan-casing', 'line-color', casing()); };
   onThemeChange(onTheme);
-  const ready = () => (map.isStyleLoaded() && map.getSource('plans') ? Promise.resolve() : new Promise<void>((r) => map.once('idle', () => r())));
+  let marked = false;
+  const ready = () => (map.getSource('plans') ? Promise.resolve() : new Promise<void>((r) => map.once('idle', () => r())));
 
   return {
     async set(plans: Plan[], selected: string | null) {
       await ready();
+      if (!map.getSource('plans')) return; // removed while waiting
       const f = planFeatures(plans);
       (map.getSource('plans') as maplibregl.GeoJSONSource).setData(f.segs);
       (map.getSource('plan-icons') as maplibregl.GeoJSONSource).setData(f.icons);
@@ -116,6 +133,7 @@ export function showPlans(map: maplibregl.Map) {
       map.setPaintProperty('plan-icon', 'icon-opacity', opacity(sel, 1, 0));
     },
     fit(plans: Plan[]) {
+      if (marked) return; // a marked segment keeps the view it asked for
       const pts = plans.flatMap((p) => p.legs.flatMap((l) => lines(l.geometry)));
       if (!pts.length) return;
       const b = pts.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(pts[0], pts[0]));
@@ -123,10 +141,22 @@ export function showPlans(map: maplibregl.Map) {
       const wide = map.getContainer().clientWidth > 700;
       map.fitBounds(b, { padding: wide ? { top: 50, right: 190, bottom: 50, left: 360 } : 40, duration: 0 });
     },
+    /** Marks part of a plan by kilometre, and zooms to it; null clears the mark. */
+    async highlight(plan: Plan | null, fromKm = 0, toKm = 0) {
+      await ready();
+      if (!map.getSource('plan-hl')) return; // removed while waiting
+      const part = plan ? segmentLine(plan, fromKm, toKm) : [];
+      marked = part.length > 1;
+      (map.getSource('plan-hl') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: part.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: part } }] : [] });
+      if (part.length > 1) {
+        const b = part.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(part[0], part[0]));
+        map.fitBounds(b, { padding: 80, maxZoom: 11, duration: 0 });
+      }
+    },
     remove() {
       offThemeChange(onTheme);
       for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
-      for (const id of ['plans', 'plan-icons']) if (map.getSource(id)) map.removeSource(id);
+      for (const id of ['plans', 'plan-icons', 'plan-hl']) if (map.getSource(id)) map.removeSource(id);
     },
   };
 }
