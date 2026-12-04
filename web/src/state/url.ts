@@ -10,10 +10,25 @@ export interface LinkState {
   env: string;
   /** Plan id shown on the detail screen. */
   plan: string;
+  // The journey (state/journey-link.ts): set once a journey is asked, so the link reopens it.
+  /** Origin and destination: an operational point IRI (shortened) or `lon/lat`. */
+  from: string;
+  to: string;
+  /** Via and avoid points, `,` separated, in order. */
+  via: string;
+  avoid: string;
+  /** ISO date the journey runs on; empty: today. */
+  date: string;
+  /** Outcome levels accepted besides A, e.g. `B,C`; `-` for none; empty: the default B,C. */
+  acc: string;
+  /** The train's name and its combined values per rule (`key:value,value;key:number`). */
+  trn: string;
+  veh: string;
 }
 
-export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '' };
-const KEYS = ['screen', 'env', 'plan'] as const;
+export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', veh: '' };
+export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'veh'] as const;
+const KEYS = ['screen', 'env', 'plan', ...JOURNEY_KEYS] as const;
 const same = (a: LinkState, b: LinkState) => KEYS.every((k) => a[k] === b[k]);
 
 export function parseHash(hash: string): LinkState {
@@ -23,6 +38,7 @@ export function parseHash(hash: string): LinkState {
     screen: (SCREENS as readonly string[]).includes(screen ?? '') ? (screen as Screen) : DEFAULTS.screen,
     env: p.get('env') ?? DEFAULTS.env,
     plan: p.get('plan') ?? DEFAULTS.plan,
+    ...Object.fromEntries(JOURNEY_KEYS.map((k) => [k, p.get(k) ?? DEFAULTS[k]])) as Pick<LinkState, (typeof JOURNEY_KEYS)[number]>,
   };
 }
 
@@ -33,7 +49,8 @@ export function toHash(s: LinkState, current = ''): string {
     if (s[k] && s[k] !== DEFAULTS[k]) p.set(k, s[k]);
     else p.delete(k);
   }
-  const q = p.toString();
+  // `/ : , ; @ ! ( )` are safe after `#` and stay readable (docs/urls.md, "Encoding").
+  const q = p.toString().replace(/%(2F|3A|2C|3B|40|21|28|29)/g, (_, c: string) => String.fromCharCode(parseInt(c, 16)));
   return q ? `#${q}` : '';
 }
 

@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: shareable journeys. A planned journey goes into the link (places, options, date, the
+  train's name and combined values, never drivers; docs/urls.md), so a link opens the same plans
+  in another browser, with a shared train that can be saved. **Copy link** on the Plans screen.
+- Web: trains and vehicles as files on the Trains screen. Export and import JSON (also RINF
+  Atlas's vehicles), and vehicles as Turtle (`era:VehicleType`); docs/files.md.
 - Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
   a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
   cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's

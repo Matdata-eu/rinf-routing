@@ -8,7 +8,8 @@ import { showPlans } from '../map/routes';
 import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import type { ScreenDef } from './index';
-import { currentRequest, currentTitle } from './plan';
+import { currentRequest, currentTitle, missingTrain } from './plan';
+import { shareButton } from '../ui/share';
 
 function card(p: Plan, name: string, selected: boolean, onPick: () => void, detail: HTMLElement): HTMLElement {
   const segs = p.legs.flatMap((l) => l.segments);
@@ -62,9 +63,12 @@ export const plansScreen: ScreenDef = {
       a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'detail', plan: p.id }); });
       return a;
     };
-    const req = currentRequest();
+    const req = currentRequest(store.get());
     if (!req) {
-      body.replaceChildren(h('p', {}, 'No journey asked yet. Say where from, where to and with which train on the ', toPlan, '.'));
+      const s = store.get();
+      body.replaceChildren(missingTrain(s)
+        ? h('p', {}, `This link names the train “${s.trn || 'unnamed'}”, which this browser does not have, and carries none of its values. Choose a train on the `, toPlan, '.')
+        : h('p', {}, 'No journey asked yet. Say where from, where to and with which train on the ', toPlan, '.'));
       return () => { routes.remove(); legend.remove(); };
     }
 
@@ -73,7 +77,7 @@ export const plansScreen: ScreenDef = {
       const names = titles(res.plans);
       const render = () => {
         body.replaceChildren(...[
-          h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change')),
+          h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change'), ' ', shareButton()),
           example ? h('div', { class: 'note', role: 'status' }, h('b', {}, 'Example plans. '), 'The planner cannot compute journeys yet, so these come from example data and are not your journey.') : null,
           h('h3', {}, res.plans.length === 1 ? '1 plan found' : `${res.plans.length} plans found`),
           ...res.plans.map((p) => card(p, names.get(p.id)!, p.id === selected, () => { selected = p.id; routes.select(selected); render(); }, detailLink(p))),

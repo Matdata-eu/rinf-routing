@@ -4,7 +4,7 @@ import { api, setEnv, type Environment, type Meta } from './api/client';
 import type { RRMap } from './map';
 import { SCREEN_DEFS } from './screens';
 import { setTheme, themePref, type ThemePref } from './state/theme';
-import type { LinkStore } from './state/url';
+import { JOURNEY_KEYS, type LinkStore } from './state/url';
 import { h } from './ui/dom';
 
 export function envLabel(e: Environment): string {
@@ -153,7 +153,9 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   }
 
   store.subscribe((s, prev) => {
-    if (s.screen !== prev.screen || (s.screen === 'detail' && s.plan !== prev.plan)) showScreen();
+    // A link with another journey (pasted, or Back) shows that journey.
+    const journey = JOURNEY_KEYS.some((k) => s[k] !== prev[k]) && ['plan', 'plans', 'detail'].includes(s.screen);
+    if (s.screen !== prev.screen || (s.screen === 'detail' && s.plan !== prev.plan) || journey) showScreen();
     if (s.env !== prev.env) applyEnv();
   });
   let map: RRMap | undefined;

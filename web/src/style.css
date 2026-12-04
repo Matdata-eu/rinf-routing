@@ -232,7 +232,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 720px) { .map-legend { max-width: 70%; bottom: 36px; padding: 6px 10px; } }
 
 /* Trains: vehicles and ERATV lookup */
-.eratv, .vehicles { display: grid; gap: 8px; margin-top: 18px; }
+.eratv, .vehicles, .files { display: grid; gap: 8px; margin-top: 18px; }
 .eratv .row .fld { flex: 1; min-width: 0; }
 .eratv-found { list-style: none; padding: 0; margin: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .eratv-found li + li { border-top: 1px solid var(--border); }
@@ -320,3 +320,10 @@ button, input, select { font: inherit; color: inherit; }
 .combined-table th, .combined-table td { text-align: left; padding: 4px 6px; border-top: 1px solid var(--border); vertical-align: top; }
 .combined-table thead th { border-top: 0; color: var(--muted); font-weight: 600; }
 .combined-table tbody th { font-weight: 500; }
+
+/* Files (import and export) and sharing a journey */
+.files .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.files input[type=file] { padding: 6px; }
+.share { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.share input { min-width: 16rem; }
+.shared-note { border-left: 3px solid var(--accent, #1f4e79); padding-left: 8px; }
