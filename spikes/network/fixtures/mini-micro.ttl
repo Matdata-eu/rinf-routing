@@ -36,9 +36,9 @@ ex:F a era:OperationalPoint ; era:uopid "NO00004" ; era:opType ot:10 ;
   geo:hasGeometry [ geo:asWKT "POINT (10.030 59.010)" ] ;
   era:netReference [ a era:NetPointReference ; era:hasTopoCoordinate [ era:onLinearElement ex:E4 ; era:offsetFromOrigin 1000 ] ] .
 
-ex:SolAB a era:SectionOfLine ; era:opStart ex:A ; era:opEnd ex:B ; era:lengthOfSectionOfLine 3.0 ; era:track ex:T1 .
-ex:SolAF a era:SectionOfLine ; era:opStart ex:A ; era:opEnd ex:F ; era:lengthOfSectionOfLine 3.0 ; era:track ex:T2 .
-ex:T1 a era:Track, era:RunningTrack ; era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:E1 ex:E2 ex:E3 ) ] .
+ex:SolAB a era:SectionOfLine ; era:opStart ex:A ; era:opEnd ex:B ; era:lengthOfSectionOfLine 3.0 .
+ex:SolAF a era:SectionOfLine ; era:opStart ex:A ; era:opEnd ex:F ; era:lengthOfSectionOfLine 3.0 ; era:hasPart ex:T2 .
+ex:T1 a era:Track, era:RunningTrack ; era:isPartOf ex:SolAB ; era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:E1 ex:E2 ex:E3 ) ] .
 ex:T2 a era:Track, era:RunningTrack ; era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:E2 ex:E4 ) ] .
-ex:S era:track ex:T3 .
+ex:S era:hasPart ex:T3 .
 ex:T3 a era:Track, era:Siding ; era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:E3 ) ] .

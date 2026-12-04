@@ -8,7 +8,7 @@
 ex:B2 a era:OperationalPoint ; era:uopid "EU09999" ; era:opType ot:90 ; geo:hasGeometry [ geo:asWKT "POINT (10.0301 59.0000)" ] .
 ex:C a era:OperationalPoint ; era:uopid "SE00001" ; era:opType ot:10 ; geo:hasGeometry [ geo:asWKT "POINT (10.200 59.000)" ] .
 ex:X a era:OperationalPoint ; era:uopid "SE00002" ; era:opType ot:90 ; geo:hasGeometry [ geo:asWKT "POINT (10.400 59.000)" ] .
-ex:SolB2C a era:SectionOfLine ; era:opStart ex:B2 ; era:opEnd ex:C ; era:lengthOfSectionOfLine 10.0 ; era:track ex:T21, ex:T22 .
+ex:SolB2C a era:SectionOfLine ; era:opStart ex:B2 ; era:opEnd ex:C ; era:lengthOfSectionOfLine 10.0 ; era:hasPart ex:T21 .
 ex:SolCX a era:SectionOfLine ; era:opStart ex:C ; era:opEnd ex:X ; era:lengthOfSectionOfLine 11.5 .
 ex:T21 a era:Track, era:RunningTrack .
-ex:T22 a era:Track, era:RunningTrack .
+ex:T22 a era:Track, era:RunningTrack ; era:isPartOf ex:SolB2C .

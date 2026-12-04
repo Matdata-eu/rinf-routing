@@ -88,7 +88,7 @@ def census(tt: TripleTrail) -> dict[str, dict[str, int]]:
         for r in tt.select(PREFIXES + f"SELECT ?g (COUNT(DISTINCT ?x) AS ?n) WHERE {{ GRAPH ?g {{ ?x a era:{cls} }} }} GROUP BY ?g"):
             out[r["g"]][cls] = int(r["n"])
     for r in tt.select(PREFIXES + """SELECT ?g (COUNT(DISTINCT ?s) AS ?n) WHERE { GRAPH ?g {
-  ?s a era:SectionOfLine ; era:track ?t } } GROUP BY ?g"""):
+  ?s a era:SectionOfLine . ?t a era:Track ; (^era:hasPart|era:isPartOf) ?s } } GROUP BY ?g"""):
         out[r["g"]]["SectionOfLine with tracks"] = int(r["n"])
     return dict(sorted(out.items()))
 

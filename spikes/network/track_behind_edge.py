@@ -47,6 +47,23 @@ SELECT ?refType ?p1 ?p2 (COUNT(DISTINCT ?t) AS ?tracks) WHERE {{ GRAPH <{graph}>
              "tracks": int(r["tracks"])} for r in rows]
 
 
+def untracked_neighbours(tt: TripleTrail, graph: str) -> dict[str, int]:
+    """For elements without a track: do their navigable neighbours share one track (a gap the
+    router could fill), sit on several, or have none?"""
+    tr = "a era:Track ; era:netReference/era:hasSequence/rdf:rest*/rdf:first"
+    rows = tt.select(f"""PREFIX era: <{ERA}>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+SELECT ?case (COUNT(DISTINCT ?e) AS ?n) WHERE {{ GRAPH <{graph}> {{
+  ?e a era:LinearElement . FILTER NOT EXISTS {{ ?t0 {tr} ?e }}
+  OPTIONAL {{ SELECT ?e (COUNT(DISTINCT ?nt) AS ?tracks) WHERE {{
+    ?r a era:NetRelation ; era:navigability ?nav . FILTER(?nav != <{ERA}concepts/navigabilities/None>)
+    {{ ?r era:elementA ?e ; era:elementB ?nb }} UNION {{ ?r era:elementB ?e ; era:elementA ?nb }}
+    ?nt {tr} ?nb }} GROUP BY ?e }}
+  BIND(IF(!BOUND(?tracks), "no tracked neighbour", IF(?tracks = 1, "neighbours share one track",
+       "neighbours on several tracks")) AS ?case) }} }} GROUP BY ?case""")
+    return {r["case"]: int(r["n"]) for r in rows}
+
+
 def classify(rows: list[dict]) -> dict[str, dict]:
     tracks: dict[str, dict[str, tuple]] = defaultdict(dict)
     for r in rows:
@@ -93,7 +110,7 @@ def main() -> int:
         members = sorted(e for e, v in elements.items() if v["category"] == cat)
         samples[cat] = [{"element": e, **elements[e]} for e in rng.sample(members, min(5, len(members)))]
     report = {"graph": args.graph, "elements": len(elements), "reference_forms": forms,
-              "categories": dict(cats), "several_combinations": dict(several.most_common(20)), "samples": samples}
+              "categories": dict(cats), "untracked_neighbours": untracked_neighbours(tt, args.graph), "several_combinations": dict(several.most_common(20)), "samples": samples}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2))
     print(json.dumps({k: v for k, v in report.items() if k != "samples"}, indent=2))
@@ -106,13 +123,13 @@ PREFIX era: <{ERA}>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 CONSTRUCT {{ ?e a era:LinearElement ; era:lengthOfNetLinearElement ?len .
   ?t a ?tk ; era:netReference ?ref . ?ref a ?rt ; era:hasSequence ?seq .
-  ?node rdf:first ?first ; rdf:rest ?rest . ?p era:track ?t ; a ?pk . }}
+  ?node rdf:first ?first ; rdf:rest ?rest . ?t era:isPartOf ?p . ?p a ?pk . }}
 WHERE {{ GRAPH <{args.graph}> {{ VALUES ?e {{ {values} }}
   ?e a era:LinearElement . OPTIONAL {{ ?e era:lengthOfNetLinearElement ?len }}
-  OPTIONAL {{ ?t era:netReference ?ref . ?ref era:hasSequence ?seq . ?seq rdf:rest*/rdf:first ?e .
+  OPTIONAL {{ ?t a era:Track ; era:netReference ?ref . ?ref era:hasSequence ?seq . ?seq rdf:rest*/rdf:first ?e .
     ?t a ?tk . OPTIONAL {{ ?ref a ?rt }}
     ?seq rdf:rest* ?node . ?node rdf:first ?first ; rdf:rest ?rest .
-    OPTIONAL {{ ?p era:track ?t ; a ?pk . FILTER(?pk IN (era:SectionOfLine, era:OperationalPoint)) }} }} }} }}"""})
+    OPTIONAL {{ ?t (^era:hasPart|era:isPartOf) ?p . ?p a ?pk . FILTER(?pk IN (era:SectionOfLine, era:OperationalPoint)) }} }} }} }}"""})
         ttl.raise_for_status()
         args.fixture.parent.mkdir(parents=True, exist_ok=True)
         args.fixture.write_text(f"# Sample of {args.graph} for issue #16: up to 3 elements per category.\n" + ttl.text)
