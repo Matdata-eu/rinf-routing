@@ -1,33 +1,28 @@
-# Staging server
+# Staging runs
 
-Full PROD and UAT data, deployed from `main`, for the phase 0 measurements and QA's nightly
-real-data scenarios (ADR 0010). Not public: HTTPS with basic auth.
+Staging is not a permanent server. `.github/workflows/staging.yml` rents a Hetzner Cloud server
+for one run, nightly and on request (Actions → Staging → Run workflow), as tripletrail-bench does
+for benchmarks (ADR 0010):
 
-## Server
+1. Create a server (`cpx41`, Ubuntu 24.04) with the persistent volume `rinf-routing-staging-data`
+   attached. The workflow creates the volume on its first run.
+2. `provision.sh`: install Docker, check out the commit under test, start TripleTrail, the
+   worker, the planner and the web app with their data on the volume.
+3. `wait-for-sync.sh`: wait until the worker's PROD and UAT graphs stop changing. The first run
+   syncs everything (hours; raise `sync_timeout`, max about 330 minutes per run, and run it
+   again if needed: the volume keeps what was loaded). Later runs only load ERA's changes.
+4. Run QA's real-data scenarios through an SSH tunnel; results are the run's artifact.
+5. Delete the server and its one-time SSH key, also after a failure. A `sweep` job deletes any
+   staging server older than 8 hours.
 
-Hetzner Cloud, Ubuntu 24.04, at least 16 GB RAM, 4 vCPU and 160 GB disk (for example CPX41 or
-CCX23), with a DNS A record for the host name pointing at it. Ports 80 and 443 open (Caddy gets
-a Let's Encrypt certificate), 22 for administration only.
+`keep_minutes` keeps the server up after the tests for a look by hand; the run log shows its
+address, and the SSH key is only in the runner, so use the Hetzner console to reach it.
 
-## Setup (once, as root)
+## Setup
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/Matdata-eu/rinf-routing/main/deploy/staging/setup.sh \
-  | bash -s -- routing-staging.example.eu
-```
+One repository secret: `HCLOUD_TOKEN`, a Hetzner Cloud API token (read and write) of the project
+the servers go in. Optional variables: `RR_STAGING_LOCATION` (default `fsn1`),
+`RR_STAGING_SERVER_TYPE` (`cpx41`), `RR_STAGING_VOLUME_GB` (`200`).
 
-It installs Docker, clones the repository to `/opt/rinf-routing`, writes `.env` with a random
-TripleTrail token and basic-auth password, prints the password once, and starts a systemd timer
-that redeploys within 15 minutes of each merge to `main`. Put the printed
-`https://qa:<password>@<host>` in the repository secret `RR_STAGING_URL`; QA's nightly
-workflow then runs the real-data scenarios against it.
-
-## Operations
-
-| What | How |
-|---|---|
-| Deploy now | `rinf-routing-update /opt/rinf-routing --force` |
-| Logs of deploys | `journalctl -u rinf-routing-update` |
-| Logs of a service | `cd /opt/rinf-routing && docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs -f planner` |
-| Sync state | the worker's log; the first full sync takes hours |
-| Disk | `docker system df`; TripleTrail holds about 6 GB per environment plus the `net-*` copies |
+Cost: the volume is billed all the time (about €10 a month for 200 GB); the server only while
+a run lasts.
