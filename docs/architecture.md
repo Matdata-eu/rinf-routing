@@ -123,7 +123,7 @@ written by `engine/stopgap/profiles.py` (until tripletrail#942): an `rr:TrainPro
 the train's values for the rules' `compat:vehiclePath`s, named by the SHA-256 of those values and
 written only when absent, so the same train reuses TripleTrail's cached filter. A rebuild drops
 the profiles with the old default graph; the next request writes its profile again. On PROD
-(2026-12-04) the build copies about 742,000 triples for the two rules, adding about 25 s, and a
+(2026-12-04) the build's `rule_data` stats are 2 paths, 3 queries and 742,066 triples, adding about 25 s, and a
 filtered route takes under 0.2 s: Vilnius to Klaipėda routes for a 1520 mm train and not for a
 1435 mm one, Kaunas to Białystok for 1435 mm only, over Rail Baltica.
 

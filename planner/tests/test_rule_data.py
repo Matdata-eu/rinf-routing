@@ -105,3 +105,22 @@ def test_numbers_and_missing_values():
 def test_from_a_combined_train():
     train = CombinedTrain(train="t", values=[CombinedValue(key="wheelSetGauge", value=[G1435], set_by=["loco"])])
     assert profiles.from_combined(train, PATHS) == profiles.profile({"wheelSetGauge": [G1435]}, PATHS)
+
+
+def test_a_value_cannot_inject_sparql():
+    evil = "http://x> . <urn:a> <urn:b> <urn:c"
+    p = profiles.profile({"wheelSetGauge": [evil, "urn:ok:1", 'http://x/"y'], "energySupplySystem": "x}"}, PATHS)
+    assert f"<{ERA}wheelSetGauge> <urn:ok:1> ." in " ".join(p.triples)
+    assert f'<{ERA}wheelSetGauge> "http://x> . <urn:a> <urn:b> <urn:c" .' in " ".join(p.triples)
+    assert f'<{ERA}wheelSetGauge> "http://x/\\"y" .' in " ".join(p.triples)
+    assert f'<{ERA}energySupplySystem> "x}}" .' in " ".join(p.triples)
+    # Every line is one well-formed triple: the evil value stayed inside its literal.
+    from rdflib import Graph
+
+    assert len(Graph().parse(data=p.ntriples, format="nt")) == len(p.triples)
+
+
+@pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan")])
+def test_non_finite_numbers_are_refused(bad):
+    with pytest.raises(ValueError):
+        profiles.profile({"wheelSetGauge": bad}, PATHS)

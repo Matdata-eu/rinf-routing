@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -34,15 +36,24 @@ RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 XSD = "http://www.w3.org/2001/XMLSchema#"
 
 
+# An absolute IRI as SPARQL's IRIREF allows it, restricted to the schemes vehicle values use.
+_IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\]+")
+
+
 def _term(v: Any) -> str:
+    """A value as an N-Triples term. The values come from the user's vehicles, so an IRI is
+    written as one only when it is a well-formed IRIREF; anything else is a string literal
+    (JSON escaping is valid SPARQL escaping), never raw SPARQL."""
     if isinstance(v, bool):
         return f'"{str(v).lower()}"^^<{XSD}boolean>'
     if isinstance(v, int):
         return f'"{v}"^^<{XSD}integer>'
     if isinstance(v, float):
+        if not math.isfinite(v):
+            raise ValueError(f"not a finite number: {v}")
         return f'"{v!r}"^^<{XSD}double>'
     s = str(v)
-    if s.startswith(("http://", "https://", "urn:")):
+    if _IRI.fullmatch(s):
         return f"<{s}>"
     return json.dumps(s)
 
