@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: RINF Atlas look. Atlas's colour variables, its signal-amber bar under the top bar,
+  self-hosted IBM Plex fonts (no request to a font service), and the RINF family icon.
 - Web: Plans screen. One card per plan with its outcome level, length, estimated time,
   handovers, countries, infrastructure managers, findings by level and class, and the network
   levels used; routes on the map coloured per segment, with a dashed line for B and the level's
