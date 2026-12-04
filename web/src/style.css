@@ -230,3 +230,19 @@ button, input, select { font: inherit; color: inherit; }
 .lv-legend p { margin: 2px 0 6px 32px; color: var(--muted); }
 .map-legend > summary { cursor: pointer; margin-bottom: 4px; }
 @media (max-width: 720px) { .map-legend { max-width: 70%; bottom: 36px; padding: 6px 10px; } }
+
+/* Trains: vehicles and ERATV lookup */
+.eratv, .vehicles { display: grid; gap: 8px; margin-top: 18px; }
+.eratv .row .fld { flex: 1; min-width: 0; }
+.eratv-found { list-style: none; padding: 0; margin: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.eratv-found li + li { border-top: 1px solid var(--border); }
+.eratv-found .pick { all: unset; box-sizing: border-box; display: grid; gap: 2px; width: 100%; padding: 8px 10px; cursor: pointer; }
+.eratv-found .pick:hover { background: var(--accent-soft); }
+.eratv-found .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.eratv-result { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; background: var(--surface); }
+.eratv-result p { margin: 0; }
+.configs { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.configs legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.vehicle-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.vehicle-list li { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; justify-items: start; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
