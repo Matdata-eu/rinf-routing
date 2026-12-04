@@ -100,6 +100,10 @@ edges valid on its first day; TripleTrail builds and caches one on its first use
 routes on the window of the journey date (`build.network_for`, today by default), so the rules
 read the track version of that date, and no date needs a rebuild. `rr:net-hybrid` itself is the
 build date's network. `/api/places` and `/api/places/nearest` return the points valid today.
+TripleTrail keeps each dated network it builds in its network cache (about 160k edges each on
+PROD), bounded by `--network-cache-mb` and dropped least recently used first, so many dates
+cost memory up to that bound and then rebuilds (about 2 s each); size the bound once the API
+takes a date (#93). The journey date is validated as an ISO date before it reaches a query.
 Stopgap until TripleTrail's validity view (tripletrail#315) ships; the API date is #93.
 
 **Micro quality gate.** A graph with micro topology is routed on it only when, over 100 fixed

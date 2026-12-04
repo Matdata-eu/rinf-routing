@@ -244,7 +244,11 @@ def infer_by_window(
     """``infer`` over the points and dead ends valid in each validity window (issue #92). Returns
     every link found, the hull of the windows each was found in (its validity), and the border
     points left unmatched on ``day``. One pass on all versions at once would let a point link to
-    a version of its neighbour that is not valid at the same time."""
+    a version of its neighbour that is not valid at the same time.
+
+    The hull is accepted as a simplification: a link found in windows 1 and 3 but not in 2 holds
+    in 2 as well. That takes a point whose nearest neighbour changes and changes back, which is
+    rare, and the link's ends are still valid in 2 or its arcs lead nowhere."""
     found: dict[tuple[str, str, str], Link] = {}
     when: dict[tuple[str, str, str], Period] = {}
     unmatched: list[Op] = []

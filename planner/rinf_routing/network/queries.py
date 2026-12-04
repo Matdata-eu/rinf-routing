@@ -141,7 +141,8 @@ def window_network(start: str) -> str:
 def dated_edge_query(day: str) -> str:
     """NET_EDGE_QUERY with only the edges valid on ``day`` (an ISO date): an edge without
     rr:validFrom or rr:validUntil is open on that side."""
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", day), day
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise ValueError(f"not an ISO date: {day!r}")
     d = f'"{day}"^^<http://www.w3.org/2001/XMLSchema#date>'
     return NET_EDGE_QUERY[: NET_EDGE_QUERY.rindex("}")] + (
         f"  OPTIONAL {{ ?e rr:validFrom ?vf }} OPTIONAL {{ ?e rr:validUntil ?vu }}\n"

@@ -98,8 +98,9 @@ def windows_turtle(windows: list[validity.Period]) -> str:
 
 async def network_for(tt: TripleTrail, env: str, day: str) -> str | None:
     """The network of the validity window holding ``day`` (an ISO date), or None when the date is
-    before the first window or no network is built."""
-    d = f'"{day}"^^<http://www.w3.org/2001/XMLSchema#date>'
+    before the first window or no network is built. A ``day`` that is not an ISO date is an
+    InvalidDate (it comes from the journey request)."""
+    d = f'"{validity.iso_day(day)}"^^<http://www.w3.org/2001/XMLSchema#date>'
     rows = await tt.select(
         net_dataset(env),
         f"""PREFIX rr: <{RR}>

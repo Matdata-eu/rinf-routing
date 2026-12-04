@@ -93,6 +93,21 @@ async def load(tt: TripleTrail, env: str, subjects: Iterable[str] | None = None,
     return periods(await tt.select(env, query(subjects), timeout=timeout))
 
 
+class InvalidDate(ValueError):
+    """Not an ISO date (YYYY-MM-DD) of the calendar."""
+
+
+def iso_day(value: str) -> str:
+    """``value`` if it is an ISO date, else InvalidDate: the only form written into SPARQL."""
+    if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
+        raise InvalidDate(f"not an ISO date: {value!r}")
+    try:
+        date.fromisoformat(value)
+    except ValueError as e:
+        raise InvalidDate(f"not a date: {value!r}") from e
+    return value
+
+
 def today() -> str:
     """Today in UTC, as the build dates its network."""
     return datetime.now(UTC).date().isoformat()

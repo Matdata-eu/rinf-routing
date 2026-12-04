@@ -10,10 +10,11 @@ free; renaming or removing a field is a breaking change and needs an ADR.
 
 from __future__ import annotations
 
+from datetime import date as date_type
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class _Model(BaseModel):
@@ -152,8 +153,18 @@ class JourneyRequest(_Model):
     via: list[PlaceRef] = Field(default_factory=list)
     avoid: list[PlaceRef] = Field(default_factory=list)
     date: str | None = Field(
-        default=None, description="ISO date the journey runs on, past or future; empty means today (ADR 0011)"
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011)",
     )
+
+    @field_validator("date")
+    @classmethod
+    def _real_date(cls, v: str | None) -> str | None:
+        if v is not None:
+            date_type.fromisoformat(v)  # 2026-02-30 is a ValueError: a 422
+        return v
+
     trains: list[Train] = Field(min_length=1, description="trains[0] is the main train; others are alternatives")
     options: JourneyOptions = Field(default_factory=JourneyOptions)
 
