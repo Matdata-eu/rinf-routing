@@ -109,6 +109,9 @@ class CombinedValue(_Model):
     key: str
     value: str | float | int | bool | list[str] | list[float] | None
     set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the value")
+    applicable: bool = Field(
+        True, description="False when the rule's scope selects no vehicle of the train: the rule is not_applicable"
+    )
 
 
 class CombinedTrain(_Model):

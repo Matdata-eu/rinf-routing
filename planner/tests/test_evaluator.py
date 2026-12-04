@@ -10,8 +10,9 @@ from rdflib import Graph
 
 from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError
 from rinf_routing.levels import level_of
-from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult
+from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult, Train, Vehicle, VehicleGroup
 from rinf_routing.rules import parse_rules
+from rinf_routing.train import combine
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIXES = """PREFIX era: <http://data.europa.eu/949/>
@@ -66,7 +67,7 @@ def test_a_train_with_the_none_value_is_not_concerned_by_the_rule():
     wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
     assert _run("energySupplySystem", wired, {"energySupplySystem": [none]}).result is na
     finding = _run("energySupplySystem", wired, bimode)
-    assert finding.result is na and "does not apply" in finding.message
+    assert finding.result is na and "Loco 1 also runs without it" in finding.message
     unwired = f"<urn:track> era:contactLineSystem [ era:energySupplySystem <{none}> ] ."
     electric = _run("energySupplySystem", unwired, {"energySupplySystem": ["urn:ac"]})
     assert electric.result is RuleResult.FAIL
@@ -215,3 +216,17 @@ def test_a_deceleration_of_zero_is_the_trains_fault():
 
     with pytest.raises(TrainValueError):
         _run("brakingDeceleration", "<urn:track> era:maximumBrakingDistance 1000 .", {"brakingDeceleration": 0})
+
+
+def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
+    """#115, ADR 0004: a diesel train (no raised pantograph) and the contact line rules."""
+    diesel = Vehicle(id="d", label="Diesel", values={"maxTrainCurrent": 0, "trainLength": 20})
+    train = Train(id="t", label="T", vehicles=[diesel], groups=[VehicleGroup(vehicle="d", count=1)])
+    rules = [r for r in ALL if r.key in ("maxTrainCurrent", "trainLength")]
+    combined = combine(rules, train)
+    assert {v.key: v.applicable for v in combined.values} == {"maxTrainCurrent": False, "trainLength": True}
+    data = Graph().parse(data=PREFIXES + "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .")
+    by_key = {f.key: f for f in Evaluator(RULES, rules).evaluate(data, "urn:track", combined)}
+    assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
+    assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
+    assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value

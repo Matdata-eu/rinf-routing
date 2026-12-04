@@ -11,6 +11,8 @@ export interface CombinedValue {
   value: string | number | boolean | string[] | number[] | null;
   /** Vehicle ids that set the value */
   set_by?: string[];
+  /** False when the rule's scope selects no vehicle of the train: the rule is not_applicable */
+  applicable?: boolean;
 }
 
 export interface DatasetInfo {
