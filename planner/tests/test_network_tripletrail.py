@@ -2,7 +2,7 @@
 
 Runs only when RR_TEST_TRIPLETRAIL_URL points at a TripleTrail 0.3.4 or later with three datasets
 that accept writes with RR_TEST_TRIPLETRAIL_TOKEN (ADR 0013): RR_TEST_DATASET (default ``test``,
-the environment, with a union default graph; the test replaces graphs 9001 to 9003 there),
+the environment, with a union default graph; the test replaces graphs 9001 to 9004 there),
 ``net-test`` (the routing network) and ``routing``:
 
     tripletrail serve --location /tmp/tt --dataset test --dataset net-test --dataset routing \
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from rinf_routing.config import Settings
-from rinf_routing.network import build, places, rule_data, sync, tiers
+from rinf_routing.network import build, places, rule_data, sync, tiers, validity
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
 from rinf_routing.tripletrail import TripleTrail
 
@@ -25,7 +25,7 @@ URL = os.environ.get("RR_TEST_TRIPLETRAIL_URL")
 DS = os.environ.get("RR_TEST_DATASET", "test")
 FIX = Path(__file__).parent / "fixtures" / "network"
 EX = "http://example.org/mini/"
-GRAPHS = {"9001": "mini-micro.ttl", "9002": "mini-sol.ttl", "9003": "mini-sol2.ttl"}
+GRAPHS = {"9001": "mini-micro.ttl", "9002": "mini-sol.ttl", "9003": "mini-sol2.ttl", "9004": "mini-future.ttl"}
 
 pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
 
@@ -130,3 +130,19 @@ async def test_places_and_snapping_on_the_built_network(tt):
     assert (c.method, c.depart) == ("sol", [f"{EX}C"])
     near = await places.snap_position(tt, DS, 10.21, 59.001)  # a map click near C
     assert near.place.iri == f"{EX}C" and near.place.label == "Charlie Sud"
+
+
+async def test_the_network_and_place_search_hold_only_todays_version(tt):
+    report = await build.build(tt, DS, "hand:validity")
+    assert report.validity["date"] == validity.today()
+    assert report.validity["rows_left_out"] >= 1 and report.validity["ops_left_out"] >= 1
+    assert report.validity["next_change"] and report.validity["next_change"] <= "2099-01-01"
+    assert (await build.built(tt, DS))[1] == report.validity["next_change"]
+
+    rows = await edge_columns(tt)
+    assert not [r for r in rows if "2099" in r["id"] + r["source"] + r["target"]]
+    assert [r for r in rows if r["id"] == f"{EX}SolYZ"]  # today's section to Zulu stays
+    zulu = await places.search(tt, DS, "zulu")
+    assert [p.iri for p in zulu] == [f"{EX}Z"]
+    near = await places.nearest(tt, DS, 10.6, 59.0)
+    assert f"{EX}Z2099" not in [p.iri for p in near] and near[0].iri == f"{EX}Z"

@@ -86,6 +86,19 @@ Each edge also carries `?c_track` (the rules' focus node: `pgr:focus "c_track"`)
 reference lists the element the edge enters, else the one track of its navigable neighbours
 (marked `rr:trackDerived`), else none; an element on several tracks gives one edge per track.
 
+**Validity (issue #91).** The network holds one version of each element: the one valid on the
+build date (UTC). RINF gives an element `era:validity` with `time:hasBeginning` and/or `time:hasEnd`
+(`time:inXSDDate` or `time:inXSDDateTimeStamp`); both ends are inclusive, an open end or no
+validity means always. A version is its own IRI: Germany publishes the whole network until
+2026-12-31 and again from 2027-01-01, sharing `era:canonicalURI` and micro topology. An edge is
+valid while every RINF entity it names is (relation, elements, points, section, track) and carries
+that period as `rr:validFrom` / `rr:validUntil`; an element's tracks are filtered the same way,
+and so are the points the links are derived from and the places `/api/places` and
+`/api/places/nearest` return. The build report records the date and what it left out, and
+`rr:rebuildOn`, the next date an element becomes or stops being valid, on which the watcher
+rebuilds. Stopgap until TripleTrail's validity view (tripletrail#315) ships; planning on another
+date is #35.
+
 **Micro quality gate.** A graph with micro topology is routed on it only when, over 100 fixed
 pairs of operational points placed on its elements, at least as many pairs are routable on micro
 topology as on its sections of line; a graph with no point placed on its elements stays on
