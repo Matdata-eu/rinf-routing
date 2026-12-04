@@ -1,0 +1,81 @@
+# What every rule in rules/rules.ttl must carry (rr: vocabulary, ontology/rr.ttl).
+#
+# The planner's tests validate rules/rules.ttl against these shapes
+# (planner/tests/test_vocabulary.py). Authoring guide: docs/rules.md.
+
+@prefix rr:     <http://w3id.org/rinf-routing/ns#> .
+@prefix rrsh:   <http://w3id.org/rinf-routing/shapes#> .
+@prefix compat: <http://w3id.org/tripletrail/compat#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+
+rrsh: a owl:Ontology ;
+    rdfs:label "RINF Routing rule shapes" ;
+    sh:declare [ sh:prefix "rr" ; sh:namespace "http://w3id.org/rinf-routing/ns#"^^xsd:anyURI ] .
+
+rrsh:Rule a sh:NodeShape ;
+    sh:targetClass compat:Rule ;
+    sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
+        rrsh:group, rrsh:message, rrsh:messageWhenMissing .
+
+rrsh:key sh:path rr:key ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[a-z][A-Za-z0-9]*$" ;
+    sh:message "A rule has exactly one rr:key in lowerCamelCase." .
+
+rrsh:category sh:path rr:category ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:in ( rr:Technical rr:Operational ) ;
+    sh:message "A rule has exactly one rr:category: rr:Technical or rr:Operational." .
+
+rrsh:derogable sh:path rr:derogable ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:boolean ;
+    sh:sparql [
+        sh:prefixes rrsh: ;
+        sh:message "A technical rule says whether it is rr:derogable; an operational rule is never derogable." ;
+        sh:select """
+            SELECT $this WHERE {
+                { $this rr:category rr:Technical . FILTER NOT EXISTS { $this $PATH ?d } }
+                UNION
+                { $this rr:category rr:Operational ; $PATH true }
+            }"""
+    ] .
+
+rrsh:scope sh:path rr:scope ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:in ( rr:AllVehicles rr:TractionUnits rr:LeadingCab rr:RaisedPantographs rr:WholeTrain ) ;
+    sh:message "A rule has exactly one rr:scope from ontology/rr.ttl." .
+
+rrsh:mitigation sh:path rr:mitigation ;
+    sh:minCount 1 ;
+    sh:in ( rr:OtherRoute rr:ReplanTrain rr:TractionChange rr:Transloading rr:ExceptionalTransport rr:CompleteData ) ;
+    sh:message "A rule has one or more rr:mitigation from ontology/rr.ttl." .
+
+rrsh:group sh:path rr:group ;
+    sh:minCount 1 ; sh:maxCount 1 ;
+    sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" ) ;
+    sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length or speed." .
+
+# Message templates: language-tagged, English required, one per language, and only the known
+# placeholders between braces.
+
+rrsh:message sh:path sh:message ;
+    sh:minCount 1 ;
+    sh:datatype rdf:langString ;
+    sh:uniqueLang true ;
+    sh:pattern "^(?:[^{}]|\\{(?:edge|vehicle|setBy|element)\\})*$" ;
+    sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ; sh:qualifiedMinCount 1 ;
+    sh:message "sh:message is a language-tagged template with an English version; placeholders are {edge}, {vehicle}, {setBy} and {element}." .
+
+rrsh:messageWhenMissing sh:path rr:messageWhenMissing ;
+    sh:minCount 1 ;
+    sh:datatype rdf:langString ;
+    sh:uniqueLang true ;
+    sh:pattern "^(?:[^{}]|\\{(?:edge|vehicle|setBy|element)\\})*$" ;
+    sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ; sh:qualifiedMinCount 1 ;
+    sh:message "rr:messageWhenMissing is a language-tagged template with an English version; placeholders are {edge}, {vehicle}, {setBy} and {element}." .

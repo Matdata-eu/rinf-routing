@@ -1,0 +1,128 @@
+# Writing rules
+
+A compatibility rule compares one characteristic of the train with one parameter of the
+infrastructure, and says what it means when they don't match. Every rule lives in
+[`rules/rules.ttl`](../rules/rules.ttl) ([ADR 0005](../planning/decisions/0005-rules-as-data.md)).
+A new rule, or a changed class, needs no code: the outcome levels follow from the data.
+
+The vocabulary is [`ontology/rr.ttl`](../ontology/rr.ttl). What a rule must carry is checked by
+[`ontology/rr-shapes.ttl`](../ontology/rr-shapes.ttl), and the planner's tests validate the rule
+file against it (`pytest planner/tests/test_vocabulary.py`).
+
+## What one rule returns
+
+Applied to one infrastructure element and one train, a rule returns one result
+([ADR 0004](../planning/decisions/0004-outcome-levels.md)):
+
+| Result | When |
+|---|---|
+| `pass` | Both sides have a value and the constraint holds |
+| `fail` | Both sides have a value and the constraint does not hold. A track that declares the rule's `compat:noneValue` (for example "not electrified") has a value |
+| `unknown` | The infrastructure has no value |
+| `not_checked` | The train has no value |
+| `not_applicable` | The rule's scope selects no vehicle of the train, or the train declares the `compat:noneValue` as its only value. Never lowers a level |
+
+## What a rule carries
+
+A rule is a `compat:Rule` (TripleTrail's vocabulary: `compat:vehiclePath`, `compat:edgePath`,
+`compat:constraint`, `compat:noneValue`) with these `rr:` annotations:
+
+| Property | Required | Values |
+|---|---|---|
+| `rr:key` | exactly one | lowerCamelCase, stable: used in vehicle JSON, the API and links. Never rename one |
+| `rr:category` | exactly one | `rr:Technical` (the train physically or electrically fits the track) or `rr:Operational` (the train fits the rules under which traffic runs) |
+| `rr:derogable` | technical rules | `true` when an infrastructure manager can lift a failure through an exceptional transport authorisation. An operational rule has none, or `false` |
+| `rr:scope` | exactly one | Which vehicles set the train's value, see below |
+| `rr:mitigation` | one or more | What can be done when it fails, see below |
+| `rr:group` | exactly one | Band of the plan strip: `gauge`, `energy`, `signalling`, `load`, `length`, `speed` |
+| `sh:message` | English, one per language | Sentence when both values exist |
+| `rr:messageWhenMissing` | English, one per language | Sentence when the infrastructure has no value |
+
+### Scopes
+
+| Scope | The value is set by | Typical hint on failure |
+|---|---|---|
+| `rr:AllVehicles` | every vehicle | transloading, when wagons set it |
+| `rr:TractionUnits` | traction units only | traction change |
+| `rr:LeadingCab` | the leading cab only | pilot or another locomotive |
+| `rr:RaisedPantographs` | vehicles running with a raised pantograph; none raised makes the rule not applicable | traction change |
+| `rr:WholeTrain` | the train as a whole (length, speed, braking) | replan the train |
+
+### Mitigations
+
+Shown in this order (`rr:rank` in the vocabulary), whatever order a rule lists them in:
+`rr:OtherRoute`, `rr:ReplanTrain`, `rr:TractionChange`, `rr:Transloading`,
+`rr:ExceptionalTransport`, `rr:CompleteData`.
+
+### Message templates
+
+Templates are plain sentences with placeholders in braces. Only these are allowed:
+
+| Placeholder | Filled with |
+|---|---|
+| `{edge}` | the infrastructure value, with its label |
+| `{vehicle}` | the train's value |
+| `{setBy}` | the vehicle or vehicles that set the train's value |
+| `{element}` | the infrastructure element (track, section of line) |
+
+Every template has an English version (`@en`); a translation is another literal with its own
+language tag, one per language. Write the sentence a dispatcher would say: "The track supplies
+{edge} and the vehicle expects {vehicle}."
+
+## The five outcome levels
+
+Evaluated top down; the first that applies wins. `planner/rinf_routing/levels.py` is the only
+code that computes a level. The wording below is also in `rr.ttl` (`rr:OutcomeLevel`), so the
+web and the docs say the same thing.
+
+| Level | Shown as | Applies when | Typical next step |
+|---|---|---|---|
+| E | Not compatible | A technical rule that is not derogable fails | Other route, traction change or transloading |
+| D | Not technically compatible, exceptional transport may be possible | No E failure, and a derogable technical rule fails | Request an exceptional transport path, or avoid the segment |
+| C | Technically compatible, operational rules not respected | No technical failure, and an operational rule fails | Change how the train is planned: shorter, slower, other stop |
+| B | No incompatibility found, data missing | No failure, and at least one result is unknown or not checked | Ask the infrastructure manager or complete the vehicle |
+| A | Compatible | Every applicable rule passes | Request the path |
+
+Aggregation: a route takes the worst level of its segments, a journey the worst of its legs, and
+a section of line the best of its running tracks (the route picks no track there). A level never
+hides the others: a plan lists every finding, not only those that set its level.
+
+## Classification
+
+The class of a rule is a domain judgement and can differ per infrastructure manager, so it is
+data in `rules.ttl`, never code. The starting point is the plan's first proposal, still open for
+review with Mathias:
+
+| Class | Rules |
+|---|---|
+| Technical, not derogable | Track gauge, energy supply system, pantograph head, contact wire heights, minimum wheel diameter, train detection system, ETCS level, class B system |
+| Technical, derogable | Gauging profile, line category, axle load, mass per metre, tunnel fire category |
+| Operational | Train length, maximum speed, braking distance, maximum deceleration, raised pantographs and their spacing, maximum train current and current limitation, magnetic, eddy current and regenerative brakes, train integrity, safe consist length, red tail lights, quiet route |
+
+To reclassify a rule, change its `rr:category` and `rr:derogable` and adjust the tests that
+expect its level.
+
+## Example
+
+```turtle
+rule:energySupplySystem a compat:Rule ;
+    rdfs:label "Power supply"@en ;
+    rr:key "energySupplySystem" ;
+    rr:group "energy" ;
+    compat:vehiclePath era:energySupplySystem ;
+    compat:edgePath ( era:contactLineSystem era:energySupplySystem ) ;
+    compat:constraint sh:hasValue ;
+    compat:noneValue <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track supplies {edge} and the vehicle expects {vehicle}."@en ;
+    rr:messageWhenMissing "RINF has no power supply system for this track."@en .
+```
+
+## Checklist for a new or changed rule
+
+1. Add or change it in `rules/rules.ttl` with every annotation above.
+2. Run `pytest -q planner` (the shapes check the annotations).
+3. Add a test that shows the rule's result on a fixture track (Fixtureland, `tests/fixtures/`).
+4. Note it in `CHANGELOG.md` when users see a different result.
