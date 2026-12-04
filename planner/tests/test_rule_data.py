@@ -241,3 +241,20 @@ ex:brake a compat:Rule ; rr:key "brake" ; compat:vehiclePath ex:brakeUse ; compa
     nt = profiles.profile({"brake": [ex + "Service"]}, paths).ntriples
     assert f"<{ex}brakeUse> <{ex}yes> ." in nt and f"<{ex}emergency>" not in nt
     assert f"<{ex}brakeUse>" not in profiles.profile({"brake": [ex + "NotFitted"]}, paths).ntriples
+
+
+def test_a_rule_reads_its_own_field_and_an_input_field_reads_the_input():
+    ttl = (
+        HEAD
+        + """
+ex:spacing a rr:Input ; rr:key "pantographSpacing" ; compat:vehiclePath ex:spacing .
+ex:raised a compat:Rule ; rr:key "raisedPantographs" ; compat:edgePath ex:rule ;
+    compat:field [ compat:vehiclePath ( ex:config ex:raised ) ; compat:edgePath ex:max ] ,
+        [ rr:key "pantographSpacing" ; compat:vehiclePath ex:spacing ; compat:edgePath ex:minSpacing ] .
+"""
+    )
+    ex = "http://example.org/"
+    assert rule_data.vehicle_paths(ttl) == {
+        "pantographSpacing": VehiclePath((ex + "spacing",)),
+        "raisedPantographs": VehiclePath((ex + "config", ex + "raised")),
+    }
