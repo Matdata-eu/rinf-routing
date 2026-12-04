@@ -180,7 +180,7 @@
       "title": "Infra Value"
      },
      "key": {
-      "description": "Rule characteristic key, e.g. trackGauge",
+      "description": "Rule characteristic key, e.g. wheelSetGauge",
       "title": "Key",
       "type": "string"
      },

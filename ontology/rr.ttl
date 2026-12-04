@@ -27,7 +27,7 @@ rr:Operational a rr:RuleCategory ; rdfs:label "operational" ;
 
 rr:key a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "key" ;
-    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. trackGauge). Never renamed." .
+    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. wheelSetGauge). Never renamed." .
 rr:category a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:RuleCategory ;
     rdfs:label "category" .
 rr:derogable a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;

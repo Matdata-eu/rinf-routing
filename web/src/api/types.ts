@@ -29,7 +29,7 @@ export interface Environment {
 export interface Finding {
   /** Rule IRI */
   rule: string;
-  /** Rule characteristic key, e.g. trackGauge */
+  /** Rule characteristic key, e.g. wheelSetGauge */
   key: string;
   result: RuleResult;
   category: RuleCategory;
