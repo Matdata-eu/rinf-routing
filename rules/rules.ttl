@@ -7,8 +7,8 @@
 # below follow the plan's first proposal ("Proposed classification of the existing rules").
 #
 # Missing infrastructure values are `unknown` (level B), never a failure (ADR 0004): no rule
-# uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue)
-# is a real value and fails for an electric-only vehicle with the sh:message. A train whose
+# uses compat:whenMissing compat:Fail. A track that declares "not electrified" (the noneValue,
+# in RINF the contact line's era:contactLineSystemType, read as an rr:impliedValue) is a real value and fails for an electric-only vehicle with the sh:message. A train whose
 # values include the noneValue (own traction: diesel or bi-mode) is not concerned by the rule:
 # not_applicable, whatever the track says (ADR 0004, #103).
 #
@@ -82,6 +82,12 @@ rule:energySupplySystem a compat:Rule ;
     compat:edgePath ( era:contactLineSystem era:energySupplySystem ) ;
     compat:constraint sh:hasValue ;
     compat:noneValue <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    # RINF says "not electrified" with the contact line's type, without an energy supply system
+    rr:impliedValue [
+        rr:path ( era:contactLineSystem era:contactLineSystemType ) ;
+        rr:when <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+        rr:value <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    ] ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:RaisedPantographs ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
