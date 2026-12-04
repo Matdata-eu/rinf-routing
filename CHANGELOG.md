@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Report: suggestions per segment, the change that would resolve each finding (a vehicle value
+  that passes, a derogation, or RINF data) and the level the segment would then reach; a failed
+  finding says which train values would pass (`passes_with`) (#138).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.

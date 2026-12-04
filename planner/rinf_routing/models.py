@@ -175,6 +175,16 @@ class JourneyRequest(_Model):
 # --- Plans ------------------------------------------------------------------------------
 
 
+class PassCondition(_Model):
+    """What a train value must be to pass the track a rule failed on (issue #138)."""
+
+    constraint: Literal["one_of", "all_of", "at_most", "below", "at_least", "above", "equipped"] = Field(
+        description="one_of: any of values; all_of: every one of values; at_most/below/at_least/above: "
+        "the number in values (track units); equipped: the equipment the track requires"
+    )
+    values: list[str] = Field(default_factory=list, description="IRIs, choice IRIs or a number, as strings")
+
+
 class Finding(_Model):
     """One rule's result on one segment. Also expressible as a sh:ValidationResult."""
 
@@ -190,6 +200,22 @@ class Finding(_Model):
     set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the train value")
     elements: list[str] = Field(default_factory=list, description="IRIs of the tracks or sections concerned")
     dataset: str | None = None
+    passes_with: PassCondition | None = Field(
+        default=None, description="On a fail: the train values that would pass, when the rule can say"
+    )
+
+
+class Suggestion(_Model):
+    """A change that would raise a segment's level (issue #138, ADR 0004)."""
+
+    rule: str = Field(description="Rule IRI")
+    key: str = Field(description="The rule's key, also the vehicle parameter's (RuleInfo.vehicle)")
+    kind: Literal["vehicle", "derogation", "data"] = Field(
+        description="vehicle: a vehicle value that passes (passes_with), or one to enter where the train has "
+        "none; derogation: a derogable technical rule; data: RINF lacks the track's value"
+    )
+    passes_with: PassCondition | None = None
+    level: Level = Field(description="The segment's level with this finding resolved, the others unchanged")
 
 
 class Segment(_Model):
@@ -206,6 +232,7 @@ class Segment(_Model):
     infrastructure_manager: str | None = None
     elements: list[str] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
+    suggestions: list[Suggestion] = Field(default_factory=list, description="Best resulting level first")
 
 
 class Leg(_Model):

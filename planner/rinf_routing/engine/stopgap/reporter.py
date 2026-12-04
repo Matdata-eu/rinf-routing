@@ -36,7 +36,7 @@ from rdflib.collection import Collection
 from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
-from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, RuleResult, Train
+from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, PassCondition, RuleResult, Train
 from ...network import rule_data
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -140,7 +140,41 @@ class Evaluator:
             train_value=_show(train_value) or None,
             set_by=list(cv.set_by) if cv is not None and out.result is not NOT_CHECKED else [],
             elements=[str(focus)],
+            passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
+
+    def _passes_with(self, node, out: Outcome) -> PassCondition | None:
+        """The train values that would pass the track values a rule failed on (#138); None where
+        the rule cannot say in one condition (records, ranks, braking distance)."""
+        g = self.g
+        if any((node, p, None) in g for p in (COMPAT.field, COMPAT.rank, RR.brakingDistance)):
+            return None
+        if g.value(node, RR.requires) == Literal(True):
+            return PassCondition(constraint="equipped")
+        vals = {str(e) for e in out.edge}
+        if (node, RR.option, None) in g:  # the choices whose matches hold every track value
+            ok = [
+                str(g.value(o, RR.choice))
+                for o in sorted(g.objects(node, RR.option), key=lambda o: int(g.value(o, SH.order) or 0))
+                if g.value(o, RR.anyTrack) == Literal(True) or vals <= {str(x) for x in g.objects(o, RR.matches)}
+            ]
+            return PassCondition(constraint="one_of", values=ok)
+        kind = str(g.value(node, COMPAT.constraint) or "").rsplit("#", 1)[-1]
+        if kind in _ADMITS:
+            nums = [n for n in map(_num, out.edge) if n is not None]
+            if not nums:
+                return None
+            # the track's bound on the train: minInclusive (track >= train) caps the train at the lowest
+            bound = min(nums) if kind in _HIGHEST else max(nums)
+            word = {
+                "minInclusive": "at_most",
+                "minExclusive": "below",
+                "maxInclusive": "at_least",
+                "maxExclusive": "above",
+            }
+            return PassCondition(constraint=word[kind], values=[_show([bound])])
+        values = list(dict.fromkeys(str(e) for e in out.edge))
+        return PassCondition(constraint="one_of" if kind == "hasValue" else "all_of", values=values)
 
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
