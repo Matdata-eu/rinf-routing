@@ -1,0 +1,93 @@
+{
+  "loco-e25": {
+    "id": "loco-e25",
+    "label": "Electric locomotive 25 kV",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "gaugingProfile": [
+        "http://data.europa.eu/949/concepts/gaugings/30"
+      ],
+      "energySupplySystem": [
+        "http://data.europa.eu/949/concepts/energy-supply-systems/AC25"
+      ],
+      "lengthOfVehicle": 20
+    }
+  },
+  "loco-diesel-1435": {
+    "id": "loco-diesel-1435",
+    "label": "Diesel locomotive 1435",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "gaugingProfile": [
+        "http://data.europa.eu/949/concepts/gaugings/30"
+      ],
+      "lengthOfVehicle": 20
+    }
+  },
+  "wagon-1435": {
+    "id": "wagon-1435",
+    "label": "Flat wagon 1435",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "gaugingProfile": [
+        "http://data.europa.eu/949/concepts/gaugings/30"
+      ],
+      "lengthOfVehicle": 20
+    }
+  },
+  "wagon-1435-incomplete": {
+    "id": "wagon-1435-incomplete",
+    "label": "Flat wagon 1435, gauging unknown",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "lengthOfVehicle": 20
+    }
+  },
+  "loco-m62-1520": {
+    "id": "loco-m62-1520",
+    "label": "Diesel locomotive M62 (1520)",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/40"
+      ],
+      "gaugingProfile": [
+        "http://data.europa.eu/949/concepts/gaugings/10"
+      ],
+      "lengthOfVehicle": 17.6
+    }
+  },
+  "hopper-1520": {
+    "id": "hopper-1520",
+    "label": "Grain hopper 1520",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/40"
+      ],
+      "gaugingProfile": [
+        "http://data.europa.eu/949/concepts/gaugings/10"
+      ],
+      "lengthOfVehicle": 14
+    }
+  },
+  "hopper-1435": {
+    "id": "hopper-1435",
+    "label": "Grain hopper 1435",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "gaugingProfile": [
+        "http://data.europa.eu/949/concepts/gaugings/10"
+      ],
+      "lengthOfVehicle": 14
+    }
+  }
+}
