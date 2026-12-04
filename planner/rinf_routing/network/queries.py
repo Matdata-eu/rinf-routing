@@ -64,11 +64,13 @@ PREFIX nav: <http://data.europa.eu/949/concepts/navigabilities/>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rr: <{RR}>
 PREFIX pgr: <{PGR}>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 """
 
 COLUMNS = "?id ?source ?target ?cost ?reverse_cost ?c_track ?c_country ?c_im ?c_level ?c_speed"
 # The source blocks also give the micro element an edge enters, to add its track.
-SOURCE_COLUMNS = COLUMNS + " ?element ?g"
+# The source blocks also give the section of line a sol edge runs along, for its geometry.
+SOURCE_COLUMNS = COLUMNS + " ?element ?part ?g"
 DEFAULT_REVERSAL_PENALTY_M = 1000.0
 # Longest element a train may reverse on (ADR 0009 after the PROD spike; tuned in phase 1).
 DEFAULT_REVERSAL_MAX_M = 2000.0
@@ -117,7 +119,7 @@ def source_edge_query(
 # The pgr:Network's edge query: the materialised edges in net-{env}'s default graph.
 NET_EDGE_QUERY = (
     PREFIXES
-    + f"""SELECT {COLUMNS} WHERE {{
+    + f"""SELECT {COLUMNS} ?geom WHERE {{
   ?e a rr:Edge ; rr:edgeId ?id ; rr:source ?source ; rr:target ?target ; rr:cost ?cost ;
      rr:level ?c_level .
   OPTIONAL {{ ?e rr:reverseCost ?rc }}
@@ -126,6 +128,7 @@ NET_EDGE_QUERY = (
   OPTIONAL {{ ?e rr:country ?c_country }}
   OPTIONAL {{ ?e rr:im ?c_im }}
   OPTIONAL {{ ?e rr:speed ?c_speed }}
+  OPTIONAL {{ ?e rr:geom ?geom }}
 }}"""
 )
 
