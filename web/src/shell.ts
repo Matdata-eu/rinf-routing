@@ -3,6 +3,7 @@
 import { api, setEnv, type Environment, type Meta } from './api/client';
 import type { RRMap } from './map';
 import { SCREEN_DEFS } from './screens';
+import { openDatasets } from './ui/datasets';
 import { setTheme, themePref, type ThemePref } from './state/theme';
 import type { LinkStore } from './state/url';
 import { h } from './ui/dom';
@@ -53,7 +54,9 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
 
   // PROD / UAT as a segmented switch (UI mockups, Main screen): one pressed button per environment.
   const envGroup = h('div', { class: 'env-switch', role: 'group', 'aria-label': 'RINF environment' });
-  const envVersion = h('span', { class: 'env-version', id: 'env-version' }, 'Loading…');
+  // The data version opens the Datasets dialog, as the mockups' "Data" button.
+  const envVersion = h('button', { type: 'button', class: 'env-version', id: 'env-version', 'aria-haspopup': 'dialog', title: 'Datasets of this environment' }, 'Loading…');
+  envVersion.addEventListener('click', () => openDatasets(envs.find((e) => e.id === store.get().env)));
   const envBox = h('div', { class: 'env' }, envGroup, envVersion);
   const uatNotice = h('div', { class: 'uat-notice', role: 'status', hidden: true });
 

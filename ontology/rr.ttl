@@ -184,6 +184,12 @@ rr:level a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "micro, con
 rr:country a owl:ObjectProperty ; rdfs:domain rr:Edge .
 rr:im a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "Infrastructure manager." .
 rr:speed a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "Maximum permitted speed of the track, km/h." .
+rr:validFrom a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:range xsd:date ;
+    rdfs:comment "First day the edge is valid (inclusive): the latest start of the era:validity of every RINF entity it names. Absent: valid from always." .
+rr:validUntil a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:range xsd:date ;
+    rdfs:comment "Last day the edge is valid (inclusive): the earliest end of the era:validity of every RINF entity it names. Absent: valid until further notice." .
+rr:rebuildOn a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:date ;
+    rdfs:comment "The first day after the build date on which a RINF element becomes or stops being valid: the network is rebuilt then." .
 rr:link a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:range rr:BorderLink ; rdfs:comment "The derived link a border edge is one direction of." .
 
 rr:track a owl:ObjectProperty ;

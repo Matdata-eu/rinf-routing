@@ -48,7 +48,7 @@ docker compose up -d --build  # TripleTrail, worker, planner and web app
 ```
 
 Open http://localhost:8090. The bar at the top switches between RINF **PROD** and **UAT** data
-and shows the data version of each; the choice is part of the link, so a shared link opens on
+and shows the data version of each (click it for the datasets and whether routing can use them); the choice is part of the link, so a shared link opens on
 the same data.
 
 To work on the web app alone: `cd web && npm ci && npm run dev`, then open the address Vite
