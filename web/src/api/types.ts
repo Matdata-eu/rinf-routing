@@ -194,6 +194,8 @@ export interface Leg {
   length_km: number;
   est_minutes?: number | null;
   segments: Segment[];
+  /** IRIs of the operational points the leg passes, in order, first to last */
+  places?: string[];
   /** GeoJSON LineString or MultiLineString */
   geometry?: Record<string, unknown> | null;
 }
