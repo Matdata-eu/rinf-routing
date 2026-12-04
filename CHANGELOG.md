@@ -12,6 +12,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
+  tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
+  batches of tracks side by side (#25's under-2 s target).
 - Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
   longer failed by the power supply rule: the rule is not applicable to it, also on a track
   stated as not electrified, where a bi-mode train used to fail (#103).

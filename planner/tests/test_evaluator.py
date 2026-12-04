@@ -207,3 +207,23 @@ async def test_reporter_without_any_track_asks_nothing():
     train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
     route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
     assert await reporter.report("prod", route, train) == {"op A#dep": {}}
+
+
+def test_tracks_with_the_same_rule_data_share_a_signature():
+    from rdflib import URIRef
+
+    from rinf_routing.engine.stopgap.reporter import _signature
+
+    data = Graph().parse(
+        data=PREFIXES
+        + """<urn:a> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:ca> . <urn:ca> era:maxTrainCurrent 1000 .
+        <urn:b> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:cb> . <urn:cb> era:maxTrainCurrent 1000 .
+        <urn:c> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:cc> . <urn:cc> era:maxTrainCurrent 800 .
+        <urn:d> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:cd> . <urn:cd> era:maxTrainCurrent 1000 .
+        <urn:tun> era:isPartOf <urn:d> ; era:rollingStockFireCategory <urn:20> .""",
+        format="turtle",
+    )
+    sig = {t: _signature(data, URIRef(f"urn:{t}")) for t in "abcd"}
+    assert sig["a"] == sig["b"]  # other contact line node, same values
+    assert sig["a"] != sig["c"]  # another current
+    assert sig["a"] != sig["d"]  # a tunnel linked to the track
