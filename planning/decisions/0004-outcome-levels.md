@@ -14,9 +14,14 @@ transport may be possible; not compatible.
   this train). `not_applicable` never lowers a level.
 - A rule is `not_applicable` when its `rr:scope` selects no vehicle of the train (for example
   the pantograph and contact wire rules on a train with no raised pantograph), or when the train
-  declares the rule's `compat:noneValue` as its only value. A diesel vehicle therefore declares
-  energy supply "not electrified" (contact-line-systems/40); the vehicle editor sets it from a
-  traction-type choice, and the energy rule is then `not_applicable` everywhere. Leaving the
+  declares the rule's `compat:noneValue` among its values (it can run on its own whatever the
+  track states). A diesel vehicle therefore declares energy supply "not electrified"
+  (contact-line-systems/40), and a bi-mode one declares /40 next to its electric systems; the
+  vehicle editor sets it from a traction-type choice, and the energy rule is then
+  `not_applicable` everywhere. The Router leaves such a rule out of the request's rule graph, so
+  TripleTrail's handling of a list that mixes the none value with other values (it drops the
+  none value and compares the rest) never applies: a bi-mode train on a track stating /40 is
+  `not_applicable`, not `fail`. An electric-only train on such a track still fails. Leaving the
   value empty stays `not_checked` (level B at best), because the app cannot tell a diesel
   vehicle from an incomplete one.
 - Each rule is classified `technical` or `operational`, and technical rules `derogable` or not.

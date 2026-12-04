@@ -20,7 +20,8 @@ rrsh:Rule a sh:NodeShape ;
     sh:targetClass compat:Rule ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
         rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
-        rrsh:requires, rrsh:impliedValue .
+        rrsh:paramGroup, rrsh:unit, rrsh:datatype, rrsh:requires, rrsh:impliedValue, rrsh:option,
+        rrsh:noneFrom .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -59,8 +60,8 @@ rrsh:mitigation sh:path rr:mitigation ;
 
 rrsh:group sh:path rr:group ;
     sh:minCount 1 ; sh:maxCount 1 ;
-    sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" "equipment" ) ;
-    sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length, speed or equipment." .
+    sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" "equipment" "brakes" ) ;
+    sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length, speed, equipment or brakes." .
 
 rrsh:combineBy sh:path rr:combineBy ;
     sh:maxCount 1 ;
@@ -103,6 +104,21 @@ rrsh:Input a sh:NodeShape ;
     sh:not [ sh:class compat:Rule ] ;
     sh:message "An rr:Input has a key, a scope, a group and a vehicle path, and is not a compat:Rule." .
 
+rrsh:paramGroup sh:path rr:paramGroup ;
+    sh:minCount 1 ;
+    sh:languageIn ( "en" ) ;
+    sh:message "A rule has an English rr:paramGroup: its section in the vehicle editor." .
+
+rrsh:unit sh:path rr:unit ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:message "A rule has at most one rr:unit, a display symbol." .
+
+rrsh:datatype sh:path rr:datatype ;
+    sh:maxCount 1 ;
+    sh:in ( xsd:integer ) ;
+    sh:message "rr:datatype is xsd:integer when given (a number is a decimal otherwise)." .
+
 rrsh:requires sh:path rr:requires ;
     sh:maxCount 1 ;
     sh:datatype xsd:boolean ;
@@ -115,3 +131,20 @@ rrsh:impliedValue sh:path rr:impliedValue ;
             [ sh:path rr:value ; sh:minCount 1 ; sh:maxCount 1 ] ;
     ] ;
     sh:message "An rr:impliedValue has one rr:path, one rr:when and one rr:value." .
+
+rrsh:option sh:path rr:option ;
+    sh:node [
+        sh:property [ sh:path rr:choice ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rdfs:label ; sh:minCount 1 ; sh:languageIn ( "en" ) ] ,
+            [ sh:path sh:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ,
+            [ sh:path rr:matches ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rr:maybe ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rr:anyTrack ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+        sh:or ( [ sh:path rr:matches ; sh:minCount 1 ] [ sh:path rr:anyTrack ; sh:hasValue true ] ) ;
+    ] ;
+    sh:message "An rr:option has one IRI rr:choice, an English rdfs:label, one sh:order, and rr:matches values or rr:anyTrack true." .
+
+rrsh:noneFrom sh:path rr:noneFrom ;
+    sh:maxCount 1 ;
+    sh:node [ sh:property [ sh:path compat:noneValue ; sh:minCount 1 ] ] ;
+    sh:message "rr:noneFrom names at most one rule, and that rule has a compat:noneValue." .
