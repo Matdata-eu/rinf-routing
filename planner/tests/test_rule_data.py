@@ -213,4 +213,6 @@ ex:axle a compat:Rule ; rr:key "axleLoad" ; compat:edgePath ex:loadCapability ;
         "axleLoad": VehiclePath((ex + "axleLoad",)),
     }
     nt = profiles.profile({"maxSpeed": 100, "axleLoad": 22.5}, paths).ntriples
-    assert f"<{ex}speeds>" in nt and f"<{ex}speed>" in nt
+    speed = next(line for line in nt.splitlines() if f"<{ex}speed>" in line)
+    assert speed.endswith(' "100"^^<http://www.w3.org/2001/XMLSchema#integer> .')
+    assert f"<{ex}speeds>" in nt
