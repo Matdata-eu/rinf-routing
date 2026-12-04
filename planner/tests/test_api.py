@@ -18,10 +18,28 @@ def test_health_degraded_without_tripletrail():
         assert body["status"] in ("ok", "degraded")
 
 
-def test_tripletrail_urls_tolerate_slashes():
+async def test_tripletrail_urls():
+    import httpx
+
     from rinf_routing.config import Settings
     from rinf_routing.tripletrail import TripleTrail
 
-    tt = TripleTrail(Settings(tripletrail_url="http://tt:7878/", tripletrail_base_path="/tt/"))
-    assert tt._url("prod", "/query") == "http://tt:7878/tt/prod/query"
-    assert tt._base() + "/health" == "http://tt:7878/tt/health"
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url)))
+        if request.url.path.endswith("/query"):
+            return httpx.Response(200, json={"results": {"bindings": [{"x": {"value": "1"}}]}})
+        return httpx.Response(200 if request.url.path.endswith("/ready") else 204)
+
+    for base in ("http://tt:7878", "http://tt:7878/"):
+        seen.clear()
+        tt = TripleTrail(Settings(tripletrail_url=base), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+        assert await tt.select("prod", "SELECT * {}") == [{"x": "1"}]
+        await tt.update("routing", "INSERT DATA {}")
+        assert await tt.healthy()
+        assert seen == [
+            ("POST", "http://tt:7878/prod/query"),
+            ("POST", "http://tt:7878/routing/update"),
+            ("GET", "http://tt:7878/$/ready"),
+        ]

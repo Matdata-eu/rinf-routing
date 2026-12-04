@@ -13,7 +13,6 @@ def _env(name: str, default: str) -> str:
 @dataclass(frozen=True)
 class Settings:
     tripletrail_url: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_URL", "http://tripletrail:7878"))
-    tripletrail_base_path: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_BASE_PATH", "/tt"))
     tripletrail_token: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_TOKEN", ""))
     environments: tuple[str, ...] = field(
         default_factory=lambda: tuple(e for e in _env("RR_ENVS", "prod,uat").split(",") if e)
