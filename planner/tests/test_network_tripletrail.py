@@ -1,0 +1,87 @@
+"""The hybrid network built on a real TripleTrail from the mini network in tests/fixtures/network.
+
+Runs only when RR_TEST_TRIPLETRAIL_URL points at a TripleTrail 0.3.4 or later whose dataset
+RR_TEST_DATASET (default ``test``) has a union default graph and accepts writes with
+RR_TEST_TRIPLETRAIL_TOKEN. The test replaces graphs 9001 to 9003 and the planner's graphs there:
+
+    tripletrail serve --location /tmp/tt --dataset test --union-default-graph test
+    RR_TEST_TRIPLETRAIL_URL=http://localhost:7878 RR_TEST_TRIPLETRAIL_TOKEN=... pytest planner/tests/test_network_tripletrail.py
+"""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from rinf_routing.config import Settings
+from rinf_routing.network import build, sync
+from rinf_routing.network.queries import HYBRID, PGR
+from rinf_routing.tripletrail import TripleTrail
+
+URL = os.environ.get("RR_TEST_TRIPLETRAIL_URL")
+DS = os.environ.get("RR_TEST_DATASET", "test")
+FIX = Path(__file__).parent / "fixtures" / "network"
+EX = "http://example.org/mini/"
+GRAPHS = {"9001": "mini-micro.ttl", "9002": "mini-sol.ttl", "9003": "mini-sol2.ttl"}
+
+pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
+
+
+@pytest.fixture
+async def tt():
+    client = TripleTrail(
+        Settings(tripletrail_url=URL, tripletrail_token=os.environ.get("RR_TEST_TRIPLETRAIL_TOKEN", ""))
+    )
+    for gid, name in GRAPHS.items():
+        await client.put_graph(DS, f"http://data.europa.eu/949/graph/{gid}", (FIX / name).read_text())
+    yield client
+    await client.aclose()
+
+
+async def route(tt: TripleTrail, start: str, end: str) -> list[dict]:
+    return await tt.select(
+        DS,
+        f"""PREFIX pgr: <{PGR}>
+SELECT ?seq ?edge ?agg_cost WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
+  [] pgr:function pgr:pgr_dijkstra ; pgr:network <{HYBRID}> ; pgr:directed true ;
+     pgr:start_vid "{start}" ; pgr:end_vid "{end}" ;
+     pgr:seq ?seq ; pgr:edge ?edge ; pgr:agg_cost ?agg_cost . }} }} ORDER BY ?seq""",
+    )
+
+
+async def edge_columns(tt: TripleTrail) -> list[dict]:
+    q = await tt.select(DS, f"SELECT ?q WHERE {{ <{HYBRID}> <{PGR}edgeQuery> ?q }}")
+    return await tt.select(DS, q[0]["q"])
+
+
+async def test_build_links_tracks_and_routes_across_networks(tt):
+    report = await build.build(tt, DS, sync.MANUAL)
+    assert report.micro_graphs == ["http://data.europa.eu/949/graph/9001"]
+    assert report.links["links"] == {"uopid": 1, "border": 1}
+    assert report.tracks["derived"] == 1  # E5 takes T1 from E1
+    assert report.network["vertices"] > 0 and report.network["edges"] > 0
+    assert await build.built_version(tt, DS) == sync.MANUAL
+
+    # A (micro, Norway-like) to Z (sections of line, two links further).
+    path = await route(tt, f"{EX}A#dep", f"{EX}Z")
+    assert path, "no route across the two derived links"
+    edges = {r.get("edge") for r in path}
+    assert any(e and "/graph/links/arc/" in e for e in edges)
+
+    rows = await edge_columns(tt)
+    by_level = {}
+    for r in rows:
+        by_level.setdefault(r["c_level"], []).append(r)
+    assert set(by_level) == {"micro", "connector", "sol", "border"}
+    into_e1 = [r for r in by_level["micro"] if r["id"].endswith("R51#ab")][0]
+    assert into_e1["c_track"] == f"{EX}T1" and into_e1["c_speed"] == "160"
+    assert into_e1["c_country"].endswith("/NOR") and into_e1["c_im"] == f"{EX}IM-NO"
+    into_e5 = [r for r in by_level["micro"] if r["id"].endswith("R51#ba")][0]
+    assert into_e5["c_track"] == f"{EX}T1"  # derived from the neighbour
+    t21 = [r for r in by_level["sol"] if r["id"] == f"{EX}T21"][0]
+    assert t21["c_speed"] == "120" and t21["c_country"].endswith("/SWE") and t21["c_im"] == f"{EX}IM-SE"
+
+
+async def test_refresh_is_a_no_op_when_nothing_changed(tt):
+    await build.build(tt, DS, sync.MANUAL)
+    assert await sync.refresh(tt, "no-such-dataset", DS) is None

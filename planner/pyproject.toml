@@ -22,6 +22,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["rinf_routing*"]
 
+[tool.setuptools.package-data]
+rinf_routing = ["network/queries/*.rq"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]

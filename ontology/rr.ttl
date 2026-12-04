@@ -61,5 +61,29 @@ rr:Handover a owl:Class .
 rr:Segment a owl:Class .
 rr:Finding a owl:Class ; rdfs:subClassOf sh:ValidationResult .
 rr:Facility a owl:Class .
-rr:BorderLink a owl:Class .
 rr:Driver a owl:Class .
+
+# ---- routing networks (planner/rinf_routing/network, ADR 0009 and 0012) ----
+
+rr:RoutingNetwork a owl:Class ; rdfs:comment "A pgr:Network the planner builds per environment, with the data version it was built from." .
+rr:dataVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ;
+    rdfs:comment "Hash of the (graph, fingerprint) pairs the worker had loaded, or \"manual\"." .
+rr:builtAt a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:dateTime .
+rr:buildReport a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:comment "The build report as JSON." .
+
+rr:BorderLink a owl:Class ; rdfs:comment "A link between the networks of two infrastructure managers, derived by the planner." .
+rr:derived a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+rr:method a owl:DatatypeProperty ; rdfs:domain rr:BorderLink ; rdfs:comment "uopid, border or dead-end." .
+rr:endA a owl:ObjectProperty ; rdfs:domain rr:BorderLink .
+rr:endB a owl:ObjectProperty ; rdfs:domain rr:BorderLink .
+rr:distance a owl:DatatypeProperty ; rdfs:domain rr:BorderLink ; rdfs:comment "Metres between the two ends." .
+rr:LinkArc a owl:Class ; rdfs:comment "One direction of a border link as an edge of the routing network." .
+rr:link a owl:ObjectProperty ; rdfs:domain rr:LinkArc ; rdfs:range rr:BorderLink .
+rr:fromVertex a owl:DatatypeProperty ; rdfs:domain rr:LinkArc .
+rr:toVertex a owl:DatatypeProperty ; rdfs:domain rr:LinkArc .
+rr:cost a owl:DatatypeProperty ; rdfs:domain rr:LinkArc .
+
+rr:track a owl:ObjectProperty ; rdfs:comment "From a micro linear element to the era:Track behind it: the rules' focus node (ADR 0012)." .
+rr:trackDerived a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:comment "The element has no track of its own; rr:track was taken from its navigable neighbours." .
+rr:trackMissing a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:comment "No track could be found for the element." .

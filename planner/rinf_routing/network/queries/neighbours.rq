@@ -1,0 +1,9 @@
+# Navigable neighbours of each micro element, to derive a track for an element without one.
+SELECT DISTINCT ?e ?n WHERE {
+  GRAPH ?g {
+    ?r a era:NetRelation ; era:navigability ?nav .
+    FILTER(?nav != nav:None)
+    { ?r era:elementA ?e ; era:elementB ?n } UNION { ?r era:elementB ?e ; era:elementA ?n }
+  }
+  FILTER(?g IN ({{micro_graphs}}))
+}

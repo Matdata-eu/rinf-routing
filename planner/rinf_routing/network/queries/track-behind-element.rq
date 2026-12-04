@@ -1,0 +1,13 @@
+# The tracks whose net reference lists a micro element (ADR 0012), in the graphs with micro
+# topology. Platform edges also reference elements, so only tracks (era:Track, era:RunningTrack or
+# era:Siding) count.
+SELECT DISTINCT ?e ?track WHERE {
+  GRAPH ?g {
+    ?e a era:LinearElement .
+    OPTIONAL {
+      ?track era:netReference/era:hasSequence/rdf:rest*/rdf:first ?e .
+      FILTER EXISTS { ?track a ?kind . FILTER(?kind IN (era:Track, era:RunningTrack, era:Siding)) }
+    }
+  }
+  FILTER(?g IN ({{micro_graphs}}))
+}

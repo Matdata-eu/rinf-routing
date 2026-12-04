@@ -1,0 +1,13 @@
+# Reversal only on elements inside an operational point (ADR 0009): from "<e>#fwd" to "<e>#bwd"
+# and back, costing the element's length plus a penalty for the train's length and the time to
+# reverse.
+{{op_elements}}
+?e era:lengthOfNetLinearElement ?l .
+BIND(CONCAT(STR(?e), "#fwd") AS ?source)
+BIND(CONCAT(STR(?e), "#bwd") AS ?target)
+BIND(CONCAT(STR(?op), "#reverse#", STR(?e)) AS ?id)
+BIND(?l + {{reversal_penalty}} AS ?cost)
+BIND(?cost AS ?reverse_cost)
+BIND(?e AS ?element)
+{{track_columns}}
+BIND("micro" AS ?c_level)

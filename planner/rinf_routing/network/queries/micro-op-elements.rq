@@ -1,0 +1,12 @@
+# The elements an operational point is placed on: its net point reference, else the linear
+# references of its net area reference (Routebook's snapping rule).
+{ SELECT DISTINCT ?g ?op ?e WHERE {
+  GRAPH ?g {
+    ?op a era:OperationalPoint ; era:netReference ?ref .
+    { ?ref era:hasTopoCoordinate/era:onLinearElement ?e }
+    UNION
+    { ?ref era:includes/rdf:rest*/rdf:first/(era:startsAt|era:endsAt)/era:hasTopoCoordinate/era:onLinearElement ?e }
+    ?e a era:LinearElement .
+  }
+  FILTER(?g IN ({{micro_graphs}}))
+} }
