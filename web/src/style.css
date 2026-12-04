@@ -320,3 +320,35 @@ button, input, select { font: inherit; color: inherit; }
 .combined-table th, .combined-table td { text-align: left; padding: 4px 6px; border-top: 1px solid var(--border); vertical-align: top; }
 .combined-table thead th { border-top: 0; color: var(--muted); font-weight: 600; }
 .combined-table tbody th { font-weight: 500; }
+/* Datasets dialog (RINF Atlas's, with the routing column) */
+.env-version { border: 0; background: transparent; cursor: pointer; border-radius: 6px; padding: 4px 6px; min-height: 32px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.env-version:hover { background: var(--bar-2); color: var(--bar-text); }
+.datasets-dialog { width: min(1100px, 96vw); max-height: 88vh; padding: 16px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.datasets-dialog::backdrop { background: rgb(10 22 34 / 45%); }
+.dlg-head { display: flex; align-items: baseline; gap: 10px; }
+.dlg-head h2 { margin: 0; font-size: 19px; }
+.dlg-head .icon-btn { margin-left: auto; }
+.icon-btn { border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; }
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.ds-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 12px 0; }
+.ds-stats dt { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.ds-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ds-about { font-size: 13px; margin-bottom: 10px; }
+.ds-about summary { cursor: pointer; color: var(--accent); }
+.ds-about p { color: var(--text-2); max-width: 75ch; }
+.ds-tools { margin-bottom: 8px; max-width: 360px; }
+.ds-scroll { overflow: auto; }
+.ds-table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13px; }
+.ds-table th, .ds-table td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+.ds-table thead th { border-top: 0; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.ds-table tbody th { font-weight: 600; }
+.ds-table small { display: block; font-weight: 400; color: var(--muted); }
+.ds-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ds-table .sort { all: unset; cursor: pointer; }
+.ds-table .sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ds-routing { min-width: 240px; }
+.ds-routing small { color: var(--text-2); margin-top: 3px; }
+.route-pill { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; }
+.route-pill.micro { background: var(--lv-A-bg); color: var(--lv-A-ink); }
+.route-pill.sol { background: var(--lv-B-bg); color: var(--lv-B-ink); }
+.route-pill.no { background: var(--lv-E-bg); color: var(--lv-E-ink); }
