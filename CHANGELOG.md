@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- 15 compatibility rules ported from RINF Atlas into `rules/rules.ttl` (gauge, gauging profile,
+  wheel diameter, power supply, pantograph head, contact wire heights, train current, ETCS,
+  class B, train detection, line category, axle load, train length, deceleration), classified,
+  with messages and four test cases each.
 - `POST /api/trains/combine`: a train's vehicles combined into one profile per rule, with the
   vehicles that set each value, ported from RINF Atlas.
 - Web: Plan screen. From, To and via points by name, code or map click (example places until

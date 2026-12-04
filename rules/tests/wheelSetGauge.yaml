@@ -1,0 +1,25 @@
+# Track gauge: the four results of rule wheelSetGauge (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: wheelSetGauge
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> .
+    train: {"wheelSetGauge": ["http://data.europa.eu/949/concepts/nominal-track-gauges/30"]}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> .
+    train: {"wheelSetGauge": ["http://data.europa.eu/949/concepts/nominal-track-gauges/50"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"wheelSetGauge": ["http://data.europa.eu/949/concepts/nominal-track-gauges/30"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> .
+    train: {}

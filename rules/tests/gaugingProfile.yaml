@@ -1,0 +1,25 @@
+# Gauging profile: the four results of rule gaugingProfile (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: gaugingProfile
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/GC> .
+    train: {"gaugingProfile": ["http://data.europa.eu/949/concepts/gaugings/GC"]}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/GC> .
+    train: {"gaugingProfile": ["http://data.europa.eu/949/concepts/gaugings/GA"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"gaugingProfile": ["http://data.europa.eu/949/concepts/gaugings/GC"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/GC> .
+    train: {}

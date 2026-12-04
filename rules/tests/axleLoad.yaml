@@ -1,0 +1,25 @@
+# Axle load against the track's line category D4 (22.5 t): the four results of rule axleLoad (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: axleLoad
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> . <urn:lc> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+    train: {"axleLoad": 20}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> . <urn:lc> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+    train: {"axleLoad": 25}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> .
+    train: {"axleLoad": 20}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:trackLoadCapability <urn:lc> . <urn:lc> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+    train: {}
