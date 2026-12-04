@@ -57,8 +57,33 @@ rr:LeadingCab a rr:Scope ; rdfs:label "leading cab" ;
     rdfs:comment "Only the leading cab sets the value (ETCS level, class B system). A failure suggests a pilot or another locomotive." .
 rr:RaisedPantographs a rr:Scope ; rdfs:label "raised pantographs" ;
     rdfs:comment "Only vehicles running with a raised pantograph set the value. With none raised the rule is not applicable." .
+rr:TailVehicle a rr:Scope ; rdfs:label "tail vehicle" ;
+    rdfs:comment "Only the last vehicle sets the value (red tail lights)." .
 rr:WholeTrain a rr:Scope ; rdfs:label "whole train" ;
-    rdfs:comment "The train as a whole sets the value (length, maximum speed, braking)." .
+    rdfs:comment "A value entered for the train as a whole, not per vehicle (braking, deceleration)." .
+
+# ---- combination: how the values of the vehicles in scope make the train's ----
+# (RINF Atlas shapes/compatibility.ttl, atlas:combineBy, atlas:vehicleDefault, atlas:lengthFrom)
+
+rr:combineBy a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Combination ;
+    rdfs:label "combine by" ;
+    rdfs:comment "How the values of the vehicles in scope make the train's. Optional: without it the most demanding vehicle counts, from compat:constraint (the highest value for sh:minInclusive, the lowest for sh:maxInclusive, the values all have for sh:hasValue and sh:in)." .
+rr:vehicleDefault a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "vehicle default" ;
+    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), once the train has two such vehicles or one has a value." .
+rr:lengthFrom a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "length from" ;
+    rdfs:comment "For rr:PantographSpacing: the rr:key of the characteristic holding each vehicle's length." .
+
+rr:Combination a owl:Class ; rdfs:label "Combination" .
+rr:Sum a rr:Combination ; rdfs:label "sum" ; rdfs:comment "The sum over the vehicles (current, length); identical vehicles count once each." .
+rr:Max a rr:Combination ; rdfs:label "highest" .
+rr:Min a rr:Combination ; rdfs:label "lowest" .
+rr:Intersection a rr:Combination ; rdfs:label "values in common" .
+rr:Union a rr:Combination ; rdfs:label "most demanding choice" .
+rr:All a rr:Combination ; rdfs:label "yes only when all have it" .
+rr:PantographSpacing a rr:Combination ; rdfs:label "pantograph spacing" ;
+    rdfs:comment "The shortest distance between raised pantographs, within a unit or between the centres of units (from rr:lengthFrom)." .
 
 # ---- mitigations, in the order they are suggested (rr:rank, lowest first) ----
 

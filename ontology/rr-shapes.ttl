@@ -19,7 +19,7 @@ rrsh: a owl:Ontology ;
 rrsh:Rule a sh:NodeShape ;
     sh:targetClass compat:Rule ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
-        rrsh:group, rrsh:message, rrsh:messageWhenMissing .
+        rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -48,7 +48,7 @@ rrsh:derogable sh:path rr:derogable ;
 
 rrsh:scope sh:path rr:scope ;
     sh:minCount 1 ; sh:maxCount 1 ;
-    sh:in ( rr:AllVehicles rr:TractionUnits rr:LeadingCab rr:RaisedPantographs rr:WholeTrain ) ;
+    sh:in ( rr:AllVehicles rr:TractionUnits rr:LeadingCab rr:RaisedPantographs rr:TailVehicle rr:WholeTrain ) ;
     sh:message "A rule has exactly one rr:scope from ontology/rr.ttl." .
 
 rrsh:mitigation sh:path rr:mitigation ;
@@ -60,6 +60,21 @@ rrsh:group sh:path rr:group ;
     sh:minCount 1 ; sh:maxCount 1 ;
     sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" ) ;
     sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length or speed." .
+
+rrsh:combineBy sh:path rr:combineBy ;
+    sh:maxCount 1 ;
+    sh:in ( rr:Sum rr:Max rr:Min rr:Intersection rr:Union rr:All rr:PantographSpacing ) ;
+    sh:message "A rule has at most one rr:combineBy from ontology/rr.ttl." .
+
+rrsh:lengthFrom sh:path rr:lengthFrom ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:sparql [
+        sh:prefixes rrsh: ;
+        sh:message "A rule combined by rr:PantographSpacing names the length characteristic in rr:lengthFrom." ;
+        sh:select """
+            SELECT $this WHERE { $this rr:combineBy rr:PantographSpacing . FILTER NOT EXISTS { $this $PATH ?l } }"""
+    ] .
 
 # Message templates: language-tagged, English required, one per language, and only the known
 # placeholders between braces.

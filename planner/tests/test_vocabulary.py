@@ -59,10 +59,28 @@ def _sample(turtle: str = GOOD) -> Graph:
 
 def test_vocabulary_parses_and_defines_the_terms():
     g = _load("ontology/rr.ttl")
-    for term in ("category", "derogable", "scope", "mitigation", "messageWhenMissing", "key", "group"):
+    for term in (
+        "combineBy",
+        "vehicleDefault",
+        "lengthFrom",
+        "category",
+        "derogable",
+        "scope",
+        "mitigation",
+        "messageWhenMissing",
+        "key",
+        "group",
+    ):
         assert (RR[term], None, None) in g, term
     scopes = set(g.subjects(RDF.type, RR.Scope))
-    assert scopes == {RR.AllVehicles, RR.TractionUnits, RR.LeadingCab, RR.RaisedPantographs, RR.WholeTrain}
+    assert scopes == {
+        RR.AllVehicles,
+        RR.TractionUnits,
+        RR.LeadingCab,
+        RR.RaisedPantographs,
+        RR.TailVehicle,
+        RR.WholeTrain,
+    }
     for s in scopes | set(g.subjects(RDF.type, RR.Mitigation)) | set(g.subjects(RDF.type, RR.OutcomeLevel)):
         assert g.value(s, RDFS.label) is not None, s
 
@@ -110,6 +128,8 @@ def _broken(old: str, new: str) -> Graph:
         ('rr:group "load" ;', 'rr:group "weight" ;', RR.group),
         ('set by {setBy}."@en', 'set by {wagon}."@en', SH.message),
         ('{vehicle}, set by {setBy}."@en', '{vehicle}."', SH.message),
+        ("rr:scope rr:AllVehicles ;", "rr:scope rr:AllVehicles ; rr:combineBy rr:Average ;", RR.combineBy),
+        ("rr:scope rr:AllVehicles ;", "rr:scope rr:AllVehicles ; rr:combineBy rr:PantographSpacing ;", RR.lengthFrom),
         ('"RINF has no line category for {element}."@en', '"Geen lijncategorie."@nl', RR.messageWhenMissing),
     ],
 )
@@ -136,5 +156,14 @@ def test_messages_allow_translations():
     g = _sample()
     rule = URIRef("http://w3id.org/rinf-routing/rules#sample")
     g.add((rule, SH.message, Literal("Het spoor is {edge} en de trein vraagt {vehicle}.", lang="nl")))
+    conforms, report = _check(g)
+    assert conforms, report.serialize(format="turtle")
+
+
+def test_spacing_rule_with_length_conforms():
+    g = _broken(
+        "rr:scope rr:AllVehicles ;",
+        'rr:scope rr:RaisedPantographs ; rr:combineBy rr:PantographSpacing ; rr:lengthFrom "trainLength" ;',
+    )
     conforms, report = _check(g)
     assert conforms, report.serialize(format="turtle")

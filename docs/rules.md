@@ -34,6 +34,8 @@ A rule is a `compat:Rule` (TripleTrail's vocabulary: `compat:vehiclePath`, `comp
 | `rr:derogable` | technical rules | `true` when an infrastructure manager can lift a failure through an exceptional transport authorisation. An operational rule has none, or `false` |
 | `rr:scope` | exactly one | Which vehicles set the train's value, see below |
 | `rr:mitigation` | one or more | What can be done when it fails, see below |
+| `rr:combineBy` | optional | How the vehicles' values make the train's, see below |
+| `rr:vehicleDefault`, `rr:lengthFrom` | optional | Inputs to the combination, see below |
 | `rr:group` | exactly one | Band of the plan strip: `gauge`, `energy`, `signalling`, `load`, `length`, `speed` |
 | `sh:message` | English, one per language | Sentence when both values exist |
 | `rr:messageWhenMissing` | English, one per language | Sentence when the infrastructure has no value |
@@ -46,7 +48,20 @@ A rule is a `compat:Rule` (TripleTrail's vocabulary: `compat:vehiclePath`, `comp
 | `rr:TractionUnits` | traction units only | traction change |
 | `rr:LeadingCab` | the leading cab only | pilot or another locomotive |
 | `rr:RaisedPantographs` | vehicles running with a raised pantograph; none raised makes the rule not applicable | traction change |
-| `rr:WholeTrain` | the train as a whole (length, speed, braking) | replan the train |
+| `rr:TailVehicle` | the last vehicle (red tail lights) | replan the train |
+| `rr:WholeTrain` | a value entered for the whole train, not per vehicle (braking, deceleration) | replan the train |
+
+### Combining a train's vehicles
+
+`rr:combineBy` (optional) says how the values of the vehicles in scope make the train's:
+`rr:Sum` (current, length; identical vehicles count once each), `rr:Max`, `rr:Min`,
+`rr:Intersection` (values all have), `rr:Union` (most demanding choice), `rr:All` (yes only when
+all have it) or `rr:PantographSpacing` (needs `rr:lengthFrom`, the key of the length
+characteristic). Without it the most demanding vehicle counts: the highest value for
+`sh:minInclusive`, the lowest for `sh:maxInclusive`, the values in common for `sh:hasValue` and
+`sh:in`. `rr:vehicleDefault` stands in for a vehicle in scope without a value (one raised
+pantograph per unit), once the train has two such vehicles or one has a value. A characteristic
+is not checked when a vehicle that counts has no value.
 
 ### Mitigations
 
