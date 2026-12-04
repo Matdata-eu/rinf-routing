@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 from . import __version__
 from .config import get_settings
-from .models import Environment, Health, JourneyRequest, JourneyResponse, Meta
+from .models import CombinedTrain, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
+from .network import places, sync
+from .rules import load_rules
+from .train import TrainError, combine
 from .tripletrail import TripleTrail
 
 
@@ -17,7 +22,26 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
     app.state.tt = TripleTrail(settings)
+    watcher = lock = None
+    if settings.network_watch_s > 0 and (lock := sync.single_watcher(settings.network_lock_path)):
+        # Rebuild each environment's routing network after a data sync (network/sync.py); one
+        # uvicorn worker only.
+        watcher = asyncio.create_task(
+            sync.watch(
+                app.state.tt,
+                settings.atlas_dataset,
+                settings.environments,
+                settings.network_watch_s,
+                routing_dataset=settings.app_dataset,
+            )
+        )
     yield
+    if watcher:
+        watcher.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await watcher
+    if lock:
+        lock.close()
     await app.state.tt.aclose()
 
 
@@ -46,7 +70,45 @@ async def meta() -> Meta:
     )
 
 
+@app.post("/api/trains/combine", response_model=CombinedTrain)
+async def trains_combine(train: Train) -> CombinedTrain:
+    """A train's vehicles combined into one profile, with the vehicles that set each value
+    (docs/api.md). Nothing is stored or logged (ADR 0007)."""
+    try:
+        return combine(load_rules(app.state.settings.rules_path), train)
+    except TrainError as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from None
+
+
 @app.post("/api/journeys", response_model=JourneyResponse)
 async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/."""
     raise HTTPException(status_code=501, detail="Not implemented yet")
+
+
+def _env(env: str) -> str:
+    if env not in app.state.settings.environments:
+        raise HTTPException(status_code=422, detail=f"unknown environment {env!r}")
+    return env
+
+
+@app.get("/api/places", response_model=list[Place])
+async def search_places(
+    q: str = Query(min_length=1, max_length=100, description="Name or code (UOPID) of an operational point"),
+    env: str = "prod",
+    limit: int = Query(10, ge=1, le=50),
+) -> list[Place]:
+    """Operational points by name or code, best first; an exact code ranks first."""
+    return await places.search(app.state.tt, _env(env), q, limit)
+
+
+@app.get("/api/places/nearest", response_model=Place)
+async def nearest_place(
+    lon: float = Query(ge=-180, le=180), lat: float = Query(ge=-90, le=90), env: str = "prod"
+) -> Place:
+    """The operational point on the routing network nearest a map position (a map click)."""
+    try:
+        snap = await places.snap_position(app.state.tt, _env(env), lon, lat)
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    return snap.place

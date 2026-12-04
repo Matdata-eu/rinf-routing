@@ -19,6 +19,10 @@ class Settings:
     )
     app_dataset: str = field(default_factory=lambda: _env("RR_APP_DATASET", "routing"))
     rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
+    atlas_dataset: str = field(default_factory=lambda: _env("RR_ATLAS_DATASET", "atlas"))
+    # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.
+    network_watch_s: float = field(default_factory=lambda: float(_env("RR_NETWORK_WATCH_S", "300")))
+    network_lock_path: str = field(default_factory=lambda: _env("RR_NETWORK_LOCK", "/tmp/rinf-routing-network.lock"))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
 
 

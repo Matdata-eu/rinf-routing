@@ -1,6 +1,83 @@
 {
  "components": {
   "schemas": {
+   "CombinedTrain": {
+    "additionalProperties": false,
+    "properties": {
+     "train": {
+      "title": "Train",
+      "type": "string"
+     },
+     "values": {
+      "items": {
+       "$ref": "#/components/schemas/CombinedValue"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "train",
+     "values"
+    ],
+    "title": "CombinedTrain",
+    "type": "object"
+   },
+   "CombinedValue": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "set_by": {
+      "description": "Vehicle ids that set the value",
+      "items": {
+       "type": "string"
+      },
+      "title": "Set By",
+      "type": "array"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "value"
+    ],
+    "title": "CombinedValue",
+    "type": "object"
+   },
    "DatasetUsed": {
     "additionalProperties": false,
     "properties": {
@@ -103,7 +180,7 @@
       "title": "Infra Value"
      },
      "key": {
-      "description": "Rule characteristic key, e.g. trackGauge",
+      "description": "Rule characteristic key, e.g. wheelSetGauge",
       "title": "Key",
       "type": "string"
      },
@@ -1174,6 +1251,178 @@
      }
     },
     "summary": "Meta"
+   }
+  },
+  "/api/places": {
+   "get": {
+    "description": "Operational points by name or code, best first; an exact code ranks first.",
+    "operationId": "search_places_api_places_get",
+    "parameters": [
+     {
+      "description": "Name or code (UOPID) of an operational point",
+      "in": "query",
+      "name": "q",
+      "required": true,
+      "schema": {
+       "description": "Name or code (UOPID) of an operational point",
+       "maxLength": 100,
+       "minLength": 1,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "env",
+      "required": false,
+      "schema": {
+       "default": "prod",
+       "title": "Env",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 10,
+       "maximum": 50,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Place"
+         },
+         "title": "Response Search Places Api Places Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search Places"
+   }
+  },
+  "/api/places/nearest": {
+   "get": {
+    "description": "The operational point on the routing network nearest a map position (a map click).",
+    "operationId": "nearest_place_api_places_nearest_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "lon",
+      "required": true,
+      "schema": {
+       "maximum": 180,
+       "minimum": -180,
+       "title": "Lon",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lat",
+      "required": true,
+      "schema": {
+       "maximum": 90,
+       "minimum": -90,
+       "title": "Lat",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "env",
+      "required": false,
+      "schema": {
+       "default": "prod",
+       "title": "Env",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Place"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Nearest Place"
+   }
+  },
+  "/api/trains/combine": {
+   "post": {
+    "description": "A train's vehicles combined into one profile, with the vehicles that set each value\n(docs/api.md). Nothing is stored or logged (ADR 0007).",
+    "operationId": "trains_combine_api_trains_combine_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Train"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CombinedTrain"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Trains Combine"
    }
   }
  }

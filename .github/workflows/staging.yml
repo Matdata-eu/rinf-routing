@@ -1,0 +1,139 @@
+name: Staging
+
+# A Hetzner server rented for one run (ADR 0010), as tripletrail-bench does for benchmarks:
+# create it with the persistent data volume attached, start the stack from the commit under
+# test, wait until PROD and UAT are synced, run QA's real-data scenarios through an SSH tunnel,
+# and delete the server again, whatever happened. The volume keeps the synced data, so only
+# the first run pays the full sync. Needs the repository secret HCLOUD_TOKEN (a Hetzner Cloud
+# API token with read and write access to the project).
+
+on:
+  schedule:
+    - cron: "30 1 * * *"   # nightly, 02:30 Brussels (winter)
+  workflow_dispatch:
+    inputs:
+      keep_minutes:
+        description: "Keep the server this many minutes after the tests (for a look by hand)"
+        default: "0"
+      sync_timeout:
+        description: "Minutes to wait for the ERA sync (the first run needs hours)"
+        default: "300"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+env:
+  HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+  RR_LOCATION: ${{ vars.RR_STAGING_LOCATION || 'fsn1' }}
+  RR_SERVER_TYPE: ${{ vars.RR_STAGING_SERVER_TYPE || 'cpx41' }}
+  RR_VOLUME: rinf-routing-staging-data
+  RR_VOLUME_GB: ${{ vars.RR_STAGING_VOLUME_GB || '200' }}
+  RR_SERVER: rinf-routing-staging-${{ github.run_id }}
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is there a Hetzner token?
+        id: token
+        run: |
+          if [ -n "$HCLOUD_TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::HCLOUD_TOKEN is not set: staging skipped"; echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: hcloud CLI
+        if: steps.token.outputs.present == 'true'
+        run: |
+          curl -fsSL https://github.com/hetznercloud/cli/releases/latest/download/hcloud-linux-amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin hcloud
+          hcloud version
+
+      - name: Create the server
+        if: steps.token.outputs.present == 'true'
+        id: server
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/staging
+          hcloud ssh-key create --name "$RR_SERVER" --public-key-from-file ~/.ssh/staging.pub
+          hcloud volume describe "$RR_VOLUME" >/dev/null 2>&1 \
+            || hcloud volume create --name "$RR_VOLUME" --size "$RR_VOLUME_GB" --location "$RR_LOCATION" --format ext4
+          hcloud server create --name "$RR_SERVER" --type "$RR_SERVER_TYPE" --image ubuntu-24.04 \
+            --location "$RR_LOCATION" --ssh-key "$RR_SERVER" --label app=rinf-routing --label role=staging \
+            --volume "$RR_VOLUME" --automount
+          ip=$(hcloud server ip "$RR_SERVER")
+          echo "ip=$ip" >> "$GITHUB_OUTPUT"
+          for i in $(seq 60); do
+            ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i ~/.ssh/staging root@$ip true 2>/dev/null && break
+            sleep 5
+          done
+
+      - name: Start the stack
+        if: steps.token.outputs.present == 'true'
+        run: ssh -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} 'bash -s' < deploy/staging/provision.sh "$GITHUB_SHA"
+
+      - name: Wait for the ERA sync
+        if: steps.token.outputs.present == 'true'
+        run: |
+          ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
+            "bash /opt/rinf-routing/deploy/staging/wait-for-sync.sh ${{ inputs.sync_timeout || '300' }}"
+
+      - uses: actions/setup-python@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          python-version: "3.14"
+
+      - name: Real-data scenarios (PROD and UAT)
+        if: steps.token.outputs.present == 'true'
+        env:
+          RR_URL: http://127.0.0.1:8090
+          RR_MILESTONE: ${{ vars.RR_MILESTONE }}   # milestones not listed are expected failures (docs/qa)
+        run: |
+          pip install -r tests/acceptance/requirements.txt
+          ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8090:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          status=0
+          for data in rinf-prod rinf-uat; do
+            RR_DATA=$data pytest -q -rxX tests/acceptance/test_scenarios.py --junitxml=acceptance-$data.xml || status=1
+          done
+          exit $status
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.token.outputs.present == 'true'
+        with:
+          name: staging-acceptance
+          path: acceptance-*.xml
+          retention-days: 30
+
+      - name: Keep the server for a look
+        if: always() && steps.token.outputs.present == 'true' && inputs.keep_minutes != '' && inputs.keep_minutes != '0'
+        run: |
+          echo "::notice::Server ${{ steps.server.outputs.ip }} stays up for ${{ inputs.keep_minutes }} minutes"
+          sleep $(( ${{ inputs.keep_minutes }} * 60 ))
+
+      # Always runs, also after a failure or a cancel: a forgotten server costs money.
+      - name: Delete the server
+        if: always() && steps.token.outputs.present == 'true'
+        run: |
+          hcloud server delete "$RR_SERVER" || true
+          hcloud ssh-key delete "$RR_SERVER" || true
+
+  # Safety net: delete any staging server older than 8 hours that a crashed run left behind.
+  sweep:
+    if: always()
+    needs: staging
+    runs-on: ubuntu-latest
+    env:
+      HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+    steps:
+      - if: env.HCLOUD_TOKEN != ''
+        run: |
+          curl -fsSL https://github.com/hetznercloud/cli/releases/latest/download/hcloud-linux-amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin hcloud
+          cutoff=$(date -u -d '8 hours ago' +%s)
+          hcloud server list -l app=rinf-routing,role=staging -o noheader -o columns=name,created | \
+            while read -r name created; do
+              [ "$(date -u -d "$created" +%s 2>/dev/null || echo 0)" -lt "$cutoff" ] && hcloud server delete "$name"
+            done || true
