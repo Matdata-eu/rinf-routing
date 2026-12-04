@@ -195,17 +195,24 @@ level 2 only train there; TripleTrail still routes it, as a track without a valu
 network build writes implied values.
 
 `rr:anyOf "trainProtection"` on the ETCS level and the class B rule makes them alternatives:
-a train with ETCS and a class B system runs where the track has either. The evaluator takes the
+a train is compatible where the track has one of the systems it carries. The evaluator takes the
 best result of the group's rules that the train has a value for (pass, then unknown, then fail)
 for each of them, and says which rule gave it ("Not needed: compatible through class B train
-protection"). A rule whose `rr:withoutValue` the train picked is no alternative: a train without
-ETCS is checked on ETCS and on class B on its own. TripleTrail cannot take the best of two rules,
-so the network build adds one rule per group to every rules graph (`network/tiers.py`), with
-`sh:hasValue` over `sh:alternativePath` of the group's paths, and the train profile writes the
-values of all the group's rules at `rr:<group>`. With a without value picked, the profile writes
-them at each rule's own path instead. One case differs: a track with another ETCS level and no
-class B value is unknown to the evaluator, but TripleTrail leaves it out (no value of the train
-on either path).
+protection"). A rule whose `rr:withoutValue` the train picked ("No ETCS installed") carries no
+system (architect, #110): it is no alternative for the class B rule, and it passes only when the
+class B rule passes. A train without ETCS therefore runs on its class B system under an ETCS
+level 2 overlay, and fails where the track lists only ETCS, another class B system, or
+`train-protection-legacy-systems/00` ("None", the class B rule's `compat:noneValue`).
+
+TripleTrail cannot take the best of two rules, so the network build adds one rule per group to
+every rules graph (`network/tiers.py`), with `sh:hasValue` over `sh:alternativePath` of the
+group's paths, and the train profile writes the values of all the group's rules at
+`rr:<group>`, a train without ETCS its levels N, 0 and NTC too. Two cases differ from the
+evaluator:
+- A track with another ETCS level and no class B value is unknown to the evaluator but left out
+  by TripleTrail (no value of the train on either path).
+- A track with level 0 and another class B system fails a train without ETCS in the evaluator,
+  but TripleTrail routes it (level 0 is among the train's values).
 
 `rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value passes when the train has

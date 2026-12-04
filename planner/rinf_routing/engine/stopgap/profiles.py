@@ -99,22 +99,15 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
     rule) gets nothing for that rule: not applicable, so TripleTrail does not check it. A train
     whose values include the rule's rr:withoutValue (No ETCS installed) is also written with the
     rr:withoutMatches values (levels N, 0 and NTC). The values of rules with rr:anyOf go to their
-    group's predicate, which the group's rule reads (ETCS or class B, network/tiers.py), unless a
-    rule of the group has its withoutValue picked: then each stays a check of its own."""
+    group's predicate, which the group's rule reads (ETCS or class B, network/tiers.py)."""
     paths = _paths(vehicle_paths)
     pairs = set()  # (predicates, term)
-    # rr:anyOf groups checked as one rule: none of their rules has its withoutValue picked
-    own = {
-        vp.any_of
-        for key, vp in paths.items()
-        if vp.any_of and vp.without and vp.without in {str(v) for v in _values(values.get(key))}
-    }
     for key, value in values.items():
         vp = paths.get(key)
         if vp is None or value is None:
             continue
         vals = _values(value)
-        if vp.any_of and vp.any_of not in own:
+        if vp.any_of:
             vp = replace(vp, predicates=(group_predicate(vp.any_of),))
         if vp.none_values & {str(v) for v in vals}:
             continue  # the train has the rule's none value: not applicable, not checked (#103)

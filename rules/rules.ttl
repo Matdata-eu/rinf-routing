@@ -201,6 +201,8 @@ rule:protectionLegacySystem a compat:Rule ;
     compat:vehiclePath era:protectionLegacySystem ;
     compat:edgePath era:protectionLegacySystem ;
     compat:constraint sh:hasValue ;
+    # train-protection-legacy-systems/00 is "None": no class B system, which a train never matches
+    compat:noneValue <http://data.europa.eu/949/concepts/train-protection-legacy-systems/00> ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:LeadingCab ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;

@@ -123,10 +123,12 @@ class Evaluator:
 
     def _alternatives(self, findings: list[Finding], values: Mapping[str, CombinedValue]) -> list[Finding]:
         """rr:anyOf: per group of alternative rules (ETCS or class B) the best result of those the
-        train has a value for counts for each of them. A rule whose rr:withoutValue the train
-        picked (No ETCS installed) is no alternative: it stays a check of its own."""
+        train has a value for counts for each of them: a train is compatible when the track has one
+        of the systems it carries. A rule whose rr:withoutValue the train picked (No ETCS installed)
+        carries no system: it is no alternative for the others, and it passes only when another
+        passes, so a track listing only ETCS fails such a train (architect, #110)."""
         g = self.g
-        groups: dict[str, list[int]] = {}
+        groups: dict[str, list[tuple[int, bool]]] = {}  # (finding, its withoutValue picked)
         for i, f in enumerate(findings):
             node = URIRef(f.rule)
             name = g.value(node, RR.anyOf)
@@ -134,15 +136,18 @@ class Evaluator:
                 continue
             without = g.value(node, RR.withoutValue)
             cv = values.get(f.key)
-            if without is not None and cv is not None and _py(without) in _list(cv.value):
-                continue
-            groups.setdefault(str(name), []).append(i)
+            picked = without is not None and cv is not None and _py(without) in _list(cv.value)
+            groups.setdefault(str(name), []).append((i, picked))
         out = list(findings)
         for members in groups.values():
-            best = min(members, key=lambda i: _RANK[findings[i].result])
-            for i in members:
-                f, b = findings[i], findings[best]
-                if _RANK[b.result] < _RANK[f.result]:
+            sources = [i for i, picked in members if not picked]
+            if not sources:
+                continue
+            best = min(sources, key=lambda i: _RANK[findings[i].result])
+            b = findings[best]
+            for i, picked in members:
+                f = findings[i]
+                if _RANK[b.result] < _RANK[f.result] and (b.result is PASS or not picked):
                     other = next(r.label for r in self.rules if r.iri == b.rule)
                     note = (
                         f"compatible through {other.lower()}"

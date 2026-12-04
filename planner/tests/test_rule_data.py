@@ -296,8 +296,8 @@ ex:etcs a compat:Rule ; rr:key "etcs" ; compat:vehiclePath ex:level ; compat:edg
     assert f"<{ex}level> <{ex}L2> ." in l2 and f"<{ex}L0>" not in l2
 
 
-def test_alternatives_write_to_their_group_unless_one_picked_its_without_value():
-    """#110: ETCS or class B is one TripleTrail rule; "No ETCS installed" keeps both on their own."""
+def test_alternatives_write_to_their_group_also_with_the_without_value():
+    """#110: ETCS or class B is one TripleTrail rule, "No ETCS installed" too (levels N, 0, NTC)."""
     ttl = (
         HEAD
         + """
@@ -313,8 +313,8 @@ ex:classB a compat:Rule ; rr:key "classB" ; compat:vehiclePath ex:b ; compat:edg
     assert f"<{rr}protection> <{ex}L2> ." in both and f"<{rr}protection> <{ex}PZB> ." in both
     assert f"<{ex}level>" not in both and f"<{ex}b>" not in both
     without = profiles.profile({"etcs": [ex + "N"], "classB": [ex + "PZB"]}, paths).ntriples
-    assert f"<{ex}level> <{ex}L0> ." in without and f"<{ex}b> <{ex}PZB> ." in without
-    assert f"<{rr}protection>" not in without
+    assert f"<{rr}protection> <{ex}L0> ." in without and f"<{rr}protection> <{ex}PZB> ." in without
+    assert f"<{ex}level>" not in without and f"<{ex}b>" not in without
 
 
 def test_a_rule_reads_its_own_field_and_an_input_field_reads_the_input():

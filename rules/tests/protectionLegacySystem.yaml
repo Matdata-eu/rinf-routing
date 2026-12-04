@@ -6,30 +6,30 @@ cases:
   - expect: pass
     why: both have a value and the constraint holds
     track: |
-      <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
-    train: {"protectionLegacySystem": ["http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1"]}
+      <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/43> .
+    train: {"protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/43"]}
   - expect: fail
     why: both have a value and the constraint does not hold
     track: |
-      <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
-    train: {"protectionLegacySystem": ["http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/PZB"]}
+      <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/43> .
+    train: {"protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
   - expect: unknown
     why: the track has no value
     track: |
       <urn:track> a era:RunningTrack .
-    train: {"protectionLegacySystem": ["http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1"]}
+    train: {"protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/43"]}
   - expect: not_checked
     why: the train has no value
     track: |
-      <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
+      <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/43> .
     train: {}
   - expect: pass
     why: ETCS or class B (rr:anyOf), a PZB train with level 2 on a level 2 track with another class B system runs on ETCS
     track: |
-      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
-    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/PZB"]}
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/43> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
   - expect: fail
-    why: a train without ETCS checks its class B system on its own, even on a track with level 0
+    why: level 0, where a train without ETCS may run, does not stand in for the class B system the track has
     track: |
-      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/50> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> .
-    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/10"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/PZB"]}
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/50> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/43> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/10"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
