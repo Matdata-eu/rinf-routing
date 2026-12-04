@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: Plans screen. One card per plan with its outcome level, length, estimated time,
+  handovers, countries, infrastructure managers, findings by level and class, and the network
+  levels used; routes on the map coloured per segment, with a dashed line for B and the level's
+  icon on every segment that is not A. A legend explains each level. Loading, no-plan and error
+  states; example plans, clearly marked, while the planner cannot compute journeys yet.
 - Web: Plan screen. From, To and via points by name, code or map click (example places until
   the planner's place search exists), a saved or example train, and which outcome levels to
   accept (missing data, operational findings, exceptional transport). Recent and example
