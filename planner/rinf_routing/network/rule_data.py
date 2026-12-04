@@ -118,14 +118,50 @@ def queries(rule_chains: list[Chain], focus_classes: tuple[str, ...] = TRACK_CLA
     return out
 
 
-def vehicle_paths(rules_ttl: str) -> dict[str, str]:
-    """Rule key to the vehicle predicate its compat:vehiclePath names (profiles, ADR 0013)."""
+@dataclass(frozen=True)
+class VehiclePath:
+    """Where a rule reads the vehicle's value: a sequence of predicates from the vehicle node, and
+    the compat:factor TripleTrail multiplies the vehicle's value by (None: 1)."""
+
+    predicates: tuple[str, ...]
+    factor: float | None = None
+
+
+def _vehicle_path(g: Graph, node) -> VehiclePath | None:
+    path = g.value(node, COMPAT.vehiclePath)
+    factor = g.value(node, COMPAT.factor)
+    if isinstance(path, URIRef):
+        predicates: tuple[str, ...] = (str(path),)
+    elif path is not None and (path, RDF.first, None) in g:
+        items = list(Collection(g, path))
+        if not all(isinstance(i, URIRef) for i in items):
+            raise UnsupportedPath(f"a compat:vehiclePath that is not a list of predicates: {path}")
+        predicates = tuple(str(i) for i in items)
+    else:
+        return None
+    return VehiclePath(predicates, float(factor) if factor is not None else None)
+
+
+def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
+    """Rule key to where the rule reads the vehicle's value (profiles, ADR 0013).
+
+    A rule with compat:field sub-rules and no vehiclePath of its own (line category, axle load)
+    reads the train's value through its one field; the selectBy sub-rules read nothing the
+    combined train has yet. A rule with several fields is left out: the combined train gives
+    one value per rule key."""
     g = Graph().parse(data=rules_ttl, format="turtle")
+    subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out = {}
     for rule in g.subjects(RDF.type, COMPAT.Rule):
-        key, path = g.value(rule, RR.key), g.value(rule, COMPAT.vehiclePath)
-        if key is not None and isinstance(path, URIRef):
-            out[str(key)] = str(path)
+        key = g.value(rule, RR.key)
+        if key is None or rule in subs:
+            continue
+        vp = _vehicle_path(g, rule)
+        fields = list(g.objects(rule, COMPAT.field))
+        if vp is None and len(fields) == 1:
+            vp = _vehicle_path(g, fields[0])
+        if vp is not None:
+            out[str(key)] = vp
     return out
 
 
