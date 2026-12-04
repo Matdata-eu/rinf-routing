@@ -97,10 +97,18 @@ def train(train_id: str, trains: dict, data: str) -> dict:
                 "vehicle": v["id"],
                 "count": g.get("count", 1),
                 "kind": g.get("role", "load"),
-                "roles": ["leading_cab"] if g.get("cab") else [],
+                "roles": (["leading_cab"] if g.get("cab") else [])
+                + (["pantograph_raised"] if g.get("pantograph") else []),
             }
         )
-    return {"id": train_id, "label": train_id, "vehicles": list(vehicles.values()), "groups": groups}
+    return {
+        "id": train_id,
+        "label": train_id,
+        "vehicles": list(vehicles.values()),
+        "groups": groups,
+        # Whole-train values the user enters (ERA has no vehicle type property for them).
+        "values": dict(trains[train_id].get("values", {})),
+    }
 
 
 def to_request(req: dict, trains: dict, data: str, resolve=None) -> dict:
