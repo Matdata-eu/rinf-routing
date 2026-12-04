@@ -113,7 +113,8 @@ export function showPlans(map: maplibregl.Map) {
   whenStyle(map, add);
   const onTheme = () => { if (map.getLayer('plan-casing')) map.setPaintProperty('plan-casing', 'line-color', casing()); };
   onThemeChange(onTheme);
-  const ready = () => (map.isStyleLoaded() && map.getSource('plans') ? Promise.resolve() : new Promise<void>((r) => map.once('idle', () => r())));
+  let marked = false;
+  const ready = () => (map.getSource('plans') ? Promise.resolve() : new Promise<void>((r) => map.once('idle', () => r())));
 
   return {
     async set(plans: Plan[], selected: string | null) {
@@ -132,6 +133,7 @@ export function showPlans(map: maplibregl.Map) {
       map.setPaintProperty('plan-icon', 'icon-opacity', opacity(sel, 1, 0));
     },
     fit(plans: Plan[]) {
+      if (marked) return; // a marked segment keeps the view it asked for
       const pts = plans.flatMap((p) => p.legs.flatMap((l) => lines(l.geometry)));
       if (!pts.length) return;
       const b = pts.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(pts[0], pts[0]));
@@ -144,6 +146,7 @@ export function showPlans(map: maplibregl.Map) {
       await ready();
       if (!map.getSource('plan-hl')) return; // removed while waiting
       const part = plan ? segmentLine(plan, fromKm, toKm) : [];
+      marked = part.length > 1;
       (map.getSource('plan-hl') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: part.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: part } }] : [] });
       if (part.length > 1) {
         const b = part.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(part[0], part[0]));
