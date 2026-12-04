@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
+  environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
+  micro topology or sections of line, the quality gate's numbers, and why a dataset is not
+  routable or falls back. Sort, filter, and a short explanation of how routing uses a dataset.
 - Web: Trains screen, first part. Look a vehicle type up in ERATV by Type ID or link, pick one
   loaded before, or upload ERATV's XML export (RINF Atlas's lookup, following the queued
   request); each configuration becomes a vehicle kept in this browser. Parameter values follow
