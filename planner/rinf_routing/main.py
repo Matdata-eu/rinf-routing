@@ -10,8 +10,10 @@ from fastapi import FastAPI, HTTPException, Query
 
 from . import __version__, datasets
 from .config import get_settings
-from .models import DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta
+from .models import CombinedTrain, DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta, Train
 from .network import sync
+from .rules import load_rules
+from .train import TrainError, combine
 from .tripletrail import TripleTrail
 
 
@@ -75,6 +77,16 @@ async def list_datasets(env: str = Query(description="Environment: prod or uat")
     if env not in s.environments:
         raise HTTPException(status_code=404, detail=f"Unknown environment {env!r}")
     return await datasets.datasets(app.state.tt, env, s.atlas_dataset, s.app_dataset)
+
+
+@app.post("/api/trains/combine", response_model=CombinedTrain)
+async def trains_combine(train: Train) -> CombinedTrain:
+    """A train's vehicles combined into one profile, with the vehicles that set each value
+    (docs/api.md). Nothing is stored or logged (ADR 0007)."""
+    try:
+        return combine(load_rules(app.state.settings.rules_path), train)
+    except TrainError as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from None
 
 
 @app.post("/api/journeys", response_model=JourneyResponse)

@@ -165,7 +165,7 @@ class Finding(_Model):
     """One rule's result on one segment. Also expressible as a sh:ValidationResult."""
 
     rule: str = Field(description="Rule IRI")
-    key: str = Field(description="Rule characteristic key, e.g. trackGauge")
+    key: str = Field(description="Rule characteristic key, e.g. wheelSetGauge")
     result: RuleResult
     category: RuleCategory
     derogable: bool

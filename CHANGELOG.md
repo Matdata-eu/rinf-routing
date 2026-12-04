@@ -8,6 +8,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: `GET /api/datasets?env=` lists an environment's datasets with a routing column: whether
   micro topology is published, the level the dataset is routed on, the micro quality gate's
   numbers, and why a dataset is not routable or falls back to sections of line.
+- `POST /api/trains/combine`: a train's vehicles combined into one profile per rule, with the
+  vehicles that set each value, ported from RINF Atlas.
 - Web: Plan screen. From, To and via points by name, code or map click (example places until
   the planner's place search exists), a saved or example train, and which outcome levels to
   accept (missing data, operational findings, exceptional transport). Recent and example

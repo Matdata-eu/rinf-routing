@@ -1,6 +1,83 @@
 {
  "components": {
   "schemas": {
+   "CombinedTrain": {
+    "additionalProperties": false,
+    "properties": {
+     "train": {
+      "title": "Train",
+      "type": "string"
+     },
+     "values": {
+      "items": {
+       "$ref": "#/components/schemas/CombinedValue"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "train",
+     "values"
+    ],
+    "title": "CombinedTrain",
+    "type": "object"
+   },
+   "CombinedValue": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "set_by": {
+      "description": "Vehicle ids that set the value",
+      "items": {
+       "type": "string"
+      },
+      "title": "Set By",
+      "type": "array"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "value"
+    ],
+    "title": "CombinedValue",
+    "type": "object"
+   },
    "DatasetInfo": {
     "additionalProperties": false,
     "properties": {
@@ -329,7 +406,7 @@
       "title": "Infra Value"
      },
      "key": {
-      "description": "Rule characteristic key, e.g. trackGauge",
+      "description": "Rule characteristic key, e.g. wheelSetGauge",
       "title": "Key",
       "type": "string"
      },
@@ -1442,6 +1519,45 @@
      }
     },
     "summary": "Meta"
+   }
+  },
+  "/api/trains/combine": {
+   "post": {
+    "description": "A train's vehicles combined into one profile, with the vehicles that set each value\n(docs/api.md). Nothing is stored or logged (ADR 0007).",
+    "operationId": "trains_combine_api_trains_combine_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Train"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CombinedTrain"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Trains Combine"
    }
   }
  }
