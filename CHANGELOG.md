@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rules: pantograph head, contact wire heights and maximum train current pass a bi-mode train on
+  a track stated as not electrified (`rr:noneFrom rule:energySupplySystem`, as in RINF Atlas),
+  instead of unknown.
 - Web: train builder on the Trains screen. Compose a train from your vehicles or an example:
   a scale drawing (cab, raised pantograph, long runs folded), groups with count, role, leading
   cab and pantograph, reordered by dragging, buttons or Alt+Up/Down, and Reverse. The planner's

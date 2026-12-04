@@ -188,7 +188,7 @@ class Evaluator:
             return Outcome(NOT_APPLICABLE, [_py(t) for t in data.objects(focus, path)])
         edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
         if not edge:
-            return Outcome(FAIL if fail_missing else UNKNOWN, [])
+            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
         if ranks:
             return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
