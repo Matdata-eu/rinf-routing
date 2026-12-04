@@ -1,6 +1,83 @@
-html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
-#app { display: grid; grid-template-columns: 380px 1fr; height: 100%; }
-#panel { padding: 1rem; overflow: auto; border-right: 1px solid #ddd; }
-#map { height: 100%; }
-.muted { color: #666; }
-@media (max-width: 720px) { #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } }
+/* Look follows the UI mockups (Main screen): navy top bar, white side panel, yellow focus ring. */
+html, body { margin: 0; height: 100%; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #10273f; background: #f3f5f7; font-size: 14px; line-height: 1.45; }
+a { color: #1f4e79; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid #f5b700; outline-offset: 2px; }
+#app { display: flex; flex-direction: column; height: 100%; }
+.body { flex: 1; display: grid; grid-template-columns: minmax(340px, 460px) 1fr; min-height: 0; }
+#panel { background: #fff; padding: 20px 22px; overflow: auto; border-right: 1px solid #d8dfe6; }
+#panel h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
+#panel h2:focus { outline: none; }
+#map { height: 100%; min-height: 0; }
+.muted { color: #4a5868; }
+
+.top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #10273f; color: #fff; padding: 8px 16px; min-height: 56px; box-sizing: border-box; }
+.brand { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-size: 17px; margin-right: 6px; }
+.screens { display: flex; gap: 2px; flex-wrap: wrap; }
+.screens a { color: #c9d6e3; text-decoration: none; padding: 7px 11px; border-radius: 6px; font-weight: 500; }
+.screens a:hover { background: #1c3a58; color: #fff; }
+.screens a[aria-current='page'] { background: #1f4e79; color: #fff; }
+.spacer { flex: 1; }
+.env { display: flex; align-items: center; gap: 8px; }
+.env-switch { display: flex; background: #1c3a58; border-radius: 8px; padding: 3px; gap: 2px; }
+.env-switch:empty { display: none; }
+.seg { border: 0; background: transparent; color: #c9d6e3; padding: 4px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 28px; }
+.seg[aria-pressed='true'] { background: #fff; color: #10273f; }
+.env-version { color: #c9d6e3; font-size: 12.5px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+.uat-notice { background: #fbf3cc; color: #5c4700; padding: 8px 16px; font-size: 13.5px; border-bottom: 1px solid #e6d27a; }
+#banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: #fbe0de; color: #8c1a14; border-bottom: 1px solid #f1b0a8; }
+[hidden] { display: none !important; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #d8dfe6; background: #fff; border-radius: 8px; padding: 6px 14px; font-weight: 500; color: #10273f; cursor: pointer; min-height: 36px; }
+.btn:hover { border-color: #1f4e79; }
+
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 0.5rem; top: 0.5rem; z-index: 10; background: #fff; padding: 0.3rem 0.6rem; }
+
+.layer-ctrl { border: 0; padding: 6px 10px; margin: 0; background: #fff; font-size: 13px; }
+.layer-ctrl legend { font-weight: 600; padding: 0; color: #4a5868; font-size: 12px; }
+.layer-ctrl label { display: block; white-space: nowrap; cursor: pointer; }
+
+@media (max-width: 720px) {
+  .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #panel { border-right: 0; border-bottom: 1px solid #d8dfe6; max-height: 40vh; padding: 14px 16px; }
+  .screens { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .spacer { display: none; }
+}
+
+/* Plan screen */
+.plan { display: grid; gap: 18px; margin-top: 16px; }
+.lbl { font-size: 12px; font-weight: 600; color: #4a5868; letter-spacing: 0.02em; display: block; margin-bottom: 4px; }
+.fld { border: 1px solid #d8dfe6; border-radius: 6px; padding: 8px 10px; background: #fff; min-height: 40px; box-sizing: border-box; width: 100%; }
+.fld[aria-invalid='true'] { border-color: #d73027; }
+.help { color: #4a5868; font-size: 12.5px; margin-top: 4px; }
+.err { color: #8c1a14; font-size: 12.5px; font-weight: 600; }
+.err:empty { display: none; }
+.err-summary { background: #fbe0de; color: #8c1a14; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.endpoints { display: grid; gap: 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.via { display: grid; gap: 10px; padding-left: 16px; border-left: 2px solid #d8dfe6; }
+.via:empty { display: none; }
+.place-field { position: relative; }
+.suggest { position: absolute; z-index: 5; left: 0; right: 0; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #d8dfe6; border-radius: 6px; box-shadow: 0 4px 12px rgb(16 24 40 / 12%); }
+.suggest li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; cursor: pointer; }
+.suggest li[aria-selected='true'] { background: #e4ecf4; }
+.suggest-note { font-size: 12.5px; color: #4a5868; }
+.suggest-note:empty { display: none; }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: #4a5868; }
+.link { border: 0; background: none; color: #1f4e79; cursor: pointer; font-size: 13px; text-decoration: underline; padding: 0; text-align: left; }
+.btn.small { min-height: 30px; padding: 2px 10px; font-size: 13px; }
+.btn.pri { background: #1f4e79; border-color: #1f4e79; color: #fff; min-height: 46px; font-size: 15px; }
+.btn.pri:hover { background: #10273f; }
+.options { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.opt { display: grid; grid-template-columns: 18px 1fr; column-gap: 10px; align-items: start; }
+.opt input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #1f4e79; }
+.opt label { font-weight: 500; cursor: pointer; }
+.opt .help { grid-column: 2; margin-top: 0; }
+.badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--lv) 18%, #fff); color: #10273f; border-left: 4px solid var(--lv); }
+.journeys { margin-top: 22px; }
+.journeys ul { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 6px; }
+.pin { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
+.pin-a { background: #10273f; }
+.pin-b { background: #1f4e79; }
+.pin-via { background: #4a5868; }

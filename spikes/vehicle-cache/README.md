@@ -3,7 +3,7 @@
 What a request-scoped vehicle does to TripleTrail's filter caches, so the Router knows how to
 pass a train that exists only in the user's browser until Matdata-eu/tripletrail#942 ships.
 The write-up and the recommendation are in
-[ADR 0013](../../planning/decisions/0013-request-scoped-vehicle.md).
+[ADR 0013](../../planning/decisions/0013-routing-datasets.md) (by the architect, from these findings).
 
 ## Run
 

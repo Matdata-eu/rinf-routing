@@ -20,4 +20,4 @@ new one that supersedes it.
 | [0010](0010-environments-and-hosting.md) | CI on samples, a Hetzner staging server with full PROD data | Proposed |
 | [0011](0011-future-state-and-environments.md) | Plan on any date including future infrastructure; switch PROD and UAT | Accepted |
 | [0012](0012-track-behind-micro-edge.md) | The track behind a micro edge: the track whose net reference lists the element | Proposed (phase 0 spike 2) |
-| [0013](0013-request-scoped-vehicle.md) | A request's train is written to the routing dataset's default graph for that request only | Proposed (phase 0 spike 3) |
+| [0013](0013-routing-datasets.md) | Route on a materialised network in `net-{env}` datasets; cache vehicle profiles by content | Accepted (profile cache Proposed) |

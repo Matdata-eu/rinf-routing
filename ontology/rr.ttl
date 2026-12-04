@@ -9,11 +9,13 @@
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix compat: <http://w3id.org/tripletrail/compat#> .
 
 <http://w3id.org/rinf-routing/ns> a owl:Ontology ;
     rdfs:label "RINF Routing vocabulary" ;
-    owl:versionInfo "0.0.1" .
+    owl:versionInfo "0.1.0" ;
+    rdfs:comment "What every rule carries is checked by ontology/rr-shapes.ttl. Authoring guide: docs/rules.md." .
 
 # ---- rule classification (annotations on compat:Rule) ----
 
@@ -24,31 +26,113 @@ rr:Operational a rr:RuleCategory ; rdfs:label "operational" ;
     rdfs:comment "The train fits the rules under which traffic runs." .
 
 rr:key a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
-    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. trackGauge)." .
-rr:category a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:RuleCategory .
+    rdfs:label "key" ;
+    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. trackGauge). Never renamed." .
+rr:category a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:RuleCategory ;
+    rdfs:label "category" .
 rr:derogable a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
-    rdfs:comment "For a technical rule: an infrastructure manager can lift a failure through an exceptional transport authorisation." .
+    rdfs:label "derogable" ;
+    rdfs:comment "For a technical rule: an infrastructure manager can lift a failure through an exceptional transport authorisation. Required on technical rules; an operational rule carries none (or false)." .
 rr:scope a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Scope ;
-    rdfs:comment "Which vehicles set the train's value. Drives the mitigation hint." .
-rr:mitigation a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Mitigation .
-rr:messageWhenMissing a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
-    rdfs:comment "Message template used when the infrastructure value is absent. sh:message is used otherwise. Placeholders: {edge}, {vehicle}, {setBy}, {element}." .
-rr:group a owl:DatatypeProperty ; rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed)." .
+    rdfs:label "scope" ;
+    rdfs:comment "Which vehicles set the train's value. Drives the mitigation hint, and a scope that selects no vehicle makes the rule not applicable (ADR 0004)." .
+rr:mitigation a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Mitigation ;
+    rdfs:label "mitigation" ;
+    rdfs:comment "What can be done when the rule fails. A rule lists one or more; they are shown in the order of rr:rank." .
+rr:messageWhenMissing a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range rdf:langString ;
+    rdfs:label "message when missing" ;
+    rdfs:comment "Message template used when the infrastructure value is absent. sh:message is used otherwise. Both are language-tagged, English required, one per language. Placeholders: {edge}, {vehicle}, {setBy}, {element}." .
+rr:group a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "group" ;
+    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed)." .
 
-rr:Scope a owl:Class .
-rr:AllVehicles a rr:Scope .
-rr:TractionUnits a rr:Scope .
-rr:LeadingCab a rr:Scope .
-rr:RaisedPantographs a rr:Scope .
-rr:WholeTrain a rr:Scope .
+# ---- scopes: which vehicles set the train's value ----
 
-rr:Mitigation a owl:Class .
-rr:OtherRoute a rr:Mitigation .
-rr:TractionChange a rr:Mitigation .
-rr:Transloading a rr:Mitigation .
-rr:ExceptionalTransport a rr:Mitigation .
-rr:ReplanTrain a rr:Mitigation .
-rr:CompleteData a rr:Mitigation .
+rr:Scope a owl:Class ; rdfs:label "Scope" .
+rr:AllVehicles a rr:Scope ; rdfs:label "all vehicles" ;
+    rdfs:comment "Every vehicle of the train sets the value (gauge, axle load). A failure set by wagons suggests transloading." .
+rr:TractionUnits a rr:Scope ; rdfs:label "traction units" ;
+    rdfs:comment "Only traction units set the value (energy supply, current). A failure suggests a traction change." .
+rr:LeadingCab a rr:Scope ; rdfs:label "leading cab" ;
+    rdfs:comment "Only the leading cab sets the value (ETCS level, class B system). A failure suggests a pilot or another locomotive." .
+rr:RaisedPantographs a rr:Scope ; rdfs:label "raised pantographs" ;
+    rdfs:comment "Only vehicles running with a raised pantograph set the value. With none raised the rule is not applicable." .
+rr:TailVehicle a rr:Scope ; rdfs:label "tail vehicle" ;
+    rdfs:comment "Only the last vehicle sets the value (red tail lights)." .
+rr:WholeTrain a rr:Scope ; rdfs:label "whole train" ;
+    rdfs:comment "A value entered for the train as a whole, not per vehicle (braking, deceleration)." .
+
+# ---- combination: how the values of the vehicles in scope make the train's ----
+# (RINF Atlas shapes/compatibility.ttl, atlas:combineBy, atlas:vehicleDefault, atlas:lengthFrom)
+
+rr:combineBy a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Combination ;
+    rdfs:label "combine by" ;
+    rdfs:comment "How the values of the vehicles in scope make the train's. Optional: without it the most demanding vehicle counts, from compat:constraint (the highest value for sh:minInclusive, the lowest for sh:maxInclusive, the values all have for sh:hasValue and sh:in)." .
+rr:vehicleDefault a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "vehicle default" ;
+    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), once the train has two such vehicles or one has a value." .
+rr:lengthFrom a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "length from" ;
+    rdfs:comment "For rr:PantographSpacing: the rr:key of the characteristic holding each vehicle's length." .
+
+rr:Combination a owl:Class ; rdfs:label "Combination" .
+rr:Sum a rr:Combination ; rdfs:label "sum" ; rdfs:comment "The sum over the vehicles (current, length); identical vehicles count once each." .
+rr:Max a rr:Combination ; rdfs:label "highest" .
+rr:Min a rr:Combination ; rdfs:label "lowest" .
+rr:Intersection a rr:Combination ; rdfs:label "values in common" .
+rr:Union a rr:Combination ; rdfs:label "most demanding choice" .
+rr:All a rr:Combination ; rdfs:label "yes only when all have it" .
+rr:PantographSpacing a rr:Combination ; rdfs:label "pantograph spacing" ;
+    rdfs:comment "The shortest distance between raised pantographs, within a unit or between the centres of units (from rr:lengthFrom)." .
+
+# ---- mitigations, in the order they are suggested (rr:rank, lowest first) ----
+
+rr:rank a owl:DatatypeProperty ; rdfs:range xsd:integer ;
+    rdfs:comment "Display order of a mitigation or an outcome level, lowest first." .
+
+rr:Mitigation a owl:Class ; rdfs:label "Mitigation" .
+rr:OtherRoute a rr:Mitigation ; rr:rank 1 ; rdfs:label "other route" ;
+    rdfs:comment "Avoid the element: search a route around it." .
+rr:ReplanTrain a rr:Mitigation ; rr:rank 2 ; rdfs:label "replan the train" ;
+    rdfs:comment "Change how the train is planned: shorter, lighter, slower, another stop." .
+rr:TractionChange a rr:Mitigation ; rr:rank 3 ; rdfs:label "traction change" ;
+    rdfs:comment "Exchange the traction unit mid route for a compatible one." .
+rr:Transloading a rr:Mitigation ; rr:rank 4 ; rdfs:label "transloading" ;
+    rdfs:comment "Move the cargo or passengers to another train at a facility." .
+rr:ExceptionalTransport a rr:Mitigation ; rr:rank 5 ; rdfs:label "exceptional transport" ;
+    rdfs:comment "Request the path as exceptional transport; the infrastructure manager sets conditions." .
+rr:CompleteData a rr:Mitigation ; rr:rank 6 ; rdfs:label "complete the data" ;
+    rdfs:comment "Ask the infrastructure manager for the missing value, or complete the vehicle." .
+
+# ---- outcome levels (ADR 0004). Computed only by planner/rinf_routing/levels.py; ----
+# ---- described here so the web and the docs read the same words.                  ----
+
+rr:OutcomeLevel a owl:Class ; rdfs:label "Outcome level" ;
+    rdfs:comment "Evaluated top down from E to A; the first that applies wins. A route takes the worst level of its segments, a journey the worst of its legs, a section of line the best of its running tracks." .
+rr:code a owl:DatatypeProperty ; rdfs:domain rr:OutcomeLevel ; rdfs:range xsd:string .
+rr:appliesWhen a owl:DatatypeProperty ; rdfs:domain rr:OutcomeLevel ; rdfs:range rdf:langString .
+rr:nextStep a owl:DatatypeProperty ; rdfs:domain rr:OutcomeLevel ; rdfs:range rdf:langString .
+
+rr:LevelA a rr:OutcomeLevel ; rr:code "A" ; rr:rank 1 ;
+    rdfs:label "Compatible"@en ;
+    rr:appliesWhen "Every applicable rule passes."@en ;
+    rr:nextStep "Request the path."@en .
+rr:LevelB a rr:OutcomeLevel ; rr:code "B" ; rr:rank 2 ;
+    rdfs:label "No incompatibility found, data missing"@en ;
+    rr:appliesWhen "No rule fails, and at least one result is unknown or not checked."@en ;
+    rr:nextStep "Ask the infrastructure manager or complete the vehicle."@en .
+rr:LevelC a rr:OutcomeLevel ; rr:code "C" ; rr:rank 3 ;
+    rdfs:label "Technically compatible, operational rules not respected"@en ;
+    rr:appliesWhen "No technical rule fails, and an operational rule fails."@en ;
+    rr:nextStep "Change how the train is planned: shorter, slower, other stop."@en .
+rr:LevelD a rr:OutcomeLevel ; rr:code "D" ; rr:rank 4 ;
+    rdfs:label "Not technically compatible, exceptional transport may be possible"@en ;
+    rr:appliesWhen "No non-derogable technical rule fails, and a derogable technical rule fails."@en ;
+    rr:nextStep "Request an exceptional transport path, or avoid the segment."@en .
+rr:LevelE a rr:OutcomeLevel ; rr:code "E" ; rr:rank 5 ;
+    rdfs:label "Not compatible"@en ;
+    rr:appliesWhen "A technical rule that is not derogable fails."@en ;
+    rr:nextStep "Other route, traction change or transloading."@en .
 
 # ---- trains, plans and the rest: classes only for now (see docs/architecture.md) ----
 

@@ -1,0 +1,99 @@
+import { expect, mockPlanner, test } from './fixtures';
+import type { Page } from '@playwright/test';
+
+const from = (page: Page) => page.getByRole('combobox', { name: 'From' });
+const to = (page: Page) => page.getByRole('combobox', { name: 'To' });
+
+async function open(page: Page) {
+  await mockPlanner(page);
+  await page.goto('/#env=uat');
+  await expect(page.getByRole('heading', { name: 'Where from, where to, with what?' })).toBeVisible();
+}
+
+test('find a place by name or by code, keyboard only', async ({ page }) => {
+  await open(page);
+  await from(page).fill('antw');
+  await expect(page.getByRole('option', { name: /Antwerpen-Noord/ })).toBeVisible();
+  await from(page).press('Enter');
+  await expect(from(page)).toHaveValue('Antwerpen-Noord · BE · BE00ANR');
+
+  await to(page).fill('IT00MIS');
+  await to(page).press('ArrowDown');
+  await to(page).press('Enter');
+  await expect(to(page)).toHaveValue('Milano Smistamento · IT · IT00MIS');
+
+  await to(page).fill('zzz');
+  await expect(page.getByText('No operational point matches "zzz"')).toBeVisible();
+});
+
+test('missing fields are named, and focus goes to the first', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Find routes' }).click();
+  await expect(page.getByRole('alert')).toContainText('Choose where the journey starts. Choose where the journey ends. Choose a train.');
+  await expect(from(page)).toBeFocused();
+  await expect(from(page)).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('a full request goes to the Plans screen with the options as levels, and is remembered', async ({ page }) => {
+  await open(page);
+  await from(page).fill('Köln');
+  await from(page).press('Enter');
+  await page.getByRole('button', { name: '+ Add a via point' }).click();
+  await page.getByRole('combobox', { name: 'Via 1' }).fill('Basel');
+  await page.getByRole('combobox', { name: 'Via 1' }).press('Enter');
+  await to(page).fill('Milano');
+  await to(page).press('Enter');
+  await page.getByLabel('With', { exact: true }).selectOption({ label: 'Container train 600 m (example)' });
+  await expect(page.getByLabel('have missing data')).toBeChecked();
+  await page.getByLabel('need an exceptional transport').check();
+  await page.getByRole('button', { name: 'Find routes' }).click();
+  await expect(page).toHaveURL(/screen=plans/);
+
+  const req = await page.evaluate(async (mod) => (await import(mod)).currentRequest(), '/src/screens/plan.ts');
+  expect(req).toMatchObject({
+    env: 'uat',
+    origin: { iri: expect.stringContaining('DE0KKOE') },
+    via: [{ iri: expect.stringContaining('CH00BSL') }],
+    destination: { iri: expect.stringContaining('IT00MIS') },
+    trains: [{ id: 'example-container' }],
+    options: { accept_missing_data: true, accept_operational: true, accept_exceptional_transport: true },
+  });
+
+  await page.getByRole('link', { name: 'Plan', exact: true }).click();
+  const recent = page.getByRole('list', { name: 'Recent journeys' });
+  await expect(recent.getByRole('button')).toHaveText(['Köln Hbf · DE · DE0KKOE to Milano Smistamento · IT · IT00MIS, Container train 600 m (example)']);
+});
+
+test('an example journey fills the form', async ({ page }) => {
+  await open(page);
+  await expect(page.getByText('Your last journeys appear here.')).toBeVisible();
+  await page.getByRole('list', { name: 'Example journeys' }).getByRole('button', { name: /Oslo S to Bergen/ }).click();
+  await expect(from(page)).toHaveValue('Oslo S · NO · NO00OSL');
+  await expect(to(page)).toHaveValue('Bergen · NO · NO00BRG');
+  await expect(page.getByLabel('With', { exact: true })).toHaveValue('example-emu');
+  await page.getByRole('button', { name: 'Swap from and to' }).click();
+  await expect(from(page)).toHaveValue('Bergen · NO · NO00BRG');
+});
+
+test('clicking the map sets From, then To', async ({ page }) => {
+  await open(page);
+  const canvas = page.locator('.maplibregl-canvas');
+  await canvas.click({ position: { x: 300, y: 300 } });
+  await expect(from(page)).toHaveValue(/^Map point /);
+  await canvas.click({ position: { x: 500, y: 400 } });
+  await expect(to(page)).toHaveValue(/^Map point /);
+  await expect(page.locator('.pin')).toHaveCount(2);
+});
+
+test('no saved trains: points to the Trains screen', async ({ page }) => {
+  await open(page);
+  await expect(page.getByText('No saved trains in this browser yet')).toBeVisible();
+  await page.getByRole('link', { name: 'Trains screen' }).click();
+  await expect(page).toHaveURL(/screen=trains/);
+});
+
+test('screenshot of the Plan screen at 1440 px', async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('list', { name: 'Example journeys' }).getByRole('button', { name: /Antwerpen-Noord/ }).click();
+  await page.screenshot({ path: info.outputPath('plan-1440.png') });
+});
