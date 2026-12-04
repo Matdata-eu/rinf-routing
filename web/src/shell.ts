@@ -3,6 +3,7 @@
 import { api, setEnv, type Environment, type Meta } from './api/client';
 import type { RRMap } from './map';
 import { SCREEN_DEFS } from './screens';
+import { setTheme, themePref, type ThemePref } from './state/theme';
 import type { LinkStore } from './state/url';
 import { h } from './ui/dom';
 
@@ -12,6 +13,29 @@ export function envLabel(e: Environment): string {
 
 function brand() {
   return h('a', { class: 'brand', href: '#' }, h('span', { class: 'logo', 'aria-hidden': 'true' }), h('span', {}, h('b', {}, 'RINF'), ' Routing'));
+}
+
+// Theme switch, as RINF Atlas: auto (follow the system) -> light -> dark.
+const THEME_ICONS: Record<ThemePref, string> = {
+  auto: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg>',
+  light: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  dark: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.5 10A6 6 0 0 1 6 2.5a6 6 0 1 0 7.5 7.5z" fill="currentColor"/></svg>',
+};
+const THEME_NEXT: Record<ThemePref, ThemePref> = { auto: 'light', light: 'dark', dark: 'auto' };
+const THEME_TEXT: Record<ThemePref, string> = { auto: 'Theme: follows your system', light: 'Theme: light', dark: 'Theme: dark' };
+
+function themeButton() {
+  const btn = h('button', { type: 'button', class: 'theme-btn' });
+  const show = () => {
+    const p = themePref();
+    const next = THEME_NEXT[p] === 'auto' ? 'system' : THEME_NEXT[p];
+    btn.innerHTML = THEME_ICONS[p]; // fixed markup from this file, no user text
+    btn.title = `${THEME_TEXT[p]} (click for ${next})`;
+    btn.setAttribute('aria-label', btn.title);
+  };
+  btn.addEventListener('click', () => { setTheme(THEME_NEXT[themePref()]); show(); });
+  show();
+  return btn;
 }
 
 export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => Promise<Meta> = api.meta) {
@@ -46,7 +70,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
 
   root.replaceChildren(
     skip,
-    h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox),
+    h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox, themeButton()),
     uatNotice,
     banner,
     h('div', { class: 'body' }, panel, mapEl),

@@ -14,12 +14,12 @@ export const LEVELS: Record<Level, { label: string; colour: string; icon: string
 export const LEVEL_ORDER: Level[] = ['A', 'B', 'C', 'D', 'E'];
 
 /** Short labels for chips, and the help text that explains each level (UI mockups, common.py). */
-export const LEVEL_TEXT: Record<Level, { short: string; help: string; bg: string; ink: string }> = {
-  A: { short: 'Compatible', bg: '#e3f4ea', ink: '#0e5c30', help: 'Every rule passes: the train fits the track and its operational rules.' },
-  B: { short: 'Data missing', bg: '#e8eef4', ink: '#34506b', help: 'Nothing fails, but RINF or the train lacks a value for at least one rule. Check those values before you rely on the plan.' },
-  C: { short: 'Operational', bg: '#fbf3cc', ink: '#5c4700', help: 'The train fits the track, but breaks an operational rule such as train length or speed. Planning it differently may solve it.' },
-  D: { short: 'Exceptional transport', bg: '#fde6dc', ink: '#8f3412', help: 'A technical rule fails that the infrastructure manager may waive, for example a gauging profile. Ask for an exceptional transport.' },
-  E: { short: 'Not compatible', bg: '#fbe0de', ink: '#8c1a14', help: 'A technical rule fails that cannot be waived, such as track gauge or train protection. Another route or another train is needed.' },
+export const LEVEL_TEXT: Record<Level, { short: string; help: string }> = {
+  A: { short: 'Compatible', help: 'Every rule passes: the train fits the track and its operational rules.' },
+  B: { short: 'Data missing', help: 'Nothing fails, but RINF or the train lacks a value for at least one rule. Check those values before you rely on the plan.' },
+  C: { short: 'Operational', help: 'The train fits the track, but breaks an operational rule such as train length or speed. Planning it differently may solve it.' },
+  D: { short: 'Exceptional transport', help: 'A technical rule fails that the infrastructure manager may waive, for example a gauging profile. Ask for an exceptional transport.' },
+  E: { short: 'Not compatible', help: 'A technical rule fails that cannot be waived, such as track gauge or train protection. Another route or another train is needed.' },
 };
 
 /** 16 × 16 icon paths, stroked. */
@@ -47,7 +47,7 @@ export function levelIcon(l: Level, size = 15): SVGSVGElement {
 /** The level chip: icon, letter and words, never colour alone. */
 export function levelBadge(l: Level, { short = false } = {}): HTMLElement {
   const t = LEVEL_TEXT[l];
-  const el = h('span', { class: 'lv-badge', style: `background:${t.bg};color:${t.ink}`, title: LEVELS[l].label }, `${l} · ${short ? t.short : LEVELS[l].label}`);
+  const el = h('span', { class: `lv-badge lv-${l}`, title: LEVELS[l].label }, `${l} · ${short ? t.short : LEVELS[l].label}`);
   el.prepend(levelIcon(l));
   return el;
 }
