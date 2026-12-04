@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import gate, links, materialise, rule_data, tracks
+from . import gate, links, materialise, rule_data, tiers, tracks
 from .queries import (
     DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
@@ -138,12 +138,16 @@ async def build(
     report.tracks = assignment.stats()
     track_attrs = await tracks.attributes(tt, env, micro, timeout=BUILD_TIMEOUT_S)
 
-    edges = materialise.edges_from_rows(rows, assignment, track_attrs)
+    geoms = await materialise.geometries(tt, env, micro, timeout=BUILD_TIMEOUT_S)
+    op_coords = {o.iri: (o.lon, o.lat) for o in ops if o.lon is not None and o.lat is not None}
+    edges = materialise.edges_from_rows(rows, assignment, track_attrs, geoms, op_coords)
     edges += materialise.edges_from_links(found, {i: links.link_node(env, i) for i in range(len(found))})
     rules_ttl = rule_data.read_rules()
     copied = await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S)
     report.rule_data = copied.stats
     await tt.put_graph(net, rule_data.RULES_GRAPH, rules_ttl, timeout=BUILD_TIMEOUT_S)
+    for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
+        await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
     await materialise.publish(
         tt, net, materialise.subgraph(edges, network_turtle(report), copied.ntriples), timeout=BUILD_TIMEOUT_S
     )

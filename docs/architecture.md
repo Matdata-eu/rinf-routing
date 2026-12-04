@@ -127,6 +127,28 @@ the profiles with the old default graph; the next request writes its profile aga
 filtered route takes under 0.2 s: Vilnius to Klaipėda routes for a 1520 mm train and not for a
 1435 mm one, Kaunas to Białystok for 1435 mm only, over Rail Baltica.
 
+**Router (`engine/tt_router.py`, issue #19).** One call searches one tier (ADR 0004) on
+`net-{env}`: `pgr_KSP` with `pgr:K k` from the origin's start vertex to the destination's end
+vertex (`<op>#dep` / `<op>#arr` on micro topology, the point's IRI on sections of line), or one
+Dijkstra per leg when there are via points (a micro via point is two vertices, so
+`pgr_dijkstraVia` does not fit; one route then). Below tier 5 it filters with the train's profile
+and the tier's rules graph, which the build writes next to the rules (`network/tiers.py`):
+
+| Tier | Admits | `pgr:rules` |
+|---|---|---|
+| 1 | A | every rule with `compat:whenMissing compat:Fail` (`…/graph/rules/tier-1`) |
+| 2 | A, B | the rules as written (`…/graph/rules`) |
+| 3 | A to C | technical rules only (`…/tier-3`) |
+| 4 | A to D | non-derogable technical rules only (`…/tier-4`) |
+| 5 | all | no filter |
+
+A rule the train has no value for is not checked in any tier, so the Reporter still computes each
+route's exact level. Each route comes back with its edges (the track behind each, level, country,
+infrastructure manager, line speed, km from the start) and its geometry as GeoJSON, from the
+`rr:geom` of the materialised edges: the element's line in the direction travelled on micro
+topology, the section's line on sections of line, or a straight line between the section's
+operational points where RINF has none. The journey date is not used yet (ADR 0011).
+
 **Spike 1 on PROD (ADR 0009).** On the PROD export of 2026-12-04 the hybrid network has about
 161,000 edges and 89,000 vertices, builds in 1.3 s, and connects 86.5 % of random EU pairs of
 operational points (17.5 % without border links). Reachability queries take 2 to 6 ms.
@@ -163,7 +185,7 @@ lane unless the issue says otherwise; a contract change (`models.py`) is its own
 
 | Lane | Paths | First issues |
 |---|---|---|
-| **Network and routing** | `planner/rinf_routing/network/`, `engine/tt_router.py`, `engine/tt_snapper.py` | Spikes 1 and 2, era-sol network on the sample, snapping, Router on one tier |
+| **Network and routing** | `planner/rinf_routing/network/`, `engine/tt_router.py`, `engine/snapper.py` | Spikes 1 and 2, era-sol network on the sample, snapping, Router on one tier |
 | **Rules and findings** | `rules/`, `planner/rinf_routing/rules/`, `trains.py`, `engine/stopgap/reporter.py` | Port the 29 Atlas rules with classes, the evaluator port, train combination, `/api/meta` rules |
 | **Web** | `web/` | Shell and map, port train editor and vehicle editor with ERATV, Plan form, Plans cards on fixtures, URL state |
 

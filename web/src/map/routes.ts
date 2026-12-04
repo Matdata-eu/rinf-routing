@@ -1,0 +1,125 @@
+// Plans on the map: every segment coloured by its outcome level, with a dashed line for B and the
+// level's icon at the segment's middle, so colour is never the only carrier (ADR 0004).
+import * as maplibregl from 'maplibre-gl';
+import type { Level, Plan } from '../api/types';
+import { LEVEL_ICON, LEVEL_ORDER, LEVELS } from '../ui/levels';
+
+type Pos = [number, number];
+const R = 6371;
+const rad = (d: number) => (d * Math.PI) / 180;
+function dist([lo1, la1]: Pos, [lo2, la2]: Pos): number {
+  const a = Math.sin(rad(la2 - la1) / 2) ** 2 + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(rad(lo2 - lo1) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/** The part of a line between two fractions of its length (0..1). */
+export function sliceLine(coords: Pos[], f0: number, f1: number): Pos[] {
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + dist(coords[i - 1], coords[i]));
+  const total = cum.at(-1)!;
+  const at = (d: number): Pos => {
+    const i = Math.max(1, cum.findIndex((c) => c >= d));
+    const t = cum[i] === cum[i - 1] ? 0 : (d - cum[i - 1]) / (cum[i] - cum[i - 1]);
+    return [coords[i - 1][0] + t * (coords[i][0] - coords[i - 1][0]), coords[i - 1][1] + t * (coords[i][1] - coords[i - 1][1])];
+  };
+  const d0 = f0 * total, d1 = f1 * total;
+  return [at(d0), ...coords.filter((_, i) => cum[i] > d0 && cum[i] < d1), at(d1)];
+}
+
+function lines(geom: Record<string, unknown> | null | undefined): Pos[] {
+  if (!geom) return [];
+  if (geom.type === 'LineString') return geom.coordinates as Pos[];
+  if (geom.type === 'MultiLineString') return (geom.coordinates as Pos[][]).flat();
+  return [];
+}
+
+/** One feature per segment, sliced from its leg's geometry by kilometre; and one icon point per segment. */
+export function planFeatures(plans: Plan[]) {
+  const segs: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+  const icons: GeoJSON.Feature<GeoJSON.Point>[] = [];
+  for (const p of plans) {
+    for (const leg of p.legs) {
+      const coords = lines(leg.geometry);
+      if (coords.length < 2 || !leg.length_km) continue;
+      const start = leg.segments[0]?.from_km ?? 0;
+      for (const s of leg.segments) {
+        const part = sliceLine(coords, (s.from_km - start) / leg.length_km, (s.to_km - start) / leg.length_km);
+        const props = { plan: p.id, level: s.level, rank: LEVEL_ORDER.indexOf(s.level) };
+        segs.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: part } });
+        if (s.level !== 'A') icons.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: sliceLine(part, 0.5, 0.5)[0] } });
+      }
+    }
+  }
+  return { segs: { type: 'FeatureCollection' as const, features: segs }, icons: { type: 'FeatureCollection' as const, features: icons } };
+}
+
+function iconImage(l: Level): ImageData {
+  const px = 2, size = 22 * px;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.strokeStyle = LEVELS[l].colour;
+  g.lineWidth = 2 * px;
+  g.beginPath();
+  g.arc(size / 2, size / 2, size / 2 - px, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.translate(3 * px, 3 * px);
+  g.scale(px, px);
+  g.strokeStyle = '#10273f';
+  g.lineWidth = 1.8;
+  g.lineCap = g.lineJoin = 'round';
+  g.stroke(new Path2D(LEVEL_ICON[l]));
+  return g.getImageData(0, 0, size, size);
+}
+
+const LAYERS = ['plan-casing', 'plan-line', 'plan-line-b', 'plan-icon'];
+const colour = ['match', ['get', 'level'], ...LEVEL_ORDER.flatMap((l) => [l, LEVELS[l].colour]), '#888'] as unknown as maplibregl.ExpressionSpecification;
+
+/** Draws plans and keeps one selected (the others fade). Returns a handle to change them. */
+export function showPlans(map: maplibregl.Map) {
+  const opacity = (sel: string | null, on: number, off: number) => (sel ? (['case', ['==', ['get', 'plan'], sel], on, off] as maplibregl.ExpressionSpecification) : on);
+  const add = () => {
+    for (const l of LEVEL_ORDER) if (!map.hasImage(`lv-${l}`)) map.addImage(`lv-${l}`, iconImage(l), { pixelRatio: 2 });
+    map.addSource('plans', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('plan-icons', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const sort = ['get', 'rank'] as maplibregl.ExpressionSpecification;
+    map.addLayer({ id: 'plan-casing', type: 'line', source: 'plans', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': '#fff', 'line-width': 9 } });
+    map.addLayer({ id: 'plan-line', type: 'line', source: 'plans', filter: ['!=', ['get', 'level'], 'B'], layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint: { 'line-color': colour, 'line-width': 5 } });
+    map.addLayer({ id: 'plan-line-b', type: 'line', source: 'plans', filter: ['==', ['get', 'level'], 'B'], layout: { 'line-join': 'round' }, paint: { 'line-color': colour, 'line-width': 5, 'line-dasharray': [1.2, 0.8] } });
+    map.addLayer({ id: 'plan-icon', type: 'symbol', source: 'plan-icons', layout: { 'icon-image': ['concat', 'lv-', ['get', 'level']], 'icon-allow-overlap': true, 'symbol-sort-key': sort } });
+  };
+  if (map.isStyleLoaded()) add();
+  else map.once('load', add);
+  const ready = () => (map.isStyleLoaded() && map.getSource('plans') ? Promise.resolve() : new Promise<void>((r) => map.once('idle', () => r())));
+
+  return {
+    async set(plans: Plan[], selected: string | null) {
+      await ready();
+      const f = planFeatures(plans);
+      (map.getSource('plans') as maplibregl.GeoJSONSource).setData(f.segs);
+      (map.getSource('plan-icons') as maplibregl.GeoJSONSource).setData(f.icons);
+      this.select(selected);
+    },
+    select(sel: string | null) {
+      if (!map.getLayer('plan-line')) return;
+      map.setPaintProperty('plan-casing', 'line-opacity', opacity(sel, 1, 0.15));
+      map.setPaintProperty('plan-line', 'line-opacity', opacity(sel, 1, 0.22));
+      map.setPaintProperty('plan-line-b', 'line-opacity', opacity(sel, 1, 0.22));
+      map.setPaintProperty('plan-icon', 'icon-opacity', opacity(sel, 1, 0));
+    },
+    fit(plans: Plan[]) {
+      const pts = plans.flatMap((p) => p.legs.flatMap((l) => lines(l.geometry)));
+      if (!pts.length) return;
+      const b = pts.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(pts[0], pts[0]));
+      // Keep the routes clear of the level legend at the bottom left on wide maps.
+      const wide = map.getContainer().clientWidth > 700;
+      map.fitBounds(b, { padding: wide ? { top: 50, right: 190, bottom: 50, left: 360 } : 40, duration: 0 });
+    },
+    remove() {
+      for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
+      for (const id of ['plans', 'plan-icons']) if (map.getSource(id)) map.removeSource(id);
+    },
+  };
+}

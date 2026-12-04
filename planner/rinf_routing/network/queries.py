@@ -17,6 +17,7 @@ Columns besides pgRouting's: ``?c_track`` (the rules' focus node, ``pgr:focus "c
 
 from __future__ import annotations
 
+import re
 from functools import cache
 from pathlib import Path
 
@@ -26,6 +27,15 @@ RR = "http://w3id.org/rinf-routing/ns#"
 
 PGR = "http://w3id.org/tripletrail/pgr#"
 HYBRID = RR + "net-hybrid"
+
+# An absolute IRI as SPARQL's IRIREF allows it, restricted to http(s) and urn: the only IRIs the
+# planner writes into a query as <...>. Anything from a request must pass ``is_iri`` first, so it
+# cannot close the IRI and add patterns (a SERVICE clause, for example).
+IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\]+")
+
+
+def is_iri(value: str | None) -> bool:
+    return bool(value) and IRI.fullmatch(value) is not None
 
 
 def net_dataset(env: str) -> str:
@@ -54,11 +64,13 @@ PREFIX nav: <http://data.europa.eu/949/concepts/navigabilities/>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rr: <{RR}>
 PREFIX pgr: <{PGR}>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 """
 
 COLUMNS = "?id ?source ?target ?cost ?reverse_cost ?c_track ?c_country ?c_im ?c_level ?c_speed"
 # The source blocks also give the micro element an edge enters, to add its track.
-SOURCE_COLUMNS = COLUMNS + " ?element ?g"
+# The source blocks also give the section of line a sol edge runs along, for its geometry.
+SOURCE_COLUMNS = COLUMNS + " ?element ?part ?g"
 DEFAULT_REVERSAL_PENALTY_M = 1000.0
 # Longest element a train may reverse on (ADR 0009 after the PROD spike; tuned in phase 1).
 DEFAULT_REVERSAL_MAX_M = 2000.0
@@ -107,7 +119,7 @@ def source_edge_query(
 # The pgr:Network's edge query: the materialised edges in net-{env}'s default graph.
 NET_EDGE_QUERY = (
     PREFIXES
-    + f"""SELECT {COLUMNS} WHERE {{
+    + f"""SELECT {COLUMNS} ?geom WHERE {{
   ?e a rr:Edge ; rr:edgeId ?id ; rr:source ?source ; rr:target ?target ; rr:cost ?cost ;
      rr:level ?c_level .
   OPTIONAL {{ ?e rr:reverseCost ?rc }}
@@ -116,6 +128,7 @@ NET_EDGE_QUERY = (
   OPTIONAL {{ ?e rr:country ?c_country }}
   OPTIONAL {{ ?e rr:im ?c_im }}
   OPTIONAL {{ ?e rr:speed ?c_speed }}
+  OPTIONAL {{ ?e rr:geom ?geom }}
 }}"""
 )
 

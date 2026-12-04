@@ -21,12 +21,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from ..tripletrail import TripleTrail
-from .links import Link
-from .queries import BUILD_GRAPH, PGR, RR
+from .links import Link, coords
+from .queries import BUILD_GRAPH, PGR, RR, graph_list, query
 from .tracks import TrackAssignment
 
 
@@ -43,6 +43,7 @@ class Edge:
     im: str | None = None
     speed: float | None = None
     link: str | None = None
+    geom: str | None = None  # WKT LINESTRING from source to target
 
     @property
     def node(self) -> str:
@@ -54,11 +55,47 @@ def _num(v: str | float | None) -> float | None:
     return None if v is None or v == "" else float(v)
 
 
+async def geometries(
+    tt: TripleTrail, env: str, micro_graphs: list[str], timeout: float | None = None
+) -> dict[str, str]:
+    """WKT of the linear elements of the micro graphs and of every section of line that has one."""
+    out: dict[str, str] = {}
+    names = ["section-geometries"] + (["element-geometries"] if micro_graphs else [])
+    for name in names:
+        rows = await tt.select(env, query(name, micro_graphs=graph_list(micro_graphs)), timeout=timeout)
+        out.update((r["x"], r["wkt"]) for r in rows if r.get("wkt"))
+    return out
+
+
+def linestring(points: list[tuple[float, float]]) -> str | None:
+    return "LINESTRING(" + ", ".join(f"{x} {y}" for x, y in points) + ")" if len(points) >= 2 else None
+
+
+def _geometry(r: dict, geoms: Mapping[str, str], op_coords: Mapping[str, tuple[float, float]]) -> str | None:
+    """The edge's line from source to target: the element it enters (reversed when it is entered
+    backwards), or the section of line it runs along, else a straight line between the section's
+    points. Connectors and reversals have none."""
+    if r["c_level"] == "micro" and r.get("element") and "#reverse#" not in r["id"]:
+        pts = coords(geoms[r["element"]]) if r["element"] in geoms else []
+        return linestring(pts[::-1] if r["target"].endswith("#bwd") else pts)
+    if r["c_level"] == "sol":
+        if r.get("part") in geoms:
+            return linestring(coords(geoms[r["part"]]))
+        if r["source"] in op_coords and r["target"] in op_coords:
+            return linestring([op_coords[r["source"]], op_coords[r["target"]]])
+    return None
+
+
 def edges_from_rows(
-    rows: Iterable[dict], tracks: TrackAssignment, track_attrs: dict[str, dict[str, str | None]]
+    rows: Iterable[dict],
+    tracks: TrackAssignment,
+    track_attrs: dict[str, dict[str, str | None]],
+    geoms: Mapping[str, str] | None = None,
+    op_coords: Mapping[str, tuple[float, float]] | None = None,
 ) -> list[Edge]:
     """Edges from the source edge query, with the track behind the micro element each enters;
-    an element on several tracks gives one edge per track (ADR 0012)."""
+    an element on several tracks gives one edge per track (ADR 0012). ``geoms`` holds the WKT of
+    elements and sections of line, ``op_coords`` the position of operational points."""
     out = []
     for r in rows:
         base = dict(
@@ -68,6 +105,7 @@ def edges_from_rows(
             cost=float(r["cost"]),
             reverse_cost=_num(r.get("reverse_cost")),
             level=r["c_level"],
+            geom=_geometry(r, geoms or {}, op_coords or {}),
         )
         element = r.get("element")
         if not element:
@@ -122,6 +160,8 @@ def edge_turtle(e: Edge) -> str:
             parts.append(f" ; rr:{p} <{v}>")
     if e.speed is not None:
         parts.append(f" ; rr:speed {_n(e.speed)}")
+    if e.geom:
+        parts.append(f" ; rr:geom {_lit(e.geom)}^^<http://www.opengis.net/ont/geosparql#wktLiteral>")
     return "".join(parts) + " ."
 
 

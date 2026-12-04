@@ -5,7 +5,7 @@ Until then TripleTrail 0.3.4 reads a vehicle's values from the dataset it routes
 Router routes with ``pgr:vehicle <urn:rr:profile:...>``, a node of ``net-{env}``'s default graph
 holding the train's combined technical values (ADR 0013, part 2, accepted 2026-12-04):
 
-- only the values of the rules (by their ``compat:vehiclePath``), no label, ids, vehicle names
+- only the values of the rules (at their ``compat:vehiclePath``, divided by ``compat:factor``), no label, ids, vehicle names
   or driver data (ADR 0007);
 - the node, an ``rr:TrainProfile``, is named by the SHA-256 of those values in a canonical form, so the same train in a
   later request finds its node and TripleTrail's cached filter, with no write;
@@ -28,6 +28,7 @@ from typing import Any
 
 from ...models import CombinedTrain
 from ...network.queries import net_dataset
+from ...network.rule_data import VehiclePath
 from ...tripletrail import TripleTrail
 
 PROFILE = "urn:rr:profile:"
@@ -68,25 +69,42 @@ class Profile:
         return "\n".join(self.triples) + "\n"
 
 
-def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, str]) -> Profile:
+def _paths(vehicle_paths: Mapping[str, VehiclePath | str]) -> dict[str, VehiclePath]:
+    return {k: v if isinstance(v, VehiclePath) else VehiclePath((v,)) for k, v in vehicle_paths.items()}
+
+
+def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath | str]) -> Profile:
     """The profile of a train from its combined values keyed by rule key (``rr:key``).
 
     Keys that are not a rule's are left out, and so are empty values: a rule the vehicle has no
-    value for is not checked (TripleTrail), which is what "no value" means here too."""
-    pairs = set()
+    value for is not checked (TripleTrail), which is what "no value" means here too.
+
+    A value is written at the end of its rule's vehicle path: a path of several predicates goes
+    through intermediate nodes, one per distinct path prefix, shared by the rules that share it
+    (``era:configDependentParameter``) and named after the profile (``<iri>-1``, ...). A number
+    is divided by the rule's compat:factor, since the combined value is in the track's units and
+    TripleTrail multiplies the vehicle's value by the factor."""
+    paths = _paths(vehicle_paths)
+    pairs = set()  # (predicates, term)
     for key, value in values.items():
-        predicate = vehicle_paths.get(key)
-        if predicate is None or value is None:
+        vp = paths.get(key)
+        if vp is None or value is None:
             continue
         for v in value if isinstance(value, (list, tuple, set)) else [value]:
-            pairs.add((predicate, _term(v)))
-    canonical = "\n".join(f"<{p}> {t}" for p, t in sorted(pairs))
+            if vp.factor and isinstance(v, (int, float)) and not isinstance(v, bool):
+                v = float(v) / vp.factor
+            pairs.add((vp.predicates, _term(v)))
+    canonical = "\n".join(" ".join(f"<{p}>" for p in preds) + f" {t}" for preds, t in sorted(pairs))
     iri = PROFILE + hashlib.sha256(canonical.encode()).hexdigest()
-    lines = {f"<{iri}> <{p}> {t} ." for p, t in pairs} | {f"<{iri}> <{RDF_TYPE}> <{TRAIN_PROFILE}> ."}
+    prefixes = sorted({preds[:n] for preds, _ in pairs for n in range(1, len(preds))})
+    node = {(): iri} | {p: f"{iri}-{i + 1}" for i, p in enumerate(prefixes)}
+    lines = {f"<{iri}> <{RDF_TYPE}> <{TRAIN_PROFILE}> ."}
+    lines |= {f"<{node[p[:-1]]}> <{p[-1]}> <{node[p]}> ." for p in prefixes}
+    lines |= {f"<{node[preds[:-1]]}> <{preds[-1]}> {t} ." for preds, t in pairs}
     return Profile(iri, tuple(sorted(lines)))
 
 
-def from_combined(train: CombinedTrain, vehicle_paths: Mapping[str, str]) -> Profile:
+def from_combined(train: CombinedTrain, vehicle_paths: Mapping[str, VehiclePath | str]) -> Profile:
     return profile({v.key: v.value for v in train.values}, vehicle_paths)
 
 
