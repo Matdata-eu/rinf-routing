@@ -21,7 +21,11 @@ transport may be possible; not compatible.
   `not_applicable` everywhere. The Router leaves such a rule out of the request's rule graph, so
   TripleTrail's handling of a list that mixes the none value with other values (it drops the
   none value and compares the rest) never applies: a bi-mode train on a track stating /40 is
-  `not_applicable`, not `fail`. An electric-only train on such a track still fails. Leaving the
+  `not_applicable`, not `fail`. An electric-only train on such a track still fails.
+- RINF marks a non-electrified track as an `era:contactLineSystem` whose
+  `era:contactLineSystemType` is contact-line-systems/40, with no `era:energySupplySystem`.
+  The energy rule reads that as the track's value /40 (an electric-only train fails, level E),
+  not as a missing value (unknown, level B). Leaving the
   value empty stays `not_checked` (level B at best), because the app cannot tell a diesel
   vehicle from an incomplete one.
 - Each rule is classified `technical` or `operational`, and technical rules `derogable` or not.
