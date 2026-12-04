@@ -14,7 +14,7 @@ from . import __version__, datasets, eratv
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.reporter import StopgapReporter
-from .engine.tt_router import TripleTrailRouter
+from .engine.tt_router import DateOutOfRange, TripleTrailRouter
 from .journeys import search
 from .meta import MetaBuilder, etag
 from .models import CombinedTrain, DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
@@ -115,6 +115,8 @@ async def trains_combine(train: Train) -> CombinedTrain:
 
 
 def _engine() -> tuple[NetworkSnapper, TripleTrailRouter, StopgapReporter]:
+    """The journey engine, made on first use and kept for the process: the rules file is read
+    once, so a changed rules.ttl takes a restart (as a network rebuild does)."""
     s = app.state
     if s.engine is None:
         rules_ttl = Path(s.settings.rules_path).read_text()
@@ -130,6 +132,8 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
         return await search.search(req, *_engine())
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 

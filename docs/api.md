@@ -95,7 +95,7 @@ route is always included (`is_shortest: true`), even at level E. Each plan's lev
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
 reaches the level the options accept.
 
-Errors: 422 for an invalid request; 404 when a place cannot be snapped (body names it); 503 when
+Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
 
 How plans are found (ADR 0014, `journeys/search.py`): the five search tiers run at once, each

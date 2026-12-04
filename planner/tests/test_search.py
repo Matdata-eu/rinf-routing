@@ -230,3 +230,20 @@ def test_connector_edge_ids_are_not_iris():
 
     assert not is_iri("https://data.banenor.no/op#dep#https://data.banenor.no/ne_1#fwd")
     assert is_iri("https://data.banenor.no/ne_1") and is_iri("http://example.org/v#fwd")
+
+
+def test_endpoint_answers_422_for_a_date_before_the_first_network(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from rinf_routing import main
+    from rinf_routing.engine.tt_router import DateOutOfRange
+
+    class Early(FakeRouter):
+        async def routes(self, *a, **kw):
+            raise DateOutOfRange("no network for 1990-01-01 in prod: before its first validity window")
+
+    monkeypatch.setattr(main, "_engine", lambda: (FakeSnapper(), Early(), FakeReporter()))
+    body = request().model_dump(mode="json") | {"date": "1990-01-01"}
+    with TestClient(main.app) as c:
+        r = c.post("/api/journeys", json=body)
+    assert r.status_code == 422 and "before its first validity window" in r.json()["detail"]
