@@ -18,6 +18,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Routing: an electric-only train is no longer routed over track RINF states as not electrified
+  (contact line type `contact-line-systems/40`), and a track that declares red tail lights or
+  ETCS not applicable is read as such by the route search too. The network build writes these
+  implied values where RINF states none, and keeps a copy in the named graph
+  `http://w3id.org/rinf-routing/graph/derived`.
 - Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
   type `contact-line-systems/40` without an energy supply system: an electric-only train now
   fails there (level E) instead of unknown.
