@@ -1,10 +1,12 @@
 """The hybrid network built on a real TripleTrail from the mini network in tests/fixtures/network.
 
-Runs only when RR_TEST_TRIPLETRAIL_URL points at a TripleTrail 0.3.4 or later whose dataset
-RR_TEST_DATASET (default ``test``) has a union default graph and accepts writes with
-RR_TEST_TRIPLETRAIL_TOKEN. The test replaces graphs 9001 to 9003 and the planner's graphs there:
+Runs only when RR_TEST_TRIPLETRAIL_URL points at a TripleTrail 0.3.4 or later with three datasets
+that accept writes with RR_TEST_TRIPLETRAIL_TOKEN (ADR 0013): RR_TEST_DATASET (default ``test``,
+the environment, with a union default graph; the test replaces graphs 9001 to 9003 there),
+``net-test`` (the routing network) and ``routing``:
 
-    tripletrail serve --location /tmp/tt --dataset test --union-default-graph test
+    tripletrail serve --location /tmp/tt --dataset test --dataset net-test --dataset routing \
+        --union-default-graph test
     RR_TEST_TRIPLETRAIL_URL=http://localhost:7878 RR_TEST_TRIPLETRAIL_TOKEN=... pytest planner/tests/test_network_tripletrail.py
 """
 
@@ -15,7 +17,7 @@ import pytest
 
 from rinf_routing.config import Settings
 from rinf_routing.network import build, sync
-from rinf_routing.network.queries import HYBRID, PGR
+from rinf_routing.network.queries import HYBRID, PGR, net_dataset
 from rinf_routing.tripletrail import TripleTrail
 
 URL = os.environ.get("RR_TEST_TRIPLETRAIL_URL")
@@ -40,7 +42,7 @@ async def tt():
 
 async def route(tt: TripleTrail, start: str, end: str) -> list[dict]:
     return await tt.select(
-        DS,
+        net_dataset(DS),
         f"""PREFIX pgr: <{PGR}>
 SELECT ?seq ?edge ?agg_cost WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
   [] pgr:function pgr:pgr_dijkstra ; pgr:network <{HYBRID}> ; pgr:directed true ;
@@ -50,8 +52,8 @@ SELECT ?seq ?edge ?agg_cost WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {
 
 
 async def edge_columns(tt: TripleTrail) -> list[dict]:
-    q = await tt.select(DS, f"SELECT ?q WHERE {{ <{HYBRID}> <{PGR}edgeQuery> ?q }}")
-    return await tt.select(DS, q[0]["q"])
+    q = await tt.select(net_dataset(DS), f"SELECT ?q WHERE {{ <{HYBRID}> <{PGR}edgeQuery> ?q }}")
+    return await tt.select(net_dataset(DS), q[0]["q"])
 
 
 async def test_build_links_tracks_and_routes_across_networks(tt):
@@ -67,8 +69,7 @@ async def test_build_links_tracks_and_routes_across_networks(tt):
     # A (micro, Norway-like) to Z (sections of line, two links further).
     path = await route(tt, f"{EX}A#dep", f"{EX}Z")
     assert path, "no route across the two derived links"
-    edges = {r.get("edge") for r in path}
-    assert any(e and "/graph/links/arc/" in e for e in edges)
+    assert sum(1 for r in path if r.get("edge", "").startswith("urn:rr:link:test:")) == 2
 
     rows = await edge_columns(tt)
     by_level = {}
@@ -87,3 +88,12 @@ async def test_build_links_tracks_and_routes_across_networks(tt):
 async def test_refresh_is_a_no_op_when_nothing_changed(tt):
     await build.build(tt, DS, await sync.data_version(tt, "no-such-dataset", DS))
     assert await sync.refresh(tt, "no-such-dataset", DS) is None
+
+
+async def test_the_build_never_writes_the_environment_dataset(tt):
+    before = await tt.select(DS, "SELECT ?g (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g")
+    await build.build(tt, DS, "hand:x")
+    after = await tt.select(DS, "SELECT ?g (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g")
+    assert sorted(map(sorted, (r.items() for r in after))) == sorted(map(sorted, (r.items() for r in before)))
+    # The network reads only net-test's default graph: nothing left in a named graph there.
+    assert not await tt.select(net_dataset(DS), "SELECT ?g WHERE { GRAPH ?g { ?s ?p ?o } } LIMIT 1")

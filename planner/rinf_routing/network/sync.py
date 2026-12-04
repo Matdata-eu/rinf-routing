@@ -23,7 +23,6 @@ import logging
 
 from ..tripletrail import TripleTrail, TripleTrailError
 from . import build
-from .queries import GRAPH_BASE
 
 log = logging.getLogger(__name__)
 
@@ -42,9 +41,9 @@ async def hand_loaded_version(tt: TripleTrail, env: str) -> str:
     """Version of data loaded without the worker: (graph, triple count) of every data graph."""
     rows = await tt.select(
         env,
-        f"""SELECT ?g (COUNT(*) AS ?n) WHERE {{
-  GRAPH ?g {{ ?s ?p ?o }} FILTER(!STRSTARTS(STR(?g), {json.dumps(GRAPH_BASE)}))
-}} GROUP BY ?g""",
+        """SELECT ?g (COUNT(*) AS ?n) WHERE {
+  GRAPH ?g { ?s ?p ?o }
+} GROUP BY ?g""",
         timeout=build.BUILD_TIMEOUT_S,
     )
     return version_of([(r["g"], r["n"]) for r in rows], prefix="hand")
@@ -70,26 +69,34 @@ SELECT ?graph ?fp WHERE {{
     return version_of([(r["graph"], r["fp"]) for r in rows])
 
 
-async def refresh(tt: TripleTrail, atlas_dataset: str, env: str, **kw) -> build.BuildReport | None:
+async def refresh(
+    tt: TripleTrail, atlas_dataset: str, env: str, routing_dataset: str = build.ROUTING_DATASET, **kw
+) -> build.BuildReport | None:
     """Rebuild the network of ``env`` when its data changed since the last build. Returns the
     report of a build, or None when the network was up to date."""
     current = await data_version(tt, atlas_dataset, env)
     if current == EMPTY:
         log.debug("network %s: no data graphs yet, nothing to build", env)
         return None
-    built = await build.built_version(tt, env)
+    built = await build.built_version(tt, env, routing_dataset)
     if built == current:
         return None
     log.info("network %s: data version %s, built from %s: rebuilding", env, current, built)
-    return await build.build(tt, env, current, **kw)
+    return await build.build(tt, env, current, routing_dataset=routing_dataset, **kw)
 
 
-async def watch(tt: TripleTrail, atlas_dataset: str, envs: tuple[str, ...], every_s: float) -> None:
+async def watch(
+    tt: TripleTrail,
+    atlas_dataset: str,
+    envs: tuple[str, ...],
+    every_s: float,
+    routing_dataset: str = build.ROUTING_DATASET,
+) -> None:
     """Refresh every environment now and then every ``every_s`` seconds, until cancelled."""
     while True:
         for env in envs:
             try:
-                await refresh(tt, atlas_dataset, env)
+                await refresh(tt, atlas_dataset, env, routing_dataset)
             except asyncio.CancelledError:
                 raise
             except Exception:

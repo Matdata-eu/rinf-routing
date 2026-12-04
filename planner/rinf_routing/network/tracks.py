@@ -1,4 +1,4 @@
-"""The track behind each micro element (ADR 0012), written as rr:track for the edge query.
+"""The track behind each micro element (ADR 0012), put on the edges into that element.
 
 1. The tracks whose net reference lists the element (one row each when there are several).
 2. An element without a track whose navigable neighbours all sit on one track takes that track,
@@ -68,3 +68,13 @@ def turtle(a: TrackAssignment) -> str:
     for e in sorted(a.missing):
         lines.append(f"<{e}> rr:trackMissing true .")
     return "\n".join(lines) + "\n"
+
+
+async def attributes(
+    tt: TripleTrail, dataset: str, micro_graphs: list[str], timeout: float | None = None
+) -> dict[str, dict[str, str | None]]:
+    """Country, infrastructure manager and maximum speed of every track in the micro graphs."""
+    if not micro_graphs:
+        return {}
+    rows = await tt.select(dataset, query("track-attributes", micro_graphs=graph_list(micro_graphs)), timeout=timeout)
+    return {r["track"]: {k: r.get(k) for k in ("country", "im", "speed")} for r in rows}

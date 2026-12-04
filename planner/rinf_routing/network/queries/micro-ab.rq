@@ -1,6 +1,5 @@
 # Micro topology: a move from element A into element B through a navigable relation
-# (TripleTrail's era-micro profile). The rules judge the track behind B (?c_track, from the
-# element-tracks graph the build writes, ADR 0012); one row per track when B has several.
+# (TripleTrail's era-micro profile). The build adds the track behind B (?element, ADR 0012).
 GRAPH ?g {
   ?r a era:NetRelation ; era:elementA ?a ; era:elementB ?b ;
      era:isOnOriginOfElementA ?oa ; era:isOnOriginOfElementB ?ob ; era:navigability ?nav .
@@ -11,5 +10,4 @@ BIND(CONCAT(STR(?a), IF(?oa, "#bwd", "#fwd")) AS ?source)
 BIND(CONCAT(STR(?b), IF(?ob, "#fwd", "#bwd")) AS ?target)
 BIND(CONCAT(STR(?r), "#ab") AS ?id)
 BIND(?b AS ?element)
-{{track_columns}}
 BIND("micro" AS ?c_level)

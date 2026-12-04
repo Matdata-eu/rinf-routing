@@ -1,9 +1,0 @@
-# The columns of an edge into ?element: its track (rr:track, written by the build from the
-# tracks' net references, or derived from the neighbours: ADR 0012) and that track's country,
-# infrastructure manager and maximum speed.
-OPTIONAL {
-  GRAPH <{{tracks_graph}}> { ?element rr:track ?c_track }
-  OPTIONAL { ?c_track era:inCountry ?c_country }
-  OPTIONAL { ?c_track era:infrastructureManager ?c_im }
-  OPTIONAL { ?c_track era:maximumPermittedSpeed ?c_speed }
-}

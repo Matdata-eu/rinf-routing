@@ -1,4 +1,9 @@
-"""The hybrid network's edge query, composed from the blocks in queries/ (ADR 0009, 0012).
+"""The hybrid network's queries (ADR 0009, 0012, 0013).
+
+The *source* edge query runs over the environment's union of RINF graphs (``prod``/``uat``) and is
+composed from the blocks in queries/. The build adds the tracks and links and materialises every
+row as an ``rr:Edge`` in the default graph of ``net-{env}``; the network's own edge query
+(``NET_EDGE_QUERY``) reads only that graph.
 
 Vertices, shared by every block so links and endpoints work across levels:
 
@@ -20,12 +25,29 @@ Q = Path(__file__).parent / "queries"
 RR = "http://w3id.org/rinf-routing/ns#"
 
 PGR = "http://w3id.org/tripletrail/pgr#"
-# Graphs the planner owns inside each environment's dataset (the edge query runs there).
-GRAPH_BASE = "http://w3id.org/rinf-routing/graph/"
-NETWORK_GRAPH = GRAPH_BASE + "network"
-LINKS_GRAPH = GRAPH_BASE + "links"
-TRACKS_GRAPH = GRAPH_BASE + "element-tracks"
 HYBRID = RR + "net-hybrid"
+
+
+def net_dataset(env: str) -> str:
+    """The dataset routing runs on: ``net-prod`` for ``prod`` (ADR 0013)."""
+    return f"net-{env}"
+
+
+# The planner's derived graphs in the ``routing`` dataset, one per environment (ADR 0013).
+def links_graph(env: str) -> str:
+    return f"urn:rr:links:{env}"
+
+
+def tracks_graph(env: str) -> str:
+    return f"urn:rr:element-tracks:{env}"
+
+
+def network_graph(env: str) -> str:
+    return f"urn:rr:network:{env}"
+
+
+# The named graph of net-{env} a build is written to before it is moved to the default graph.
+BUILD_GRAPH = "urn:rr:build"
 
 PREFIXES = f"""PREFIX era: <http://data.europa.eu/949/>
 PREFIX nav: <http://data.europa.eu/949/concepts/navigabilities/>
@@ -35,6 +57,8 @@ PREFIX pgr: <{PGR}>
 """
 
 COLUMNS = "?id ?source ?target ?cost ?reverse_cost ?c_track ?c_country ?c_im ?c_level ?c_speed"
+# The source blocks also give the micro element an edge enters, to add its track.
+SOURCE_COLUMNS = COLUMNS + " ?element"
 DEFAULT_REVERSAL_PENALTY_M = 1000.0
 
 
@@ -45,11 +69,8 @@ def _read(name: str) -> str:
 
 
 def render(name: str, **params: str) -> str:
-    """A block with its placeholders filled; {{op_elements}} and {{track_columns}} are blocks too."""
-    out = _read(name)
-    for inner, block in (("op_elements", "micro-op-elements"), ("track_columns", "track-columns")):
-        out = out.replace("{{" + inner + "}}", _read(block))
-    params = {"tracks_graph": TRACKS_GRAPH, "links_graph": LINKS_GRAPH, **params}
+    """A block with its placeholders filled; {{op_elements}} is a block too."""
+    out = _read(name).replace("{{op_elements}}", _read("micro-op-elements"))
     for k, v in params.items():
         out = out.replace("{{" + k + "}}", v)
     if "{{" in out:
@@ -61,12 +82,29 @@ def graph_list(graphs: list[str]) -> str:
     return ", ".join(f"<{g}>" for g in sorted(graphs)) or "<urn:rinf-routing:none>"
 
 
-def hybrid_edge_query(micro_graphs: list[str], reversal_penalty_m: float = DEFAULT_REVERSAL_PENALTY_M) -> str:
-    """Micro topology where a graph publishes it, sections of line elsewhere, derived links."""
+def source_edge_query(micro_graphs: list[str], reversal_penalty_m: float = DEFAULT_REVERSAL_PENALTY_M) -> str:
+    """Micro topology where a graph publishes it, sections of line elsewhere (links are added by
+    the build). Runs over the environment's union of RINF graphs."""
     p = {"micro_graphs": graph_list(micro_graphs), "reversal_penalty": f"{reversal_penalty_m:g}"}
-    blocks = ["micro-ab", "micro-ba", "micro-op-attach", "micro-reverse-op", "sol-tracks", "links"]
+    blocks = ["micro-ab", "micro-ba", "micro-op-attach", "micro-reverse-op", "sol-tracks"]
     body = "\nUNION\n".join("{\n" + render(b, **p) + "\n}" for b in blocks)
-    return f"SELECT {COLUMNS} WHERE {{\n{body}\n}}"
+    return PREFIXES + f"SELECT {SOURCE_COLUMNS} WHERE {{\n{body}\n}}"
+
+
+# The pgr:Network's edge query: the materialised edges in net-{env}'s default graph.
+NET_EDGE_QUERY = (
+    PREFIXES
+    + f"""SELECT {COLUMNS} WHERE {{
+  ?e a rr:Edge ; rr:edgeId ?id ; rr:source ?source ; rr:target ?target ; rr:cost ?cost ;
+     rr:level ?c_level .
+  OPTIONAL {{ ?e rr:reverseCost ?rc }}
+  BIND(COALESCE(?rc, -1) AS ?reverse_cost)
+  OPTIONAL {{ ?e rr:track ?c_track }}
+  OPTIONAL {{ ?e rr:country ?c_country }}
+  OPTIONAL {{ ?e rr:im ?c_im }}
+  OPTIONAL {{ ?e rr:speed ?c_speed }}
+}}"""
+)
 
 
 def query(name: str, **params: str) -> str:

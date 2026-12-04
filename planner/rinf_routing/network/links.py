@@ -20,7 +20,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from ..tripletrail import TripleTrail
-from .queries import LINKS_GRAPH, PREFIXES
+from .queries import PREFIXES
 
 BORDER_TYPES = {"90", "140"}
 NUM = r"[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
@@ -231,24 +231,25 @@ def lit(s: str) -> str:
     return json.dumps(s)
 
 
-def turtle(links: list[Link]) -> str:
+def link_node(env: str, i: int) -> str:
+    return f"urn:rr:link:{env}:{i}"
+
+
+def turtle(links: list[Link], env: str) -> str:
+    """The derived links of an environment, for its links graph in the ``routing`` dataset."""
     lines = [
         "@prefix rr: <http://w3id.org/rinf-routing/ns#> .",
         "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .",
         "",
     ]
     for i, link in enumerate(links):
-        node = f"<{LINKS_GRAPH}/link/{i}>"
         b = link.b.iri if link.b else link.dead_end.element
-        lines.append(f"{node} a rr:BorderLink ; rr:derived true ; rr:method {lit(link.method)} ;")
+        lines.append(f"<{link_node(env, i)}> a rr:BorderLink ; rr:derived true ; rr:method {lit(link.method)} ;")
         lines.append(
             f"    rr:endA <{link.a.iri}> ; rr:endB <{b}>"
             + (f" ; rr:distance {link.distance_m:.1f}" if link.distance_m is not None else "")
             + " ."
         )
-        for j, (s, t) in enumerate(link.arcs):
-            lines.append(f"<{LINKS_GRAPH}/arc/{i}/{j}> a rr:LinkArc ; rr:link {node} ;")
-            lines.append(f"    rr:fromVertex {lit(s)} ; rr:toVertex {lit(t)} ; rr:cost 0 .")
     return "\n".join(lines) + "\n"
 
 

@@ -25,7 +25,13 @@ async def lifespan(app: FastAPI):
         # Rebuild each environment's routing network after a data sync (network/sync.py); one
         # uvicorn worker only.
         watcher = asyncio.create_task(
-            sync.watch(app.state.tt, settings.atlas_dataset, settings.environments, settings.network_watch_s)
+            sync.watch(
+                app.state.tt,
+                settings.atlas_dataset,
+                settings.environments,
+                settings.network_watch_s,
+                routing_dataset=settings.app_dataset,
+            )
         )
     yield
     if watcher:

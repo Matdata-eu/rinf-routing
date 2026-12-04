@@ -7,31 +7,41 @@ import pytest
 from rdflib.plugins.sparql import prepareQuery
 
 from rinf_routing.config import Settings
-from rinf_routing.network import build, sync
+from rinf_routing.network import build, materialise, sync
 from rinf_routing.network.links import DeadEnd, Op, coords, haversine, infer
-from rinf_routing.network.queries import HYBRID, PREFIXES, hybrid_edge_query, query
-from rinf_routing.network.tracks import assign, turtle
+from rinf_routing.network.queries import HYBRID, NET_EDGE_QUERY, query, source_edge_query
+from rinf_routing.network.tracks import TrackAssignment, assign, turtle
 from rinf_routing.tripletrail import TripleTrail, TripleTrailError
 
 # --- queries ------------------------------------------------------------------------------
 
 
-def test_hybrid_edge_query_is_valid_sparql_with_every_column():
-    q = hybrid_edge_query(["http://data.europa.eu/949/graph/0076"])
+COLUMNS = ("?id", "?source", "?target", "?cost", "?reverse_cost", "?c_track", "?c_country", "?c_im", "?c_level")
+
+
+def test_source_edge_query_is_valid_sparql_with_every_column():
+    q = source_edge_query(["http://data.europa.eu/949/graph/0076"])
     assert "{{" not in q
-    prepareQuery(PREFIXES + q)
+    prepareQuery(q)
     head = q.split("WHERE", 1)[0]
-    for col in ("?id", "?source", "?target", "?cost", "?reverse_cost", "?c_track", "?c_country", "?c_im", "?c_level"):
+    for col in (*COLUMNS, "?element"):
         assert col in head
-    for level in ('"micro"', '"connector"', '"sol"', '"border"'):
+    for level in ('"micro"', '"connector"', '"sol"'):
         assert level in q
 
 
-def test_hybrid_edge_query_without_micro_graphs_still_parses():
-    prepareQuery(PREFIXES + hybrid_edge_query([]))
+def test_source_edge_query_without_micro_graphs_still_parses():
+    prepareQuery(source_edge_query([]))
 
 
-@pytest.mark.parametrize("name", ["track-behind-element", "neighbours"])
+def test_the_network_edge_query_reads_only_the_default_graph():
+    prepareQuery(NET_EDGE_QUERY)
+    assert "GRAPH" not in NET_EDGE_QUERY
+    for col in COLUMNS:
+        assert col in NET_EDGE_QUERY.split("WHERE", 1)[0]
+
+
+@pytest.mark.parametrize("name", ["track-behind-element", "neighbours", "track-attributes"])
 def test_helper_queries_parse(name):
     prepareQuery(query(name, micro_graphs="<http://data.europa.eu/949/graph/0076>"))
 
@@ -114,9 +124,13 @@ def fake_tripletrail(state: dict) -> TripleTrail:
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if request.method == "PUT":
-            state.setdefault("puts", []).append(request.url.params["graph"])
+            state.setdefault("puts", []).append((path.split("/")[1], request.url.params["graph"]))
             return httpx.Response(204)
-        q = dict(httpx.QueryParams(request.content.decode()))["query"]
+        form = dict(httpx.QueryParams(request.content.decode()))
+        if "update" in form:
+            state.setdefault("updates", []).append((path.split("/")[1], form["update"]))
+            return httpx.Response(204)
+        q = form["query"]
         rows: list[dict] = []
         if path.startswith("/atlas/"):
             if state.get("atlas_status", 200) != 200:
@@ -139,8 +153,15 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
     report = await sync.refresh(tt, "atlas", "prod")
     assert report is not None and report.data_version == sync.version_of(state["loaded"])
     assert report.network["vertices"] == 21
-    assert state["puts"][-1].endswith("/graph/network")
-    assert {p.rsplit("/", 1)[-1] for p in state["puts"]} == {"links", "element-tracks", "network"}
+    # Never a write to prod: derived graphs go to routing, the network to net-prod's default graph.
+    assert set(state["puts"]) == {
+        ("routing", "urn:rr:links:prod"),
+        ("routing", "urn:rr:element-tracks:prod"),
+        ("net-prod", "urn:rr:build"),
+        ("routing", "urn:rr:network:prod"),
+    }
+    assert state["puts"][-1] == ("routing", "urn:rr:network:prod")
+    assert state["updates"] == [("net-prod", "MOVE <urn:rr:build> TO DEFAULT")]
 
     state["built"] = report.data_version
     assert await sync.refresh(tt, "atlas", "prod") is None
@@ -149,11 +170,46 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
     assert await sync.refresh(tt, "atlas", "prod") is not None
 
 
-def test_description_keeps_the_report_and_the_edge_query():
+def test_the_report_keeps_the_build_time_and_the_network_its_edge_query():
     report = build.BuildReport(env="prod", data_version="sha256:x", started_at="2026-12-04T20:00:00+00:00", seconds=1.5)
-    ttl = build.description(report, hybrid_edge_query([]))
-    assert f"<{HYBRID}> a pgr:Network" in ttl
+    ttl = build.report_turtle(report)
     assert json.loads(json.loads(ttl.split("rr:buildReport ", 1)[1].rsplit(" .", 1)[0]))["seconds"] == 1.5
+    net = build.network_turtle(report)
+    assert f"<{HYBRID}> a pgr:Network" in net and "rr:Edge" in net
+
+
+def test_edges_take_the_tracks_of_the_element_they_enter():
+    a = TrackAssignment(tracks={"e:1": {"t:1", "t:2"}}, derived={"e:2": "t:1"}, missing={"e:3"})
+    attrs = {"t:1": {"country": "c:NOR", "im": "im:NO", "speed": "160"}}
+    rows = [
+        {"id": f"r-{e}#ab", "source": "x", "target": "y", "cost": "5", "c_level": "micro", "element": e}
+        for e in ("e:1", "e:2", "e:3")
+    ] + [
+        {
+            "id": "s:1",
+            "source": "a",
+            "target": "b",
+            "cost": "1000",
+            "reverse_cost": "1000",
+            "c_level": "sol",
+            "c_track": "t:9",
+            "c_speed": "120",
+        }
+    ]
+    edges = materialise.edges_from_rows(rows, a, attrs)
+    assert [(e.track, e.speed) for e in edges] == [
+        ("t:1", 160.0),
+        ("t:2", None),
+        ("t:1", 160.0),
+        (None, None),
+        ("t:9", 120.0),
+    ]
+    assert len({e.node for e in edges}) == len(edges)
+    ttl = materialise.subgraph(edges, "")
+    assert "rr:speed 160 " in ttl and "rr:reverseCost 1000 " in ttl
+    from rdflib import Graph
+
+    assert len(Graph().parse(data=ttl, format="turtle")) > 0
 
 
 def test_only_one_process_holds_the_watcher_lock(tmp_path):

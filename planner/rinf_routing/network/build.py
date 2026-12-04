@@ -1,15 +1,19 @@
-"""Build the hybrid routing network of one environment (ADR 0009, issue #17).
+"""Build the hybrid routing network of one environment (ADR 0009, 0013, issue #17).
 
-A build, in the environment's dataset (where RINF lives, so the edge query can read it):
+A build reads RINF over the union of the environment's dataset (``prod``/``uat``) and never
+writes there:
 
 1. find the graphs that publish micro topology (era:NetRelation);
-2. derive the links between infrastructure managers and replace the links graph;
-3. assign the track behind each micro element and replace the element-tracks graph;
-4. describe the named network ``rr:net-hybrid`` (a ``pgr:Network`` with its edge query) with the
-   data version it was built from, and ask TripleTrail for ``pgr:networkInfo``, which builds and
-   caches the graph and reports its size and build times.
+2. derive the links between infrastructure managers; keep them in ``routing`` (``urn:rr:links:{env}``);
+3. assign the track behind each micro element; keep it in ``routing`` (``urn:rr:element-tracks:{env}``);
+4. run the source edge query, add tracks and link arcs, and materialise the edges and the
+   ``pgr:Network`` ``rr:net-hybrid`` into the default graph of ``net-{env}`` in one step
+   (materialise.py);
+5. ask TripleTrail for ``pgr:networkInfo`` on ``net-{env}``, which builds and caches the graph and
+   reports its size and build times.
 
-The result is a ``BuildReport``, logged and kept with the network description.
+The result is a ``BuildReport``, logged and kept with the data version in ``routing``
+(``urn:rr:network:{env}``), which is where the watcher reads the version a network was built from.
 """
 
 from __future__ import annotations
@@ -21,22 +25,24 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import links, tracks
+from . import links, materialise, tracks
 from .queries import (
     DEFAULT_REVERSAL_PENALTY_M,
     HYBRID,
-    LINKS_GRAPH,
-    NETWORK_GRAPH,
+    NET_EDGE_QUERY,
     PGR,
-    PREFIXES,
     RR,
-    TRACKS_GRAPH,
-    hybrid_edge_query,
+    links_graph,
+    net_dataset,
+    network_graph,
+    source_edge_query,
+    tracks_graph,
 )
 
 log = logging.getLogger(__name__)
 
 BUILD_TIMEOUT_S = 900.0
+ROUTING_DATASET = "routing"
 
 
 @dataclass
@@ -55,16 +61,21 @@ def _lit(value: str) -> str:
     return json.dumps(value)
 
 
-def description(report: BuildReport, edge_query: str) -> str:
-    """Turtle for the network graph: the pgr:Network and how it was built."""
+def network_turtle(report: BuildReport) -> str:
+    """The pgr:Network, for the default graph of net-{env}."""
+    return f"""<{HYBRID}> a pgr:Network, rr:RoutingNetwork ;
+    pgr:directed true ;
+    pgr:edgeQuery {_lit(NET_EDGE_QUERY)} ;
+    rr:dataVersion {_lit(report.data_version)} .
+"""
+
+
+def report_turtle(report: BuildReport) -> str:
+    """How the network was built, for urn:rr:network:{env} in the routing dataset."""
     return f"""@prefix rr: <{RR}> .
-@prefix pgr: <{PGR}> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<{HYBRID}> a pgr:Network, rr:RoutingNetwork ;
-    pgr:directed true ;
-    pgr:edgeQuery {_lit(PREFIXES + edge_query)} ;
-    rr:dataVersion {_lit(report.data_version)} ;
+<{HYBRID}> rr:dataVersion {_lit(report.data_version)} ;
     rr:builtAt "{report.started_at}"^^xsd:dateTime ;
     rr:buildReport {_lit(json.dumps(asdict(report), sort_keys=True))} .
 """
@@ -92,9 +103,11 @@ async def build(
     data_version: str,
     threshold_m: float = 300.0,
     reversal_penalty_m: float = DEFAULT_REVERSAL_PENALTY_M,
+    routing_dataset: str = ROUTING_DATASET,
 ) -> BuildReport:
     t0 = time.monotonic()
     report = BuildReport(env=env, data_version=data_version, started_at=datetime.now(UTC).isoformat(timespec="seconds"))
+    net = net_dataset(env)
 
     micro = await links.micro_graphs(tt, env, timeout=BUILD_TIMEOUT_S)
     report.micro_graphs = micro
@@ -102,28 +115,31 @@ async def build(
     ops = await links.load_ops(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
     dead = await links.load_dead_ends(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
     found, unmatched = links.infer(ops, dead, threshold_m)
-    await tt.put_graph(env, LINKS_GRAPH, links.turtle(found), timeout=BUILD_TIMEOUT_S)
+    await tt.put_graph(routing_dataset, links_graph(env), links.turtle(found, env), timeout=BUILD_TIMEOUT_S)
     report.links = links.summary(found, unmatched)
 
     assignment = await tracks.load(tt, env, micro, timeout=BUILD_TIMEOUT_S)
-    await tt.put_graph(env, TRACKS_GRAPH, tracks.turtle(assignment), timeout=BUILD_TIMEOUT_S)
+    await tt.put_graph(routing_dataset, tracks_graph(env), tracks.turtle(assignment), timeout=BUILD_TIMEOUT_S)
     report.tracks = assignment.stats()
+    track_attrs = await tracks.attributes(tt, env, micro, timeout=BUILD_TIMEOUT_S)
 
-    edge_query = hybrid_edge_query(micro, reversal_penalty_m)
-    await tt.put_graph(env, NETWORK_GRAPH, description(report, edge_query), timeout=BUILD_TIMEOUT_S)
-    rows = await tt.select(env, NETWORK_INFO, timeout=BUILD_TIMEOUT_S)
-    report.network = {k: _number(v) for k, v in (rows[0] if rows else {}).items()}
+    rows = await tt.select(env, source_edge_query(micro, reversal_penalty_m), timeout=BUILD_TIMEOUT_S)
+    edges = materialise.edges_from_rows(rows, assignment, track_attrs)
+    edges += materialise.edges_from_links(found, {i: links.link_node(env, i) for i in range(len(found))})
+    await materialise.publish(tt, net, materialise.subgraph(edges, network_turtle(report)), timeout=BUILD_TIMEOUT_S)
+    info = await tt.select(net, NETWORK_INFO, timeout=BUILD_TIMEOUT_S)
+    report.network = {"materialised_edges": len(edges)} | {k: _number(v) for k, v in (info[0] if info else {}).items()}
 
     report.seconds = round(time.monotonic() - t0, 2)
-    # Keep the final report, with the build time, next to the network.
-    await tt.put_graph(env, NETWORK_GRAPH, description(report, edge_query), timeout=BUILD_TIMEOUT_S)
+    await tt.put_graph(routing_dataset, network_graph(env), report_turtle(report), timeout=BUILD_TIMEOUT_S)
     log.info("network %s built in %.1f s: %s", env, report.seconds, json.dumps(asdict(report), sort_keys=True))
     return report
 
 
-async def built_version(tt: TripleTrail, env: str) -> str | None:
+async def built_version(tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET) -> str | None:
     """The data version the environment's network was last built from, if any."""
     rows = await tt.select(
-        env, f"PREFIX rr: <{RR}>\nSELECT ?v WHERE {{ GRAPH <{NETWORK_GRAPH}> {{ <{HYBRID}> rr:dataVersion ?v }} }}"
+        routing_dataset,
+        f"PREFIX rr: <{RR}>\nSELECT ?v WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> rr:dataVersion ?v }} }}",
     )
     return rows[0]["v"] if rows else None

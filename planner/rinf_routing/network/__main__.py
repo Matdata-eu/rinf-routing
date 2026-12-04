@@ -20,9 +20,13 @@ async def run(args: argparse.Namespace) -> None:
         for env in args.env or settings.environments:
             if args.command == "build":
                 version = await sync.data_version(tt, settings.atlas_dataset, env)
-                report = await build.build(tt, env, version, threshold_m=args.threshold)
+                report = await build.build(
+                    tt, env, version, threshold_m=args.threshold, routing_dataset=settings.app_dataset
+                )
             else:
-                report = await sync.refresh(tt, settings.atlas_dataset, env, threshold_m=args.threshold)
+                report = await sync.refresh(
+                    tt, settings.atlas_dataset, env, settings.app_dataset, threshold_m=args.threshold
+                )
             print(json.dumps(asdict(report) if report else {"env": env, "up_to_date": True}, indent=2))
     finally:
         await tt.aclose()

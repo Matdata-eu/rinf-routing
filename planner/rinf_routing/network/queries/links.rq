@@ -1,4 +1,0 @@
-# Derived links between the networks of two infrastructure managers (links.py): one arc per
-# direction, cost 0, navigability assumed both ways.
-GRAPH <{{links_graph}}> { ?id a rr:LinkArc ; rr:fromVertex ?source ; rr:toVertex ?target ; rr:cost ?cost . }
-BIND("border" AS ?c_level)
