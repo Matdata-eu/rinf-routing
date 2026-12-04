@@ -2,10 +2,10 @@
 // screen). Runs the request the Plan screen built. Until the planner computes journeys (it
 // answers 501), it shows example plans from api/fixtures and says so.
 import EXAMPLE from '../api/fixtures/journey-antwerpen-milano.json';
-import { api, PlannerError, type JourneyResponse, type Level, type Plan } from '../api/client';
+import { api, PlannerError, type JourneyResponse, type Plan } from '../api/client';
 import { showPlans } from '../map/routes';
 import { h } from '../ui/dom';
-import { LEVEL_ORDER, LEVEL_TEXT, levelBadge, levelLegend } from '../ui/levels';
+import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import type { ScreenDef } from './index';
 import { currentRequest, currentTitle } from './plan';
 
@@ -57,7 +57,7 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void): HTM
     ims.length ? h('div', { class: 'muted small' }, `Infrastructure managers: ${ims.join(', ')}`) : null,
     worst ? h('div', { class: 'why' }, worst.message) : null,
     h('div', { class: 'chips' },
-      ...counts.map((c) => h('span', { class: 'chip', style: `background:${LEVEL_TEXT[c.level as Level].bg};color:${LEVEL_TEXT[c.level as Level].ink}` }, `${c.count} × ${c.level}`)),
+      ...counts.map((c) => h('span', { class: `chip lv-${c.level}` }, `${c.count} × ${c.level}`)),
       findings.length ? h('span', { class: 'muted small' }, `${findings.length} finding${findings.length === 1 ? '' : 's'}: ${tech} technical, ${findings.length - tech} operational`) : h('span', { class: 'muted small' }, 'no findings'),
     ),
     h('div', { class: 'muted small' }, `Network: ${networkShare(p)}`),
