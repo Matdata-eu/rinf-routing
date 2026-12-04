@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: adding a vehicle from ERATV fills the values the rules read from the type's Turtle, per
+  configuration (as RINF Atlas). Filled values are marked ERATV in the editor until changed.
 - Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
   rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
   "How is this checked?" from the rule, validation per field, code lists with a filter, and how
@@ -28,6 +30,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Web: a saved vehicle's note no longer goes along when it is put in a train; the planner
+  refused such a train (its `Vehicle` takes no other fields).
 - Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
   type `contact-line-systems/40` without an energy supply system: an electric-only train now
   fails there (level E) instead of unknown.

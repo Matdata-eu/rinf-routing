@@ -50,14 +50,16 @@ function cleanVehicle(x: unknown): SavedVehicle | null {
   if (!label) return null;
   const note = str(x.note, 2000);
   const eratv = str(x.eratv, 40);
-  return { id: str(x.id, 100) ?? newId('v'), label, ...(eratv ? { eratv } : {}), ...(note ? { note } : {}), values: cleanValues(x.values) };
+  const values = cleanValues(x.values);
+  const fromEratv = Array.isArray(x.fromEratv) ? x.fromEratv.filter((k): k is string => typeof k === 'string' && k in values) : [];
+  return { id: str(x.id, 100) ?? newId('v'), label, ...(eratv ? { eratv } : {}), ...(note ? { note } : {}), values, ...(fromEratv.length ? { fromEratv } : {}) };
 }
 
 export function cleanTrain(x: unknown): Train | null {
   if (!isObj(x) || !Array.isArray(x.vehicles) || !Array.isArray(x.groups)) return null;
   const label = str(x.label);
   if (!label) return null;
-  const vehicles = x.vehicles.map(cleanVehicle).filter((v): v is SavedVehicle => !!v).map(({ note: _, ...v }) => v as Vehicle);
+  const vehicles = x.vehicles.map(cleanVehicle).filter((v): v is SavedVehicle => !!v).map(({ note: _, fromEratv: __, ...v }) => v as Vehicle);
   const ids = new Set(vehicles.map((v) => v.id));
   const groups: VehicleGroup[] = x.groups.filter(isObj).filter((g) => typeof g.vehicle === 'string' && ids.has(g.vehicle)).map((g) => ({
     vehicle: g.vehicle as string,

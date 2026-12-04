@@ -36,7 +36,12 @@ export function saveTrains(list: Train[]): boolean {
 /** A vehicle the user keeps, with where it came from. */
 export interface SavedVehicle extends Vehicle {
   note?: string;
+  /** Keys whose value came from the ERATV type and was not changed since. */
+  fromEratv?: string[];
 }
+
+/** The part of a saved vehicle the planner takes (its Vehicle model forbids other fields). */
+export const asVehicle = ({ id, label, eratv, values }: Vehicle): Vehicle => ({ id, label, ...(eratv ? { eratv } : {}), values: values ?? {} });
 
 export function savedVehicles(): SavedVehicle[] {
   return read<SavedVehicle[]>(VEHICLES, []);

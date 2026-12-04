@@ -5,7 +5,7 @@
 // per rule with the vehicles that set it (POST /api/trains/combine). Reordering works by drag,
 // by buttons and with Alt+Arrow keys. Trains are kept in this browser (ADR 0007).
 import { api, lastMeta, PlannerError, type CombinedTrain, type CombinedValue, type Train, type Vehicle, type VehicleGroup } from '../api/client';
-import { exampleTrains, savedTrains, saveTrains, savedVehicles } from '../state/storage';
+import { asVehicle, exampleTrains, savedTrains, saveTrains, savedVehicles } from '../state/storage';
 import { h } from './dom';
 
 const DEFAULT_LENGTH = 20; // m, a vehicle without a length in the drawing
@@ -110,7 +110,7 @@ export function trainBuilder(): HTMLElement {
   function addVehicle(id: string) {
     const v = catalogue().find((x) => x.id === id);
     if (!v || !current) return;
-    if (!current.vehicles.some((x) => x.id === v.id)) current.vehicles.push(structuredClone(v));
+    if (!current.vehicles.some((x) => x.id === v.id)) current.vehicles.push(structuredClone(asVehicle(v))); // no note: the planner refuses unknown fields
     const first = !current.groups.length;
     const traction = /loco|emu|unit|traction/i.test(`${v.id} ${v.label}`) || first;
     current.groups.push({ vehicle: v.id, count: 1, kind: traction ? 'traction' : 'load', roles: first ? ['leading_cab'] : [] });

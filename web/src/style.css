@@ -384,3 +384,4 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .vcard .how { font-size: 13px; }
 .vcard .how > summary { cursor: pointer; color: var(--accent); }
 .vcard .how-rule { margin-top: 4px; color: var(--text-2); }
+.eratv-tag { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
