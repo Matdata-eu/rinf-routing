@@ -5,7 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 // MapLibre 6 loads its worker relative to its own module URL, which bundling breaks
 // (rinf-atlas web/src/map.ts @ 46923b5).
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { h } from './ui/dom';
+import { h } from '../ui/dom';
 
 maplibregl.setWorkerUrl(workerUrl);
 
