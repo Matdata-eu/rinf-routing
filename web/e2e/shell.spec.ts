@@ -144,6 +144,18 @@ test('map: RINF network tiles come from TripleTrail for the chosen environment',
   await uat;
 });
 
+test('RINF Atlas look: self-hosted IBM Plex, amber bar under the top bar, Atlas icon', async ({ page }) => {
+  const hosts = new Set<string>();
+  page.on('request', (r) => hosts.add(new URL(r.url()).host));
+  await mockPlanner(page);
+  await page.goto('/');
+  await expect(envSwitch(page).getByRole('button')).toHaveCount(2);
+  expect(await page.evaluate(async () => (await document.fonts.load('600 14px "IBM Plex Sans"')).length)).toBeGreaterThan(0);
+  expect([...hosts].filter((x) => /fonts\.(googleapis|gstatic)\.com/.test(x))).toEqual([]);
+  await expect(page.getByRole('banner')).toHaveCSS('border-bottom', '2px solid rgb(245, 183, 0)');
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg');
+});
+
 test('screenshot at 1440 px', async ({ page }, info) => {
   await mockPlanner(page);
   await page.goto('/#env=uat');

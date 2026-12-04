@@ -251,6 +251,52 @@ class JourneyResponse(_Model):
     timings_ms: dict[str, float] = Field(default_factory=dict)
 
 
+# --- Datasets ---------------------------------------------------------------------------
+
+
+class DatasetRouting(_Model):
+    """Whether routing works on a dataset, from the last network build (ADR 0009)."""
+
+    micro_published: bool = Field(
+        description="The dataset publishes micro topology (linear elements and net relations)"
+    )
+    level: NetworkLevel | None = Field(default=None, description="The level the dataset is routed on: micro or sol")
+    routable: bool
+    reason: str | None = Field(
+        default=None, description="Why the dataset is not routable, or why it falls back to sections of line"
+    )
+    placed_points: int | None = Field(
+        default=None, description="Quality gate: operational points placed on micro topology"
+    )
+    micro_share: float | None = Field(
+        default=None, description="Quality gate: share of sample pairs routable on micro topology"
+    )
+    sol_share: float | None = Field(default=None, description="Quality gate: share routable on sections of line")
+
+
+class DatasetInfo(_Model):
+    graph: str
+    title: str | None = None
+    provider: str | None = Field(default=None, description="Infrastructure manager publishing the dataset")
+    country: str | None = None
+    published: str | None = Field(default=None, description="ERA's modification date of the dataset")
+    status: str | None = Field(
+        default=None, description="RINF Atlas's processing status: loaded, loading, pending, failed"
+    )
+    triples: int | None = None
+    sections_of_line: int = 0
+    sections_with_tracks: int = 0
+    operational_points: int = 0
+    routing: DatasetRouting
+
+
+class DatasetList(_Model):
+    env: str
+    network_built_at: str | None = None
+    network_data_version: str | None = None
+    datasets: list[DatasetInfo]
+
+
 # --- Meta -------------------------------------------------------------------------------
 
 

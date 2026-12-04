@@ -13,6 +13,47 @@ export interface CombinedValue {
   set_by?: string[];
 }
 
+export interface DatasetInfo {
+  graph: string;
+  title?: string | null;
+  /** Infrastructure manager publishing the dataset */
+  provider?: string | null;
+  country?: string | null;
+  /** ERA's modification date of the dataset */
+  published?: string | null;
+  /** RINF Atlas's processing status: loaded, loading, pending, failed */
+  status?: string | null;
+  triples?: number | null;
+  sections_of_line?: number;
+  sections_with_tracks?: number;
+  operational_points?: number;
+  routing: DatasetRouting;
+}
+
+export interface DatasetList {
+  env: string;
+  network_built_at?: string | null;
+  network_data_version?: string | null;
+  datasets: DatasetInfo[];
+}
+
+/** Whether routing works on a dataset, from the last network build (ADR 0009). */
+export interface DatasetRouting {
+  /** The dataset publishes micro topology (linear elements and net relations) */
+  micro_published: boolean;
+  /** The level the dataset is routed on: micro or sol */
+  level?: NetworkLevel | null;
+  routable: boolean;
+  /** Why the dataset is not routable, or why it falls back to sections of line */
+  reason?: string | null;
+  /** Quality gate: operational points placed on micro topology */
+  placed_points?: number | null;
+  /** Quality gate: share of sample pairs routable on micro topology */
+  micro_share?: number | null;
+  /** Quality gate: share routable on sections of line */
+  sol_share?: number | null;
+}
+
 export interface DatasetUsed {
   graph: string;
   label: string;

@@ -28,8 +28,10 @@ const draft: Draft = {
   options: { accept_missing_data: true, accept_operational: true, accept_exceptional_transport: false },
 };
 let lastRequest: JourneyRequest | null = null;
-/** The request the user last asked for, for the Plans screen. */
+let lastTitle = '';
+/** The request the user last asked for, for the Plans screen, and its title (from, to, train). */
 export const currentRequest = () => lastRequest;
+export const currentTitle = () => lastTitle;
 
 const toRef = (v: PlaceValue): PlaceRef => (v.place ? { iri: v.place.iri } : { lon: v.point!.lon, lat: v.point!.lat });
 const isSet = (v: PlaceValue) => !!(v.place || v.point);
@@ -162,8 +164,9 @@ export const planScreen: ScreenDef = {
         ...(via.length ? { via: via.map(toRef) } : {}),
         trains: [train!], options: { ...draft.options },
       };
+      lastTitle = `${valueText(draft.origin)} to ${valueText(draft.destination)}, ${train!.label}`;
       addRecentJourney({
-        label: `${valueText(draft.origin)} to ${valueText(draft.destination)}, ${train!.label}`,
+        label: lastTitle,
         request: lastRequest,
         places: { origin: draft.origin.place, destination: draft.destination.place, via: via.map((v) => v.place) },
         at: new Date().toISOString(),

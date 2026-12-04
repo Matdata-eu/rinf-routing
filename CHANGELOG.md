@@ -13,6 +13,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
   compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
   the vehicles that set the train's value and the rule's sentence. Runs every rule test case.
+- Web: RINF Atlas look. Atlas's colour variables, its signal-amber bar under the top bar,
+  self-hosted IBM Plex fonts (no request to a font service), and the RINF family icon.
+- Web: Plans screen. One card per plan with its outcome level, length, estimated time,
+  handovers, countries, infrastructure managers, findings by level and class, and the network
+  levels used; routes on the map coloured per segment, with a dashed line for B and the level's
+  icon on every segment that is not A. A legend explains each level. Loading, no-plan and error
+  states; example plans, clearly marked, while the planner cannot compute journeys yet.
+- Planner: `GET /api/datasets?env=` lists an environment's datasets with a routing column: whether
+  micro topology is published, the level the dataset is routed on, the micro quality gate's
+  numbers, and why a dataset is not routable or falls back to sections of line.
 - 15 compatibility rules ported from RINF Atlas into `rules/rules.ttl` (gauge, gauging profile,
   wheel diameter, power supply, pantograph head, contact wire heights, train current, ETCS,
   class B, train detection, line category, axle load, train length, deceleration), classified,
@@ -37,3 +47,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Routing network per environment (micro topology where published, sections of line elsewhere)
   with derived border links, track/country/IM/level/speed on every edge, rebuilt after each
   data sync (#17).
+- Place search by name or code (`GET /api/places`), map clicks to the nearest operational point
+  (`GET /api/places/nearest`), and snapping to micro topology or sections of line (#18).
+- Router for one search tier on TripleTrail: K alternatives, via points, a rules graph per tier
+  (A to E), the train as a stored profile, and the route's edges and geometry (#19).

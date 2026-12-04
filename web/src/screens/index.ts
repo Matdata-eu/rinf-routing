@@ -3,6 +3,7 @@
 import type { RRMap } from '../map';
 import type { LinkStore, Screen } from '../state/url';
 import { planScreen } from './plan';
+import { plansScreen } from './plans';
 import { h } from '../ui/dom';
 
 export interface ScreenContext {
@@ -33,7 +34,7 @@ function placeholder(id: Screen, label: string, purpose: string): ScreenDef {
 
 export const SCREEN_DEFS: ScreenDef[] = [
   planScreen,
-  placeholder('plans', 'Plans', 'The ranked ways to make the journey, each with its route, legs and outcome level.'),
+  plansScreen,
   placeholder('network', 'Network', 'Every section of line coloured by what it means for your train.'),
   placeholder('trains', 'Trains', 'Your vehicles and trains, looked up in ERATV and kept in this browser.'),
   placeholder('drivers', 'Drivers', 'Your drivers with their routes and vehicle types, kept in this browser.'),
