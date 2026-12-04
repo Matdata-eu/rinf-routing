@@ -30,6 +30,7 @@ class RuleResult(StrEnum):
     FAIL = "fail"  # both sides have a value and it does not hold (or "absent means fail")
     UNKNOWN = "unknown"  # the infrastructure has no value
     NOT_CHECKED = "not_checked"  # the train has no value
+    NOT_APPLICABLE = "not_applicable"  # the rule does not concern this train (ADR 0004); never lowers a level
 
 
 class RuleCategory(StrEnum):

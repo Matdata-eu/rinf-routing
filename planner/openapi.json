@@ -794,7 +794,8 @@
      "pass",
      "fail",
      "unknown",
-     "not_checked"
+     "not_checked",
+     "not_applicable"
     ],
     "title": "RuleResult",
     "type": "string"

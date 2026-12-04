@@ -162,7 +162,7 @@ export interface RuleInfo {
 }
 
 /** What one rule returns for one infrastructure element and one train. */
-export type RuleResult = "pass" | "fail" | "unknown" | "not_checked";
+export type RuleResult = "pass" | "fail" | "unknown" | "not_checked" | "not_applicable";
 
 /** Consecutive route elements with the same findings. */
 export interface Segment {
