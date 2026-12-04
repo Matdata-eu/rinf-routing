@@ -98,10 +98,14 @@ A build:
    the links and assigns the tracks;
 2. keeps the links (`urn:rr:links:{env}`) and the element tracks (`urn:rr:element-tracks:{env}`)
    in the `routing` dataset;
-3. writes the edges and the `pgr:Network` (whose edge query reads only the default graph) into a
-   named graph of `net-{env}` and moves it to the default graph in one update
-   (`network/materialise.py`, which #44 extends with what the rules read);
-4. asks TripleTrail for `pgr:networkInfo` on `net-{env}`, which builds and caches the graph and
+3. copies what the rules read from every track (`network/rule_data.py`: for each
+   `compat:edgePath` of `rules/rules.ttl`, one CONSTRUCT per step over the union of RINF graphs)
+   and loads `rules/rules.ttl` as the named graph `http://w3id.org/rinf-routing/graph/rules` of
+   `net-{env}`, which `pgr:rules` names;
+4. writes the edges, the copied rule data and the `pgr:Network` (whose edge query reads only the
+   default graph) into a named graph of `net-{env}` and moves it to the default graph in one
+   update (`network/materialise.py`);
+5. asks TripleTrail for `pgr:networkInfo` on `net-{env}`, which builds and caches the graph and
    reports its size and timings, and keeps the build report and data version in `routing`
    (`urn:rr:network:{env}`).
 
@@ -112,6 +116,16 @@ network's `rr:dataVersion`, the network is rebuilt and the report logged. Withou
 (data loaded by hand, the test fixtures) the version is a hash of each data graph's triple count,
 so a load by hand also triggers a rebuild; an environment without data is not built. Errors
 reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
+
+**Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
+`pgr:rules <http://w3id.org/rinf-routing/graph/rules>` and `pgr:focus "c_track"`. The profile is
+written by `engine/stopgap/profiles.py` (until tripletrail#942): an `rr:TrainProfile` holding only
+the train's values for the rules' `compat:vehiclePath`s, named by the SHA-256 of those values and
+written only when absent, so the same train reuses TripleTrail's cached filter. A rebuild drops
+the profiles with the old default graph; the next request writes its profile again. On PROD
+(2026-12-04) the build's `rule_data` stats are 2 paths, 3 queries and 742,066 triples, adding about 25 s, and a
+filtered route takes under 0.2 s: Vilnius to Klaipėda routes for a 1520 mm train and not for a
+1435 mm one, Kaunas to Białystok for 1435 mm only, over Rail Baltica.
 
 **Spike 1 on PROD (ADR 0009).** On the PROD export of 2026-12-04 the hybrid network has about
 161,000 edges and 89,000 vertices, builds in 1.3 s, and connects 86.5 % of random EU pairs of

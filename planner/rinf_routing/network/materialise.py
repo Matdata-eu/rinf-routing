@@ -10,8 +10,11 @@ writes what routing needs into the default graph of ``net-{env}``, which the pla
 - the ``pgr:Network`` ``rr:net-hybrid``, whose edge query reads those edges.
 
 ``publish`` writes it all into a named graph first and then moves that graph to the default
-graph in one update, so routing never sees half a network. Issue #44 extends ``subgraph`` with
-what the rules read (tracks and their characteristics, the rules graph, vehicle profiles).
+graph in one update, so routing never sees half a network. ``subgraph`` also carries what the
+rules read from the tracks (rule_data.py, issue #44); the rules themselves are the named graph
+``rule_data.RULES_GRAPH``, which the move leaves alone. Vehicle profiles
+(engine/stopgap/profiles.py) are written into the default graph on first use, so a rebuild
+drops them and the next request writes its profile again.
 """
 
 from __future__ import annotations
@@ -122,10 +125,11 @@ def edge_turtle(e: Edge) -> str:
     return "".join(parts) + " ."
 
 
-def subgraph(edges: list[Edge], network: str) -> str:
-    """Turtle for the default graph of net-{env}: the edges and the network description."""
+def subgraph(edges: list[Edge], network: str, rule_data: str = "") -> str:
+    """Turtle for the default graph of net-{env}: the edges, the network description and the
+    triples the rules read from the tracks (N-Triples, valid Turtle; rule_data.py)."""
     head = f"@prefix rr: <{RR}> .\n@prefix pgr: <{PGR}> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n"
-    return head + "\n".join(edge_turtle(e) for e in edges) + "\n" + network
+    return head + "\n".join(edge_turtle(e) for e in edges) + "\n" + network + "\n" + rule_data
 
 
 async def publish(tt: TripleTrail, net_dataset: str, turtle: str, timeout: float | None = None) -> None:
