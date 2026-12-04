@@ -1,0 +1,14 @@
+id: FX-06
+title: The shortest route is not compatible, a longer one is (level A), the shortest stays as reference
+milestone: M1
+request: {origin: FXA, destination: FXF, train: e-freight-600}
+expect:
+  best: {level: A, route: [FXA, FXG, FXF], length_km: 40}
+  reference:            # the shortest route is always shown, with its blockers
+    level: E
+    route: [FXA, FXB, FXF]
+    length_km: 20
+    findings:
+      - {rule: wheelSetGauge, result: fail, derogable: false, at: [FXB, FXF], message: "1520 mm.*1435 mm|1435 mm.*1520 mm"}
+  plans_min: 2
+  max_seconds: 2

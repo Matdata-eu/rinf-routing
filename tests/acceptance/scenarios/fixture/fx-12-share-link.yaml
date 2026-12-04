@@ -1,0 +1,10 @@
+id: FX-12
+title: A shared link reproduces the same plans
+milestone: M1
+kind: browser                     # run by the Playwright suite, not the API runner
+steps:
+  - plan FXA -> FXF with e-freight-600
+  - copy the share link, open it in a fresh browser context
+expect:
+  - the same plans in the same order, the same levels
+  - the link carries no driver data

@@ -1,0 +1,23 @@
+id: RINF-03
+title: ERA grain train demo, 1520 mm into the EU, transload, 1435 mm to an Adriatic port
+milestone: M3
+data: rinf-prod
+source: ERA webinar "Don't miss the ontology train", 3 December 2026, slides 28 to 42 (Dragos Patru)
+request:
+  origin: "Hrubieszów"              # Polish side of the UA border, LHS 1520 mm
+  destination: "Koper"
+  train: grain-ua-m62
+  alternatives: [grain-eu-1435]
+  options: {allowTransloading: true, maxHandovers: 1}
+expect:
+  best:
+    level_in: [A, B, C, D]
+    legs:
+      - {train: grain-ua-m62, gauge: "1520"}
+      - {train: grain-eu-1435, gauge: "1435"}
+    handovers:
+      - {kind: transloading, at_one_of: ["Zamość Bortatycze", "Biłgoraj LHS", "Sławków LHS"]}
+  first_leg_km: [300, 450]          # the deck: about 395 km into the EU on 1520 mm
+  without_transloading:
+    diagnosis: {kind: cut-by-rule, rule: wheelSetGauge}
+  max_seconds: 10

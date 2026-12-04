@@ -1,0 +1,9 @@
+id: FX-04
+title: Train longer than allowed, level C (operational)
+milestone: M1
+request: {origin: FXA, destination: FXD, train: e-freight-600}
+expect:
+  best: {level: C, route: [FXA, FXB, FXD]}
+  findings:
+    - {rule: trainLength, result: fail, category: operational, at: [FXB, FXD], message: "400 m.*600 m|600 m.*400 m"}
+  max_seconds: 2

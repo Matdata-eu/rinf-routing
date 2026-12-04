@@ -1,0 +1,15 @@
+id: RINF-01
+title: Oslo S to Bergen on micro topology, electric and diesel
+milestone: M1
+data: rinf-prod
+# Expectations on real data are ranges, calibrated on the first green run and then tightened.
+cases:
+  - request: {origin: "Oslo S", destination: "Bergen", train: emu-norway-15kv}
+    expect:
+      best: {level_in: [A, B], network_level: micro, length_km: [460, 500]}
+      findings_rules_not_failed: [wheelSetGauge, energySupplySystem]
+      max_seconds: 2
+  - request: {origin: "Oslo S", destination: "Bergen", train: diesel-norway}
+    expect:
+      best: {level_in: [A, B], network_level: micro, length_km: [460, 500]}
+      max_seconds: 2
