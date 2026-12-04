@@ -48,8 +48,8 @@ def _terms(v: Any, key: str, kind: str) -> list:
     for x in v if isinstance(v, list) else [v]:
         if kind == "boolean" and not isinstance(x, bool):
             raise TrainError(f"{key}: expected true or false")
-        if kind == "terms" and not isinstance(x, str):
-            raise TrainError(f"{key}: expected IRIs or strings")
+        if kind == "terms" and (isinstance(x, bool) or not isinstance(x, str | int | float)):
+            raise TrainError(f"{key}: expected IRIs, strings or numbers")
         if x not in out:
             out.append(x)
     return out

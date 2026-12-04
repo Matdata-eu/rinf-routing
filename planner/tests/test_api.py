@@ -43,3 +43,13 @@ async def test_tripletrail_urls():
             ("POST", "http://tt:7878/routing/update"),
             ("GET", "http://tt:7878/$/ready"),
         ]
+
+
+def test_meta_gives_describe_url_per_environment(monkeypatch):
+    monkeypatch.setenv("RR_ENVS", "prod,uat")
+    monkeypatch.setenv("RR_DESCRIBE_URL_PROD", "https://describe.example.org/prod")
+    monkeypatch.setenv("RR_DESCRIBE_URL_UAT", " ")
+    with TestClient(app) as c:
+        envs = {e["id"]: e for e in c.get("/api/meta").json()["environments"]}
+    assert envs["prod"]["describe_url"] == "https://describe.example.org/prod"
+    assert envs["uat"]["describe_url"] is None

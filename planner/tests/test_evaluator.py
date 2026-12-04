@@ -1,0 +1,155 @@
+"""The ported evaluator (issue #22): every rule's four test cases in rules/tests/<key>.yaml."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+from rdflib import Graph
+
+from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError
+from rinf_routing.models import CombinedTrain, CombinedValue, RuleResult
+from rinf_routing.rules import parse_rules
+
+ROOT = Path(__file__).resolve().parents[2]
+PREFIXES = """PREFIX era: <http://data.europa.eu/949/>
+PREFIX lclc: <http://data.europa.eu/949/concepts/load-capability-line-categories/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+"""
+RULES = Graph().parse(ROOT / "rules" / "rules.ttl", format="turtle")
+ALL = parse_rules(RULES)
+CASES = [
+    (doc["rule"], i, c)
+    for p in sorted((ROOT / "rules" / "tests").glob("*.yaml"))
+    for doc in [yaml.safe_load(p.read_text())]
+    for i, c in enumerate(doc["cases"])
+]
+
+
+def _train(values: dict) -> CombinedTrain:
+    return CombinedTrain(
+        train="t", values=[CombinedValue(key=k, value=v, set_by=["Loco 1"]) for k, v in values.items()]
+    )
+
+
+def _run(key: str, track: str, train: dict, rules_graph: Graph = RULES):
+    rule = next(r for r in ALL if r.key == key)
+    data = Graph().parse(data=PREFIXES + track, format="turtle")
+    (f,) = Evaluator(rules_graph, [rule]).evaluate(data, "urn:track", _train(train))
+    return f
+
+
+@pytest.mark.parametrize(("key", "i", "case"), CASES, ids=[f"{k}-{c['expect']}" for k, _, c in CASES])
+def test_rule_case(key, i, case):
+    f = _run(key, case["track"], case["train"])
+    assert f.result == RuleResult(case["expect"]), case["why"]
+    assert f.elements == ["urn:track"] and f.message and "{" not in f.message
+    if f.result is RuleResult.FAIL:
+        assert f.infra_value and f.train_value and f.set_by == ["Loco 1"]
+
+
+def test_fail_names_both_values_and_who_sets_them():
+    f = _run("wheelSetGauge", "<urn:track> era:wheelSetGauge 1435 .", {"wheelSetGauge": 1668})
+    assert f.result is RuleResult.FAIL and f.category.value == "technical" and not f.derogable
+    assert f.infra_value == "1435" and f.train_value == "1668" and "1435" in f.message and "1668" in f.message
+
+
+def test_none_value_passes_where_the_track_has_none():
+    bimode = {
+        "energySupplySystem": [
+            "http://data.europa.eu/949/concepts/contact-line-systems/40",
+            "http://data.europa.eu/949/concepts/energy-supply-systems/AC25kV50Hz",
+        ]
+    }
+    assert _run("energySupplySystem", "<urn:track> era:trackId 'x' .", bimode).result is RuleResult.PASS
+    only_none = {"energySupplySystem": ["http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+    wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
+    assert _run("energySupplySystem", wired, only_none).result is RuleResult.FAIL
+
+
+def test_records_at_the_train_speed_and_unranked_categories():
+    track = """<urn:track> era:trackLoadCapability
+        [ era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 ],
+        [ era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 ] ."""
+    assert _run("axleLoad", track, {"axleLoad": 22}).result is RuleResult.PASS  # D4 at 100
+    assert (
+        _run(
+            "axleLoad",
+            "<urn:track> era:trackLoadCapability [ era:loadCapabilityLineCategory <urn:x> ] .",
+            {"axleLoad": 22},
+        ).result
+        is RuleResult.UNKNOWN
+    )
+
+
+def test_constructs_beyond_compat_are_refused():
+    from rdflib import URIRef
+    from rdflib.namespace import SH
+
+    g = Graph().parse(ROOT / "rules" / "rules.ttl", format="turtle")
+    rule, compat = URIRef("http://w3id.org/rinf-routing/rules#wheelSetGauge"), "http://w3id.org/tripletrail/compat#"
+    g.set((rule, URIRef(compat + "constraint"), SH.pattern))
+    with pytest.raises(EvaluatorError):
+        _run("wheelSetGauge", "<urn:track> era:wheelSetGauge 1435 .", {"wheelSetGauge": 1435}, g)
+
+
+async def test_reporter_reads_the_route_elements_and_evaluates_them():
+    from urllib.parse import parse_qs
+
+    import httpx
+
+    from rinf_routing.config import Settings
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+    from rinf_routing.models import NetworkLevel, Train
+    from rinf_routing.tripletrail import TripleTrail
+
+    net = Graph().parse(
+        data=PREFIXES
+        + """<urn:t1> era:wheelSetGauge 1435 ; era:contactLineSystem [ era:energySupplySystem <urn:ac> ] .
+        <urn:t2> era:wheelSetGauge 1668 ; era:trackLoadCapability [ era:loadCapabilityLineCategory lclc:90 ] .
+        <urn:t3> era:wheelSetGauge 1000 .""",
+        format="turtle",
+    )
+    asked = []
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        q = parse_qs(request.content.decode())["query"][0]
+        return httpx.Response(200, text=net.query(q).graph.serialize(format="nt"))
+
+    tt = TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake)))
+    reporter = StopgapReporter(tt, (ROOT / "rules" / "rules.ttl").read_text())
+    edges = [RouteEdge(f"e{i}", f"urn:t{i}", 0, 1, NetworkLevel.MICRO) for i in (1, 2, 1)]
+    edges.append(RouteEdge("x", "<http://ex.org/op/A>#dep", 1, 1, NetworkLevel.CONNECTOR))  # an edge id, no track
+    edges.append(RouteEdge("y", "border 7", 1, 1, NetworkLevel.BORDER_LINK))
+    train = Train(
+        id="t",
+        label="t",
+        vehicles=[{"id": "v", "label": "Loco", "values": {"wheelSetGauge": 1435, "axleLoad": 20}}],
+        groups=[{"vehicle": "v"}],
+    )
+    out = await reporter.report("prod", Route(edges, 2.0, 0), train)
+    assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"] and asked == ["/net-prod/query"]
+    assert out["<http://ex.org/op/A>#dep"] == [] and out["border 7"] == []
+    out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
+    by = {e: {f.key: f.result.value for f in fs} for e, fs in out.items()}
+    assert by["urn:t1"]["wheelSetGauge"] == "pass" and by["urn:t2"]["wheelSetGauge"] == "fail"
+    assert by["urn:t1"]["axleLoad"] == "unknown" and by["urn:t2"]["axleLoad"] == "pass"
+    assert by["urn:t1"]["etcsLevel"] == "not_checked"
+
+
+async def test_reporter_without_any_track_asks_nothing():
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+    from rinf_routing.models import NetworkLevel, Train
+
+    class NoCalls:
+        async def construct(self, *a, **k):
+            raise AssertionError("no query for a route without tracks")
+
+    reporter = StopgapReporter(NoCalls(), (ROOT / "rules" / "rules.ttl").read_text())
+    train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
+    route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
+    assert await reporter.report("prod", route, train) == {"op A#dep": []}

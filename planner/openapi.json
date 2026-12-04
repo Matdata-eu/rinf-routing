@@ -348,6 +348,18 @@
       ],
       "title": "Data Version"
      },
+     "describe_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "RINF Describe's base URL for this environment, to link an element's page; none when not configured",
+      "title": "Describe Url"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -362,6 +374,273 @@
      "label"
     ],
     "title": "Environment",
+    "type": "object"
+   },
+   "EratvInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "lookup": {
+      "description": "Whether types can be looked up in ERATV here (else upload the XML export)",
+      "title": "Lookup",
+      "type": "boolean"
+     },
+     "ready": {
+      "description": "The worker has loaded the ERATV vocabulary",
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "stored": {
+      "description": "Types stored from ERATV (uploads not counted)",
+      "title": "Stored",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "lookup",
+     "stored",
+     "ready",
+     "source"
+    ],
+    "title": "EratvInfo",
+    "type": "object"
+   },
+   "EratvRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "finishedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finishedat"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Lookup id; null when the type was already stored",
+      "title": "Id"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "requestedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requestedat"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "queued, running, done or failed",
+      "title": "Status"
+     },
+     "typeId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typeid"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "EratvRequest",
+    "type": "object"
+   },
+   "EratvType": {
+    "additionalProperties": false,
+    "properties": {
+     "convertedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Convertedat"
+     },
+     "coverage": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage"
+     },
+     "fetchedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetchedat"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "eratv, or upload (a file a user sent: not trusted)",
+      "title": "Source"
+     },
+     "summary": {
+      "additionalProperties": true,
+      "description": "The type's values, converted for the editor",
+      "title": "Summary",
+      "type": "object"
+     },
+     "ttl": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The type as Turtle (ERA ontology)",
+      "title": "Ttl"
+     },
+     "typeId": {
+      "title": "Typeid",
+      "type": "string"
+     },
+     "unmapped": {
+      "description": "ERATV values that were not converted",
+      "items": {},
+      "title": "Unmapped",
+      "type": "array"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "typeId",
+     "url"
+    ],
+    "title": "EratvType",
+    "type": "object"
+   },
+   "EratvTypeItem": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "fetchedAt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetchedat"
+     },
+     "manufacturer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Manufacturer"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "typeId": {
+      "title": "Typeid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "typeId"
+    ],
+    "title": "EratvTypeItem",
     "type": "object"
    },
    "Finding": {
@@ -1444,6 +1723,265 @@
      }
     },
     "summary": "List Datasets"
+   }
+  },
+  "/api/eratv": {
+   "get": {
+    "operationId": "eratv_info_api_eratv_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EratvInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Eratv Info",
+    "tags": [
+     "ERATV"
+    ]
+   }
+  },
+  "/api/eratv/requests/{rid}": {
+   "get": {
+    "operationId": "eratv_request_api_eratv_requests__rid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EratvRequest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eratv Request",
+    "tags": [
+     "ERATV"
+    ]
+   }
+  },
+  "/api/eratv/types": {
+   "get": {
+    "operationId": "eratv_types_api_eratv_types_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EratvTypeItem"
+         },
+         "title": "Response Eratv Types Api Eratv Types Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eratv Types",
+    "tags": [
+     "ERATV"
+    ]
+   }
+  },
+  "/api/eratv/types/{type_id}": {
+   "get": {
+    "operationId": "eratv_type_api_eratv_types__type_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "type_id",
+      "required": true,
+      "schema": {
+       "title": "Type Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EratvType"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eratv Type",
+    "tags": [
+     "ERATV"
+    ]
+   }
+  },
+  "/api/eratv/types/{type_id}/fetch": {
+   "post": {
+    "operationId": "eratv_fetch_api_eratv_types__type_id__fetch_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "type_id",
+      "required": true,
+      "schema": {
+       "title": "Type Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "refresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Refresh",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EratvRequest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eratv Fetch",
+    "tags": [
+     "ERATV"
+    ]
+   }
+  },
+  "/api/eratv/upload": {
+   "post": {
+    "operationId": "eratv_upload_api_eratv_upload_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "filename",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Filename",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EratvRequest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Eratv Upload",
+    "tags": [
+     "ERATV"
+    ]
    }
   },
   "/api/health": {
