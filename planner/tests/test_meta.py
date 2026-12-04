@@ -1,0 +1,113 @@
+"""/api/meta: rules with the vehicle parameters the vehicle editor draws (issue #90)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from urllib.parse import parse_qs
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from rdflib import Graph
+from rdflib.namespace import RDF
+
+from rinf_routing.config import Settings
+from rinf_routing.meta import MetaBuilder
+from rinf_routing.rules import COMPAT, RR
+from rinf_routing.tripletrail import TripleTrail
+
+ROOT = Path(__file__).resolve().parents[2]
+RULES_TTL = (ROOT / "rules" / "rules.ttl").read_text()
+ERA = "http://data.europa.eu/949/"
+VOCAB = f"""
+@prefix era: <{ERA}> . @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix owl: <http://www.w3.org/2002/07/owl#> .
+era:wheelSetGauge era:inSkosConceptScheme <urn:gauges> ; rdfs:comment "Nominal track gauge of the wheelset."@en .
+<{ERA}concepts/nominal-track-gauges/30> skos:inScheme <urn:gauges> ; skos:prefLabel "1435 mm"@en, "1435 mm"@de .
+<{ERA}concepts/nominal-track-gauges/50> skos:inScheme <urn:gauges> ; skos:prefLabel "1668 mm"@en .
+<{ERA}concepts/nominal-track-gauges/99> skos:inScheme <urn:gauges> ; owl:deprecated true .
+era:contactLineSystem era:inSkosConceptScheme <urn:none> .
+<{ERA}concepts/contact-line-systems/40> skos:prefLabel "Not electrified"@en .
+"""
+
+
+def fake_tt(graph: Graph | None) -> TripleTrail:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if graph is None:
+            return httpx.Response(503, text="down")
+        q = parse_qs(request.content.decode())["query"][0]
+        res = graph.query(q)
+        rows = [{str(v): {"value": str(b[v])} for v in res.vars if b[v] is not None} for b in res]
+        return httpx.Response(200, json={"results": {"bindings": rows}})
+
+    return TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+
+async def _infos(graph: Graph | None):
+    b = MetaBuilder(RULES_TTL)
+    ok = await b.load_vocabulary(fake_tt(graph), "prod")
+    return ok, {r.key: r for r in b.rule_infos()}
+
+
+async def test_every_rule_with_a_vehicle_input_has_a_parameter():
+    _, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))
+    g = Graph().parse(data=RULES_TTL, format="turtle")
+    for rule in g.subjects(RDF.type, COMPAT.Rule):
+        key = str(g.value(rule, RR.key))
+        reads = (rule, COMPAT.vehiclePath, None) in g or any(
+            (f, COMPAT.vehiclePath, None) in g for f in g.objects(rule, COMPAT.field)
+        )
+        assert bool(infos[key].vehicle) == reads, key
+
+
+async def test_parameters_carry_datatype_unit_group_and_code_list():
+    ok, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))
+    assert ok
+    (gauge,) = infos["wheelSetGauge"].vehicle
+    assert (gauge.key, gauge.path, gauge.datatype, gauge.multiple) == (
+        "wheelSetGauge",
+        ERA + "wheelSetGauge",
+        "concept",
+        True,
+    )
+    assert [(v.label, v.none) for v in gauge.values] == [("1435 mm", False), ("1668 mm", False)]  # deprecated left out
+    assert gauge.comment == "Nominal track gauge of the wheelset." and gauge.group == "Gauge and dimensions"
+    (current,) = infos["maxTrainCurrent"].vehicle
+    assert (current.datatype, current.unit, current.multiple, current.values) == ("integer", "A", False, [])
+    (axle,) = infos["axleLoad"].vehicle
+    assert (axle.path, axle.datatype, axle.unit, axle.group) == (
+        ERA + "staticAxleLoadNormalPayload",
+        "decimal",
+        "t",
+        "Load",
+    )
+    (supply,) = infos["energySupplySystem"].vehicle
+    assert supply.values[0].none and supply.values[0].label == "Not electrified"
+    (head,) = infos["pantographHead"].vehicle
+    assert head.path == ERA + "vehiclePantographHead"  # the last step of the vehicle path
+
+
+async def test_without_tripletrail_the_parameters_come_without_code_lists():
+    ok, infos = await _infos(None)
+    assert not ok
+    (gauge,) = infos["wheelSetGauge"].vehicle
+    assert gauge.values == [] and gauge.label == "Track gauge"
+
+
+@pytest.fixture
+def client():
+    from rinf_routing.main import app
+
+    with TestClient(app) as c:
+        app.state.tt = fake_tt(Graph().parse(data=VOCAB, format="turtle"))
+        app.state.meta = None
+        yield c
+        app.state.meta = None
+
+
+def test_meta_has_an_etag(client):
+    r = client.get("/api/meta")
+    assert r.status_code == 200 and r.headers["etag"]
+    assert {x["key"] for x in r.json()["rules"]} >= {"wheelSetGauge", "axleLoad"}
+    again = client.get("/api/meta", headers={"If-None-Match": r.headers["etag"]})
+    assert again.status_code == 304 and again.headers["etag"] == r.headers["etag"]

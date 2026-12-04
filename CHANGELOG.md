@@ -27,6 +27,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: the candidate report: a route's findings grouped into segments with an outcome level,
   sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
   record fields with a missing value (a load capability without a line category).
+- `GET /api/meta` lists the rules with the vehicle parameters each reads (type, unit, editor
+  section, ERA code list with English labels), for the vehicle editor; served with an ETag.
 - Rules: options the vehicle picks instead of track values (`rr:option`, ported from RINF
   Atlas): safe consist length information and the magnetic, eddy current and regenerative
   brakes, where "allowed under conditions" is unknown; `rr:noneFrom` lets a bi-mode train's
