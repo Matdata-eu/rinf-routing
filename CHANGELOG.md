@@ -17,6 +17,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
   compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
   the vehicles that set the train's value and the rule's sentence. Runs every rule test case.
+- Web: Trains screen, first part. Look a vehicle type up in ERATV by Type ID or link, pick one
+  loaded before, or upload ERATV's XML export (RINF Atlas's lookup, following the queued
+  request); each configuration becomes a vehicle kept in this browser. Parameter values follow
+  once `/api/meta` describes each rule's vehicle parameter.
 - Web: Plan detail. Why a plan has its level: findings as sentences grouped by segment, worst
   first, with both values, the vehicle that sets the train's value, what you can do, and links
   to the element in RINF Describe and to the rule; opening a finding marks its segment on the
