@@ -8,7 +8,9 @@ from fastapi import FastAPI, HTTPException
 
 from . import __version__
 from .config import get_settings
-from .models import Environment, Health, JourneyRequest, JourneyResponse, Meta
+from .models import CombinedTrain, Environment, Health, JourneyRequest, JourneyResponse, Meta, Train
+from .rules import load_rules
+from .train import TrainError, combine
 from .tripletrail import TripleTrail
 
 
@@ -44,6 +46,16 @@ async def meta() -> Meta:
         environments=[Environment(id=e, label=e.upper()) for e in s.environments],
         rules=[],  # filled from rules/rules.ttl by the rules module (phase 0 issue)
     )
+
+
+@app.post("/api/trains/combine", response_model=CombinedTrain)
+async def trains_combine(train: Train) -> CombinedTrain:
+    """A train's vehicles combined into one profile, with the vehicles that set each value
+    (docs/api.md). Nothing is stored or logged (ADR 0007)."""
+    try:
+        return combine(load_rules(app.state.settings.rules_path), train)
+    except TrainError as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from None
 
 
 @app.post("/api/journeys", response_model=JourneyResponse)

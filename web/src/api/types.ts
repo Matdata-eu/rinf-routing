@@ -1,6 +1,18 @@
 // Generated from the planner's pydantic models (planner/rinf_routing/models.py).
 // Do not edit: run `npm run gen:api` in web/ (ADR 0008).
 
+export interface CombinedTrain {
+  train: string;
+  values: CombinedValue[];
+}
+
+export interface CombinedValue {
+  key: string;
+  value: string | number | boolean | string[] | number[] | null;
+  /** Vehicle ids that set the value */
+  set_by?: string[];
+}
+
 export interface DatasetUsed {
   graph: string;
   label: string;
