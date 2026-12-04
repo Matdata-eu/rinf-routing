@@ -85,7 +85,9 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
     is divided by the rule's compat:factor, since the combined value is in the track's units and
     TripleTrail multiplies the vehicle's value by the factor. For a rule with ``rr:requires true``
     a train that has the equipment is written as both true and false (it runs where the track
-    requires it and where it does not), one that lacks it as false only."""
+    requires it and where it does not), one that lacks it as false only. For a rule with
+    ``rr:option`` the value is the train's choices, written as the track values all of them accept
+    (nothing when every choice accepts any track); an unknown choice is a ValueError."""
     paths = _paths(vehicle_paths)
     pairs = set()  # (predicates, term)
     for key, value in values.items():
@@ -95,6 +97,8 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
         vals = list(value) if isinstance(value, (list, tuple, set)) else [value]
         if vp.requires:
             vals = [True, False] if True in vals else [False] if False in vals else vals
+        if vp.options:
+            vals = vp.option_values(vals)
         for v in vals:
             if vp.factor and isinstance(v, (int, float)) and not isinstance(v, bool):
                 v = float(v) / vp.factor
