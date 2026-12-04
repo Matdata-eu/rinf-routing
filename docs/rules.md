@@ -184,7 +184,7 @@ the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBra
 nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
 maybe passes there, as unknown does. Findings show a choice by its label.
 
-`rr:noneFrom rule:energySupplySystem` (regenerative brake) names the rule whose
+`rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value passes when the train has
 that none value (it also runs without a contact line) and the track states that value on that
 rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.

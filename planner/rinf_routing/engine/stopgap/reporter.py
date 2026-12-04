@@ -182,7 +182,7 @@ class Evaluator:
         train = [v for v in train if v not in nones]
         edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
         if not edge:
-            return Outcome(PASS if has_none else FAIL if fail_missing else UNKNOWN, [])
+            return Outcome(PASS if has_none else self._missing(node, data, focus, values, fail_missing), [])
         if not train:  # only the none value: runs only where the track has none
             return Outcome(FAIL, edge)
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
