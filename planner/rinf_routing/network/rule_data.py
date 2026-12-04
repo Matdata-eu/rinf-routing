@@ -18,7 +18,7 @@ nothing.
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from rdflib import RDF, Graph, Namespace, URIRef
@@ -96,7 +96,8 @@ def chains(rules_ttl: str) -> list[Chain]:
             for c in here:
                 walk(sub, c)
 
-    for rule in g.subjects(RDF.type, COMPAT.Rule):
+    rules = [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]
+    for rule in rules:
         if rule not in subs:
             walk(rule, ())
     return sorted(out)
@@ -125,6 +126,10 @@ class VehiclePath:
 
     predicates: tuple[str, ...]
     factor: float | None = None
+    # rr:requires true: the track says whether it requires the equipment, the vehicle whether it
+    # has it (compat:constraint sh:in over booleans). A vehicle that has it runs on tracks that
+    # require it and on those that do not, so the profile writes true as both true and false.
+    requires: bool = False
 
 
 def _vehicle_path(g: Graph, node) -> VehiclePath | None:
@@ -148,11 +153,13 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
     A rule with compat:field sub-rules and no vehiclePath of its own (line category, axle load)
     reads the train's value through its one field; the selectBy sub-rules read nothing the
     combined train has yet. A rule with several fields is left out: the combined train gives
-    one value per rule key."""
+    one value per rule key. An rr:Input (maximum speed) is not checked on its own, but the
+    selectBy sub-rules read its value under its vehiclePath, so the profile writes it too."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out = {}
-    for rule in g.subjects(RDF.type, COMPAT.Rule):
+    rules = [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]
+    for rule in rules:
         key = g.value(rule, RR.key)
         if key is None or rule in subs:
             continue
@@ -161,7 +168,8 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
         if vp is None and len(fields) == 1:
             vp = _vehicle_path(g, fields[0])
         if vp is not None:
-            out[str(key)] = vp
+            requires = g.value(rule, RR.requires)
+            out[str(key)] = replace(vp, requires=bool(requires is not None and requires.toPython() is True))
     return out
 
 

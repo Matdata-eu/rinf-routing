@@ -245,4 +245,40 @@ button, input, select { font: inherit; color: inherit; }
 .configs legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
 .vehicle-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .vehicle-list li { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; justify-items: start; }
+/* Plan detail */
+.back { font-size: 13px; display: inline-block; margin-bottom: 6px; }
+.more { font-size: 13px; }
+.detail { display: grid; gap: 14px; margin-top: 8px; }
+.detail-head { display: grid; gap: 8px; }
+.summary { border-radius: 8px; padding: 10px 12px; font-size: 13.5px; }
+.tabs [role='tablist'] { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.tabs [role='tab'] { border: 0; background: none; padding: 8px 10px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tabs [role='tab'][aria-selected='true'] { color: var(--text); border-bottom-color: var(--accent); }
+.tabs [role='tabpanel'] { padding-top: 12px; }
+.tabs [role='tabpanel']:focus-visible { outline-offset: 4px; }
+.findings { display: grid; gap: 16px; }
+.seg-group { display: grid; gap: 8px; }
+.seg-group h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.finding { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; background: var(--surface); }
+.finding .msg { margin: 0; font-size: 14.5px; font-weight: 500; }
+.acts { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-2); }
+.finding-more > summary { cursor: pointer; color: var(--accent); font-size: 12.5px; text-decoration: underline; }
+.finding-more[open] { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
+.finding-more p { margin: 8px 0 0; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 3px 10px; margin: 8px 0 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.els, .plain { list-style: none; padding: 0; margin: 4px 0; }
+.pass > summary { cursor: pointer; font-weight: 600; }
+.pass ul { font-size: 12.5px; color: var(--text-2); margin: 6px 0 0; padding-left: 18px; }
+.data { display: grid; gap: 12px; font-size: 13px; }
+.data p { margin: 0; }
+.share { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 6px 0; background: var(--surface-2); }
+.share-micro { background: var(--accent); }
+.share-sol { background: var(--muted); }
+.share-border, .share-connector { background: var(--signal); }
+.datasets { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.datasets caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.datasets th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px; }
+.datasets td { padding: 4px; border-top: 1px solid var(--border); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

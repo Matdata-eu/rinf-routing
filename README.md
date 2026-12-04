@@ -53,7 +53,9 @@ the same data.
 
 To work on the web app alone: `cd web && npm ci && npm run dev`, then open the address Vite
 prints. It sends `/api` to a planner on port 8000. `npm run test:e2e` runs the browser tests,
-which need no planner.
+which need no planner. Set `VITE_DESCRIBE_URL` at build time to link findings to a RINF
+Describe deployment, for example `https://describe.example/describe?uri={iri}&env={env}`;
+without it, element links go to the RINF IRI itself.
 
 ## How it is built
 

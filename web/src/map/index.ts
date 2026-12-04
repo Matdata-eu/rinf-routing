@@ -43,6 +43,13 @@ function themed(dark: boolean) {
     : { osm: { 'raster-saturation': -0.35, 'raster-brightness-max': 1, 'raster-contrast': 0 }, sol: '#4a5868', opFill: '#ffffff', opStroke: '#10273f' };
 }
 
+/** Runs fn once the style can take changes. After the first load, 'load' never fires again, so a
+ *  style that is busy (layers just removed) is waited for with 'idle'. */
+export function whenStyle(map: maplibregl.Map, fn: () => void) {
+  if (map.isStyleLoaded()) fn();
+  else map.once('idle', fn);
+}
+
 export type RRMap = maplibregl.Map & { setEnv(env: string): void };
 
 export function createMap(container: HTMLElement): RRMap {
@@ -107,8 +114,7 @@ export function createMap(container: HTMLElement): RRMap {
       map.setPaintProperty('rinf-op', 'circle-color', c.opFill);
       map.setPaintProperty('rinf-op', 'circle-stroke-color', c.opStroke);
     };
-    if (map.isStyleLoaded()) apply();
-    else map.once('load', apply);
+    whenStyle(map, apply);
   });
   let env = '';
   return Object.assign(map, {
@@ -117,8 +123,7 @@ export function createMap(container: HTMLElement): RRMap {
       if (next === env) return;
       env = next;
       const apply = () => (map.getSource('rinf') as maplibregl.VectorTileSource).setTiles([env ? networkTilesUrl(env) : NO_TILES]);
-      if (map.isStyleLoaded()) apply();
-      else map.once('load', apply);
+      whenStyle(map, apply);
     },
   });
 }
