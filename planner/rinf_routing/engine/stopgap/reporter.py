@@ -25,6 +25,7 @@ under its own ``rr:key``; a rule's only field without one reads the rule's.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -45,6 +46,9 @@ from .. import Route
 
 COMPAT = Namespace("http://w3id.org/tripletrail/compat#")
 RR = Namespace("http://w3id.org/rinf-routing/ns#")
+SKOS_PREF = "http://www.w3.org/2004/02/skos/core#prefLabel"
+RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
+log = logging.getLogger(__name__)
 PASS, FAIL, UNKNOWN, NOT_CHECKED = RuleResult.PASS, RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED
 NOT_APPLICABLE = RuleResult.NOT_APPLICABLE
 _WORST = (PASS, UNKNOWN, FAIL)  # a record is its worst field, a train its worst rule
@@ -105,6 +109,7 @@ class Evaluator:
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph
         self.rules = list(rules)
+        self._labels: Mapping[str, str] = {}
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -112,8 +117,12 @@ class Evaluator:
             if (opts := list(rules_graph.objects(URIRef(r.iri), RR.option)))
         }
 
-    def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
-        """Every rule's finding for one track (or section) ``element`` of ``data``."""
+    def evaluate(
+        self, data: Graph, element: str, train: CombinedTrain, labels: Mapping[str, str] | None = None
+    ) -> list[Finding]:
+        """Every rule's finding for one track (or section) ``element`` of ``data``; ``labels``
+        names the concepts in the sentences and values (IRI to English label)."""
+        self._labels = labels or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
         return [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules]
@@ -132,8 +141,8 @@ class Evaluator:
             derogable=rule.derogable,
             mitigation=list(rule.mitigation),
             message=self._message(node, rule, out, train_value, cv),
-            infra_value=_show(out.edge) or None,
-            train_value=_show(train_value) or None,
+            infra_value=_show(out.edge, self._labels) or None,
+            train_value=_show(train_value, self._labels) or None,
             set_by=list(cv.set_by) if cv is not None and out.result is not NOT_CHECKED else [],
             elements=[str(focus)],
         )
@@ -148,11 +157,13 @@ class Evaluator:
             text = _en(self.g, node, RR.messageWhenMissing)
             return text or f"RINF has no value for {rule.label.lower()} on this track."
         if out.result is PASS:
-            return (
-                f"{rule.label}: the track ({_show(out.edge) or 'no value'}) accepts the train ({_show(train_value)})."
-            )
+            return f"{rule.label}: the track ({_show(out.edge, self._labels) or 'no value'}) accepts the train ({_show(train_value, self._labels)})."
         text = _en(self.g, node, SH.message) or "{label}: the track has {edge} and the train {vehicle}."
-        fill = {"edge": _show(out.edge) or "no value", "vehicle": _show(train_value), "label": rule.label}
+        fill = {
+            "edge": _show(out.edge, self._labels) or "no value",
+            "vehicle": _show(train_value, self._labels),
+            "label": rule.label,
+        }
         fill["setBy"] = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
         return text.format_map(fill)
 
@@ -336,11 +347,14 @@ def _en(g: Graph, node, p) -> str | None:
     return str(best[0]) if best else None
 
 
-def _show(vals: Iterable[Any]) -> str:
-    """Values for a sentence: an IRI by its last segment, a whole number without .0."""
+def _show(vals: Iterable[Any], labels: Mapping[str, str] | None = None) -> str:
+    """Values for a sentence: an IRI by its label (skos:prefLabel, "1435 mm"), else its last
+    segment; a whole number without .0."""
 
     def one(v: Any) -> str:
         if isinstance(v, str) and ("://" in v or v.startswith("urn:")):
+            if labels and v in labels:
+                return labels[v]
             return v.rstrip("/").rsplit("#", 1)[-1].rsplit("/", 1)[-1]
         if isinstance(v, float) and v.is_integer():
             return str(int(v))
@@ -381,6 +395,7 @@ class StopgapReporter:
         self.rules = parse_rules(self.graph)
         self.evaluator = Evaluator(self.graph, self.rules)
         self.chains = rule_data.chains(rules_ttl)
+        self.labels: dict[str, str | None] = {}  # concept IRI to its English label (None: has none)
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
@@ -396,8 +411,33 @@ class StopgapReporter:
         for i in range(0, len(focus), BATCH):  # long routes: a few thousand tracks
             nt = await self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
             data.parse(data=nt, format="nt")
-        found = {t: self.evaluator.evaluate(data, t, combined) for t in focus}
+        labels = await self._labels_of(env, data, combined)
+        found = {t: self.evaluator.evaluate(data, t, combined, labels) for t in focus}
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+
+    async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
+        """English labels (skos:prefLabel, else rdfs:label) of the concepts the findings show, read
+        from the environment's dataset, where the ERA vocabulary is, and kept between requests. A
+        concept without one, or a failed read, shows by its code."""
+        iris = {str(o) for o in data.objects() if isinstance(o, URIRef)}
+        for v in combined.values:
+            iris |= {x for x in _list(v.value) if isinstance(x, str) and is_iri(x)}
+        todo = sorted(i for i in iris if i not in self.labels and is_iri(i))
+        try:
+            for i in range(0, len(todo), BATCH):
+                chunk = todo[i : i + BATCH]
+                rows = await self.tt.select(
+                    env,
+                    f"""SELECT ?c ?l WHERE {{ VALUES ?c {{ {" ".join(f"<{c}>" for c in chunk)} }}
+  ?c <{SKOS_PREF}>|<{RDFS_LABEL}> ?l FILTER(lang(?l) = "en" || lang(?l) = "") }}""",
+                )
+                got: dict[str, str] = {}
+                for row in rows:
+                    got.setdefault(row["c"], row["l"])
+                self.labels |= {c: got.get(c) for c in chunk}
+        except Exception as e:  # TripleTrail down or no vocabulary: codes instead of labels
+            log.warning("concept labels not read: %s", e)
+        return {k: v for k, v in self.labels.items() if v and k in iris}
 
     async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of

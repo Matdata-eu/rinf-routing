@@ -12,6 +12,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Findings name a concept by its English label ("1435 mm", "GC") instead of its code ("40"),
+  read from the environment's ERA vocabulary and kept between requests (#120).
 - Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
   longer failed by the power supply rule: the rule is not applicable to it, also on a track
   stated as not electrified, where a bi-mode train used to fail (#103).
