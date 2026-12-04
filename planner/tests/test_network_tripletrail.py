@@ -6,7 +6,8 @@ the environment, with a union default graph; the test replaces graphs 9001 to 90
 ``net-test`` (the routing network) and ``routing``:
 
     tripletrail serve --location /tmp/tt --dataset test --dataset net-test --dataset routing \
-        --union-default-graph test
+        --union-default-graph test --text-properties "*=http://data.europa.eu/949/opName" \
+        --text-properties "*=http://data.europa.eu/949/uopid"
     RR_TEST_TRIPLETRAIL_URL=http://localhost:7878 RR_TEST_TRIPLETRAIL_TOKEN=... pytest planner/tests/test_network_tripletrail.py
 """
 
@@ -16,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from rinf_routing.config import Settings
-from rinf_routing.network import build, sync
+from rinf_routing.network import build, places, rule_data, sync
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
 from rinf_routing.tripletrail import TripleTrail
 
@@ -96,5 +97,23 @@ async def test_the_build_never_writes_the_environment_dataset(tt):
     await build.build(tt, DS, "hand:x")
     after = await tt.select(DS, "SELECT ?g (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g")
     assert sorted(map(sorted, (r.items() for r in after))) == sorted(map(sorted, (r.items() for r in before)))
-    # The network reads only net-test's default graph: nothing left in a named graph there.
-    assert not await tt.select(net_dataset(DS), "SELECT ?g WHERE { GRAPH ?g { ?s ?p ?o } } LIMIT 1")
+    # The network reads only net-test's default graph; the one named graph there is the rules
+    # graph pgr:rules reads by name (issue #44).
+    named = await tt.select(net_dataset(DS), "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?s ?p ?o } }")
+    assert [r["g"] for r in named] == [rule_data.RULES_GRAPH]
+
+
+async def test_places_and_snapping_on_the_built_network(tt):
+    await build.build(tt, DS, "hand:places")
+    assert (await places.search(tt, DS, "sierra jun"))[0].iri == f"{EX}S"
+    assert (await places.search(tt, DS, "se00001"))[0].iri == f"{EX}C"
+
+    a = await places.snap_point(tt, DS, f"{EX}A")  # net point reference
+    assert (a.method, a.depart, a.arrive) == ("point", [f"{EX}A#dep"], [f"{EX}A#arr"])
+    assert a.entries == [f"{EX}E1#bwd", f"{EX}E1#fwd"]
+    s = await places.snap_point(tt, DS, f"{EX}S")  # net area reference: E3 and E4, both ways
+    assert s.method == "area" and len(s.entries) == 4
+    c = await places.snap_point(tt, DS, f"{EX}C")  # sections of line
+    assert (c.method, c.depart) == ("sol", [f"{EX}C"])
+    near = await places.snap_position(tt, DS, 10.21, 59.001)  # a map click near C
+    assert near.place.iri == f"{EX}C" and near.place.label == "Charlie Sud"

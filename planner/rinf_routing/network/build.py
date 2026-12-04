@@ -8,10 +8,12 @@ writes there:
    gate (gate.py);
 2. derive the links between infrastructure managers; keep them in ``routing`` (``urn:rr:links:{env}``);
 3. assign the track behind each micro element; keep it in ``routing`` (``urn:rr:element-tracks:{env}``);
-4. add tracks and link arcs to the kept rows, and materialise the edges and the
-   ``pgr:Network`` ``rr:net-hybrid`` into the default graph of ``net-{env}`` in one step
+4. copy what the rules read from every track (rule_data.py) and load the rules as the named
+   graph ``rule_data.RULES_GRAPH`` of ``net-{env}``;
+5. add tracks and link arcs to the kept rows, and materialise the edges, the copied rule data
+   and the ``pgr:Network`` ``rr:net-hybrid`` into the default graph of ``net-{env}`` in one step
    (materialise.py);
-5. ask TripleTrail for ``pgr:networkInfo`` on ``net-{env}``, which builds and caches the graph and
+6. ask TripleTrail for ``pgr:networkInfo`` on ``net-{env}``, which builds and caches the graph and
    reports its size and build times.
 
 The result is a ``BuildReport``, logged and kept with the data version in ``routing``
@@ -27,7 +29,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import gate, links, materialise, tracks
+from . import gate, links, materialise, rule_data, tracks
 from .queries import (
     DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
@@ -58,6 +60,7 @@ class BuildReport:
     gate: dict = field(default_factory=dict)  # per graph with micro topology
     links: dict = field(default_factory=dict)
     tracks: dict = field(default_factory=dict)
+    rule_data: dict = field(default_factory=dict)  # what the rules read, copied into net-{env}
     network: dict = field(default_factory=dict)  # pgr:networkInfo
 
 
@@ -137,7 +140,13 @@ async def build(
 
     edges = materialise.edges_from_rows(rows, assignment, track_attrs)
     edges += materialise.edges_from_links(found, {i: links.link_node(env, i) for i in range(len(found))})
-    await materialise.publish(tt, net, materialise.subgraph(edges, network_turtle(report)), timeout=BUILD_TIMEOUT_S)
+    rules_ttl = rule_data.read_rules()
+    copied = await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S)
+    report.rule_data = copied.stats
+    await tt.put_graph(net, rule_data.RULES_GRAPH, rules_ttl, timeout=BUILD_TIMEOUT_S)
+    await materialise.publish(
+        tt, net, materialise.subgraph(edges, network_turtle(report), copied.ntriples), timeout=BUILD_TIMEOUT_S
+    )
     info = await tt.select(net, NETWORK_INFO, timeout=BUILD_TIMEOUT_S)
     report.network = {"materialised_edges": len(edges)} | {k: _number(v) for k, v in (info[0] if info else {}).items()}
 

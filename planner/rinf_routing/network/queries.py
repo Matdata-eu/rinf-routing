@@ -17,6 +17,7 @@ Columns besides pgRouting's: ``?c_track`` (the rules' focus node, ``pgr:focus "c
 
 from __future__ import annotations
 
+import re
 from functools import cache
 from pathlib import Path
 
@@ -26,6 +27,15 @@ RR = "http://w3id.org/rinf-routing/ns#"
 
 PGR = "http://w3id.org/tripletrail/pgr#"
 HYBRID = RR + "net-hybrid"
+
+# An absolute IRI as SPARQL's IRIREF allows it, restricted to http(s) and urn: the only IRIs the
+# planner writes into a query as <...>. Anything from a request must pass ``is_iri`` first, so it
+# cannot close the IRI and add patterns (a SERVICE clause, for example).
+IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\]+")
+
+
+def is_iri(value: str | None) -> bool:
+    return bool(value) and IRI.fullmatch(value) is not None
 
 
 def net_dataset(env: str) -> str:
