@@ -356,6 +356,29 @@ rule:maxSpeed a rr:Input ;
     rr:combineBy rr:Min ;
     rr:scope rr:AllVehicles .
 
+# The braking distance from the line speed (or the train's maximum speed, if lower) at the
+# train's mean deceleration must not exceed the track's maximum braking distance
+# (rr:brakingDistance, read by the planner's evaluator only).
+rule:brakingDeceleration a compat:Rule ;
+    rdfs:label "Braking distance"@en ;
+    rdfs:comment "The train's braking distance at its mean braking deceleration (m/s², entered for the whole train), from the line speed or its own maximum speed if lower, does not exceed the track's maximum braking distance."@en ;
+    rr:key "brakingDeceleration" ;
+    rr:group "speed" ;
+    compat:vehiclePath rr:meanBrakingDeceleration ;
+    compat:edgePath era:maximumBrakingDistance ;
+    compat:constraint sh:minInclusive ;
+    rr:brakingDistance [
+        rr:speedPath era:maximumPermittedSpeed ;
+        rr:speedFrom rule:maxSpeed ;
+        rr:caveatPath era:hasAdditionalBrakingInformation ;
+    ] ;
+    rr:combineBy rr:Min ;
+    rr:category rr:Operational ;
+    rr:scope rr:WholeTrain ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track allows a braking distance of {edge} m and the train, braking at {vehicle} m/s², needs more, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no maximum braking distance for this track, no speed to compute the train's from, or the infrastructure manager publishes more braking requirements."@en .
+
 rule:maxDeceleration a compat:Rule ;
     rdfs:label "Maximum deceleration"@en ;
     rdfs:comment "The track's maximum train deceleration is not below the train's highest deceleration when braking (m/s²), entered for the whole train (ERA has no vehicle type property for it)."@en ;

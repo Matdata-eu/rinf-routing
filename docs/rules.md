@@ -142,6 +142,7 @@ choice and ETCS or class B as alternatives) follow in #58.
 | load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
 | load | `massPerMetre` | Mass per metre | Technical, derogable | AllVehicles | default |
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
+| speed | `brakingDeceleration` | Braking distance | Operational | WholeTrain | Min |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
 
 ### Inputs
@@ -163,6 +164,22 @@ the train's), for the rows at the train's speed or above (`era:raisedPantographs
 must allow the train. Without the train's speed every row applies, as TripleTrail does; RINF
 Atlas then needs every row to allow it. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
 vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
+
+### Braking distance
+
+`rule:brakingDeceleration` takes the train's mean braking deceleration *a* (m/s², entered for
+the whole train) and computes its braking distance (v/3.6)²/2a. *v* is the lower of the track's
+line speed (`rr:speedPath era:maximumPermittedSpeed`, its highest value) and the train's
+maximum speed (`rr:speedFrom rule:maxSpeed`), or whichever of the two is known. The distance
+must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the track
+has no maximum braking distance, when neither speed is known, or when the infrastructure
+manager publishes more braking requirements (`rr:caveatPath era:hasAdditionalBrakingInformation`
+is true).
+
+`compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
+the train profile writes nothing for the rule and TripleTrail does not filter on it. A route
+can therefore run over a track whose braking distance is too short; the plan then shows the
+failure as a finding.
 
 ### Test cases
 

@@ -161,6 +161,8 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if (braking := g.value(node, RR.brakingDistance)) is not None:
+            return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         nones = {_py(n) for n in g.objects(node, COMPAT.noneValue)}
         has_none = any(v in nones for v in train)
         train = [v for v in train if v not in nones]
@@ -223,6 +225,32 @@ class Evaluator:
         if not seen:
             return UNKNOWN
         return PASS if all(seen) else FAIL
+
+    def _braking(self, b, data: Graph, focus, path, train: list, values, fail_missing: bool, key) -> Outcome:
+        """rr:brakingDistance: the train's value is a mean deceleration a (m/s²); the distance
+        (v/3.6)²/2a from v, the lower of the line speed and the train's maximum speed, must not
+        exceed the track's maximum braking distance."""
+        g = self.g
+        decs = [n for n in map(_num, train) if n is not None]
+        if not decs or min(decs) <= 0:
+            raise EvaluatorError(f"{key}: the deceleration must be a number above 0")
+        edge = [_py(t) for t in data.objects(focus, path)]
+        dists = [n for n in map(_num, edge) if n is not None]
+        if not dists:
+            return Outcome(FAIL if fail_missing else UNKNOWN, edge)
+        caveat = g.value(b, RR.caveatPath)
+        if caveat is not None and any(_py(t) is True for t in data.objects(focus, shacl_path(g, caveat))):
+            return Outcome(UNKNOWN, edge)
+        speed_path = shacl_path(g, g.value(b, RR.speedPath))
+        line = [n for n in (_num(_py(t)) for t in data.objects(focus, speed_path)) if n]
+        source = g.value(b, RR.speedFrom)
+        cv = values.get(str(g.value(source, RR.key))) if source is not None else None
+        own = [n for n in map(_num, _list(cv.value if cv is not None else None)) if n]
+        speeds = ([max(line)] if line else []) + ([min(own)] if own else [])
+        if not speeds:
+            return Outcome(UNKNOWN, edge)
+        need = (min(speeds) / 3.6) ** 2 / (2 * min(decs))
+        return Outcome(FAIL if any(d < need for d in dists) else PASS, edge)
 
     def _records(self, node, data, focus, path, kind, fail_missing, fields, values, key) -> Outcome:
         if kind not in ("hasValue", "in"):

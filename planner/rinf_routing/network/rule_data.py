@@ -92,6 +92,10 @@ def chains(rules_ttl: str) -> list[Chain]:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
+        for b in g.objects(rule, RR.brakingDistance):  # speed and caveat, read beside the rule's path
+            for p in (RR.speedPath, RR.caveatPath):
+                if (extra := g.value(b, p)) is not None:
+                    out.update(prefix + c for c in _alternatives(g, extra))
         for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
             for c in here:
                 walk(sub, c)
