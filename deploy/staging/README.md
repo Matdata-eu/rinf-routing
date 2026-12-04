@@ -1,0 +1,28 @@
+# Staging runs
+
+Staging is not a permanent server. `.github/workflows/staging.yml` rents a Hetzner Cloud server
+for one run, nightly and on request (Actions → Staging → Run workflow), as tripletrail-bench does
+for benchmarks (ADR 0010):
+
+1. Create a server (`cpx41`, Ubuntu 24.04) with the persistent volume `rinf-routing-staging-data`
+   attached. The workflow creates the volume on its first run.
+2. `provision.sh`: install Docker, check out the commit under test, start TripleTrail, the
+   worker, the planner and the web app with their data on the volume.
+3. `wait-for-sync.sh`: wait until the worker's PROD and UAT graphs stop changing. The first run
+   syncs everything (hours; raise `sync_timeout`, max about 330 minutes per run, and run it
+   again if needed: the volume keeps what was loaded). Later runs only load ERA's changes.
+4. Run QA's real-data scenarios through an SSH tunnel; results are the run's artifact.
+5. Delete the server and its one-time SSH key, also after a failure. A `sweep` job deletes any
+   staging server older than 8 hours.
+
+`keep_minutes` keeps the server up after the tests for a look by hand; the run log shows its
+address, and the SSH key is only in the runner, so use the Hetzner console to reach it.
+
+## Setup
+
+One repository secret: `HCLOUD_TOKEN`, a Hetzner Cloud API token (read and write) of the project
+the servers go in. Optional variables: `RR_STAGING_LOCATION` (default `fsn1`),
+`RR_STAGING_SERVER_TYPE` (`cpx41`), `RR_STAGING_VOLUME_GB` (`200`).
+
+Cost: the volume is billed all the time (about €10 a month for 200 GB); the server only while
+a run lasts.

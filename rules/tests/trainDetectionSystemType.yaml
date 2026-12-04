@@ -1,0 +1,25 @@
+# Train detection systems (every track system must be one the train works with): the four results of rule trainDetectionSystemType (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: trainDetectionSystemType
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:trainDetectionSystem <urn:tds1>, <urn:tds2> . <urn:tds1> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> . <urn:tds2> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/wheeldetector> .
+    train: {"trainDetectionSystemType": ["http://data.europa.eu/949/concepts/train-detection/track-circuit", "http://data.europa.eu/949/concepts/train-detection/wheeldetector", "http://data.europa.eu/949/concepts/train-detection/loop"]}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:trainDetectionSystem <urn:tds1>, <urn:tds2> . <urn:tds1> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> . <urn:tds2> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/wheeldetector> .
+    train: {"trainDetectionSystemType": ["http://data.europa.eu/949/concepts/train-detection/track-circuit"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"trainDetectionSystemType": ["http://data.europa.eu/949/concepts/train-detection/track-circuit", "http://data.europa.eu/949/concepts/train-detection/wheeldetector", "http://data.europa.eu/949/concepts/train-detection/loop"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:trainDetectionSystem <urn:tds1>, <urn:tds2> . <urn:tds1> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> . <urn:tds2> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/wheeldetector> .
+    train: {}

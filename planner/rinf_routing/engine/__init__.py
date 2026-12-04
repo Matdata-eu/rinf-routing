@@ -48,9 +48,16 @@ class Route:
 
 @dataclass
 class Snapped:
+    """A place on the routing network: a route starts at one of ``depart`` and ends at one of
+    ``arrive`` (``<op>#dep`` / ``<op>#arr`` on micro topology, the point's IRI on sections of line)."""
+
     ref: PlaceRef
     vertices: list[str]
     label: str
+    depart: list[str] = field(default_factory=list)
+    arrive: list[str] = field(default_factory=list)
+    network_level: NetworkLevel | None = None
+    place_iri: str | None = None
 
 
 class Snapper(Protocol):

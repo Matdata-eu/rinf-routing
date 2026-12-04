@@ -1,0 +1,13 @@
+# Micro topology: a move from element B into element A through a navigable relation.
+VALUES ?g { {{micro_graphs}} }
+GRAPH ?g {
+  ?r a era:NetRelation ; era:elementA ?a ; era:elementB ?b ;
+     era:isOnOriginOfElementA ?oa ; era:isOnOriginOfElementB ?ob ; era:navigability ?nav .
+  ?a era:lengthOfNetLinearElement ?cost .
+}
+FILTER(?nav IN (nav:BA, nav:Both))
+BIND(CONCAT(STR(?b), IF(?ob, "#bwd", "#fwd")) AS ?source)
+BIND(CONCAT(STR(?a), IF(?oa, "#fwd", "#bwd")) AS ?target)
+BIND(CONCAT(STR(?r), "#ba") AS ?id)
+BIND(?a AS ?element)
+BIND("micro" AS ?c_level)

@@ -1,0 +1,49 @@
+# Mini network for the spike scripts: graph "micro" (loaded as http://data.europa.eu/949/graph/9001).
+# Elements E1 -> E2 -> E3 in a line, and E4 branching off E2's end facing away from E1, so
+# E1 -> E4 needs no reversal but E3 -> E4 does (only inside station S). Border point B sits on
+# E3's dead end and shares UOPID EU09999 with graph 9002. E5 has no track; its only neighbour
+# E1 is on T1, so the build derives T1 for it (ADR 0012).
+@prefix era: <http://data.europa.eu/949/> .
+@prefix nav: <http://data.europa.eu/949/concepts/navigabilities/> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix ex:  <http://example.org/mini/> .
+@prefix ot:  <http://data.europa.eu/949/concepts/op-types/rinf/> .
+
+ex:E1 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.000 59.000, 10.010 59.000)"^^geo:wktLiteral ] .
+ex:E2 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.010 59.000, 10.020 59.000)"^^geo:wktLiteral ] .
+ex:E3 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.020 59.000, 10.030 59.000)"^^geo:wktLiteral ] .
+ex:E4 a era:LinearElement ; era:lengthOfNetLinearElement 1000 ; geo:hasGeometry [ geo:asWKT "LINESTRING (10.020 59.000, 10.030 59.010)"^^geo:wktLiteral ] .
+
+ex:E5 a era:LinearElement ; era:lengthOfNetLinearElement 500 ; geo:hasGeometry [ geo:asWKT "LINESTRING (9.990 59.000, 10.000 59.000)"^^geo:wktLiteral ] .
+ex:R51 a era:NetRelation ; era:elementA ex:E5 ; era:elementB ex:E1 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
+ex:R12 a era:NetRelation ; era:elementA ex:E1 ; era:elementB ex:E2 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
+ex:R23 a era:NetRelation ; era:elementA ex:E2 ; era:elementB ex:E3 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
+ex:R24 a era:NetRelation ; era:elementA ex:E2 ; era:elementB ex:E4 ; era:isOnOriginOfElementA false ; era:isOnOriginOfElementB true ; era:navigability nav:Both .
+ex:R34 a era:NetRelation ; era:elementA ex:E3 ; era:elementB ex:E4 ; era:isOnOriginOfElementA true ; era:isOnOriginOfElementB true ; era:navigability nav:None .
+
+ex:A a era:OperationalPoint ; era:opName "Alpha Nord"@en ; era:uopid "NO00001" ; era:opType ot:10 ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.000 59.000)"^^geo:wktLiteral ] ;
+  era:netReference [ a era:NetPointReference ; era:hasTopoCoordinate [ era:onLinearElement ex:E1 ; era:offsetFromOrigin 0 ] ] .
+ex:S a era:OperationalPoint ; era:opName "Sierra Junction"@en ; era:uopid "NO00002" ; era:opType ot:10 ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.025 59.002)"^^geo:wktLiteral ] ;
+  era:netReference [ a era:NetAreaReference ; era:includes ( [ a era:NetLinearReference ;
+      era:startsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E3 ; era:offsetFromOrigin 0 ] ] ;
+      era:endsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E3 ; era:offsetFromOrigin 1000 ] ] ]
+    [ a era:NetLinearReference ;
+      era:startsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E4 ; era:offsetFromOrigin 0 ] ] ;
+      era:endsAt [ era:hasTopoCoordinate [ era:onLinearElement ex:E4 ; era:offsetFromOrigin 1000 ] ] ] ) ] .
+ex:B a era:OperationalPoint ; era:uopid "EU09999" ; era:opType ot:90 ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.030 59.000)"^^geo:wktLiteral ] ;
+  era:netReference [ a era:NetPointReference ; era:hasTopoCoordinate [ era:onLinearElement ex:E3 ; era:offsetFromOrigin 1000 ] ] .
+ex:F a era:OperationalPoint ; era:opName "Foxtrot"@en ; era:uopid "NO00004" ; era:opType ot:10 ;
+  geo:hasGeometry [ geo:asWKT "POINT (10.030 59.010)"^^geo:wktLiteral ] ;
+  era:netReference [ a era:NetPointReference ; era:hasTopoCoordinate [ era:onLinearElement ex:E4 ; era:offsetFromOrigin 1000 ] ] .
+
+ex:SolAB a era:SectionOfLine ; era:opStart ex:A ; era:opEnd ex:B ; era:lengthOfSectionOfLine 3.0 .
+ex:SolAF a era:SectionOfLine ; era:opStart ex:A ; era:opEnd ex:F ; era:lengthOfSectionOfLine 3.0 ; era:hasPart ex:T2 .
+ex:T1 a era:Track, era:RunningTrack ; era:isPartOf ex:SolAB ;
+  era:inCountry <http://publications.europa.eu/resource/authority/country/NOR> ;
+  era:infrastructureManager ex:IM-NO ; era:maximumPermittedSpeed 160 ; era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:E1 ex:E2 ex:E3 ) ] .
+ex:T2 a era:Track, era:RunningTrack ; era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:E2 ex:E4 ) ] .
+ex:S era:hasPart ex:T3 .
+ex:T3 a era:Track, era:Siding ; era:netReference [ a era:NetLinearReference ; era:hasSequence ( ex:E3 ) ] .

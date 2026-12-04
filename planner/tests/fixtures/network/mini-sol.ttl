@@ -1,0 +1,14 @@
+# Mini network, graph "sol" (loaded as http://data.europa.eu/949/graph/9002): sections of line only.
+# B2 shares UOPID EU09999 with 9001's B; X is a border point 120 m from 9003's Y.
+@prefix era: <http://data.europa.eu/949/> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix ex:  <http://example.org/mini/> .
+@prefix ot:  <http://data.europa.eu/949/concepts/op-types/rinf/> .
+
+ex:B2 a era:OperationalPoint ; era:uopid "EU09999" ; era:opType ot:90 ; geo:hasGeometry [ geo:asWKT "POINT (10.0301 59.0000)"^^geo:wktLiteral ] .
+ex:C a era:OperationalPoint ; era:opName "Charlie Sud"@en ; era:inCountry <http://publications.europa.eu/resource/authority/country/SWE> ; era:uopid "SE00001" ; era:opType ot:10 ; geo:hasGeometry [ geo:asWKT "POINT (10.200 59.000)"^^geo:wktLiteral ] .
+ex:X a era:OperationalPoint ; era:uopid "SE00002" ; era:opType ot:90 ; geo:hasGeometry [ geo:asWKT "POINT (10.400 59.000)"^^geo:wktLiteral ] .
+ex:SolB2C a era:SectionOfLine ; era:inCountry <http://publications.europa.eu/resource/authority/country/SWE> ; era:infrastructureManager ex:IM-SE ; era:opStart ex:B2 ; era:opEnd ex:C ; era:lengthOfSectionOfLine 10.0 ; era:hasPart ex:T21 .
+ex:SolCX a era:SectionOfLine ; era:opStart ex:C ; era:opEnd ex:X ; era:lengthOfSectionOfLine 11.5 .
+ex:T21 a era:Track, era:RunningTrack ; era:maximumPermittedSpeed 120 .
+ex:T22 a era:Track, era:RunningTrack ; era:isPartOf ex:SolB2C .
