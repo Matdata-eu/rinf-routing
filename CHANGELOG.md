@@ -10,6 +10,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: equipment the track may require, ported from RINF Atlas: train integrity on board,
+  current limitation, steady red tail lights and quiet vehicle (`rr:requires`, with
+  `rr:impliedValue` for a track that declares red lights not applicable), with their cases.
 - Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
   compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
   the vehicles that set the train's value and the rule's sentence. Runs every rule test case.

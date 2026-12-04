@@ -44,7 +44,7 @@ rr:messageWhenMissing a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:ra
     rdfs:comment "Message template used when the infrastructure value is absent. sh:message is used otherwise. Both are language-tagged, English required, one per language. Placeholders: {edge}, {vehicle}, {setBy}, {element}." .
 rr:group a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "group" ;
-    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed)." .
+    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed, equipment)." .
 
 # ---- scopes: which vehicles set the train's value ----
 
