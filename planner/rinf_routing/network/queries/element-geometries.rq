@@ -1,0 +1,6 @@
+# The geometry of every linear element in the graphs routed on micro topology, drawn from its
+# origin to its end (the edges into "<e>#fwd"; the build reverses it for "<e>#bwd").
+SELECT ?x (SAMPLE(?w) AS ?wkt) WHERE {
+  VALUES ?g { {{micro_graphs}} }
+  GRAPH ?g { ?x a era:LinearElement ; geo:hasGeometry/geo:asWKT ?w }
+} GROUP BY ?x

@@ -39,3 +39,5 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   data sync (#17).
 - Place search by name or code (`GET /api/places`), map clicks to the nearest operational point
   (`GET /api/places/nearest`), and snapping to micro topology or sections of line (#18).
+- Router for one search tier on TripleTrail: K alternatives, via points, a rules graph per tier
+  (A to E), the train as a stored profile, and the route's edges and geometry (#19).

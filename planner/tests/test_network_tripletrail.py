@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from rinf_routing.config import Settings
-from rinf_routing.network import build, places, rule_data, sync
+from rinf_routing.network import build, places, rule_data, sync, tiers
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
 from rinf_routing.tripletrail import TripleTrail
 
@@ -97,10 +97,10 @@ async def test_the_build_never_writes_the_environment_dataset(tt):
     await build.build(tt, DS, "hand:x")
     after = await tt.select(DS, "SELECT ?g (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g")
     assert sorted(map(sorted, (r.items() for r in after))) == sorted(map(sorted, (r.items() for r in before)))
-    # The network reads only net-test's default graph; the one named graph there is the rules
-    # graph pgr:rules reads by name (issue #44).
+    # The network reads only net-test's default graph; the named graphs there are the rules
+    # graphs pgr:rules reads by name: the rules (issue #44) and those of tiers 1, 3 and 4 (#19).
     named = await tt.select(net_dataset(DS), "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?s ?p ?o } }")
-    assert [r["g"] for r in named] == [rule_data.RULES_GRAPH]
+    assert sorted(r["g"] for r in named) == sorted([rule_data.RULES_GRAPH, *tiers.derived_graphs("")])
 
 
 async def test_places_and_snapping_on_the_built_network(tt):
