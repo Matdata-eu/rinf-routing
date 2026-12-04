@@ -172,3 +172,47 @@ def test_list_paths_share_one_node_per_prefix_and_factor_divides():
     assert profiles.profile({"wheelSetGauge": [G1435]}, PATHS) == profiles.profile(
         {"wheelSetGauge": [G1435]}, {"wheelSetGauge": VehiclePath((ERA + "wheelSetGauge",))}
     )
+
+
+def test_a_requires_rule_writes_true_as_both_values():
+    ttl = (
+        HEAD
+        + """
+ex:quiet a compat:Rule ; rr:key "quiet" ; compat:vehiclePath ex:quietVehicle ; compat:edgePath ex:requiresQuiet ;
+    compat:constraint sh:in ; rr:requires true .
+"""
+    )
+    paths = rule_data.vehicle_paths(ttl)
+    assert paths["quiet"].requires
+    ex = "http://example.org/"
+    true = '"true"^^<http://www.w3.org/2001/XMLSchema#boolean>'
+    false = '"false"^^<http://www.w3.org/2001/XMLSchema#boolean>'
+    has = profiles.profile({"quiet": True}, paths)
+    lacks = profiles.profile({"quiet": [False]}, paths)
+    assert {t for t in has.triples if "quietVehicle" in t} == {
+        f"<{has.iri}> <{ex}quietVehicle> {true} .",
+        f"<{has.iri}> <{ex}quietVehicle> {false} .",
+    }
+    assert {t for t in lacks.triples if "quietVehicle" in t} == {f"<{lacks.iri}> <{ex}quietVehicle> {false} ."}
+
+
+def test_an_input_writes_its_value_where_the_select_by_sub_rules_read_it():
+    ttl = (
+        HEAD
+        + """
+ex:maxSpeed a rr:Input ; rr:key "maxSpeed" ; compat:vehiclePath ( ex:speeds ex:speed ) .
+ex:axle a compat:Rule ; rr:key "axleLoad" ; compat:edgePath ex:loadCapability ;
+    compat:field [ compat:vehiclePath ex:axleLoad ; compat:edgePath ex:tonnes ] ;
+    compat:selectBy [ rr:key "maxSpeed" ; compat:vehiclePath ( ex:speeds ex:speed ) ; compat:edgePath ex:speed ] .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    assert paths == {
+        "maxSpeed": VehiclePath((ex + "speeds", ex + "speed")),
+        "axleLoad": VehiclePath((ex + "axleLoad",)),
+    }
+    nt = profiles.profile({"maxSpeed": 100, "axleLoad": 22.5}, paths).ntriples
+    speed = next(line for line in nt.splitlines() if f"<{ex}speed>" in line)
+    assert speed.endswith(' "100"^^<http://www.w3.org/2001/XMLSchema#integer> .')
+    assert f"<{ex}speeds>" in nt
