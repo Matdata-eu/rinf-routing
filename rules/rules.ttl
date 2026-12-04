@@ -324,3 +324,66 @@ rule:maxDeceleration a compat:Rule ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
     sh:message "The track allows a deceleration of {edge} m/s² and the train brakes at up to {vehicle} m/s²."@en ;
     rr:messageWhenMissing "RINF has no maximum train deceleration for this track."@en .
+
+# ---- equipment the track may require (rr:requires, ontology/rr.ttl) ----
+
+rule:trainIntegrity a compat:Rule ;
+    rdfs:label "Train integrity confirmed on board"@en ;
+    rdfs:comment "A track whose ETCS requires train integrity confirmed on board is not for a train whose leading cab does not confirm it."@en ;
+    rr:key "trainIntegrity" ;
+    rr:group "equipment" ;
+    compat:vehiclePath era:hasTrainIntegrityConfirmation ;
+    compat:edgePath ( era:etcs era:trainIntegrityOnBoardRequired ) ;
+    compat:constraint sh:in ;
+    rr:requires true ;
+    rr:category rr:Operational ;
+    rr:scope rr:LeadingCab ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track requires train integrity confirmed on board and the leading cab does not confirm it, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF does not say whether this track requires train integrity confirmed on board."@en .
+
+rule:currentLimitation a compat:Rule ;
+    rdfs:label "Current or power limitation on board"@en ;
+    rdfs:comment "A track whose contact line requires a current or power limitation is not for a train whose raised-pantograph units do not all limit it."@en ;
+    rr:key "currentLimitation" ;
+    rr:group "equipment" ;
+    compat:vehiclePath rr:currentLimitation ;
+    compat:edgePath ( era:contactLineSystem era:currentLimitationRequired ) ;
+    compat:constraint sh:in ;
+    rr:requires true ;
+    rr:category rr:Operational ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The contact line requires a current or power limitation on board and the train has none, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF does not say whether this contact line requires a current limitation on board."@en .
+
+rule:redTailLights a compat:Rule ;
+    rdfs:label "Steady red tail lights"@en ;
+    rdfs:comment "A track that requires steady red tail lights is not for a train whose last vehicle does not show them. A track that declares the parameter not applicable does not require them."@en ;
+    rr:key "redTailLights" ;
+    rr:group "equipment" ;
+    compat:vehiclePath rr:steadyRedTailLights ;
+    compat:edgePath era:redLightsRequired ;
+    compat:constraint sh:in ;
+    rr:requires true ;
+    rr:impliedValue [ rr:path era:notApplicable ; rr:when era:redLightsRequired ; rr:value false ] ;
+    rr:category rr:Operational ;
+    rr:scope rr:TailVehicle ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track requires steady red tail lights and the last vehicle has none, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF does not say whether this track requires steady red tail lights."@en .
+
+rule:quiet a compat:Rule ;
+    rdfs:label "Quiet vehicle (TSI NOI)"@en ;
+    rdfs:comment "A quieter route is not for a train with a vehicle that does not meet the TSI NOI limits for quieter routes: the train is quiet only when every vehicle is."@en ;
+    rr:key "quiet" ;
+    rr:group "equipment" ;
+    compat:vehiclePath rr:quietVehicle ;
+    compat:edgePath era:isQuietRoute ;
+    compat:constraint sh:in ;
+    rr:requires true ;
+    rr:category rr:Operational ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track is a quieter route and the train is not quiet, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF does not say whether this track is a quieter route."@en .

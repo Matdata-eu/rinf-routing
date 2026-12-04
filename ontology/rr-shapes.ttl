@@ -19,7 +19,8 @@ rrsh: a owl:Ontology ;
 rrsh:Rule a sh:NodeShape ;
     sh:targetClass compat:Rule ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
-        rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom .
+        rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
+        rrsh:requires, rrsh:impliedValue .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -58,8 +59,8 @@ rrsh:mitigation sh:path rr:mitigation ;
 
 rrsh:group sh:path rr:group ;
     sh:minCount 1 ; sh:maxCount 1 ;
-    sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" ) ;
-    sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length or speed." .
+    sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" "equipment" ) ;
+    sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length, speed or equipment." .
 
 rrsh:combineBy sh:path rr:combineBy ;
     sh:maxCount 1 ;
@@ -101,3 +102,16 @@ rrsh:Input a sh:NodeShape ;
         [ sh:path compat:vehiclePath ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An input has one compat:vehiclePath." ] ;
     sh:not [ sh:class compat:Rule ] ;
     sh:message "An rr:Input has a key, a scope, a group and a vehicle path, and is not a compat:Rule." .
+
+rrsh:requires sh:path rr:requires ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:boolean ;
+    sh:message "rr:requires is true or false, at most once." .
+
+rrsh:impliedValue sh:path rr:impliedValue ;
+    sh:node [
+        sh:property [ sh:path rr:path ; sh:minCount 1 ; sh:maxCount 1 ] ,
+            [ sh:path rr:when ; sh:minCount 1 ; sh:maxCount 1 ] ,
+            [ sh:path rr:value ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    ] ;
+    sh:message "An rr:impliedValue has one rr:path, one rr:when and one rr:value." .

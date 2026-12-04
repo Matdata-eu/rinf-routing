@@ -22,6 +22,7 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     assert (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")) in chains
     assert (Step(ERA + "wheelSetGauge"),) in chains
     assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
+    assert (Step(ERA + "notApplicable"),) in chains  # rr:impliedValue of the tail light rule
     paths = rule_data.vehicle_paths(ttl)
     assert paths["wheelSetGauge"] == VehiclePath((ERA + "wheelSetGauge",))
     assert paths["energySupplySystem"] == VehiclePath((ERA + "energySupplySystem",))
@@ -83,6 +84,19 @@ ex:loadSpeed a compat:Rule ; compat:vehiclePath ex:speed ; compat:edgePath ex:sp
     ]
     inverse = rule_data.queries([(Step(ex + "over", inverse=True),)])[0]
     assert inverse.startswith(f"CONSTRUCT {{ ?x1 <{ex}over> ?x0 . }}")
+
+
+def test_an_implied_value_path_is_copied_from_the_track():
+    ttl = (
+        HEAD
+        + """
+ex:r a compat:Rule ; compat:edgePath ( ex:a ex:b ) ; compat:vehiclePath ex:b ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ex:na ; rr:when ex:b ; rr:value false ] ."""
+    )
+    assert set(rule_data.chains(ttl)) == {
+        (Step("http://example.org/a"), Step("http://example.org/b")),
+        (Step("http://example.org/na"),),
+    }
 
 
 def test_a_repeated_path_is_refused():
@@ -216,3 +230,28 @@ ex:axle a compat:Rule ; rr:key "axleLoad" ; compat:edgePath ex:loadCapability ;
     speed = next(line for line in nt.splitlines() if f"<{ex}speed>" in line)
     assert speed.endswith(' "100"^^<http://www.w3.org/2001/XMLSchema#integer> .')
     assert f"<{ex}speeds>" in nt
+
+
+def test_option_rules_write_the_values_every_picked_choice_accepts():
+    ttl = (
+        HEAD
+        + """
+ex:brake a compat:Rule ; rr:key "brake" ; compat:vehiclePath ex:brakeUse ; compat:edgePath ex:braking ;
+    compat:constraint sh:in ;
+    rr:option [ rr:choice ex:NotFitted ; rr:anyTrack true ] ,
+        [ rr:choice ex:EmergencyOnly ; rr:matches ex:yes, ex:emergency ; rr:maybe ex:conditions ] ,
+        [ rr:choice ex:Service ; rr:matches ex:yes ; rr:maybe ex:conditions ] .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    vp = paths["brake"]
+    assert vp.option_values([ex + "EmergencyOnly"]) == [ex + "conditions", ex + "emergency", ex + "yes"]
+    assert vp.option_values([ex + "EmergencyOnly", ex + "Service"]) == [ex + "conditions", ex + "yes"]
+    assert vp.option_values([ex + "NotFitted", ex + "Service"]) == [ex + "conditions", ex + "yes"]
+    assert vp.option_values([ex + "NotFitted"]) == []
+    with pytest.raises(ValueError):
+        vp.option_values([ex + "Unknown"])
+    nt = profiles.profile({"brake": [ex + "Service"]}, paths).ntriples
+    assert f"<{ex}brakeUse> <{ex}yes> ." in nt and f"<{ex}emergency>" not in nt
+    assert f"<{ex}brakeUse>" not in profiles.profile({"brake": [ex + "NotFitted"]}, paths).ntriples

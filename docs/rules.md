@@ -120,9 +120,10 @@ expect its level.
 ## The rules
 
 The rule file holds these rules, each with its four cases in `rules/tests/<key>.yaml`. The RINF
-Atlas characteristics that need more than `compat:` can say (equipment the track requires, brake
-options, braking distance, raised pantographs, the tunnels' fire category, the ETCS "no ETCS"
-choice and ETCS or class B as alternatives) follow in #58.
+Atlas characteristics that need more than `compat:` can say follow: brake and consist length
+options (#73), maximum speed and mass per metre (#74), braking distance and raised pantographs
+(#75), the tunnels' fire category, the ETCS "no ETCS" choice and ETCS or class B as
+alternatives (#76).
 
 | Group | Key | Rule | Class | Scope | Combined by |
 |---|---|---|---|---|---|
@@ -142,6 +143,24 @@ choice and ETCS or class B as alternatives) follow in #58.
 | load | `massPerMetre` | Mass per metre | Technical, derogable | AllVehicles | default |
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
+| equipment | `currentLimitation` | Current or power limitation on board | Operational | RaisedPantographs | default (all) |
+| equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
+| equipment | `redTailLights` | Steady red tail lights | Operational | TailVehicle | default (all) |
+| equipment | `trainIntegrity` | Train integrity confirmed on board | Operational | LeadingCab | default (all) |
+
+### Equipment the track may require
+
+A rule with `rr:requires true` compares a piece of equipment: the train says `true` or `false`,
+the track `true` where it requires it. It is written as `compat:constraint sh:in`, and the
+train's `true` stands for the values `(true false)`, its `false` for `(false)`: a track that
+requires the equipment fails a train without it, a train with it passes everywhere (even where
+RINF says nothing), and TripleTrail's filter agrees once the vehicle profile writes those
+values. A train combines to `true` only when every vehicle in scope has the equipment.
+
+`rr:impliedValue [ rr:path era:notApplicable ; rr:when era:redLightsRequired ; rr:value false ]`
+says a track value another way: a track that declares the parameter not applicable does not
+require red tail lights. Only the planner's evaluator reads it; TripleTrail lets such a track
+pass as if it had no value, which gives the same route.
 
 ### Inputs
 

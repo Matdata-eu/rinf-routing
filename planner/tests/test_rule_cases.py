@@ -58,6 +58,9 @@ def test_messages_render_with_both_values(key):
     values = {"edge": "EDGE", "vehicle": "TRAIN", "setBy": "Wagon 12", "element": "track 1"}
     msg = next(m for m in RULES.objects(rule, SH.message) if m.language == "en")
     text = str(msg).format_map(values)
-    assert "EDGE" in text and "TRAIN" in text
+    if (rule, RR.requires, None) in RULES:  # equipment: yes or no, the sentence says which
+        assert "Wagon 12" in text
+    else:
+        assert "EDGE" in text and "TRAIN" in text
     missing = next(m for m in RULES.objects(rule, RR.messageWhenMissing) if m.language == "en")
     assert "{" not in str(missing).format_map(values)
