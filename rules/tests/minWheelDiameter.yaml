@@ -1,0 +1,25 @@
+# Minimum wheel diameter: the four results of rule minWheelDiameter (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: minWheelDiameter
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:minimumWheelDiameter 330 .
+    train: {"minWheelDiameter": 840}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:minimumWheelDiameter 330 .
+    train: {"minWheelDiameter": 300}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"minWheelDiameter": 840}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:minimumWheelDiameter 330 .
+    train: {}

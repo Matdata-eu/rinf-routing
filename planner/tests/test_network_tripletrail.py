@@ -1,0 +1,119 @@
+"""The hybrid network built on a real TripleTrail from the mini network in tests/fixtures/network.
+
+Runs only when RR_TEST_TRIPLETRAIL_URL points at a TripleTrail 0.3.4 or later with three datasets
+that accept writes with RR_TEST_TRIPLETRAIL_TOKEN (ADR 0013): RR_TEST_DATASET (default ``test``,
+the environment, with a union default graph; the test replaces graphs 9001 to 9003 there),
+``net-test`` (the routing network) and ``routing``:
+
+    tripletrail serve --location /tmp/tt --dataset test --dataset net-test --dataset routing \
+        --union-default-graph test --text-properties "*=http://data.europa.eu/949/opName" \
+        --text-properties "*=http://data.europa.eu/949/uopid"
+    RR_TEST_TRIPLETRAIL_URL=http://localhost:7878 RR_TEST_TRIPLETRAIL_TOKEN=... pytest planner/tests/test_network_tripletrail.py
+"""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from rinf_routing.config import Settings
+from rinf_routing.network import build, places, rule_data, sync, tiers
+from rinf_routing.network.queries import HYBRID, PGR, net_dataset
+from rinf_routing.tripletrail import TripleTrail
+
+URL = os.environ.get("RR_TEST_TRIPLETRAIL_URL")
+DS = os.environ.get("RR_TEST_DATASET", "test")
+FIX = Path(__file__).parent / "fixtures" / "network"
+EX = "http://example.org/mini/"
+GRAPHS = {"9001": "mini-micro.ttl", "9002": "mini-sol.ttl", "9003": "mini-sol2.ttl"}
+
+pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
+
+
+@pytest.fixture
+async def tt():
+    client = TripleTrail(
+        Settings(tripletrail_url=URL, tripletrail_token=os.environ.get("RR_TEST_TRIPLETRAIL_TOKEN", ""))
+    )
+    for gid, name in GRAPHS.items():
+        await client.put_graph(DS, f"http://data.europa.eu/949/graph/{gid}", (FIX / name).read_text())
+    yield client
+    await client.aclose()
+
+
+async def route(tt: TripleTrail, start: str, end: str) -> list[dict]:
+    return await tt.select(
+        net_dataset(DS),
+        f"""PREFIX pgr: <{PGR}>
+SELECT ?seq ?edge ?agg_cost WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
+  [] pgr:function pgr:pgr_dijkstra ; pgr:network <{HYBRID}> ; pgr:directed true ;
+     pgr:start_vid "{start}" ; pgr:end_vid "{end}" ;
+     pgr:seq ?seq ; pgr:edge ?edge ; pgr:agg_cost ?agg_cost . }} }} ORDER BY ?seq""",
+    )
+
+
+async def edge_columns(tt: TripleTrail) -> list[dict]:
+    q = await tt.select(net_dataset(DS), f"SELECT ?q WHERE {{ <{HYBRID}> <{PGR}edgeQuery> ?q }}")
+    return await tt.select(net_dataset(DS), q[0]["q"])
+
+
+async def test_build_links_tracks_and_routes_across_networks(tt):
+    version = await sync.data_version(tt, "no-such-dataset", DS)  # no worker: hand-loaded version
+    assert version.startswith("hand:")
+    report = await build.build(tt, DS, version)
+    assert report.micro_graphs == ["http://data.europa.eu/949/graph/9001"]
+    assert report.gate["http://data.europa.eu/949/graph/9001"]["use_micro"]
+    assert report.links["links"] == {"uopid": 1, "border": 1}
+    assert report.tracks["derived"] == 1  # E5 takes T1 from E1
+    assert report.network["vertices"] > 0 and report.network["edges"] > 0
+    assert await build.built_version(tt, DS) == version
+
+    # A (micro, Norway-like) to Z (sections of line, two links further).
+    path = await route(tt, f"{EX}A#dep", f"{EX}Z")
+    assert path, "no route across the two derived links"
+    assert sum(1 for r in path if r.get("edge", "").startswith("urn:rr:link:test:")) == 2
+
+    rows = await edge_columns(tt)
+    by_level = {}
+    for r in rows:
+        by_level.setdefault(r["c_level"], []).append(r)
+    assert set(by_level) == {"micro", "connector", "sol", "border"}
+    into_e1 = [r for r in by_level["micro"] if r["id"].endswith("R51#ab")][0]
+    assert into_e1["c_track"] == f"{EX}T1" and into_e1["c_speed"] == "160"
+    assert into_e1["c_country"].endswith("/NOR") and into_e1["c_im"] == f"{EX}IM-NO"
+    into_e5 = [r for r in by_level["micro"] if r["id"].endswith("R51#ba")][0]
+    assert into_e5["c_track"] == f"{EX}T1"  # derived from the neighbour
+    t21 = [r for r in by_level["sol"] if r["id"] == f"{EX}T21"][0]
+    assert t21["c_speed"] == "120" and t21["c_country"].endswith("/SWE") and t21["c_im"] == f"{EX}IM-SE"
+
+
+async def test_refresh_is_a_no_op_when_nothing_changed(tt):
+    await build.build(tt, DS, await sync.data_version(tt, "no-such-dataset", DS))
+    assert await sync.refresh(tt, "no-such-dataset", DS) is None
+
+
+async def test_the_build_never_writes_the_environment_dataset(tt):
+    before = await tt.select(DS, "SELECT ?g (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g")
+    await build.build(tt, DS, "hand:x")
+    after = await tt.select(DS, "SELECT ?g (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g")
+    assert sorted(map(sorted, (r.items() for r in after))) == sorted(map(sorted, (r.items() for r in before)))
+    # The network reads only net-test's default graph; the named graphs there are the rules
+    # graphs pgr:rules reads by name: the rules (issue #44) and those of tiers 1, 3 and 4 (#19).
+    named = await tt.select(net_dataset(DS), "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?s ?p ?o } }")
+    assert sorted(r["g"] for r in named) == sorted([rule_data.RULES_GRAPH, *tiers.derived_graphs("")])
+
+
+async def test_places_and_snapping_on_the_built_network(tt):
+    await build.build(tt, DS, "hand:places")
+    assert (await places.search(tt, DS, "sierra jun"))[0].iri == f"{EX}S"
+    assert (await places.search(tt, DS, "se00001"))[0].iri == f"{EX}C"
+
+    a = await places.snap_point(tt, DS, f"{EX}A")  # net point reference
+    assert (a.method, a.depart, a.arrive) == ("point", [f"{EX}A#dep"], [f"{EX}A#arr"])
+    assert a.entries == [f"{EX}E1#bwd", f"{EX}E1#fwd"]
+    s = await places.snap_point(tt, DS, f"{EX}S")  # net area reference: E3 and E4, both ways
+    assert s.method == "area" and len(s.entries) == 4
+    c = await places.snap_point(tt, DS, f"{EX}C")  # sections of line
+    assert (c.method, c.depart) == ("sol", [f"{EX}C"])
+    near = await places.snap_position(tt, DS, 10.21, 59.001)  # a map click near C
+    assert near.place.iri == f"{EX}C" and near.place.label == "Charlie Sud"

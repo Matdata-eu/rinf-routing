@@ -1,0 +1,133 @@
+{
+  "env": "prod",
+  "network_built_at": "2026-12-04T21:49:34+00:00",
+  "network_data_version": "hand:dd9a773fc5745437",
+  "datasets": [
+    {
+      "graph": "http://data.europa.eu/949/graph/0076",
+      "title": null,
+      "provider": null,
+      "country": null,
+      "published": null,
+      "status": "loaded",
+      "triples": 1594395,
+      "sections_of_line": 717,
+      "sections_with_tracks": 717,
+      "operational_points": 734,
+      "routing": {
+        "micro_published": true,
+        "level": "micro",
+        "routable": true,
+        "reason": null,
+        "placed_points": 734,
+        "micro_share": 0.95,
+        "sol_share": 0.34
+      }
+    },
+    {
+      "graph": "http://data.europa.eu/949/graph/0084",
+      "title": null,
+      "provider": null,
+      "country": null,
+      "published": null,
+      "status": "loaded",
+      "triples": 553407,
+      "sections_of_line": 869,
+      "sections_with_tracks": 869,
+      "operational_points": 777,
+      "routing": {
+        "micro_published": false,
+        "level": "sol",
+        "routable": true,
+        "reason": null,
+        "placed_points": null,
+        "micro_share": null,
+        "sol_share": null
+      }
+    },
+    {
+      "graph": "http://data.europa.eu/949/graph/0087",
+      "title": null,
+      "provider": null,
+      "country": null,
+      "published": null,
+      "status": "loaded",
+      "triples": 7254427,
+      "sections_of_line": 13442,
+      "sections_with_tracks": 13442,
+      "operational_points": 11519,
+      "routing": {
+        "micro_published": false,
+        "level": "sol",
+        "routable": true,
+        "reason": null,
+        "placed_points": null,
+        "micro_share": null,
+        "sol_share": null
+      }
+    },
+    {
+      "graph": "http://data.europa.eu/949/graph/1224",
+      "title": null,
+      "provider": null,
+      "country": null,
+      "published": null,
+      "status": "loaded",
+      "triples": 422103,
+      "sections_of_line": 211,
+      "sections_with_tracks": 211,
+      "operational_points": 187,
+      "routing": {
+        "micro_published": true,
+        "level": "sol",
+        "routable": true,
+        "reason": "Micro topology is published, but connects 19 % of sample pairs against 100 % on sections of line, so routing uses sections of line.",
+        "placed_points": 178,
+        "micro_share": 0.19,
+        "sol_share": 1.0
+      }
+    },
+    {
+      "graph": "http://data.europa.eu/949/graph/3035",
+      "title": null,
+      "provider": null,
+      "country": null,
+      "published": null,
+      "status": "loaded",
+      "triples": 6454,
+      "sections_of_line": 11,
+      "sections_with_tracks": 11,
+      "operational_points": 12,
+      "routing": {
+        "micro_published": true,
+        "level": "sol",
+        "routable": true,
+        "reason": "Micro topology is published, but no operational point is placed on it, so routing uses sections of line.",
+        "placed_points": 0,
+        "micro_share": 0.0,
+        "sol_share": 0.0
+      }
+    },
+    {
+      "graph": "http://data.europa.eu/949/graph/OEUH",
+      "title": null,
+      "provider": null,
+      "country": null,
+      "published": null,
+      "status": "loaded",
+      "triples": 10,
+      "sections_of_line": 0,
+      "sections_with_tracks": 0,
+      "operational_points": 0,
+      "routing": {
+        "micro_published": false,
+        "level": null,
+        "routable": false,
+        "reason": "No sections of line: there is nothing to route on.",
+        "placed_points": null,
+        "micro_share": null,
+        "sol_share": null
+      }
+    }
+  ]
+}

@@ -17,7 +17,8 @@ new one that supersedes it.
 | [0007](0007-user-data-in-browser.md) | User data stays in the browser; drivers never leave it except in an export | Accepted |
 | [0008](0008-api-contract.md) | Pydantic models are the API contract; OpenAPI and web types are generated | Accepted |
 | [0009](0009-hybrid-network.md) | Hybrid micro and section-of-line network with derived border links | Proposed (phase 0 spike) |
-| [0010](0010-environments-and-hosting.md) | CI on samples, a Hetzner staging server with full PROD data | Proposed |
+| [0010](0010-environments-and-hosting.md) | CI on samples, a Hetzner staging server with full PROD data | Accepted |
 | [0011](0011-future-state-and-environments.md) | Plan on any date including future infrastructure; switch PROD and UAT | Accepted |
 | [0012](0012-track-behind-micro-edge.md) | The track behind a micro edge: the track whose net reference lists the element | Proposed (phase 0 spike 2) |
-| [0013](0013-routing-datasets.md) | Route on a materialised network in `net-{env}` datasets; cache vehicle profiles by content | Accepted (profile cache Proposed) |
+| [0013](0013-routing-datasets.md) | Route on a materialised network in `net-{env}` datasets; cache vehicle profiles by content | Accepted |
+| [0014](0014-tiered-search-and-report.md) | Tiered search with generated rule graphs; segments from per-edge findings | Accepted |

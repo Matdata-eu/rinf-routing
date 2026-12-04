@@ -117,6 +117,39 @@ review with Mathias:
 To reclassify a rule, change its `rr:category` and `rr:derogable` and adjust the tests that
 expect its level.
 
+## The rules
+
+The rule file holds these rules, each with its four cases in `rules/tests/<key>.yaml`. The RINF
+Atlas characteristics that need more than `compat:` can say (equipment the track requires, brake
+options, braking distance, raised pantographs, the tunnels' fire category, the ETCS "no ETCS"
+choice and ETCS or class B as alternatives) follow in #58.
+
+| Group | Key | Rule | Class | Scope | Combined by |
+|---|---|---|---|---|---|
+| gauge | `gaugingProfile` | Gauging profile | Technical, derogable | AllVehicles | default |
+| gauge | `minWheelDiameter` | Minimum wheel diameter | Technical | AllVehicles | default |
+| gauge | `wheelSetGauge` | Track gauge | Technical | AllVehicles | default |
+| energy | `energySupplySystem` | Power supply | Technical | RaisedPantographs | default |
+| energy | `maxTrainCurrent` | Maximum current drawn from the contact line | Operational | RaisedPantographs | Sum |
+| energy | `maximumContactWireHeight` | Maximum contact wire height reached | Technical | RaisedPantographs | default |
+| energy | `minimumContactWireHeight` | Minimum contact wire height reached | Technical | RaisedPantographs | default |
+| energy | `pantographHead` | Pantograph head | Technical | RaisedPantographs | default |
+| signalling | `etcsLevel` | ETCS level on board | Technical | LeadingCab | default |
+| signalling | `protectionLegacySystem` | Class B train protection | Technical | LeadingCab | default |
+| signalling | `trainDetectionSystemType` | Train detection systems | Technical | AllVehicles | default |
+| load | `axleLoad` | Axle load | Technical, derogable | AllVehicles | default |
+| load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
+| length | `trainLength` | Train length | Operational | AllVehicles | Sum |
+| speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
+
+### Test cases
+
+`rules/tests/<key>.yaml` lists, per rule, a Turtle track about `<urn:track>` (prefixes `era:`,
+`lclc:` and `xsd:` are declared by the loader) and the train's values in `Vehicle.values` units
+for each result: `pass`, `fail`, `unknown` (the track has no value) and `not_checked` (the
+train has none). `planner/tests/test_rule_cases.py` checks every rule has the four and that its
+messages render; the evaluator (#22) runs them.
+
 ## Example
 
 ```turtle

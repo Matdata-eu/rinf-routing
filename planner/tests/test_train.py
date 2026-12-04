@@ -1,0 +1,182 @@
+"""Combining a train's vehicles (issue #23). Ported from RINF Atlas worker/tests/test_train.py and
+api/tests/test_app2_compat.py (test_combine) at commit 46923b5, with the rules written in the
+rr: vocabulary instead of Atlas's shapes."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from rdflib import Graph
+
+from rinf_routing.models import Train
+from rinf_routing.rules import load_rules, parse_rules
+from rinf_routing.train import NO_COMMON, TrainError, combine
+
+ROOT = Path(__file__).resolve().parents[2]
+AC25 = "http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"
+STD = "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+
+RULES = """
+PREFIX compat: <http://w3id.org/tripletrail/compat#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX rr: <http://w3id.org/rinf-routing/ns#>
+PREFIX r: <http://ex/rule#>
+r:len a compat:Rule ; rr:key "trainLength" ; compat:constraint sh:minInclusive ;
+    rr:scope rr:AllVehicles ; rr:combineBy rr:Sum ; rr:category rr:Operational .
+r:speed a compat:Rule ; rr:key "maxSpeed" ; compat:constraint sh:maxInclusive ;
+    rr:scope rr:AllVehicles ; rr:category rr:Operational .
+r:axle a compat:Rule ; rr:key "axleLoad" ; compat:constraint sh:minInclusive ;
+    rr:scope rr:AllVehicles ; rr:category rr:Technical ; rr:derogable true .
+r:current a compat:Rule ; rr:key "maxTrainCurrent" ; compat:constraint sh:minInclusive ;
+    rr:scope rr:RaisedPantographs ; rr:combineBy rr:Sum ; rr:category rr:Operational .
+r:energy a compat:Rule ; rr:key "energySupplySystem" ; compat:constraint sh:hasValue ;
+    rr:scope rr:RaisedPantographs ; rr:category rr:Technical ; rr:derogable false .
+r:tail a compat:Rule ; rr:key "redTailLights" ; compat:constraint compat:requires ;
+    rr:scope rr:TailVehicle ; rr:category rr:Operational .
+r:brake a compat:Rule ; rr:key "magneticBrake" ; compat:constraint sh:in ;
+    rr:scope rr:AllVehicles ; rr:combineBy rr:Union ; rr:category rr:Operational .
+r:decel a compat:Rule ; rr:key "brakingDeceleration" ; compat:constraint sh:minInclusive ;
+    rr:scope rr:WholeTrain ; rr:category rr:Operational .
+r:panto a compat:Rule ; rr:key "raisedPantographs" ; compat:constraint sh:minInclusive ;
+    rr:scope rr:RaisedPantographs ; rr:combineBy rr:Sum ; rr:vehicleDefault 1 ; rr:category rr:Operational .
+r:spacing a compat:Rule ; rr:key "pantographSpacing" ; compat:constraint sh:maxInclusive ;
+    rr:scope rr:RaisedPantographs ; rr:combineBy rr:PantographSpacing ; rr:lengthFrom "trainLength" ;
+    rr:category rr:Operational .
+r:etcs a compat:Rule ; rr:key "etcsLevel" ; compat:constraint sh:hasValue ;
+    rr:scope rr:LeadingCab ; rr:category rr:Technical ; rr:derogable false .
+r:diesel a compat:Rule ; rr:key "fuel" ; compat:constraint sh:hasValue ;
+    rr:scope rr:TractionUnits ; rr:category rr:Technical ; rr:derogable false .
+"""
+LOCO = {
+    "id": "loco",
+    "label": "Loco",
+    "values": {
+        "trainLength": 19,
+        "maxSpeed": 140,
+        "axleLoad": 22,
+        "maxTrainCurrent": 800,
+        "energySupplySystem": [AC25],
+        "redTailLights": True,
+        "magneticBrake": ["NotFitted"],
+        "etcsLevel": ["L2"],
+        "fuel": ["electric"],
+    },
+}
+WAGON = {
+    "id": "wagon",
+    "label": "Wagon",
+    "values": {
+        "trainLength": 15,
+        "maxSpeed": 100,
+        "axleLoad": 20,
+        "redTailLights": False,
+        "magneticBrake": ["EmergencyOnly"],
+    },
+}
+LOCO_G = {"vehicle": "loco", "kind": "traction", "roles": ["leading_cab", "pantograph_raised"]}
+
+
+@pytest.fixture(scope="module")
+def rules():
+    return parse_rules(Graph().parse(data=RULES, format="turtle"))
+
+
+def _train(vehicles, groups, values=None) -> Train:
+    return Train(id="t", label="T", vehicles=vehicles, groups=groups, values=values or {})
+
+
+def _by_key(c):
+    return {v.key: v for v in c.values}
+
+
+def test_combine_a_freight_train(rules):
+    t = _train([LOCO, WAGON], [LOCO_G, {"vehicle": "wagon", "count": 20}], {"brakingDeceleration": 0.6})
+    p = _by_key(combine(rules, t))
+    assert p["trainLength"].value == 19 + 20 * 15 and p["trainLength"].set_by == ["loco", "wagon"]
+    assert p["maxSpeed"].value == 100 and p["maxSpeed"].set_by == ["wagon"]
+    assert p["axleLoad"].value == 22 and p["axleLoad"].set_by == ["loco"]
+    assert p["maxTrainCurrent"].value == 800  # only the unit with a raised pantograph
+    assert p["energySupplySystem"].value == [AC25]
+    assert p["redTailLights"].value is False and p["redTailLights"].set_by == ["wagon"]  # the tail
+    assert p["magneticBrake"].value == ["EmergencyOnly", "NotFitted"]
+    assert p["brakingDeceleration"].value == 0.6 and p["brakingDeceleration"].set_by == []
+    assert p["etcsLevel"].value == ["L2"] and p["etcsLevel"].set_by == ["loco"]
+    assert p["fuel"].value == ["electric"]  # traction units only: the wagons have none
+    # a single pantograph unit left empty: the number of raised pantographs is not checked
+    assert p["raisedPantographs"].value is None
+
+
+def test_combine_two_units(rules):
+    t = _train([LOCO], [LOCO_G, {"vehicle": "loco", "kind": "traction", "roles": ["pantograph_raised"]}])
+    p = _by_key(combine(rules, t))
+    assert p["maxTrainCurrent"].value == 1600 and p["raisedPantographs"].value == 2  # one each by default
+    assert p["pantographSpacing"].value == 19  # centres of two 19 m units
+    assert p["axleLoad"].set_by == ["loco"]  # tied, and the same vehicle
+
+
+def test_counted_group_spacing(rules):
+    t = _train([LOCO], [{**LOCO_G, "count": 3}])
+    p = _by_key(combine(rules, t))
+    assert p["pantographSpacing"].value == 19 and p["raisedPantographs"].value == 3
+
+
+def test_a_vehicle_without_a_value_makes_the_train_unknown(rules):
+    wagon = {**WAGON, "values": {k: v for k, v in WAGON["values"].items() if k != "axleLoad"}}
+    p = _by_key(combine(rules, _train([LOCO, wagon], [LOCO_G, {"vehicle": "wagon"}])))
+    assert p["axleLoad"].value is None and p["axleLoad"].set_by == []
+
+
+def test_an_entered_train_value_wins(rules):
+    t = _train([LOCO, WAGON], [LOCO_G, {"vehicle": "wagon"}], {"trainLength": 400})
+    assert _by_key(combine(rules, t))["trainLength"].value == 400
+
+
+def test_intersection_without_common_value(rules):
+    other = {**LOCO, "id": "other", "values": {**LOCO["values"], "energySupplySystem": ["http://dc3"]}}
+    t = _train([LOCO, other], [LOCO_G, {"vehicle": "other", "roles": ["pantograph_raised"]}])
+    assert _by_key(combine(rules, t))["energySupplySystem"].value == [NO_COMMON]
+
+
+def test_no_leading_cab_role_takes_the_first_group(rules):
+    t = _train([WAGON, LOCO], [{"vehicle": "wagon"}, {"vehicle": "loco"}])
+    assert _by_key(combine(rules, t))["etcsLevel"].value is None  # the wagon has no ETCS
+
+
+def test_bad_trains(rules):
+    with pytest.raises(TrainError, match="nope"):
+        combine(rules, _train([LOCO], [{"vehicle": "nope"}]))
+    bad = {**LOCO, "values": {"axleLoad": "heavy"}}
+    with pytest.raises(TrainError, match="axleLoad"):
+        combine(rules, _train([bad], [{"vehicle": "loco"}]))
+
+
+def test_rule_file_loads():
+    rules = load_rules(str(ROOT / "rules" / "rules.ttl"))
+    gauge = next(r for r in rules if r.key == "wheelSetGauge")
+    assert gauge.kind == "terms" and gauge.scope == "all" and not gauge.derogable
+    assert gauge.mitigation[0].value == "other_route"
+
+
+def test_endpoint(monkeypatch):
+    monkeypatch.setenv("RR_RULES_PATH", str(ROOT / "rules" / "rules.ttl"))
+    from rinf_routing.main import app
+
+    train = {
+        "id": "t",
+        "label": "T",
+        "vehicles": [
+            {"id": "a", "label": "A", "values": {"wheelSetGauge": [STD]}},
+            {"id": "b", "label": "B", "values": {"wheelSetGauge": [STD, "http://ex/1520"]}},
+        ],
+        "groups": [{"vehicle": "a"}, {"vehicle": "b", "count": 2}],
+    }
+    with TestClient(app) as c:
+        r = c.post("/api/trains/combine", json=train)
+        assert r.status_code == 200, r.text
+        got = {v["key"]: v for v in r.json()["values"]}
+        assert got["wheelSetGauge"]["value"] == [STD]
+        assert got["energySupplySystem"]["value"] is None
+        bad = c.post("/api/trains/combine", json={**train, "groups": [{"vehicle": "zz"}]})
+        assert bad.status_code == 422 and "zz" in bad.json()["detail"]

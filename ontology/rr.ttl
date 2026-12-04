@@ -27,7 +27,7 @@ rr:Operational a rr:RuleCategory ; rdfs:label "operational" ;
 
 rr:key a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "key" ;
-    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. trackGauge). Never renamed." .
+    rdfs:comment "Stable characteristic key used in the API, in vehicle JSON and in links (e.g. wheelSetGauge). Never renamed." .
 rr:category a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:RuleCategory ;
     rdfs:label "category" .
 rr:derogable a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
@@ -134,6 +134,12 @@ rr:LevelE a rr:OutcomeLevel ; rr:code "E" ; rr:rank 5 ;
     rr:appliesWhen "A technical rule that is not derogable fails."@en ;
     rr:nextStep "Other route, traction change or transloading."@en .
 
+# ---- train characteristics ERA has no vehicle type property for ----
+
+rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "maximum deceleration" ;
+    rdfs:comment "The train's highest deceleration when braking (m/s²), entered for the whole train (rule maxDeceleration)." .
+
 # ---- trains, plans and the rest: classes only for now (see docs/architecture.md) ----
 
 rr:Train a owl:Class .
@@ -145,5 +151,40 @@ rr:Handover a owl:Class .
 rr:Segment a owl:Class .
 rr:Finding a owl:Class ; rdfs:subClassOf sh:ValidationResult .
 rr:Facility a owl:Class .
-rr:BorderLink a owl:Class .
 rr:Driver a owl:Class .
+
+# ---- routing networks (planner/rinf_routing/network, ADR 0009, 0012 and 0013) ----
+
+rr:RoutingNetwork a owl:Class ; rdfs:comment "A pgr:Network the planner builds per environment, with the data version it was built from." .
+rr:dataVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ;
+    rdfs:comment "Hash of the (graph, fingerprint) pairs the worker had loaded, or for data loaded by hand of each graph's triple count (\"hand:...\")." .
+rr:builtAt a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:dateTime .
+rr:buildReport a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:comment "The build report as JSON." .
+
+rr:BorderLink a owl:Class ; rdfs:comment "A link between the networks of two infrastructure managers, derived by the planner." .
+rr:derived a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+rr:method a owl:DatatypeProperty ; rdfs:domain rr:BorderLink ; rdfs:comment "uopid, border or dead-end." .
+rr:endA a owl:ObjectProperty ; rdfs:domain rr:BorderLink .
+rr:endB a owl:ObjectProperty ; rdfs:domain rr:BorderLink .
+rr:distance a owl:DatatypeProperty ; rdfs:domain rr:BorderLink ; rdfs:comment "Metres between the two ends." .
+
+rr:Edge a owl:Class ; rdfs:comment "One row of a routing network's edge query, materialised in the default graph of net-{env} (ADR 0013)." .
+rr:edgeId a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "pgRouting's edge id: the relation, track, section or link arc it comes from." .
+rr:source a owl:DatatypeProperty ; rdfs:domain rr:Edge .
+rr:target a owl:DatatypeProperty ; rdfs:domain rr:Edge .
+rr:cost a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "Metres." .
+rr:reverseCost a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "Metres; absent when the edge is one-way." .
+rr:level a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "micro, connector, sol or border (NetworkLevel)." .
+rr:country a owl:ObjectProperty ; rdfs:domain rr:Edge .
+rr:im a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "Infrastructure manager." .
+rr:speed a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "Maximum permitted speed of the track, km/h." .
+rr:link a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:range rr:BorderLink ; rdfs:comment "The derived link a border edge is one direction of." .
+
+rr:track a owl:ObjectProperty ;
+    rdfs:comment "From a micro linear element, or from an rr:Edge, to the era:Track behind it: the rules' focus node (ADR 0012)." .
+rr:trackDerived a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:comment "The element has no track of its own; rr:track was taken from its navigable neighbours." .
+rr:trackMissing a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:comment "No track could be found for the element." .
+
+rr:TrainProfile a owl:Class ;
+    rdfs:comment "A train's combined technical values, only those the rules read, in the default graph of net-{env}; named urn:rr:profile:<sha256 of the values> and reused by every request for the same values (ADR 0013, part 2). No label, ids or vehicle names." .
