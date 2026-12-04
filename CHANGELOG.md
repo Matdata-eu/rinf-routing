@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Planner: RINF Atlas's ERATV endpoints (`/api/eratv/...`): stored vehicle types, lookups at
+  ERATV and XML uploads queued for Atlas's worker. See `docs/api.md`.
 - Web: dark mode. A theme switch in the top bar cycles system, light and dark, and the browser
   remembers the choice; a forced theme applies before the first paint. Dark palette from RINF
   Atlas, level badges with dark tints, a dimmed basemap and map controls that follow the theme.
