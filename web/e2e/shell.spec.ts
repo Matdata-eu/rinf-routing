@@ -105,14 +105,27 @@ test('keyboard: skip link, home, screens, then the environment switch', async ({
   await expect(page).toHaveURL(/env=uat/);
 });
 
-test('map has OpenStreetMap and OpenRailwayMap layers that can be switched off', async ({ page }) => {
+test('map: RINF network from TripleTrail over OpenStreetMap, OpenRailwayMap as an option', async ({ page }) => {
   await mockPlanner(page);
   await page.goto('/');
   const layers = page.getByRole('group', { name: 'Layers' });
+  await expect(layers.getByLabel('RINF network')).toBeChecked();
   await expect(layers.getByLabel('OpenStreetMap')).toBeChecked();
-  await layers.getByLabel('OpenRailwayMap').uncheck();
   await expect(layers.getByLabel('OpenRailwayMap')).not.toBeChecked();
+  await layers.getByLabel('OpenRailwayMap').check();
+  await layers.getByLabel('RINF network').uncheck();
+  await expect(layers.getByLabel('RINF network')).not.toBeChecked();
   await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+});
+
+test('map: RINF network tiles come from TripleTrail for the chosen environment', async ({ page }) => {
+  await mockPlanner(page);
+  const prod = page.waitForRequest((r) => /\/tt\/prod\/tiles\/all\/\d+\/\d+\/\d+\.mvt\?collection=section-of-line&collection=operational-point$/.test(r.url()));
+  await page.goto('/');
+  await prod;
+  const uat = page.waitForRequest((r) => /\/tt\/uat\/tiles\/all\//.test(r.url()));
+  await envSwitch(page).getByRole('button', { name: 'UAT' }).click();
+  await uat;
 });
 
 test('screenshot at 1440 px', async ({ page }, info) => {

@@ -19,6 +19,8 @@ export const isPlanner = (u: URL) => u.pathname.startsWith('/api/');
 export async function mockPlanner(page: Page, meta: Meta | 'down' = META) {
   const requests: { method: string; url: URL; body: unknown }[] = [];
   await page.route(/tile\.openstreetmap\.org|tiles\.openrailwaymap\.org/, (r) => r.fulfill({ body: PNG, contentType: 'image/png' }));
+  // TripleTrail's vector tiles: an empty tile is a valid one.
+  await page.route((u) => u.pathname.startsWith('/tt/'), (r) => r.fulfill({ body: Buffer.alloc(0), contentType: 'application/vnd.mapbox-vector-tile' }));
   await page.route(isPlanner, async (r) => {
     const req = r.request();
     requests.push({ method: req.method(), url: new URL(req.url()), body: req.postDataJSON?.() ?? null });
