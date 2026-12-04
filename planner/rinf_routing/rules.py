@@ -66,13 +66,14 @@ class Rule:
     length_from: str | None = None
     group: str = ""
     mitigation: tuple[Mitigation, ...] = field(default_factory=tuple)
+    ranks: int = 0  # compat:rank paths: with more than one the train gives categories, not a number
 
     @property
     def kind(self) -> str:
         """terms, number or boolean: the shape of the train's value."""
-        if self.constraint in _NUMBER:
+        if self.constraint in _NUMBER and self.ranks <= 1:
             return "number"
-        if self.constraint in _TERMS:
+        if self.constraint in _TERMS or self.constraint in _NUMBER:
             return "terms"
         return "boolean"
 
@@ -109,7 +110,10 @@ def parse_rules(g: Graph) -> list[Rule]:
             (MITIGATIONS[m] for m in g.objects(s, RR.mitigation) if m in MITIGATIONS),
             key=list(MITIGATIONS.values()).index,
         )
-        constraint = _one(g, s, COMPAT.constraint)
+        # A rule over records (compat:field) takes the train's value in its one field.
+        fields = list(g.objects(s, COMPAT.field))
+        own = fields[0] if len(fields) == 1 else s
+        constraint = _one(g, own, COMPAT.constraint)
         out.append(
             Rule(
                 iri=str(s),
@@ -124,6 +128,7 @@ def parse_rules(g: Graph) -> list[Rule]:
                 length_from=str(lf) if lf is not None else None,
                 group=str(_one(g, s, RR.group) or ""),
                 mitigation=tuple(mit),
+                ranks=len(list(g.objects(own, COMPAT.rank))),
             )
         )
     return sorted(out, key=lambda r: r.key)

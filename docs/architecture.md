@@ -164,6 +164,20 @@ operational points (17.5 % without border links). Reachability queries take 2 to
 5. Dedupe, merge candidates that differ only inside a station, rank by level, handovers, length.
 6. Return 3 to 5 plans. If none reaches the requested level, set `diagnosis_available`.
 
+### Findings until TripleTrail reports them
+
+TripleTrail's routing filter says whether a track is left out, not why. Until
+`rail:compatibilityReport` (tripletrail#864) exists, `engine/stopgap/reporter.py` is the
+Reporter: one CONSTRUCT reads from `net-{env}` every triple the rules reach from the route's
+elements (the paths of `network/rule_data.py`), and a Python port of the evaluator runs the
+same `compat:` rules of `rules/rules.ttl` on it, as TripleTrail compiles them, with four results
+instead of two: `not_checked` (the train has no value), `unknown` (the track has none, where
+TripleTrail lets it pass), `fail` and `pass`. Its passes and failures agree with the filter, so
+a routed track never shows a failure the router did not see. Each rule's four cases in
+`rules/tests/` run against it (`planner/tests/test_evaluator.py`). The Atlas constructs beyond
+`compat:` (#58) are added to it, and to TripleTrail, together. When TripleTrail's report ships,
+a `tt_reporter.py` asks for it and the stopgap module is deleted; the cases stay as the test.
+
 ## Workstreams for parallel builders
 
 To keep three builders from colliding, issues are cut along these lanes. A PR stays inside one

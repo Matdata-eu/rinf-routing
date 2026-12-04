@@ -18,7 +18,7 @@ nothing.
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from rdflib import RDF, Graph, Namespace, URIRef
@@ -125,6 +125,10 @@ class VehiclePath:
 
     predicates: tuple[str, ...]
     factor: float | None = None
+    # rr:requires true: the track says whether it requires the equipment, the vehicle whether it
+    # has it (compat:constraint sh:in over booleans). A vehicle that has it runs on tracks that
+    # require it and on those that do not, so the profile writes true as both true and false.
+    requires: bool = False
 
 
 def _vehicle_path(g: Graph, node) -> VehiclePath | None:
@@ -161,7 +165,8 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
         if vp is None and len(fields) == 1:
             vp = _vehicle_path(g, fields[0])
         if vp is not None:
-            out[str(key)] = vp
+            requires = g.value(rule, RR.requires)
+            out[str(key)] = replace(vp, requires=bool(requires is not None and requires.toPython() is True))
     return out
 
 

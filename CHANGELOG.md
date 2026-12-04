@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Train combination: axle load (a number) and line categories, the rules over load capability
+  records, now combine (their kind comes from the record's field); numbers are accepted for
+  rules matching one of several values (track gauge).
+
 ### Added
 - Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
   environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
@@ -14,6 +19,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   to the element in RINF Describe and to the rule; opening a finding marks its segment on the
   map. A Data and coverage tab lists the datasets with publication dates, the network levels
   used, sections of line, and missing data. Plans and detail share one planner answer.
+- Planner: the rules evaluator ported from RINF Atlas, as the Reporter until TripleTrail's
+  compatibility report: pass, fail, unknown or not checked per rule and track, with both values,
+  the vehicles that set the train's value and the rule's sentence. Runs every rule test case.
+- Planner: RINF Atlas's ERATV endpoints (`/api/eratv/...`): stored vehicle types, lookups at
+  ERATV and XML uploads queued for Atlas's worker. See `docs/api.md`.
 - Web: dark mode. A theme switch in the top bar cycles system, light and dark, and the browser
   remembers the choice; a forced theme applies before the first paint. Dark palette from RINF
   Atlas, level badges with dark tints, a dimmed basemap and map controls that follow the theme.
