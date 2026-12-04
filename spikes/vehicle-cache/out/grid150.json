@@ -1,0 +1,273 @@
+{
+ "setup": {
+  "grid": 150,
+  "vertices": 22500,
+  "edges": 44700,
+  "load_s": 1.3,
+  "network_build_s": 0.04
+ },
+ "steps": [
+  {
+   "step": "stored AC vehicle, first journey",
+   "ms": 343.0,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "stored AC vehicle, repeated",
+   "ms": 1.2,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "stored DC vehicle, first journey",
+   "ms": 91.5,
+   "cost": null,
+   "filters": 0
+  },
+  {
+   "step": "DC vehicle stored in a named graph (not read)",
+   "ms": 230.0,
+   "cost": 2478000.0,
+   "same_as_dc": false,
+   "filters": 0
+  },
+  {
+   "step": "after a write to an unrelated graph",
+   "filters": 0
+  },
+  {
+   "step": "stored AC vehicle after the unrelated write",
+   "ms": 327.3,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "after inserting a temporary AC vehicle",
+   "insert_ms": 10.6,
+   "filters": 0
+  },
+  {
+   "step": "temporary AC vehicle, first journey",
+   "ms": 323.8,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "temporary AC vehicle, repeated (still stored)",
+   "ms": 1.0,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "after deleting the temporary vehicle",
+   "delete_ms": 8.8,
+   "filters": 0
+  },
+  {
+   "step": "stored AC vehicle after the temporary vehicle came and went",
+   "ms": 296.1,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "same train, new IRI each time",
+   "runs": [
+    {
+     "insert_ms": 8.5,
+     "route_ms": 326.5,
+     "delete_ms": 5.7,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 1.4,
+     "route_ms": 298.4,
+     "delete_ms": 5.8,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 1.5,
+     "route_ms": 306.4,
+     "delete_ms": 5.5,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 1.8,
+     "route_ms": 304.5,
+     "delete_ms": 9.3,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 2.0,
+     "route_ms": 332.8,
+     "delete_ms": 5.4,
+     "cost": 3393000.0
+    }
+   ],
+   "filters": 0
+  },
+  {
+   "step": "same train, same IRI each time",
+   "runs": [
+    {
+     "insert_ms": 4.3,
+     "route_ms": 311.1,
+     "delete_ms": 5.8,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 1.4,
+     "route_ms": 302.3,
+     "delete_ms": 5.0,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 1.3,
+     "route_ms": 303.6,
+     "delete_ms": 5.7,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 1.9,
+     "route_ms": 303.3,
+     "delete_ms": 6.1,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 1.8,
+     "route_ms": 388.0,
+     "delete_ms": 7.3,
+     "cost": 3393000.0
+    }
+   ],
+   "filters": 0
+  },
+  {
+   "step": "alternating AC and DC trains, same IRI",
+   "runs": [
+    {
+     "insert_ms": 4.5,
+     "route_ms": 283.1,
+     "delete_ms": 6.9,
+     "cost": null
+    },
+    {
+     "insert_ms": 1.7,
+     "route_ms": 378.1,
+     "delete_ms": 6.5,
+     "cost": 3393000.0
+    },
+    {
+     "insert_ms": 2.4,
+     "route_ms": 312.1,
+     "delete_ms": 7.3,
+     "cost": null
+    },
+    {
+     "insert_ms": 1.8,
+     "route_ms": 308.6,
+     "delete_ms": 5.6,
+     "cost": 3393000.0
+    }
+   ],
+   "filters": 0
+  },
+  {
+   "step": "two concurrent users, new temporary trains",
+   "wall_ms": 2167.4,
+   "runs": {
+    "ac": [
+     {
+      "route_ms": 439.3,
+      "cost": 3393000.0
+     },
+     {
+      "route_ms": 405.7,
+      "cost": 3393000.0
+     },
+     {
+      "route_ms": 457.6,
+      "cost": 3393000.0
+     },
+     {
+      "route_ms": 413.3,
+      "cost": 3393000.0
+     },
+     {
+      "route_ms": 391.4,
+      "cost": 3393000.0
+     }
+    ],
+    "dc": [
+     {
+      "route_ms": 435.6,
+      "cost": null
+     },
+     {
+      "route_ms": 452.1,
+      "cost": null
+     },
+     {
+      "route_ms": 448.1,
+      "cost": null
+     },
+     {
+      "route_ms": 390.9,
+      "cost": null
+     },
+     {
+      "route_ms": 366.2,
+      "cost": null
+     }
+    ]
+   },
+   "errors": [],
+   "costs_consistent": true,
+   "filters": 0
+  },
+  {
+   "step": "content IRI, first journey",
+   "insert_ms": 5.0,
+   "ms": 329.3,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "content IRI, second journey of the same request",
+   "ms": 2.3,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "content IRI, next request restates the same triples",
+   "insert_ms": 1.1,
+   "ms": 1.1,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "another vehicle meanwhile",
+   "ms": 102.7,
+   "cost": null,
+   "filters": 0
+  },
+  {
+   "step": "content IRI again: filters of several vehicles coexist",
+   "ms": 1.1,
+   "cost": 3393000.0,
+   "filters": 0
+  },
+  {
+   "step": "content IRI after another user's new train was written",
+   "ms": 340.7,
+   "cost": 3393000.0,
+   "filters": 0
+  }
+ ],
+ "summary": {
+  "stored_first_ms": 343.0,
+  "stored_repeated_ms": 1.2,
+  "stopgap_route_median_ms": 306.4,
+  "stopgap_cycle_median_ms": 315.6
+ }
+}
