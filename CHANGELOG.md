@@ -10,6 +10,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: raised pantographs, ported from RINF Atlas: the track's table of raised pantographs
+  and their spacing per speed against the train's number of raised pantographs and the new
+  pantograph spacing input, at the train's maximum speed.
 - Rules: the train's maximum speed (an `rr:Input`) picks the load capabilities that apply for line
   category, axle load and the new mass per metre rule, ported from RINF Atlas.
 - Web: Trains screen, first part. Look a vehicle type up in ERATV by Type ID or link, pick one

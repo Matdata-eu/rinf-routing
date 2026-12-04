@@ -134,6 +134,7 @@ choice and ETCS or class B as alternatives) follow in #58.
 | energy | `maximumContactWireHeight` | Maximum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `minimumContactWireHeight` | Minimum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `pantographHead` | Pantograph head | Technical | RaisedPantographs | default |
+| energy | `raisedPantographs` | Raised pantographs | Operational | RaisedPantographs | Sum (1 per unit) |
 | signalling | `etcsLevel` | ETCS level on board | Technical | LeadingCab | default |
 | signalling | `protectionLegacySystem` | Class B train protection | Technical | LeadingCab | default |
 | signalling | `trainDetectionSystemType` | Train detection systems | Technical | AllVehicles | default |
@@ -150,7 +151,17 @@ maximum speed (km/h), the lowest of its vehicles' (`rr:combineBy rr:Min`) or ent
 train. The `compat:selectBy` sub-rules of `lineCategory`, `axleLoad` and `massPerMetre` name it
 with `rr:key "maxSpeed"`, so only the load capabilities at a speed of at least the train's
 apply (a capability without a speed applies at any speed). Without a maximum speed every load
-capability applies. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
+capability applies. `rule:pantographSpacing` is an input too: the shortest distance between raised
+pantographs (m), within a unit or between the centres of units with one raised each
+(`rr:combineBy rr:PantographSpacing`).
+
+A rule over records has one `compat:field` without an `rr:key`: it reads the rule's own train
+value. Other fields name an input with `rr:key`. `raisedPantographs` compares the number of
+raised pantographs with each row of the track's table (`era:raisedPantographsNumber`, at least
+the train's) and the spacing input with its distance (`era:raisedPantographsDistance`, at most
+the train's), for the rows at the train's speed or above (`era:raisedPantographsSpeed`). One row
+must allow the train. Without the train's speed every row applies, as TripleTrail does; RINF
+Atlas then needs every row to allow it. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
 vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
 
 ### Test cases

@@ -118,8 +118,9 @@ def parse_rules(g: Graph) -> list[Rule]:
             (MITIGATIONS[m] for m in g.objects(s, RR.mitigation) if m in MITIGATIONS),
             key=list(MITIGATIONS.values()).index,
         )
-        # A rule over records (compat:field) takes the train's value in its one field.
-        fields = list(g.objects(s, COMPAT.field))
+        # A rule over records (compat:field) takes the train's value in its one field without an
+        # rr:key of its own (the others read inputs, such as the pantograph spacing).
+        fields = [f for f in g.objects(s, COMPAT.field) if g.value(f, RR.key) is None]
         own = fields[0] if len(fields) == 1 else s
         constraint = _one(g, own, COMPAT.constraint)
         out.append(
