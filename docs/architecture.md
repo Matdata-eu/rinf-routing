@@ -13,7 +13,7 @@ ERA ──> worker (rinf-atlas image) ──> TripleTrail ──┬── planne
 | Service | Reads | Writes |
 |---|---|---|
 | worker | ERA | RINF graphs, validation reports, ERATV types |
-| planner | TripleTrail | `routing` dataset: rules graph, networks, border links, facilities |
+| planner | TripleTrail (`prod`, `uat`) | `net-prod`, `net-uat` (materialised routing network, rules, vehicle profiles; ADR 0013) and `routing` (network versions, border links, facilities) |
 | web | planner, TripleTrail tiles and search (GET only) | browser storage only |
 
 ## Tools around it
