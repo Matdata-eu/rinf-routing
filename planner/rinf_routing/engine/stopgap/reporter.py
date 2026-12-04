@@ -145,7 +145,7 @@ class Evaluator:
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
             return f"The train has no value for {rule.label.lower()}, so it is not checked."
-        if out.result is NOT_APPLICABLE:
+        if out.result is NOT_APPLICABLE and cv is not None and not cv.applicable:
             return f"{rule.label}: the train has no vehicle this rule is about, so it does not apply."
         if out.result is NOT_APPLICABLE:
             who = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"

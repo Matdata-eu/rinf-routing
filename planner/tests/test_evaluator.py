@@ -10,8 +10,9 @@ from rdflib import Graph
 
 from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError
 from rinf_routing.levels import level_of
-from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult
+from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult, Train, Vehicle, VehicleGroup
 from rinf_routing.rules import parse_rules
+from rinf_routing.train import combine
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIXES = """PREFIX era: <http://data.europa.eu/949/>
@@ -66,7 +67,7 @@ def test_a_train_with_the_none_value_is_not_concerned_by_the_rule():
     wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
     assert _run("energySupplySystem", wired, {"energySupplySystem": [none]}).result is na
     finding = _run("energySupplySystem", wired, bimode)
-    assert finding.result is na and "does not apply" in finding.message
+    assert finding.result is na and "Loco 1 also runs without it" in finding.message
     unwired = f"<urn:track> era:contactLineSystem [ era:energySupplySystem <{none}> ] ."
     electric = _run("energySupplySystem", unwired, {"energySupplySystem": ["urn:ac"]})
     assert electric.result is RuleResult.FAIL
@@ -165,9 +166,6 @@ async def test_reporter_without_any_track_asks_nothing():
 
 def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     """#115, ADR 0004: a diesel train (no raised pantograph) and the contact line rules."""
-    from rinf_routing.models import Train, Vehicle, VehicleGroup
-    from rinf_routing.train import combine
-
     diesel = Vehicle(id="d", label="Diesel", values={"maxTrainCurrent": 0, "trainLength": 20})
     train = Train(id="t", label="T", vehicles=[diesel], groups=[VehicleGroup(vehicle="d", count=1)])
     rules = [r for r in ALL if r.key in ("maxTrainCurrent", "trainLength")]
@@ -176,5 +174,5 @@ def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     data = Graph().parse(data=PREFIXES + "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .")
     by_key = {f.key: f for f in Evaluator(RULES, rules).evaluate(data, "urn:track", combined)}
     assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
-    assert "does not apply" in by_key["maxTrainCurrent"].message
+    assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
     assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
