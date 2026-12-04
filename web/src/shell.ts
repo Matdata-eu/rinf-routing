@@ -40,7 +40,7 @@ function themeButton() {
 
 export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => Promise<Meta> = api.meta) {
   const nav = h('nav', { class: 'screens', 'aria-label': 'Screens' });
-  const links = SCREEN_DEFS.map((s) => {
+  const links = SCREEN_DEFS.filter((s) => !s.navAs).map((s) => {
     const a = h('a', { href: `#screen=${s.id}`, 'data-screen': s.id }, s.label);
     a.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -79,12 +79,13 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   let cleanup: void | (() => void);
   function showScreen() {
     const { screen } = store.get();
+    const def = SCREEN_DEFS.find((s) => s.id === screen)!;
     for (const a of links) {
-      if (a.dataset.screen === screen) a.setAttribute('aria-current', 'page');
+      if (a.dataset.screen === (def.navAs ?? screen)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
     if (typeof cleanup === 'function') cleanup();
-    cleanup = SCREEN_DEFS.find((s) => s.id === screen)!.render(panel, { store, map: map! });
+    cleanup = def.render(panel, { store, map: map! });
   }
 
   let envs: Environment[] = [];
@@ -152,7 +153,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   }
 
   store.subscribe((s, prev) => {
-    if (s.screen !== prev.screen) showScreen();
+    if (s.screen !== prev.screen || (s.screen === 'detail' && s.plan !== prev.plan)) showScreen();
     if (s.env !== prev.env) applyEnv();
   });
   let map: RRMap | undefined;
