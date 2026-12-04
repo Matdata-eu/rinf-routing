@@ -1,0 +1,14 @@
+# Section-of-line level, track-aware: one edge per running track of a section of line, so a
+# route names the track it uses and the rules judge that track. A section without tracks is
+# one edge of its own. Both directions; cost in metres. Graphs routed on micro topology are
+# left out (the hybrid network).
+GRAPH ?g {
+  ?sol a era:SectionOfLine ; era:opStart ?a ; era:opEnd ?b ; era:lengthOfSectionOfLine ?km .
+  OPTIONAL { ?sol era:track ?t }
+}
+FILTER(?g NOT IN ({{exclude}}))
+BIND(COALESCE(?t, ?sol) AS ?id)
+BIND(STR(?a) AS ?source)
+BIND(STR(?b) AS ?target)
+BIND(?km * 1000 AS ?cost)
+BIND(?cost AS ?reverse_cost)

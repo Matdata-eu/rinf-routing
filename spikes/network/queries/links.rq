@@ -1,0 +1,2 @@
+# Derived links between networks (links.py): one arc per direction, for one vertex scheme.
+?id a rr:LinkArc ; rr:level {{level}} ; rr:fromVertex ?source ; rr:toVertex ?target ; rr:cost ?cost .

@@ -1,0 +1,8 @@
+# Reversal on every element (TripleTrail's era-micro-reversing profile), for comparison.
+GRAPH ?g { ?e a era:LinearElement ; era:lengthOfNetLinearElement ?l . }
+FILTER(?g IN ({{graphs}}))
+BIND(CONCAT(STR(?e), "#fwd") AS ?source)
+BIND(CONCAT(STR(?e), "#bwd") AS ?target)
+BIND(CONCAT(STR(?e), "#reverse") AS ?id)
+BIND(?l + {{penalty}} AS ?cost)
+BIND(?cost AS ?reverse_cost)
