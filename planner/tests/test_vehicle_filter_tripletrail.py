@@ -54,13 +54,15 @@ async def op(tt: TripleTrail, uopid: str) -> str:
     return rows[0]["op"]
 
 
-async def route(tt: TripleTrail, start: str, end: str, vehicle: str | None = None) -> tuple[float, list[str]]:
+async def route(
+    tt: TripleTrail, start: str, end: str, vehicle: str | None = None, network: str = HYBRID
+) -> tuple[float, list[str]]:
     filt = f'pgr:vehicle <{vehicle}> ; pgr:rules <{rule_data.RULES_GRAPH}> ; pgr:focus "c_track" ;' if vehicle else ""
     rows = await tt.select(
         net_dataset(DS),
         f"""PREFIX pgr: <{PGR}>
 SELECT ?seq ?node ?agg_cost WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
-  [] pgr:function pgr:pgr_dijkstra ; pgr:network <{HYBRID}> ; pgr:directed true ;
+  [] pgr:function pgr:pgr_dijkstra ; pgr:network <{network}> ; pgr:directed true ;
      pgr:start_vid "{start}" ; pgr:end_vid "{end}" ; {filt}
      pgr:seq ?seq ; pgr:node ?node ; pgr:agg_cost ?agg_cost . }} }} ORDER BY ?seq""",
     )
@@ -103,3 +105,22 @@ async def test_a_1520_train_takes_the_short_way(tt):
     await profiles.ensure(tt, DS, p)
     _, nodes = await route(tt, a, f, p.iri)
     assert b in nodes
+
+
+async def test_a_planned_section_routes_only_from_its_start_date(tt):
+    """Issue #92: Charlie - Xray is valid from 2099-01-01. One build serves both dates: the
+    window network of 2098-12-31 has no way to Xray, that of 2099-01-01 has, also for a train
+    whose rules read the section's track."""
+    a, x = await op(tt, "FXA"), await op(tt, "FXX")
+    before = await build.network_for(tt, DS, "2098-12-31")
+    after = await build.network_for(tt, DS, "2099-01-01")
+    assert before and after and before != after
+    assert (await route(tt, a, x, network=before))[0] == -1.0
+    cost, nodes = await route(tt, a, x, network=after)
+    assert cost > 0 and await op(tt, "FXC") in nodes
+    p = profiles.profile(
+        {"wheelSetGauge": [G1435], "energySupplySystem": [AC25]}, rule_data.vehicle_paths(rule_data.read_rules())
+    )
+    await profiles.ensure(tt, DS, p)
+    assert (await route(tt, a, x, p.iri, network=after))[0] == cost
+    assert (await route(tt, a, x, network=HYBRID))[0] == -1.0  # the build date's network

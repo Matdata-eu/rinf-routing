@@ -140,12 +140,58 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     )
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
     assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"] and asked == ["/net-prod/query"]
-    assert out["<http://ex.org/op/A>#dep"] == [] and out["border 7"] == []
+    assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {}
     out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
-    by = {e: {f.key: f.result.value for f in fs} for e, fs in out.items()}
+    assert all(list(per) == [e] for e, per in out.items())  # micro: the element's own track
+    by = {e: {f.key: f.result.value for f in per[e]} for e, per in out.items()}
     assert by["urn:t1"]["wheelSetGauge"] == "pass" and by["urn:t2"]["wheelSetGauge"] == "fail"
     assert by["urn:t1"]["axleLoad"] == "unknown" and by["urn:t2"]["axleLoad"] == "pass"
     assert by["urn:t1"]["etcsLevel"] == "not_checked"
+
+
+async def test_reporter_reads_every_track_of_a_section():
+    from urllib.parse import parse_qs
+
+    import httpx
+
+    from rinf_routing.config import Settings
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+    from rinf_routing.models import NetworkLevel, Train
+    from rinf_routing.tripletrail import TripleTrail
+
+    net = Graph().parse(
+        data=PREFIXES
+        + """PREFIX rr: <http://w3id.org/rinf-routing/ns#>
+        <urn:e1> a rr:Edge ; rr:source "A" ; rr:target "B" ; rr:level "sol" ; rr:track <urn:t1> .
+        <urn:e2> a rr:Edge ; rr:source "A" ; rr:target "B" ; rr:level "sol" ; rr:track <urn:t2> .
+        <urn:e3> a rr:Edge ; rr:source "B" ; rr:target "C" ; rr:level "sol" ; rr:track <urn:t3> .
+        <urn:t1> era:wheelSetGauge 1668 . <urn:t2> era:wheelSetGauge 1435 . <urn:t3> era:wheelSetGauge 1435 .""",
+        format="turtle",
+    )
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        q = parse_qs(request.content.decode())["query"][0]
+        res = net.query(q)
+        if res.type == "CONSTRUCT":
+            return httpx.Response(200, text=res.graph.serialize(format="nt"))
+        rows = [{str(v): {"value": str(b[v])} for v in res.vars if b[v] is not None} for b in res]
+        return httpx.Response(200, json={"results": {"bindings": rows}})
+
+    tt = TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake)))
+    reporter = StopgapReporter(tt, (ROOT / "rules" / "rules.ttl").read_text())
+    sol = NetworkLevel.SECTION_OF_LINE
+    route = Route([RouteEdge("e1", "urn:t1", 0, 1, sol), RouteEdge("e3", "urn:t3", 1, 2, sol)], 2.0, 5)
+    train = Train(
+        id="t",
+        label="t",
+        vehicles=[{"id": "v", "label": "L", "values": {"wheelSetGauge": 1435}}],
+        groups=[{"vehicle": "v"}],
+    )
+    out = await reporter.report("prod", route, train)
+    assert sorted(out["urn:t1"]) == ["urn:t1", "urn:t2"] and list(out["urn:t3"]) == ["urn:t3"]
+    gauge = {t: next(f.result.value for f in fs if f.key == "wheelSetGauge") for t, fs in out["urn:t1"].items()}
+    assert gauge == {"urn:t1": "fail", "urn:t2": "pass"}
 
 
 async def test_reporter_without_any_track_asks_nothing():
@@ -160,4 +206,4 @@ async def test_reporter_without_any_track_asks_nothing():
     reporter = StopgapReporter(NoCalls(), (ROOT / "rules" / "rules.ttl").read_text())
     train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
     route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
-    assert await reporter.report("prod", route, train) == {"op A#dep": []}
+    assert await reporter.report("prod", route, train) == {"op A#dep": {}}

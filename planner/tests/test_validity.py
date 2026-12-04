@@ -1,6 +1,12 @@
 """RINF validity periods and the edges they leave out (issue #91)."""
 
-from rinf_routing.network import materialise, validity
+import asyncio
+
+import pytest
+from pydantic import ValidationError
+
+from rinf_routing.models import JourneyRequest
+from rinf_routing.network import build, materialise, queries, validity
 from rinf_routing.network.tracks import TrackAssignment
 from rinf_routing.network.validity import Period
 
@@ -98,3 +104,30 @@ def test_an_element_keeps_only_its_tracks_valid_on_the_day():
     periods = {"urn:t2026": Period(None, "2026-12-31"), "urn:t2027": Period("2027-01-01")}
     edges = materialise.edges_from_rows([row], tracks, {}, periods=periods, day="2026-12-04")
     assert [(e.track, e.valid_until) for e in edges] == [("urn:t2026", "2026-12-31")]
+
+
+@pytest.mark.parametrize("bad", ['2026-12-04"^^<x> } } DROP ALL #', "2026-02-30", "04/12/2026", "", "2026-12-4"])
+def test_a_date_that_is_not_iso_is_refused_before_any_query(bad):
+    with pytest.raises(validity.InvalidDate):
+        validity.iso_day(bad)
+
+    class NoQueries:
+        async def select(self, *a, **k):
+            raise AssertionError("queried with a bad date")
+
+    with pytest.raises(validity.InvalidDate):
+        asyncio.run(build.network_for(NoQueries(), "prod", bad))
+    with pytest.raises(ValueError):
+        queries.dated_edge_query(bad if bad != "2026-02-30" else "x")
+
+
+def test_the_journey_request_refuses_a_date_with_a_quote():
+    base = {
+        "origin": {"iri": "urn:a"},
+        "destination": {"iri": "urn:b"},
+        "trains": [{"id": "t", "label": "t", "vehicles": [], "groups": []}],
+    }
+    assert JourneyRequest(**base, date="2026-12-04").date == "2026-12-04"
+    for bad in ('2026-12-04" } #', "2026-02-30"):
+        with pytest.raises(ValidationError):
+            JourneyRequest(**base, date=bad)

@@ -1,0 +1,100 @@
+"""A candidate route as a leg of segments with levels and findings (ADR 0014, issue #24).
+
+The Reporter gives every rule's finding per element and track; this module turns them into what
+the web app shows. Levels come from ``levels.py`` only.
+
+- A section-of-line element takes the track with the best level (the route picks no track), and
+  its findings say "at least one track of this section".
+- A segment is a run of consecutive edges with the same network level, country, infrastructure
+  manager and non-pass findings ``(rule, result, infra_value)``; it holds only those findings
+  (fail, unknown, not checked). Every result with both values is for /api/journeys/explain.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+
+from ..engine import Route, RouteEdge
+from ..levels import best_of, level_of, worst_of
+from ..models import Finding, Leg, Level, LevelCount, NetworkLevel, RuleResult, Segment
+
+SECTION_SUFFIX = " (at least one track of this section)"
+
+Findings = Mapping[str, Mapping[str, list[Finding]]]  # element -> track -> findings
+
+
+def element_findings(element: str, level: NetworkLevel, per_track: Mapping[str, list[Finding]]) -> list[Finding]:
+    """The findings of one element: its track's, or on a section of line its best track's."""
+    if not per_track:
+        return []
+    if level is not NetworkLevel.SECTION_OF_LINE or list(per_track) == [element]:
+        return list(per_track.get(element) or next(iter(per_track.values())))
+    best = best_of(level_of(fs) for fs in per_track.values())
+    track = next(t for t in sorted(per_track) if level_of(per_track[t]) is best)
+    return [
+        f.model_copy(update={"message": f.message.rstrip() + SECTION_SUFFIX, "elements": [element]})
+        for f in per_track[track]
+    ]
+
+
+def _order(f: Finding) -> tuple:
+    return (f.rule, f.result.value, f.infra_value or "")
+
+
+def _key(edge: RouteEdge, findings: list[Finding]) -> tuple:
+    issues = sorted(_order(f) for f in findings if f.result is not RuleResult.PASS)
+    return (edge.network_level, edge.country, edge.infrastructure_manager, tuple(issues))
+
+
+def segments(route: Route, findings: Findings) -> list[Segment]:
+    """Consecutive edges with the same key merged into segments, in route order."""
+    out: list[Segment] = []
+    last = None
+    for edge in route.edges:
+        fs = element_findings(edge.element, edge.network_level, findings.get(edge.element, {}))
+        key = _key(edge, fs)
+        issues = sorted((f for f in fs if f.result is not RuleResult.PASS), key=_order)
+        if out and key == last:
+            seg = out[-1]
+            seg.to_km = edge.to_km
+            if edge.element not in seg.elements:
+                seg.elements.append(edge.element)
+                for f, g in zip(seg.findings, issues, strict=True):
+                    f.elements = list(dict.fromkeys(f.elements + g.elements))
+            continue
+        out.append(
+            Segment(
+                index=len(out),
+                from_km=edge.from_km,
+                to_km=edge.to_km,
+                level=level_of(fs),
+                network_level=edge.network_level,
+                country=edge.country,
+                infrastructure_manager=edge.infrastructure_manager,
+                elements=[edge.element],
+                findings=issues,
+            )
+        )
+        last = key
+    return out
+
+
+def leg(route: Route, findings: Findings, train_id: str) -> Leg:
+    """One leg for one train: its segments and their worst level."""
+    segs = segments(route, findings)
+    return Leg(
+        train=train_id,
+        level=worst_of(s.level for s in segs),
+        length_km=route.length_km,
+        segments=segs,
+        geometry=route.geometry,
+    )
+
+
+def finding_counts(legs: Iterable[Leg]) -> list[LevelCount]:
+    """How many segments of a plan are at each level, A to E, levels without segments left out."""
+    counts: dict[Level, int] = {}
+    for lg in legs:
+        for s in lg.segments:
+            counts[s.level] = counts.get(s.level, 0) + 1
+    return [LevelCount(level=lvl, count=counts[lvl]) for lvl in Level if lvl in counts]
