@@ -114,3 +114,23 @@ def test_places_endpoints_validate_and_answer(tt, monkeypatch):
         assert r.status_code == 200 and r.json()[0]["uopid"] == "SE00001"
         r = c.get("/api/places/nearest", params={"lon": 10.29, "lat": 59.0, "env": "test"})
         assert r.status_code == 200 and r.json()["iri"] == EX + "C"
+
+
+@pytest.mark.parametrize(
+    "iri",
+    [
+        "http://example.org/x> } SERVICE <http://evil.example/> { ?s ?p ?o",
+        "http://example.org/a b",
+        'http://example.org/"x',
+        "file:///etc/passwd",
+        "",
+    ],
+)
+async def test_a_crafted_iri_is_refused_before_any_query(iri):
+    def no_query(request):
+        raise AssertionError("no query may be sent")
+
+    tt = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(no_query)))
+    with pytest.raises(places.NotSnappable):
+        await NetworkSnapper(tt).snap("test", PlaceRef(iri=iri))
+    assert await places.details(tt, "test", iri) is None

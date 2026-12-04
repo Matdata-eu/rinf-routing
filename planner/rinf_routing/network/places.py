@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from ..models import NetworkLevel, Place
 from ..tripletrail import TripleTrail
 from .links import coords
-from .queries import PREFIXES, RR, net_dataset
+from .queries import PREFIXES, RR, is_iri, net_dataset
 
 TT_FN = "http://w3id.org/tripletrail/fn#"
 GEO = """PREFIX geo: <http://www.opengis.net/ont/geosparql#>
@@ -105,6 +105,8 @@ SELECT ?op {_AGG} (MAX(?score) AS ?best) WHERE {{
 
 
 async def details(tt: TripleTrail, env: str, op: str) -> Place | None:
+    if not is_iri(op):
+        return None
     rows = await tt.select(
         env,
         PREFIXES
@@ -167,6 +169,8 @@ async def _net_reference(tt: TripleTrail, env: str, op: str) -> str:
 
 
 async def snap_point(tt: TripleTrail, env: str, op: str, place: Place | None = None) -> Snap:
+    if not is_iri(op):  # it comes from the request and is written into queries as <op>
+        raise NotSnappable(f"not an operational point IRI: {op[:80]!r}")
     found = await _vertices(tt, env, op)
     place = place or await details(tt, env, op) or Place(iri=op, label=op)
     dep, arr = op + "#dep", op + "#arr"
@@ -187,6 +191,8 @@ async def snap_point(tt: TripleTrail, env: str, op: str, place: Place | None = N
 async def snap_position(tt: TripleTrail, env: str, lon: float, lat: float) -> Snap:
     """The nearest operational point on the network to a map position."""
     for place in await nearest(tt, env, lon, lat):
+        if not is_iri(place.iri):
+            continue
         try:
             full = await details(tt, env, place.iri) or place
             return await snap_point(tt, env, place.iri, full)
