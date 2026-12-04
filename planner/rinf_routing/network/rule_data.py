@@ -83,7 +83,8 @@ def _alternatives(g: Graph, node) -> list[Chain]:
 
 
 def chains(rules_ttl: str) -> list[Chain]:
-    """Every chain of steps a rule (or a sub-rule, after its rule's path) reads from a track."""
+    """Every chain of steps a rule (or a sub-rule, after its rule's path) reads from a track, and the
+    rr:impliedValue paths, which the evaluator reads from the same node as the rule's own path."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out: set[Chain] = set()
@@ -92,6 +93,8 @@ def chains(rules_ttl: str) -> list[Chain]:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
+        for imp in g.objects(rule, RR.impliedValue):
+            out.update(prefix + c for c in _alternatives(g, g.value(imp, RR.path)))
         for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
             for c in here:
                 walk(sub, c)

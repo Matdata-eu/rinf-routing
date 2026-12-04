@@ -22,6 +22,7 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     assert (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")) in chains
     assert (Step(ERA + "wheelSetGauge"),) in chains
     assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
+    assert (Step(ERA + "notApplicable"),) in chains  # rr:impliedValue of the tail light rule
     paths = rule_data.vehicle_paths(ttl)
     assert paths["wheelSetGauge"] == VehiclePath((ERA + "wheelSetGauge",))
     assert paths["energySupplySystem"] == VehiclePath((ERA + "energySupplySystem",))
@@ -83,6 +84,19 @@ ex:loadSpeed a compat:Rule ; compat:vehiclePath ex:speed ; compat:edgePath ex:sp
     ]
     inverse = rule_data.queries([(Step(ex + "over", inverse=True),)])[0]
     assert inverse.startswith(f"CONSTRUCT {{ ?x1 <{ex}over> ?x0 . }}")
+
+
+def test_an_implied_value_path_is_copied_from_the_track():
+    ttl = (
+        HEAD
+        + """
+ex:r a compat:Rule ; compat:edgePath ( ex:a ex:b ) ; compat:vehiclePath ex:b ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ex:na ; rr:when ex:b ; rr:value false ] ."""
+    )
+    assert set(rule_data.chains(ttl)) == {
+        (Step("http://example.org/a"), Step("http://example.org/b")),
+        (Step("http://example.org/na"),),
+    }
 
 
 def test_a_repeated_path_is_refused():
