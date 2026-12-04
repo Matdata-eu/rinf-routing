@@ -1,5 +1,6 @@
 import { expect, mockPlanner, test, type JourneyAnswer } from './fixtures';
 import type { Page } from '@playwright/test';
+import { LEVEL_ORDER, LEVELS } from '../src/ui/levels';
 import TWO from '../src/api/fixtures/journey-two-plans.json' with { type: 'json' };
 
 /** Asks Köln Hbf to Milano with the example container train, then lands on Plans. */
@@ -111,4 +112,12 @@ test('screenshot of the Plans screen at 1440 px', async ({ page }, info) => {
   await expect(page.getByRole('article')).toHaveCount(4);
   await page.waitForTimeout(500);
   await page.screenshot({ path: info.outputPath('plans-1440.png') });
+});
+
+test('route lines: each level has a darker outline with at least 3:1 against the white halo (#68)', async () => {
+  const lum = (hex: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  for (const l of LEVEL_ORDER) expect((1 + 0.05) / (lum(LEVELS[l].edge) + 0.05)).toBeGreaterThanOrEqual(3);
 });

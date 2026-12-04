@@ -130,6 +130,33 @@ class VehiclePath:
     # has it (compat:constraint sh:in over booleans). A vehicle that has it runs on tracks that
     # require it and on those that do not, so the profile writes true as both true and false.
     requires: bool = False
+    # rr:option: the train's value is a list of rr:choice IRIs, each accepting the track values
+    # rr:matches and rr:maybe, or every value of the rule's options with rr:anyTrack true (None).
+    options: tuple[tuple[str, frozenset[str] | None], ...] = ()
+
+    def option_values(self, choices: list) -> list[str]:
+        """The track values every picked choice accepts: the intersection of their sets, none
+        when every choice accepts any track (the rule is then not checked). An unknown choice
+        is a ValueError."""
+        known = dict(self.options)
+        every = frozenset().union(*(m for m in known.values() if m is not None))
+        sets = []
+        for c in choices:
+            if c not in known:
+                raise ValueError(f"unknown choice {c!r}")
+            sets.append(known[c])
+        if all(m is None for m in sets):
+            return []
+        return sorted(frozenset.intersection(*(every if m is None else m for m in sets)))
+
+
+def _options(g: Graph, rule) -> tuple[tuple[str, frozenset[str] | None], ...]:
+    out = []
+    for o in g.objects(rule, RR.option):
+        any_track = g.value(o, RR.anyTrack)
+        accepted = frozenset(str(x) for p in (RR.matches, RR.maybe) for x in g.objects(o, p))
+        out.append((str(g.value(o, RR.choice)), None if any_track is not None and any_track.toPython() else accepted))
+    return tuple(sorted(out, key=lambda x: x[0]))
 
 
 def _vehicle_path(g: Graph, node) -> VehiclePath | None:
@@ -169,7 +196,9 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
             vp = _vehicle_path(g, fields[0])
         if vp is not None:
             requires = g.value(rule, RR.requires)
-            out[str(key)] = replace(vp, requires=bool(requires is not None and requires.toPython() is True))
+            out[str(key)] = replace(
+                vp, requires=bool(requires is not None and requires.toPython() is True), options=_options(g, rule)
+            )
     return out
 
 

@@ -16,6 +16,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - `GET /api/meta` lists the rules with the vehicle parameters each reads (type, unit, editor
   section, ERA code list with English labels), for the vehicle editor; served with an ETag.
+- Web: route lines have a 2 px outline in a darker shade of their level's colour over a white
+  halo on the light map, so levels C and D stand out against the basemap (#68). The level
+  colours are unchanged; the legend shows the outline too.
 - Web: Datasets dialog, opened from the data version in the top bar. Every dataset of the
   environment as in RINF Atlas, with a routing column: micro topology published or not, routed on
   micro topology or sections of line, the quality gate's numbers, and why a dataset is not
