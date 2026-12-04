@@ -6,40 +6,40 @@ cases:
   - expect: pass
     why: both have a value and the constraint holds
     track: |
-      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000> .
-    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
   - expect: fail
     why: both have a value and the constraint does not hold
     track: |
-      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000> .
-    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/DC3000"]}
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/DC30"]}
   - expect: unknown
     why: the track has no value
     track: |
       <urn:track> era:contactLineSystem <urn:cls> .
-    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
   - expect: not_checked
     why: the train has no value
     track: |
-      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000> .
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> .
     train: {}
   - expect: not_applicable
     why: a bi-mode train (own traction, the noneValue) on a track stated as not electrified
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
-    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
   - expect: not_applicable
     why: a diesel train on an electrified track
     track: |
-      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000> .
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> .
     train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/contact-line-systems/40"]}
   - expect: not_applicable
     why: a bi-mode train on a track without data
     track: |
       <urn:track> era:contactLineSystem <urn:cls> .
-    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
   - expect: fail
     why: an electric-only train on a track stated as not electrified
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
-    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}

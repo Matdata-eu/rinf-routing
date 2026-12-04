@@ -15,6 +15,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Rules: the power supply cases name the systems as RINF tracks and ERATV vehicle types both
+  publish them (`energy-supply-systems/AC10`, `DC30`), not an invented `rinf/AC25000` form (#125).
 - Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
   longer failed by the power supply rule: the rule is not applicable to it, also on a track
   stated as not electrified, where a bi-mode train used to fail (#103).
