@@ -144,7 +144,7 @@ class VehiclePath:
     without: str | None = None
     without_matches: frozenset[str] = frozenset()
     # rr:anyOf (ETCS or class B): the group's name; the profile writes the values of all the
-    # group's rules at the group's predicate (network/tiers.py), unless one picked its withoutValue.
+    # group's rules at the group's predicate (network/tiers.py), with a withoutValue's matches too.
     any_of: str | None = None
 
     def with_without(self, values: list) -> list:

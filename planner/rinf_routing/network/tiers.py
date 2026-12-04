@@ -14,7 +14,9 @@ rule filter can tell from the train and the track:
 Every graph, ``RULES_GRAPH`` too, also holds one rule per ``rr:anyOf`` group (ETCS or class B):
 TripleTrail cannot take the best of two rules, so the group's rule compares the train's values of
 all its alternatives (written by the profile at ``rr:<group>``) with the values on any of their
-paths. The alternatives stay as written for a train that picked a ``rr:withoutValue``.
+paths. A train that picked a ``rr:withoutValue`` (No ETCS installed) writes its rr:withoutMatches
+there too, so it runs where the track has level N, 0, NTC or one of its class B systems. The
+alternatives stay as written, unchecked by a profile that writes nothing at their own paths.
 
 A rule the train has no value for is not checked in any tier (TripleTrail), so tier 1 can admit
 a level-B edge for such a rule; the Reporter computes the exact level of every route. The
