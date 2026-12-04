@@ -103,3 +103,21 @@ def test_edge_geometries_follow_the_direction_of_travel():
         None,
     ]
     assert "wktLiteral" in materialise.edge_turtle(edges[0])
+
+
+def test_micro_edges_carry_the_points_on_their_element():
+    rows = [
+        {"id": "r#ab", "source": "x#fwd", "target": "e:1#fwd", "cost": "1", "c_level": "micro", "element": "e:1"},
+        {
+            "id": "o#reverse#e:1",
+            "source": "e:1#fwd",
+            "target": "e:1#bwd",
+            "cost": "1",
+            "c_level": "micro",
+            "element": "e:1",
+        },
+        {"id": "t:1", "source": "op:a", "target": "op:b", "cost": "1", "c_level": "sol"},
+    ]
+    edges = materialise.edges_from_rows(rows, TrackAssignment(), {}, element_ops={"e:1": ["op:x"]})
+    assert [e.ops for e in edges] == [("op:x",), (), ()]
+    assert "rr:op <op:x>" in materialise.edge_turtle(edges[0])

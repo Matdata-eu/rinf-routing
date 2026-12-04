@@ -169,6 +169,14 @@ infrastructure manager, line speed, km from the start) and its geometry as GeoJS
 topology, the section's line on sections of line, or a straight line between the section's
 operational points where RINF has none. The journey date is not used yet (ADR 0011).
 
+**Tiered search (`journeys/search.py`, issue #25, ADR 0014).** `POST /api/journeys` snaps the
+places, runs the Router for all five tiers at once (k = 3 each) and keys each route by the
+operational points it passes: the vertices on sections of line, `<op>#dep`/`<op>#arr` on micro
+topology, and the points placed on each micro element, which the build writes on the micro edges
+as `rr:op`. Routes with the same points keep the shorter. Each distinct route goes through the
+Reporter and `journeys/report.py` into a plan; plans are ranked by level, handovers, length and
+tier, and the tier 5 shortest route always stays in, at level E if need be.
+
 **Spike 1 on PROD (ADR 0009).** On the PROD export of 2026-12-04 the hybrid network has about
 161,000 edges and 89,000 vertices, builds in 1.3 s, and connects 86.5 % of random EU pairs of
 operational points (17.5 % without border links). Reachability queries take 2 to 6 ms.

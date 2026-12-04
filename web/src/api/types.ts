@@ -11,6 +11,8 @@ export interface CombinedValue {
   value: string | number | boolean | string[] | number[] | null;
   /** Vehicle ids that set the value */
   set_by?: string[];
+  /** False when the rule's scope selects no vehicle of the train: the rule is not_applicable */
+  applicable?: boolean;
 }
 
 export interface DatasetInfo {
@@ -194,6 +196,8 @@ export interface Leg {
   length_km: number;
   est_minutes?: number | null;
   segments: Segment[];
+  /** IRIs of the operational points the leg passes, in order, first to last */
+  places?: string[];
   /** GeoJSON LineString or MultiLineString */
   geometry?: Record<string, unknown> | null;
 }

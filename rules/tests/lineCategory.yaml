@@ -23,3 +23,17 @@ cases:
     track: |
       <urn:track> era:trackLoadCapability <urn:lc> . <urn:lc> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
     train: {}
+  - expect: fail
+    why: at the train's 120 km/h only C2 applies
+    track: |
+      <urn:track> era:trackLoadCapability <urn:d4>, <urn:c2> .
+      <urn:d4> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+      <urn:c2> era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 .
+    train: {"lineCategory": ["http://data.europa.eu/949/concepts/load-capability-line-categories/90"], "maxSpeed": 120}
+  - expect: pass
+    why: at the train's 100 km/h D4 applies too
+    track: |
+      <urn:track> era:trackLoadCapability <urn:d4>, <urn:c2> .
+      <urn:d4> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+      <urn:c2> era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 .
+    train: {"lineCategory": ["http://data.europa.eu/949/concepts/load-capability-line-categories/90"], "maxSpeed": 100}

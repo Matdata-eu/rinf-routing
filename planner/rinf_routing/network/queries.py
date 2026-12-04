@@ -31,7 +31,9 @@ HYBRID = RR + "net-hybrid"
 # An absolute IRI as SPARQL's IRIREF allows it, restricted to http(s) and urn: the only IRIs the
 # planner writes into a query as <...>. Anything from a request must pass ``is_iri`` first, so it
 # cannot close the IRI and add patterns (a SERVICE clause, for example).
-IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\]+")
+# At most one "#": a fragment cannot hold another (RFC 3987), and the ids of connector edges
+# ("<op>#dep#<element>#fwd") are not IRIs, so they never reach a query as one.
+IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\#]+(?:#[^\x00-\x20<>\"{}|^`\\#]*)?")
 
 
 def is_iri(value: str | None) -> bool:
