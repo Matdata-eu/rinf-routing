@@ -6,11 +6,11 @@ import asyncio
 import contextlib
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
-from . import __version__
+from . import __version__, datasets
 from .config import get_settings
-from .models import Environment, Health, JourneyRequest, JourneyResponse, Meta
+from .models import DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta
 from .network import sync
 from .tripletrail import TripleTrail
 
@@ -66,6 +66,15 @@ async def meta() -> Meta:
         environments=[Environment(id=e, label=e.upper()) for e in s.environments],
         rules=[],  # filled from rules/rules.ttl by the rules module (phase 0 issue)
     )
+
+
+@app.get("/api/datasets", response_model=DatasetList)
+async def list_datasets(env: str = Query(description="Environment: prod or uat")) -> DatasetList:
+    """The datasets of an environment, with the routing column (docs/api.md)."""
+    s = app.state.settings
+    if env not in s.environments:
+        raise HTTPException(status_code=404, detail=f"Unknown environment {env!r}")
+    return await datasets.datasets(app.state.tt, env, s.atlas_dataset, s.app_dataset)
 
 
 @app.post("/api/journeys", response_model=JourneyResponse)
