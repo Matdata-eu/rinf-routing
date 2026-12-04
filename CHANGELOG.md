@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: strip along the route under the map on Plan detail: the plan's segments to scale,
+  coloured by level with the route outline, places and countries; pointing at or focusing a
+  segment marks it on the map and shows its findings, what changes there and what would help
+  (from the findings' mitigations). Arrow keys move, Enter zooms. Light and dark.
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.
