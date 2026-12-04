@@ -180,6 +180,10 @@ class Evaluator:
             if True in train:
                 return Outcome(PASS, [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus))
             train = [False]
+        without = g.value(node, RR.withoutValue)
+        if without is not None and _py(without) in train:
+            # "No ETCS installed": it also runs where the track has the values of no system
+            train = train + [m for m in map(_py, g.objects(node, RR.withoutMatches)) if m not in train]
         if (node, RR.option, None) in g:
             return self._optioned(node, data, focus, path, train, values, fail_missing, key)
         nones = {_py(n) for n in g.objects(node, COMPAT.noneValue)}

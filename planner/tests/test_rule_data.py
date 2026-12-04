@@ -279,6 +279,23 @@ ex:braking a compat:Rule ; rr:key "brakingDeceleration" ; compat:vehiclePath ex:
         assert f"<{ex}supply>" not in profiles.profile({"energy": train}, paths).ntriples
 
 
+def test_the_without_value_also_writes_the_values_a_train_without_the_system_runs_on():
+    """#110: "No ETCS installed" (level N) runs on levels N, 0 and NTC in TripleTrail too."""
+    ttl = (
+        HEAD
+        + """
+ex:etcs a compat:Rule ; rr:key "etcs" ; compat:vehiclePath ex:level ; compat:edgePath ex:level ;
+    compat:constraint sh:hasValue ; rr:withoutValue ex:N ; rr:withoutMatches ex:N, ex:L0, ex:NTC .
+"""
+    )
+    ex = "http://example.org/"
+    paths = rule_data.vehicle_paths(ttl)
+    nt = profiles.profile({"etcs": [ex + "N"]}, paths).ntriples
+    assert all(f"<{ex}level> <{ex}{v}> ." in nt for v in ("N", "L0", "NTC"))
+    l2 = profiles.profile({"etcs": [ex + "L2"]}, paths).ntriples
+    assert f"<{ex}level> <{ex}L2> ." in l2 and f"<{ex}L0>" not in l2
+
+
 def test_a_rule_reads_its_own_field_and_an_input_field_reads_the_input():
     ttl = (
         HEAD
