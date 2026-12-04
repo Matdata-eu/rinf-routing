@@ -161,3 +161,20 @@ async def test_reporter_without_any_track_asks_nothing():
     train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
     route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
     assert await reporter.report("prod", route, train) == {"op A#dep": []}
+
+
+def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
+    """#115, ADR 0004: a diesel train (no raised pantograph) and the contact line rules."""
+    from rinf_routing.models import Train, Vehicle, VehicleGroup
+    from rinf_routing.train import combine
+
+    diesel = Vehicle(id="d", label="Diesel", values={"maxTrainCurrent": 0, "trainLength": 20})
+    train = Train(id="t", label="T", vehicles=[diesel], groups=[VehicleGroup(vehicle="d", count=1)])
+    rules = [r for r in ALL if r.key in ("maxTrainCurrent", "trainLength")]
+    combined = combine(rules, train)
+    assert {v.key: v.applicable for v in combined.values} == {"maxTrainCurrent": False, "trainLength": True}
+    data = Graph().parse(data=PREFIXES + "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .")
+    by_key = {f.key: f for f in Evaluator(RULES, rules).evaluate(data, "urn:track", combined)}
+    assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
+    assert "does not apply" in by_key["maxTrainCurrent"].message
+    assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value

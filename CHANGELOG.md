@@ -12,6 +12,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
+  without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
+  combined train says so with `CombinedValue.applicable`; the train builder shows it.
 - Rules: a diesel or bi-mode train (its power supply values include "not electrified") is no
   longer failed by the power supply rule: the rule is not applicable to it, also on a track
   stated as not electrified, where a bi-mode train used to fail (#103).

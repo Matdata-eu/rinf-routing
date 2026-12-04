@@ -56,7 +56,9 @@ first group, raised pantographs, the last group, or a value entered in `Train.va
 whole train), and `rr:combineBy` makes one value of theirs (docs/rules.md). A value entered in
 `Train.values` always wins. `set_by` names the vehicles without which the value would differ
 (all of them for a sum; each tied vehicle for a tie). `value` is `null` when a vehicle that
-counts has no value: the rule is then not checked. Vehicles with no value in common for a
+counts has no value: the rule is then not checked. `applicable` is `false` (and `value` `null`)
+when the scope selects no group, for example raised pantographs on a diesel train: the rule is
+then not applicable (ADR 0004). Vehicles with no value in common for a
 terms rule give `["urn:rinf-routing:no-common-value"]`, which matches no track.
 
 Errors: 422 when a group names a vehicle the train does not have, or a value has the wrong
