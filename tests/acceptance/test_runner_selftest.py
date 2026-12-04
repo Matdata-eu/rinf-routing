@@ -63,6 +63,12 @@ def test_request_shape():
     assert {v["id"] for v in t["vehicles"]} == {"loco-m62-1520", "hopper-1520"}
 
 
+def test_request_carries_the_date():
+    body = to_request({"origin": "FXA", "destination": "FXX", "train": "e-freight-600", "date": "2099-06-01"},
+                      load_trains()["fixture"], "fixture")
+    assert body["date"] == "2099-06-01"
+
+
 def test_request_validates_against_the_planner_models():
     models = pytest.importorskip("rinf_routing.models", reason="planner not installed")
     for tid in load_trains()["fixture"]:

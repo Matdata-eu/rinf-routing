@@ -119,6 +119,8 @@ def to_request(req: dict, trains: dict, data: str, resolve=None) -> dict:
         "trains": [train(i, trains, data) for i in ids],
         "options": {OPTIONS.get(k, k): v for k, v in req.get("options", {}).items()},
     }
+    if req.get("date"):
+        body["date"] = req["date"]
     if data == "rinf-uat":
         body["env"] = "uat"
     return body
