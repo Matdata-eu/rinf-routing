@@ -44,7 +44,7 @@ rr:messageWhenMissing a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:ra
     rdfs:comment "Message template used when the infrastructure value is absent. sh:message is used otherwise. Both are language-tagged, English required, one per language. Placeholders: {edge}, {vehicle}, {setBy}, {element}." .
 rr:group a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "group" ;
-    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed)." .
+    rdfs:comment "Band of the plan strip the rule belongs to (gauge, energy, signalling, load, length, speed, equipment)." .
 
 # ---- scopes: which vehicles set the train's value ----
 
@@ -135,6 +135,28 @@ rr:LevelE a rr:OutcomeLevel ; rr:code "E" ; rr:rank 5 ;
     rr:nextStep "Other route, traction change or transloading."@en .
 
 # ---- train characteristics ERA has no vehicle type property for ----
+
+# ---- equipment the track may require (RINF Atlas atlas:requires, atlas:impliedValue) ----
+
+rr:requires a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
+    rdfs:label "requires" ;
+    rdfs:comment "true: the rule compares a piece of equipment the track may require. The train says true or false, the track true where it requires it. With compat:constraint sh:in the train's true means the values (true false) and its false (false), so TripleTrail leaves out a track that requires the equipment for a train without it, and a train with it runs everywhere." .
+rr:impliedValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "implied value" ;
+    rdfs:comment "A track value said another way: a track without a value on the edge path that has rr:when on rr:path (era:notApplicable era:redLightsRequired) has rr:value. Read by the planner's evaluator only; TripleTrail lets the track pass as if it had no value." .
+rr:path a owl:ObjectProperty ; rdfs:label "path" ; rdfs:comment "A SHACL path from the track, for rr:impliedValue." .
+rr:when a owl:ObjectProperty ; rdfs:label "when" ; rdfs:comment "The value rr:path must reach, for rr:impliedValue." .
+rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue." .
+
+rr:currentLimitation a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:label "current limitation on board" ;
+    rdfs:comment "Whether the vehicle limits the current or power it draws (rule currentLimitation; ERA has no vehicle type property for it)." .
+rr:steadyRedTailLights a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:label "steady red tail lights" ;
+    rdfs:comment "Whether the end of the train shows steady red lights (rule redTailLights; ERA has no vehicle type property for it)." .
+rr:quietVehicle a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:label "quiet vehicle" ;
+    rdfs:comment "Whether the vehicle meets the noise limits for quieter routes, TSI NOI (rule quiet; ERA has no vehicle type property for it)." .
 
 rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "maximum deceleration" ;

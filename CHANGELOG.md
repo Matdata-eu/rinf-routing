@@ -21,6 +21,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: equipment the track may require, ported from RINF Atlas: train integrity on board,
+  current limitation, steady red tail lights and quiet vehicle (`rr:requires`, with
+  `rr:impliedValue` for a track that declares red lights not applicable), with their cases.
+  The network build copies `rr:impliedValue` paths into `net-{env}` too.
 - Web: route lines have a 2 px outline in a darker shade of their level's colour over a white
   halo on the light map, so levels C and D stand out against the basemap (#68). The level
   colours are unchanged; the legend shows the outline too.
