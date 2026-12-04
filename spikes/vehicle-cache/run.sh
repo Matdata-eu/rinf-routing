@@ -19,8 +19,8 @@ serve() {
 
 # 1. with --union-default-graph, as docker-compose.yml runs prod and uat
 serve --union-default-graph spike
-python3 "$here/spike.py" --tt "http://127.0.0.1:$PORT" --grid 5 --repeat 1 >/dev/null 2>"$here/union.err" \
-  && echo "union: pgr:vehicle accepted" || echo "union: $(tail -1 "$here/union.err")"
+python3 "$here/spike.py" --tt "http://127.0.0.1:$PORT" --grid 5 --repeat 1 >/dev/null 2>"$STORE.union.err" \
+  && echo "union: pgr:vehicle accepted" || echo "union: $(tail -1 "$STORE.union.err")"
 kill $pid; wait $pid 2>/dev/null || true; rm -rf "${STORE:?}"/*
 
 # 2. without it: the measurements
