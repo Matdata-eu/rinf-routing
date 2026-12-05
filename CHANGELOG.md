@@ -17,6 +17,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Rules: `rr:alsoFits` on a rule says that a vehicle value implies others (a GA vehicle also
+  fits GB and GC); the planner adds them before combining the train. The gauging rule nests
+  G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
+  profile (#229).
 - `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
   edge with the train's level (A to E) on its track, for the Network view.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
