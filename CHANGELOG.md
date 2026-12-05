@@ -35,6 +35,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
+  Plans card never shows "does not apply" as a plan's reason (#172).
 - Rules: a train with one raised pantograph and no count is checked as raising one
   (`rr:vehicleDefault`), instead of not checked, so an electric train can reach level A (#154).
 - Network: the PROD network build no longer runs out of memory. It copied every parameter each
