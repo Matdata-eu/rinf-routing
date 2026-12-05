@@ -15,8 +15,10 @@ above the numbers measured when it was set.
   - MapLibre's worker.
 - **Lighthouse** (mobile: Moto G Power, slow 4G, 4× CPU slowdown, simulated throttling) on
   Plan, Plans, Plan detail and the Network view. It records the performance score, Largest
-  Contentful Paint, Total Blocking Time and Cumulative Layout Shift. Each screen runs three times
-  (`PERF_RUNS`) and the median counts.
+  Contentful Paint, Total Blocking Time and Cumulative Layout Shift. Each screen runs up to three
+  times (`PERF_RUNS`) and the best value of each metric counts: a busy runner only adds time,
+  so the best run is the steadiest measure (#329; with the median, Plan detail once scored 50 and
+  failed unrelated PRs). A screen stops after the first run that is within budget.
 
 `web/perf/server.mjs` serves the build gzipped, as nginx does, with a stand-in planner: the
 environments, place search and the Fixtureland network levels. Journeys answer 501, so Plans and
