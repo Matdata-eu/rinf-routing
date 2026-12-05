@@ -42,6 +42,19 @@ class Settings:
     # Handover candidates for staged journeys lie within this distance of the tier-5 route (ADR 0015).
     handover_corridor_km: float = field(default_factory=lambda: float(_env("RR_HANDOVER_CORRIDOR_KM", "200")))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
+    # TripleTrail client (#289): connect timeout and the most connections open at once (per worker).
+    tripletrail_connect_timeout_s: float = field(
+        default_factory=lambda: float(_env("RR_TRIPLETRAIL_CONNECT_TIMEOUT_S", "5"))
+    )
+    tripletrail_max_connections: int = field(default_factory=lambda: int(_env("RR_TRIPLETRAIL_MAX_CONNECTIONS", "32")))
+    # Limits on the public API (#289, docs/operations.md); every number is per uvicorn worker.
+    max_body_bytes: int = field(default_factory=lambda: int(_env("RR_MAX_BODY_BYTES", "1000000")))
+    max_cover_body_bytes: int = field(default_factory=lambda: int(_env("RR_MAX_COVER_BODY_BYTES", "16000000")))
+    max_upload_body_bytes: int = field(default_factory=lambda: int(_env("RR_MAX_UPLOAD_BODY_BYTES", "6000000")))
+    rate_limit_per_min: float = field(default_factory=lambda: float(_env("RR_RATE_LIMIT_PER_MIN", "0")))
+    rate_limit_burst: int = field(default_factory=lambda: int(_env("RR_RATE_LIMIT_BURST", "20")))
+    max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "4")))
+    heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
 
     def describe_url(self, env: str) -> str | None:
         """RINF Describe's base URL for an environment (RR_DESCRIBE_URL_PROD, RR_DESCRIBE_URL_UAT);

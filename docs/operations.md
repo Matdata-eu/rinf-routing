@@ -65,3 +65,52 @@ for reading by hand). `RR_LOG_LEVEL` sets the level (default `INFO`).
   the response and never become metrics. `tests/test_ops.py` sends a journey with marked train
   and vehicle names at `DEBUG` level and fails if any of them shows up in the logs or in
   `/metrics`. `tests/test_drivers.py` does the same for drivers.
+
+## Limits
+
+Every number is per uvicorn worker (the image runs two), set by environment variable.
+
+| What | Default | Answer |
+|---|---|---|
+| Request body (`RR_MAX_BODY_BYTES`) | 1 MB | 413 before the body is read. Bodies without `Content-Length` are counted as they arrive. |
+| Driver cover body (`RR_MAX_COVER_BODY_BYTES`), which carries a whole plan | 16 MB | 413 |
+| ERATV upload body (`RR_MAX_UPLOAD_BODY_BYTES`). The endpoint also checks its own 5 MB. | 6 MB | 413 |
+| Request fields | see below | 422 by validation |
+| Rate limit per client address on `/api/` (`RR_RATE_LIMIT_PER_MIN`, `RR_RATE_LIMIT_BURST`) | off (0), burst 20 | 429 with `Retry-After` |
+| Heavy requests at once: journeys, compare, diagnose, network levels and edge, driver cover (`RR_MAX_HEAVY_REQUESTS`) | 4 | A request waits up to `RR_HEAVY_WAIT_S` (10 s) for a slot, then gets 503 with `Retry-After`. |
+| TripleTrail calls: timeout (`RR_TIMEOUT_S`) and connect timeout (`RR_TRIPLETRAIL_CONNECT_TIMEOUT_S`) | 30 s, 5 s | 503 or 500 on the request. A network build uses its own, longer timeouts. |
+| TripleTrail connections open at once (`RR_TRIPLETRAIL_MAX_CONNECTIONS`) | 32 | Further calls wait for a free connection. |
+
+Field bounds (`models.py`):
+- ids, labels, keys and codes: 200 characters. IRIs and text values: 2,000.
+- A request: 8 trains (5 to compare), 10 vias, 50 avoided places, 100 facilities.
+- A train: 50 vehicle types, 100 groups, 300 values. A vehicle: 300 values, 100 items in a list value, and a group count of 200.
+- Positions are in degrees within ±180 and ±90. A network view bbox must have west < east and south < north, and the edge `limit` (at most 20,000) bounds its answer.
+- A cover takes 200 drivers. Each driver has at most 2,000 route knowledge entries, 200 vehicles, 50 systems and 20 languages.
+- Place search `q`: 100 characters. ERATV search: 100.
+
+Behind the web container's nginx, the client address comes from `X-Forwarded-For`, which
+uvicorn's `--proxy-headers` trusts from the proxy only. The rate-limit defaults depend on how the
+planner is hosted, so set them for a public demo. 30 a minute with a burst of 20 lets a person
+plan freely.
+
+## Threat model
+
+What the planner exposes and how it is protected. Reviewed for #289.
+
+| Threat | Protection |
+|---|---|
+| Large or deeply nested request bodies exhaust memory | Body size limits and field bounds (above). |
+| Many requests, or many heavy ones, starve TripleTrail or the planner | Optional rate limit, the heavy-request cap, TripleTrail timeouts and the connection cap. |
+| SPARQL injection through IRIs, ids or search text | Every IRI from a request is checked against the SPARQL IRIREF grammar (`network/queries.is_iri`, the train profile's `_IRI`) before it is written as `<iri>`. Literals go through `json.dumps`. Edge ids are written as literals. ERATV type ids must match their pattern. |
+| Personal data leaks (drivers, trains) | Drivers stay in the browser and are sent for one analysis. Logs and metrics carry no request fields (see Logs; tested). |
+| TripleTrail's update token leaks | It is only sent as a bearer header from the planner, never logged or returned. TripleTrail is not published by nginx except its tiles, OGC and describe paths. |
+| Operational endpoints are reached from outside | `/healthz`, `/readyz` and `/metrics` are outside `/api/`, and nginx serves only `/api/`. |
+| An uploaded ERATV file is trusted | Uploads are marked `source: upload` and never answer a lookup (eratv.py). |
+| Memory grows with what clients send | The Reporter's label cache is capped (50,000 concepts). |
+
+**Known risk, until tripletrail#942.** Each distinct train writes a small profile node into
+`net-{env}` (`engine/stopgap/profiles.py`), and the write drops TripleTrail's cached filters for
+that dataset. A client that varies its train values on every request therefore adds triples and
+slows routing until the next network build clears them. On a public instance the rate limit
+bounds this. tripletrail#942 (vehicle values in the query) removes the write.

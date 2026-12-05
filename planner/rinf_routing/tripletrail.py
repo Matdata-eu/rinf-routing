@@ -24,7 +24,12 @@ class TripleTrailError(RuntimeError):
 class TripleTrail:
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
         self._s = settings
-        self._client = client or httpx.AsyncClient(timeout=settings.request_timeout_s)
+        # Every call has a timeout (RR_TIMEOUT_S; a network build passes longer ones) and the
+        # connections open at once are capped (#289).
+        self._client = client or httpx.AsyncClient(
+            timeout=httpx.Timeout(settings.request_timeout_s, connect=settings.tripletrail_connect_timeout_s),
+            limits=httpx.Limits(max_connections=settings.tripletrail_max_connections),
+        )
 
     def _url(self, *parts: str) -> str:
         # The planner calls TripleTrail directly, not through nginx: no /tt prefix. TripleTrail's

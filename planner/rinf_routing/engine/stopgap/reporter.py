@@ -696,6 +696,7 @@ def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) ->
 
 
 BATCH = 500  # elements per CONSTRUCT
+MAX_LABELS = 50_000  # concept labels kept between requests
 # Queries in flight per report. TripleTrail 0.3.4 does not push the VALUES of the focus into a
 # UNION of the chains: one CONSTRUCT with every chain took 1.7 s on PROD whatever the number of
 # tracks (even none), one CONSTRUCT per chain about 5 ms, so the chains go one per query.
@@ -803,6 +804,8 @@ class StopgapReporter:
         for v in combined.values:
             iris |= {x for x in _list(v.value) if isinstance(x, str) and is_iri(x)}
         todo = sorted(i for i in iris if i not in self.labels and is_iri(i))
+        if len(self.labels) + len(todo) > MAX_LABELS:  # IRIs a client sends are kept too: bounded (#289)
+            self.labels.clear()
         try:
             for i in range(0, len(todo), BATCH):
                 chunk = todo[i : i + BATCH]

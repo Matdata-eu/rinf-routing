@@ -47,6 +47,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Limits (#289, docs/operations.md): request bodies over 1 MB answer 413 (16 MB for the driver
+  cover), every request field has a bound (8 trains, 10 vias, 50 avoided places, 300 values a
+  vehicle, ...; 422), optional per-client rate limiting answers 429 with Retry-After
+  (`RR_RATE_LIMIT_PER_MIN`, off by default), at most 4 heavy requests run at once per worker
+  (503 after 10 s waiting), and TripleTrail calls have a connect timeout and a connection cap.
+  The Reporter's label cache is bounded. docs/operations.md has a threat model.
 - Operations (#288, docs/operations.md): `/healthz` (liveness), `/readyz` (TripleTrail and each
   environment's network, with its versions; 503 when not ready) and Prometheus `/metrics`
   (requests and latency per route, search stages including the Reporter, TripleTrail request

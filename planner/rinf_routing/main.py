@@ -10,9 +10,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 
-from . import __version__, datasets, drivers, eratv, ops
+from . import __version__, datasets, drivers, eratv, limits, ops
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
@@ -58,6 +58,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     ops.configure_logging(settings.log_format, settings.log_level)
     app.state.settings = settings
+    app.state.heavy = limits.Heavy(settings.max_heavy_requests, settings.heavy_wait_s)
     app.state.networks_read = 0.0  # when /metrics last read the network builds (time.monotonic)
     app.state.tt = TripleTrail(settings)
     app.state.engine = None  # snapper, router and reporter, made on the first journey request
@@ -92,7 +93,14 @@ app = FastAPI(
     docs_url="/api/docs",
 )
 app.include_router(eratv.router)
+# Outermost last: the access log and metrics also see what the limits refuse (#289).
+app.add_middleware(limits.BodyLimit)
+app.add_middleware(limits.RateLimit)
 app.middleware("http")(ops.access_middleware)
+
+
+# The endpoints that route or evaluate: a few at a time per worker (RR_MAX_HEAVY_REQUESTS, #289).
+HEAVY = Depends(limits.heavy)
 
 
 @app.get("/healthz", tags=["operations"])
@@ -240,7 +248,7 @@ def _engine() -> tuple[NetworkSnapper, TripleTrailRouter, StopgapReporter]:
     return s.engine
 
 
-@app.post("/api/journeys", response_model=JourneyResponse)
+@app.post("/api/journeys", response_model=JourneyResponse, dependencies=[HEAVY])
 async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
@@ -267,7 +275,7 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 
 
-@app.post("/api/journeys/compare", response_model=CompareResponse)
+@app.post("/api/journeys/compare", response_model=CompareResponse, dependencies=[HEAVY])
 async def journeys_compare(req: CompareRequest) -> CompareResponse:
     """One journey for up to five trains: each train's best plan and level, and the rules whose
     result differs between them (docs/api.md, #160)."""
@@ -310,7 +318,7 @@ def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:
     return snapper, StopgapDiagnoser(app.state.tt, router, reporter)
 
 
-@app.post("/api/journeys/diagnose", response_model=Diagnosis)
+@app.post("/api/journeys/diagnose", response_model=Diagnosis, dependencies=[HEAVY])
 async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
     """Where and why the network is cut for the main train, at the search tier the options
     accept (docs/api.md). Stopgap until tripletrail#945."""
@@ -326,7 +334,7 @@ async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 
 
-@app.post("/api/network/levels", response_model=NetworkLevels)
+@app.post("/api/network/levels", response_model=NetworkLevels, dependencies=[HEAVY])
 async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
     """The Network view (#158): the routed edges in a bbox on a date, each with the train's level
     on its track (docs/api.md)."""
@@ -348,7 +356,7 @@ async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
         raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
 
-@app.post("/api/network/edge", response_model=NetworkEdge)
+@app.post("/api/network/edge", response_model=NetworkEdge, dependencies=[HEAVY])
 async def network_edge(req: NetworkEdgeRequest) -> NetworkEdge:
     """One edge of the Network view explained for a train (#222): its level and findings, as a
     plan's segment over that edge shows them (docs/api.md)."""
@@ -425,7 +433,7 @@ async def list_facilities(env: str = "prod") -> list[Facility]:
         raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
 
-@app.post("/api/drivers/cover", response_model=CoverResponse)
+@app.post("/api/drivers/cover", response_model=CoverResponse, dependencies=[HEAVY])
 async def drivers_cover(req: CoverRequest) -> CoverResponse:
     """Which drivers can take which part of a plan (ADR 0016, #233). Driver records are personal
     data: the body is never logged, stored or cached, and no error names a driver."""
