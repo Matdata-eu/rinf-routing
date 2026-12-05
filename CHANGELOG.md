@@ -22,6 +22,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
   whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
   the screen.
+- Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
+  transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
+  `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
+  the LHS, and the ports of Koper, Rijeka, Bakar and Trieste). Each network build matches them by
+  UOPID into `net-{env}` (`RR_FACILITIES_PATH`); all seven match on PROD.
 - Web: derive trains in the train builder (#213). The same load with each of my other
   locomotives, each a new saved train that keeps the load and the traction's count and roles,
   for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
