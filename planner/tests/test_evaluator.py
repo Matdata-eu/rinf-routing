@@ -125,6 +125,19 @@ def test_records_at_the_train_speed_and_unranked_categories():
     )
 
 
+def test_a_finding_names_only_the_records_at_the_train_speed():
+    # rinf-routing#383: a slower record (C2 at 120) must not appear in the finding at 140
+    track = """<urn:track> era:maximumPermittedSpeed 160 ; era:trackLoadCapability
+        [ era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 160 ],
+        [ era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 ] ."""
+    finding = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 140})
+    assert finding.result is RuleResult.PASS
+    assert finding.infra_value == "90"
+    # none at the train's speed: the finding still names the records it found
+    slow = _run("axleLoad", track.replace("Speed 160 ;", "Speed 200 ;"), {"axleLoad": 22, "maxSpeed": 200})
+    assert slow.result is RuleResult.FAIL and "40" in (slow.infra_value or "")
+
+
 def test_constructs_beyond_compat_are_refused():
     from rdflib import URIRef
     from rdflib.namespace import SH

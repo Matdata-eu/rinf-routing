@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Findings on speed-dependent records (load capabilities, raised pantographs) name only the
+  records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
   driver data comes back in an error (ADR 0007, 0016; #381).
 
