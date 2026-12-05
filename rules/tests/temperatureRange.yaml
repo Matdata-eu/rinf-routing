@@ -1,0 +1,33 @@
+# Temperature range (ported from RINF Atlas): the train's EN 50125-1 range covers the track's.
+rule: temperatureRange
+cases:
+  - expect: pass
+    why: T3 covers T1
+    track: |
+      <urn:track> era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/10> .
+    train: {"temperatureRange": ["http://data.europa.eu/949/concepts/temperature-ranges/30"]}
+  - expect: fail
+    why: T3 does not cover T2 (down to -40 °C)
+    track: |
+      <urn:track> era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> .
+    train: {"temperatureRange": ["http://data.europa.eu/949/concepts/temperature-ranges/30"]}
+  - expect: unknown
+    why: the track has no temperature range
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"temperatureRange": ["http://data.europa.eu/949/concepts/temperature-ranges/40"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/10> .
+    train: {}
+  - expect: pass
+    why: TRX covers every range
+    track: |
+      <urn:track> era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> .
+    train: {"temperatureRange": ["http://data.europa.eu/949/concepts/temperature-ranges/40"]}
+  - expect: fail
+    why: a train of a T2 and a T3 vehicle covers only what both cover, T1 not T3
+    track: |
+      <urn:track> era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/30> .
+    train: {"temperatureRange": ["http://data.europa.eu/949/concepts/temperature-ranges/20", "http://data.europa.eu/949/concepts/temperature-ranges/30"]}
