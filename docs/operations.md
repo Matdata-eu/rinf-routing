@@ -300,6 +300,65 @@ says otherwise (`docker volume ls`). A store from an older TripleTrail can be br
 running version with `tripletrail store`, and the planner rebuilds a network whose
 `SCHEMA_VERSION` is older than its own after it starts.
 
+## CI runners
+
+A private repository has only a few thousand GitHub-hosted runner minutes a month, and this
+repository's workflows use about 2,600 a day. So CI can run on a self-hosted runner, the NUC that
+also runs RINF Atlas's jobs (#422). Three repository variables (Settings → Secrets and variables
+→ Actions → Variables) choose the runner. Each holds a JSON string or list of labels. When a
+variable is unset, its jobs run on `ubuntu-latest`.
+
+| Variable | Jobs | NUC value |
+| --- | --- | --- |
+| `RR_RUNNER` | CI (planner, rules, web with Playwright, compose build, commit messages), Acceptance (scenario files, fixture stack), Publish images | `["self-hosted","linux","nuc"]` |
+| `RR_RUNNER_STAGING` | Staging and its sweep: they rent a Hetzner server and mostly wait for it, up to almost 6 hours | `["self-hosted","linux","staging"]` (a second runner instance, below) or unset |
+| `RR_RUNNER_LIGHT` | Board, Issue type, PR issue link, Project, Release notes: seconds each | unset (hosted; GitHub bills each at least a minute, roughly 50 a day) |
+
+**Falling back.** Delete `RR_RUNNER` (or one of the others) and the next run is on GitHub's
+runners again. Nothing else changes.
+
+**Registering the runner.** On the NUC, as a user in the `docker` group, follow Settings →
+Actions → Runners → New self-hosted runner (Linux x64). Give it the labels `nuc` and run
+`./svc.sh install && ./svc.sh start` so that it survives a reboot. Register it for this
+repository, or for the organisation if RINF Atlas shares the same runner. One runner instance
+runs one job at a time. That is what keeps RINF Routing's and RINF Atlas's heavy jobs from
+running together, because concurrency groups only work within one repository. If Staging should
+run on the NUC as well, register a second instance with the label `staging`. That instance only
+waits and runs SSH, so it doesn't load the NUC, and a long staging run then doesn't block CI.
+
+**What the NUC needs.** Ubuntu 24.04 (or another glibc Linux on x64). The jobs install what they
+need with actions/setup-python and actions/setup-node, into the runner's tool cache. The NUC
+itself needs:
+- Docker Engine with the compose plugin (v2.24 or later, for `!override` and `!reset`), and the
+  runner user in the `docker` group.
+- git, curl, tar, jq, ssh, and python3-venv.
+- Chromium's system libraries for Playwright, installed once with
+  `sudo npx playwright install-deps chromium`. The jobs pass `--with-deps` only on GitHub's
+  runners, because it needs sudo.
+- Free ports 17879, 18000 and 18090, used by the acceptance stack on 127.0.0.1, and 18090 and
+  18091, used by Staging's SSH tunnels.
+- About 40 GB of free disk for images, build cache and the tool cache.
+
+**State left behind.** The runner keeps its disk between jobs, so every job cleans up after
+itself:
+- The acceptance stack runs under its own compose project and image names per run. It is
+  removed afterwards with its volumes, also after a failure.
+- The compose build job removes its images and prunes build cache unused for three days. That
+  prune is daemon-wide, so it also drops RINF Atlas's cache older than three days.
+- Python packages go into a venv in the job's temporary folder, not into the tool cache's Python.
+- Staging's hcloud CLI, SSH key and known hosts live in the job's temporary folder. The runner
+  ends the SSH tunnels with the job.
+
+**One heavy job at a time.** On the self-hosted runner, the fixture stack (`self-hosted-compose`),
+the Playwright job (`self-hosted-browser`) and the image builds (`self-hosted-docker`) each have
+a job-level concurrency group with `queue: max`. So waiting jobs queue up instead of the newest
+one replacing them. On GitHub's runners, each job gets a group of its own, so nothing waits.
+
+**Security.** Once the repository is private, only its members can start workflows. Pull
+requests from forks of a private repository don't run unless that is turned on, so a self-hosted
+runner is acceptable. No workflow uses `pull_request_target`; keep it that way. The runner sees
+the repository's secrets (`HCLOUD_TOKEN`, `PROJECT_TOKEN`) while it runs a job that uses them.
+
 ## Threat model
 
 What the planner exposes and how it is protected. Reviewed for #289.

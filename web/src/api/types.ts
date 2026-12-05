@@ -283,6 +283,8 @@ export interface Environment {
   id: string;
   label: string;
   data_version?: string | null;
+  /** The routing network is not built yet, or not from the data TripleTrail holds now: a rebuild is due or running (#299), so answers may be slow or from the previous data for a while (#411) */
+  rebuilding?: boolean;
   /** RINF Describe's base URL for this environment, to link an element's page; none when not configured */
   describe_url?: string | null;
   /** RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's "Open in Routebook" link; none when not configured, and the link is hidden */
@@ -333,6 +335,12 @@ export interface EratvTypeItem {
   category?: string | null;
   manufacturer?: string | null;
   fetchedAt?: string | null;
+}
+
+/** An error answer. ``reason`` is set on the errors a client should tell apart (docs/api.md, Errors). */
+export interface ErrorBody {
+  detail: string;
+  reason?: "busy" | "tripletrail" | "not_built" | "rate_limited" | null;
 }
 
 /** A place where a handover can happen (ADR 0015): curated, or the user's own. */
@@ -504,6 +512,8 @@ export interface Meta {
   version: string;
   /** The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version */
   api_version: string;
+  /** A public demo instance on public RINF data (RR_DEMO, #411) */
+  demo?: boolean;
   environments: Environment[];
   rules: RuleInfo[];
   /** Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values. */

@@ -85,6 +85,16 @@ fx:op-Q a era:OperationalPoint ; rdfs:label "Quebec"@en ; era:opName "Quebec"@en
 fx:op-R a era:OperationalPoint ; rdfs:label "Romeo"@en ; era:opName "Romeo"@en ;
     era:uopid "FXR" ; era:inCountry country:XXX ;
     geo:hasGeometry [ geo:asWKT "POINT(2.3 57.6)"^^geo:wktLiteral ] .
+fx:op-T a era:OperationalPoint ; rdfs:label "Tango"@en ; era:opName "Tango"@en ;
+    era:uopid "FXT" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.6 57.6)"^^geo:wktLiteral ] ;
+    era:canonicalURI fx:canonical-op-T ; era:validity fx:validity-op-T .
+fx:validity-op-T a era:TemporalFeature ; time:hasEnd [ a time:Instant ; time:inXSDDate "2098-12-31"^^xsd:date ] .
+fx:op-T2099 a era:OperationalPoint ; rdfs:label "Tango"@en ; era:opName "Tango"@en ;
+    era:uopid "FXT" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.6 57.6)"^^geo:wktLiteral ] ;
+    era:canonicalURI fx:canonical-op-T ; era:validity fx:validity-op-T2099 .
+fx:validity-op-T2099 a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
 
 # Alpha - Bravo: level A: every rule passes
 fx:sol-A-B a era:SectionOfLine ; rdfs:label "Alpha <-> Bravo"@en ;
@@ -1049,6 +1059,114 @@ fx:tds-Q-R-2099 era:trainDetectionSystemType <http://data.europa.eu/949/concepts
 fx:rp-Q-R-2099 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:validity-Q-R-2099 a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
 fx:cls-Q-R-2099 a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/10> ;
+    era:maxTrainCurrent "1000.0"^^xsd:double ;
+    era:maxCurrentStandstillPantograph "300.0"^^xsd:double ;
+    era:maximumContactWireHeight "6.2"^^xsd:double ;
+    era:minimumContactWireHeight "5.0"^^xsd:double ;
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
+
+# Romeo - Tango: versioned point: to today's Tango
+fx:sol-R-T a era:SectionOfLine ; rdfs:label "Romeo <-> Tango"@en ;
+    era:opStart fx:op-R ; era:opEnd fx:op-T ;
+    era:lengthOfSectionOfLine "10.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-R-T ;
+    era:validity fx:validity-R-T .
+fx:track-R-T a era:RunningTrack ; rdfs:label "R-T track 1"@en ;
+    era:isPartOf fx:sol-R-T ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-R-T ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double ;
+    era:validity fx:validity-R-T ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:hasSevereWeatherConditions "false"^^xsd:boolean ;
+    era:hasHotAxleBoxDetector "false"^^xsd:boolean ;
+    era:permittedContactForce "N/A" ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
+    era:contactStripMaterial <http://data.europa.eu/949/concepts/contact-strip-materials/20> ;
+    era:trackLoadCapability fx:lc-R-T ;
+    era:etcs fx:etcs-R-T ;
+    era:trainDetectionSystem fx:tds-R-T ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-R-T .
+fx:lc-R-T era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-R-T era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
+fx:tds-R-T era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-R-T era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:validity-R-T a era:TemporalFeature ; time:hasEnd [ a time:Instant ; time:inXSDDate "2098-12-31"^^xsd:date ] .
+fx:cls-R-T a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/10> ;
+    era:maxTrainCurrent "1000.0"^^xsd:double ;
+    era:maxCurrentStandstillPantograph "300.0"^^xsd:double ;
+    era:maximumContactWireHeight "6.2"^^xsd:double ;
+    era:minimumContactWireHeight "5.0"^^xsd:double ;
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
+
+# Romeo - Tango: versioned point: to the 2099 Tango (#403)
+fx:sol-R-T2099 a era:SectionOfLine ; rdfs:label "Romeo <-> Tango"@en ;
+    era:opStart fx:op-R ; era:opEnd fx:op-T2099 ;
+    era:lengthOfSectionOfLine "10.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-R-T2099 ;
+    era:validity fx:validity-R-T2099 .
+fx:track-R-T2099 a era:RunningTrack ; rdfs:label "R-T2099 track 1"@en ;
+    era:isPartOf fx:sol-R-T2099 ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-R-T2099 ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double ;
+    era:validity fx:validity-R-T2099 ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:hasSevereWeatherConditions "false"^^xsd:boolean ;
+    era:hasHotAxleBoxDetector "false"^^xsd:boolean ;
+    era:permittedContactForce "N/A" ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
+    era:contactStripMaterial <http://data.europa.eu/949/concepts/contact-strip-materials/20> ;
+    era:trackLoadCapability fx:lc-R-T2099 ;
+    era:etcs fx:etcs-R-T2099 ;
+    era:trainDetectionSystem fx:tds-R-T2099 ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-R-T2099 .
+fx:lc-R-T2099 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-R-T2099 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
+fx:tds-R-T2099 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-R-T2099 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:validity-R-T2099 a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
+fx:cls-R-T2099 a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maxCurrentStandstillPantograph "300.0"^^xsd:double ;

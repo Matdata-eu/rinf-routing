@@ -8,6 +8,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
   answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
   Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
+- API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
+  `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
+  `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
+  network build is now 503 `not_built` instead of a 404 for the place.
+- CI can run on a self-hosted runner (#422): repository variables `RR_RUNNER`, `RR_RUNNER_STAGING`
+  and `RR_RUNNER_LIGHT` choose the runner (unset: `ubuntu-latest`); jobs clean up their compose
+  stacks, images and packages, and heavy jobs queue one at a time. docs/operations.md, CI runners.
 - API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
   marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
   the stability promise and deprecation rules, and CI fails on a breaking change to a stable
@@ -18,6 +25,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Driver cover: where the driver changes, a border link or a run inside a station just before
+  the change goes to the next driver, so the change is at the border point of the first driver's
+  network (Gouvy-Frontière, not Troisvierges across the border) (#237).
+- A journey on a later date through a country RINF republishes under new IRIs (Germany 2027)
+  found no route when a place was picked today: the planner now takes the point's version valid
+  on the journey date (#403).
 - Planner problems read in plain words with what to do: a network still loading after an RINF
   update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
   example journeys find their places in the planner by code, so they work on real data (#411).

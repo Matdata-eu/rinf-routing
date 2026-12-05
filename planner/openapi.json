@@ -1345,6 +1345,12 @@
       "title": "Label",
       "type": "string"
      },
+     "rebuilding": {
+      "default": false,
+      "description": "The routing network is not built yet, or not from the data TripleTrail holds now: a rebuild is due or running (#299), so answers may be slow or from the previous data for a while (#411)",
+      "title": "Rebuilding",
+      "type": "boolean"
+     },
      "routebook_url": {
       "anyOf": [
        {
@@ -1630,6 +1636,38 @@
      "typeId"
     ],
     "title": "EratvTypeItem",
+    "type": "object"
+   },
+   "ErrorBody": {
+    "additionalProperties": false,
+    "description": "An error answer. ``reason`` is set on the errors a client should tell apart (docs/api.md, Errors).",
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "enum": [
+         "busy",
+         "tripletrail",
+         "not_built",
+         "rate_limited"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "required": [
+     "detail"
+    ],
+    "title": "ErrorBody",
     "type": "object"
    },
    "Facility": {
@@ -2411,6 +2449,12 @@
       "description": "The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version",
       "title": "Api Version",
       "type": "string"
+     },
+     "demo": {
+      "default": false,
+      "description": "A public demo instance on public RINF data (RR_DEMO, #411)",
+      "title": "Demo",
+      "type": "boolean"
      },
      "environments": {
       "items": {
@@ -4645,6 +4689,16 @@
        }
       },
       "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "reason busy, tripletrail or not_built; with Retry-After"
      }
     },
     "summary": "Journeys",
@@ -4685,6 +4739,16 @@
        }
       },
       "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "reason busy, tripletrail or not_built; with Retry-After"
      }
     },
     "summary": "Journeys Compare",
@@ -4725,6 +4789,16 @@
        }
       },
       "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "reason busy, tripletrail or not_built; with Retry-After"
      }
     },
     "summary": "Journeys Diagnose",

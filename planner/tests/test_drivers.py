@@ -289,3 +289,27 @@ def test_detail_runs_leaves_out_the_per_stretch_lists():
     (leg,) = drivers.cover(req, LANGS, TODAY).legs
     assert leg.gaps == [] and [c.parts for c in leg.coverage] == [[]]
     assert leg.gap_runs and leg.coverage[0].runs and len(leg.stretches) == 3
+
+
+def test_the_driver_changes_where_knowledge_ends_not_across_a_border_link():
+    """#237 on PROD: a border link (nothing to know) after the last stretch the first driver
+    knows goes to the next driver, so the change is at the first driver's border point."""
+    from types import SimpleNamespace
+
+    from rinf_routing.models import DriverCoverage, StretchCoverage
+
+    def st(a, b, sections):
+        return SimpleNamespace(model=SimpleNamespace(from_place=a, to_place=b, sections=sections, line_ids=[]))
+
+    strs = [st("A", "B", ["ab"]), st("B", "Bx", []), st("Bx", "C", ["bc"])]  # B and Bx: twin border points
+
+    def cov(name, oks):
+        return DriverCoverage(driver=name, parts=[StretchCoverage(stretch=i, ok=o) for i, o in enumerate(oks)])
+
+    parts, gaps = drivers.greedy_cover(strs, [cov("be", [True, True, False]), cov("lu", [False, True, True])])
+    assert [(p.driver, p.from_place, p.to_place) for p in parts] == [("be", "A", "B"), ("lu", "B", "C")]
+    assert gaps == []
+    # nobody else can take the link: the first driver keeps it, and no gap appears
+    parts, gaps = drivers.greedy_cover(strs, [cov("be", [True, True, False]), cov("lu", [False, False, True])])
+    assert [(p.driver, p.from_place, p.to_place) for p in parts] == [("be", "A", "Bx"), ("lu", "Bx", "C")]
+    assert gaps == []

@@ -279,9 +279,15 @@ def coverage(driver: Driver, strs: Sequence[_Stretch], leg: Leg, v: Vehicle | No
     return DriverCoverage(driver=driver.id, parts=parts)
 
 
+def _free(s: _Stretch) -> bool:
+    """A stretch with no route to know: inside a station, or across a border link."""
+    return not s.model.sections and not s.model.line_ids
+
+
 def greedy_cover(strs: Sequence[_Stretch], cov: Sequence[DriverCoverage]) -> tuple[list[CoverPart], list[Stretch]]:
     """From each uncovered stretch the driver who can go furthest; a stretch nobody can take is a
-    gap. With stretches in a row this gives the fewest drivers."""
+    gap. With stretches in a row this gives the fewest drivers. Where the driver changes, the
+    stretches with nothing to know just before the change go to the next driver (#237)."""
     ok = [[p.ok for p in c.parts] for c in cov]
     parts: list[CoverPart] = []
     gaps: list[Stretch] = []
@@ -298,6 +304,17 @@ def greedy_cover(strs: Sequence[_Stretch], cov: Sequence[DriverCoverage]) -> tup
             gaps.append(strs[i].model)
             i += 1
             continue
+        if reach < len(strs):
+            # The next driver takes over at `reach`. Stretches with nothing to know (a border link,
+            # a run inside a station) just before it go to that driver too, if one can take them,
+            # so the change is at the point where this driver's knowledge ends: the border point
+            # of their own network, not its twin across the border.
+            while (
+                reach - 1 > i
+                and _free(strs[reach - 1])
+                and any(d != best and all(row[reach - 1 : reach + 1]) for d, row in enumerate(ok))
+            ):
+                reach -= 1
         parts.append(
             CoverPart(
                 driver=cov[best].driver, from_place=strs[i].model.from_place, to_place=strs[reach - 1].model.to_place

@@ -36,6 +36,7 @@ and run it. CI runs `build.py --check`.
  November ==1520==20== Oscar [no facility] --1435--20-- Papa
 
  Quebec --10-- Romeo (two versions: 750 m until 2098-12-31, 400 m from 2099-01-01)
+                Romeo --10-- Tango (Tango itself has two versions: until 2098-12-31, from 2099-01-01)
 ```
 
 A plain track is 1435 mm, AC 25 kV, gauging GA/GB/GC, maximum train length 750 m. The Uniform
@@ -47,6 +48,10 @@ Quebec - Romeo is published twice, as RINF republishes a network (Germany's 2026
 versions): `sol-Q-R`/`track-Q-R` valid until 2098-12-31 and `sol-Q-R-2099`/`track-Q-R-2099`
 valid from 2099-01-01, each pair sharing `era:canonicalURI`. Only the maximum train length
 differs (#298).
+Tango is an operational point published twice in the same way: `op-T` valid until 2098-12-31
+and `op-T2099` from 2099-01-01, sharing `era:canonicalURI` and the code FXT, each with its own
+section of line from Romeo. A place picked today is `op-T`, which the 2099 network does not
+hold; the planner takes the version valid on the journey date (#403).
 Alpha to India is the only track with no contact line data at all: unknown, never "not
 electrified" (ADR 0004).
 
@@ -72,6 +77,7 @@ The scenarios in `tests/acceptance/scenarios/fixture/` hold the answers; the tab
 | November to Papa | 1520 then 1435 grain | E, no staged plan, diagnosis | Oscar breaks the gauge but has no facility |
 | Quebec to Romeo | electric 600 m | A | today's version allows 750 m |
 | Quebec to Romeo on 2099-06-01 | electric 600 m | C, `changed` 750 m to 400 m | the 2099 version of the same track |
+| Romeo to Tango (today's IRI) on 2099-06-01 | electric 600 m | A, to `op-T2099` | the point's version valid on the date |
 
 ## Checked against TripleTrail 0.3.4
 
