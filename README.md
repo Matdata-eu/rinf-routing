@@ -46,6 +46,10 @@ cp .env.example .env          # set RR_TRIPLETRAIL_TOKEN
 docker compose up -d --build  # TripleTrail, worker, planner and web app
 ```
 
+It runs on its own: the worker is RINF Atlas's, pinned to a release (`RR_ATLAS_VERSION`), and
+needs no Atlas database or other Atlas service. If the worker logs `database not ready (failed to
+resolve host 'db')`, Docker is running an old Atlas 1.x image: `docker compose pull worker`.
+
 Open http://localhost:8090. The bar at the top switches between RINF **PROD** and **UAT** data
 and shows the data version of each (click it for the datasets and whether routing can use them); the choice is part of the link, so a shared link opens on
 the same data.

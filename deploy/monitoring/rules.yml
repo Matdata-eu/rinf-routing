@@ -1,0 +1,100 @@
+# Service levels of the public demo (#434, docs/operations.md "Service levels"): recording rules
+# and multi-window, multi-burn-rate alerts (Google SRE workbook, "Alerting on SLOs").
+# Load into the Prometheus that scrapes the planner's /metrics. Checked in CI with
+# `promtool check rules` and unit-tested with `promtool test rules rules.test.yml`.
+#
+# Levels, over 30 days:
+#   journeys-errors   98 % of POST /api/journeys answer without a 5xx (error budget 2 %)
+#   journeys-latency  95 % of POST /api/journeys answer within 5 s (budget 5 %)
+#   availability      99 % of the outside probe's checks succeed (budget 1 %): measured by the
+#                     probe itself, outside this Prometheus (probe.yml, docs/operations.md)
+# A page fires when the budget burns 14.4x too fast over 1 h (and 5 min), or 6x over 6 h (and
+# 30 min): 2 % and 5 % of a month's budget. A ticket fires at 1x over 3 days (and 6 h).
+groups:
+  - name: rinf-routing-sli
+    interval: 1m
+    rules:
+      # Share of journeys that failed (5xx), per window.
+      - record: rr:journeys_errors:ratio_rate5m
+        expr: |
+          sum(rate(rr_http_requests_total{route="/api/journeys",status=~"5.."}[5m]))
+          / clamp_min(sum(rate(rr_http_requests_total{route="/api/journeys"}[5m])), 1e-9)
+      - record: rr:journeys_errors:ratio_rate30m
+        expr: |
+          sum(rate(rr_http_requests_total{route="/api/journeys",status=~"5.."}[30m]))
+          / clamp_min(sum(rate(rr_http_requests_total{route="/api/journeys"}[30m])), 1e-9)
+      - record: rr:journeys_errors:ratio_rate1h
+        expr: |
+          sum(rate(rr_http_requests_total{route="/api/journeys",status=~"5.."}[1h]))
+          / clamp_min(sum(rate(rr_http_requests_total{route="/api/journeys"}[1h])), 1e-9)
+      - record: rr:journeys_errors:ratio_rate6h
+        expr: |
+          sum(rate(rr_http_requests_total{route="/api/journeys",status=~"5.."}[6h]))
+          / clamp_min(sum(rate(rr_http_requests_total{route="/api/journeys"}[6h])), 1e-9)
+      - record: rr:journeys_errors:ratio_rate3d
+        expr: |
+          sum(rate(rr_http_requests_total{route="/api/journeys",status=~"5.."}[3d]))
+          / clamp_min(sum(rate(rr_http_requests_total{route="/api/journeys"}[3d])), 1e-9)
+      # Share of journeys slower than 5 s (the histogram's le="5" bucket), per window.
+      - record: rr:journeys_slow:ratio_rate5m
+        expr: |
+          (sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[5m]))
+            - sum(rate(rr_http_request_duration_seconds_bucket{route="/api/journeys",le="5"}[5m])))
+          / clamp_min(sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[5m])), 1e-9)
+      - record: rr:journeys_slow:ratio_rate30m
+        expr: |
+          (sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[30m]))
+            - sum(rate(rr_http_request_duration_seconds_bucket{route="/api/journeys",le="5"}[30m])))
+          / clamp_min(sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[30m])), 1e-9)
+      - record: rr:journeys_slow:ratio_rate1h
+        expr: |
+          (sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[1h]))
+            - sum(rate(rr_http_request_duration_seconds_bucket{route="/api/journeys",le="5"}[1h])))
+          / clamp_min(sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[1h])), 1e-9)
+      - record: rr:journeys_slow:ratio_rate6h
+        expr: |
+          (sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[6h]))
+            - sum(rate(rr_http_request_duration_seconds_bucket{route="/api/journeys",le="5"}[6h])))
+          / clamp_min(sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[6h])), 1e-9)
+      - record: rr:journeys_slow:ratio_rate3d
+        expr: |
+          (sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[3d]))
+            - sum(rate(rr_http_request_duration_seconds_bucket{route="/api/journeys",le="5"}[3d])))
+          / clamp_min(sum(rate(rr_http_request_duration_seconds_count{route="/api/journeys"}[3d])), 1e-9)
+
+  - name: rinf-routing-slo
+    rules:
+      - alert: JourneyErrorBudgetBurn
+        expr: |
+          (rr:journeys_errors:ratio_rate1h > 14.4 * 0.02 and rr:journeys_errors:ratio_rate5m > 14.4 * 0.02)
+          or
+          (rr:journeys_errors:ratio_rate6h > 6 * 0.02 and rr:journeys_errors:ratio_rate30m > 6 * 0.02)
+        for: 2m
+        labels: {severity: page, slo: journeys-errors}
+        annotations:
+          summary: Journeys fail (5xx) fast enough to use the month's 2 % error budget early
+          runbook: docs/operations.md#service-levels
+      - alert: JourneyErrorBudgetSlowBurn
+        expr: rr:journeys_errors:ratio_rate3d > 0.02 and rr:journeys_errors:ratio_rate6h > 0.02
+        for: 1h
+        labels: {severity: ticket, slo: journeys-errors}
+        annotations:
+          summary: Journeys have failed (5xx) above 2 % for days
+          runbook: docs/operations.md#service-levels
+      - alert: JourneyLatencyBudgetBurn
+        expr: |
+          (rr:journeys_slow:ratio_rate1h > 14.4 * 0.05 and rr:journeys_slow:ratio_rate5m > 14.4 * 0.05)
+          or
+          (rr:journeys_slow:ratio_rate6h > 6 * 0.05 and rr:journeys_slow:ratio_rate30m > 6 * 0.05)
+        for: 2m
+        labels: {severity: page, slo: journeys-latency}
+        annotations:
+          summary: Journeys over 5 s use the month's latency budget early
+          runbook: docs/operations.md#service-levels
+      - alert: JourneyLatencyBudgetSlowBurn
+        expr: rr:journeys_slow:ratio_rate3d > 0.05 and rr:journeys_slow:ratio_rate6h > 0.05
+        for: 1h
+        labels: {severity: ticket, slo: journeys-latency}
+        annotations:
+          summary: More than 5 % of journeys have taken over 5 s for days
+          runbook: docs/operations.md#service-levels

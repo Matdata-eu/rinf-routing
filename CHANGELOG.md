@@ -9,6 +9,19 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   and weekly; a HIGH or CRITICAL finding with a fix fails it, accepted findings go in
   `.trivyignore.yaml` with a reason and review date. Releases carry a CycloneDX SBOM per image,
   and Dependabot runs weekly (#432).
+- Build guard: a network build with clearly fewer edges or links, a lost RINF graph or micro
+  topology, or fewer connected sample pairs than the last accepted build is rejected before it
+  changes anything; the network in use stays. `/readyz` shows the last rejected build, the
+  metric `rr_network_build_rejected` drives an alert, and `RR_BUILD_FORCE=1` accepts a build
+  anyway (#431).
+- Service levels for the public demo (available 99 %, journeys without a server error 98 %,
+  journeys within 5 s 95 %), with Prometheus recording rules and multi-window burn-rate alerts
+  in `deploy/monitoring/` (checked and unit-tested in CI), and an outside probe of health, place
+  search and one journey through the public URL (#434).
+- TripleTrail upgrades become a version bump: the two query workarounds for TripleTrail 0.3.4
+  (tripletrail#970, #987) each sit behind a setting, a weekly "TripleTrail edge" workflow runs
+  the planner's TripleTrail tests against TripleTrail's main with each one off, and
+  docs/operations.md has the upgrade checklist (#433).
 - Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
   and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
   journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.
@@ -34,6 +47,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Local stack: docker-compose.yml pins the RINF Atlas worker to 2.1.0 (RR_ATLAS_VERSION) instead
+  of `latest`, so a cached Atlas 1.x image no longer waits for a Postgres host `db`; RR_ENVS
+  accepts spaces ("prod, uat").
 - Driver cover: where the driver changes, a border link or a run inside a station just before
   the change goes to the next driver, so the change is at the border point of the first driver's
   network (Gouvy-Frontière, not Troisvierges across the border) (#237).
