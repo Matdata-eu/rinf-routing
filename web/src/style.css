@@ -644,7 +644,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .seg, button.link { min-width: 44px; }
   .theme-btn { width: 44px; height: 44px; }
   .help-link { min-width: 44px; height: 44px; }
-  .top-help { border-width: 9px; border-color: var(--bar); box-sizing: border-box; }
+  .top-help { border: 9px solid transparent; background-clip: padding-box; box-sizing: border-box; }
   button.link { min-height: 44px; }
   summary:not(.maplibregl-ctrl-attrib-button) { min-height: 44px; box-sizing: border-box; align-content: center; }
   label:has(> input[type='checkbox']), label:has(> input[type='radio']) { display: flex; align-items: center; gap: 6px; min-height: 44px; }
