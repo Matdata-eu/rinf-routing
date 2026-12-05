@@ -1,6 +1,7 @@
 // Vehicles and trains as files (docs/files.md): JSON for both, Turtle (era:VehicleType) for
 // vehicles, as RINF Atlas exports them (rinf-atlas web/src/vehicles.ts @ 46923b5, MIT). Turtle
 // follows the ERA vehicle property each rule reads (RuleInfo.vehicle in /api/meta).
+import { migrateTrain, migrateVehicle } from './migrate';
 import type { Train, Vehicle, VehicleGroup } from '../api/types';
 import { savedTrains, saveTrains, savedVehicles, saveVehicles, type SavedVehicle } from './storage';
 
@@ -291,7 +292,7 @@ export function parseFile(text: string, params: ParamPath[]): Imported {
   const t = text.trim();
   const out = t.startsWith('{') || t.startsWith('[') ? fromJson(t) : fromTurtle(t, params);
   if (!out.vehicles.length && !out.trains.length) throw new Error('the file holds no vehicles or trains');
-  return out;
+  return { ...out, vehicles: out.vehicles.map(migrateVehicle), trains: out.trains.map(migrateTrain) };
 }
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

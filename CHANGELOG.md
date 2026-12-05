@@ -9,6 +9,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
+  to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
@@ -19,6 +21,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
   group's kind is labelled Kind, and a vehicle used as traction in one of my trains is offered
   as traction when added.
+- `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
+  network changes, with how many RINF entities start and end that day, for the date picker.
+- Findings: a fail set only by traction groups lists the traction change first, one set only by
+  load groups transloading, for staged search (#212).
 - Web: when no plan reaches the levels the user accepts, the Plans screen says why
   (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
   rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
@@ -100,6 +106,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network and places: edges are drawn along their section or element on PROD (section edges
+  with a geometry 13,540 → 128,990), and places have a position: a point's position is read from
+  its net reference when it has none of its own, as most RINF points do (#170).
 - Network: a deploy that changes what the network build writes rebuilds the network at the next
   refresh, also when the RINF data did not change (`SCHEMA_VERSION`, #171).
 - Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the

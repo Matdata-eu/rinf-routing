@@ -54,7 +54,7 @@ ROUTING_DATASET = "routing"
 # What the build writes into net-{env}: bump it in every change to the materialised network
 # (edges, rule data, derived facts, networks), so the next refresh after a deploy rebuilds
 # a network that was built by the previous code even if the RINF data did not change (#171).
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3  # 2: #174 leaves rr:unknownValue out of the rule data; 3: #170 edge geometries
 
 
 @dataclass
@@ -175,6 +175,8 @@ async def build(
         "rows_left_out": before - len(rows),
         "windows": len(windows),
         "from": horizon.start,
+        # The dates the network changes on, with what starts and ends (GET .../change-dates, #94).
+        "changes": validity.change_dates(periods.values(), horizon.start),
     }
     gates = gate.evaluate(rows, candidates)
     report.gate = {g: r.as_dict() for g, r in gates.items()}
