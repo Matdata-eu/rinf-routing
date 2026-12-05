@@ -93,16 +93,20 @@ rr:rank a owl:DatatypeProperty ; rdfs:range xsd:integer ;
 rr:Mitigation a owl:Class ; rdfs:label "Mitigation" .
 rr:OtherRoute a rr:Mitigation ; rr:rank 1 ; rdfs:label "other route" ;
     rdfs:comment "Avoid the element: search a route around it." .
-rr:ReplanTrain a rr:Mitigation ; rr:rank 2 ; rdfs:label "replan the train" ;
+rr:SpecialPermission a rr:Mitigation ; rr:rank 2 ; rdfs:label "special permission" ;
+    rdfs:comment "Ask the infrastructure manager for a special permission: the track's value is a planning limit that a train may exceed with one (freight train length, rinf-atlas#161)." .
+rr:ReplanTrain a rr:Mitigation ; rr:rank 3 ; rdfs:label "replan the train" ;
     rdfs:comment "Change how the train is planned: shorter, lighter, slower, another stop." .
-rr:TractionChange a rr:Mitigation ; rr:rank 3 ; rdfs:label "traction change" ;
+rr:TractionChange a rr:Mitigation ; rr:rank 4 ; rdfs:label "traction change" ;
     rdfs:comment "Exchange the traction unit mid route for a compatible one." .
-rr:Transloading a rr:Mitigation ; rr:rank 4 ; rdfs:label "transloading" ;
+rr:Transloading a rr:Mitigation ; rr:rank 5 ; rdfs:label "transloading" ;
     rdfs:comment "Move the cargo or passengers to another train at a facility." .
-rr:ExceptionalTransport a rr:Mitigation ; rr:rank 5 ; rdfs:label "exceptional transport" ;
+rr:ExceptionalTransport a rr:Mitigation ; rr:rank 6 ; rdfs:label "exceptional transport" ;
     rdfs:comment "Request the path as exceptional transport; the infrastructure manager sets conditions." .
-rr:CompleteData a rr:Mitigation ; rr:rank 6 ; rdfs:label "complete the data" ;
+rr:CompleteData a rr:Mitigation ; rr:rank 7 ; rdfs:label "complete the data" ;
     rdfs:comment "Ask the infrastructure manager for the missing value, or complete the vehicle." .
+rr:SpecificCheck a rr:Mitigation ; rr:rank 8 ; rdfs:label "specific check" ;
+    rdfs:comment "The values match, but the infrastructure manager asks for a specific check here (rr:checkPath): ask it, with the document it names. Set by the evaluator, not listed by rules (rinf-atlas#162)." .
 
 # ---- outcome levels (ADR 0004). Computed only by planner/rinf_routing/levels.py; ----
 # ---- described here so the web and the docs read the same words.                  ----
@@ -225,13 +229,29 @@ rr:valueAlias a owl:ObjectProperty ; rdfs:domain compat:Rule ;
 rr:sameAs a owl:ObjectProperty ; rdfs:label "same as" ;
     rdfs:comment "In an rr:valueAlias: the track value the vehicle value stands for." .
 
+rr:notApplicableWhen a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "not applicable when" ;
+    rdfs:comment "A node [ rr:key k ; rr:value v ]: when the train's value for the rr:Input with rr:key k includes v, the rule does not concern the train. Its finding is not applicable, for the reason rr:notApplicableReason, and the train profile writes nothing for the rule, so TripleTrail does not filter on it either. A train without a value for k is checked: the conservative side. The freight train length does not concern a passenger train (service rr:PassengerService; architect, rinf-atlas#161)." .
+rr:notApplicableReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "not applicable reason" ;
+    rdfs:comment "Why a rule with rr:notApplicableWhen does not concern the train (It is a passenger train)." .
+rr:whenMissing a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "when missing" ;
+    rdfs:comment "What a track without a value for the rule means. Only rr:NotApplicable: the finding is not applicable, for the reason rr:missingReason, where RINF requires the value on part of the network only, so its absence is not missing data (the TEN-T freight train length; architect, rinf-atlas#161, ADR 0004). A rule without it is unknown (level B) where the track has no value." .
+rr:NotApplicable a owl:NamedIndividual ; rdfs:label "not applicable" ;
+    rdfs:comment "rr:whenMissing: a missing track value makes the rule not applicable." .
+rr:service a owl:DatatypeProperty ;
+    rdfs:label "service" ;
+    rdfs:comment "Whether the train is a passenger or a freight train (rr:PassengerService, rr:FreightService), entered for the whole train (rule service). ERA has no vehicle type property for it." .
+rr:PassengerService a owl:NamedIndividual ; rdfs:label "passenger" .
+rr:FreightService a owl:NamedIndividual ; rdfs:label "freight" .
 rr:technicalUnless a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Input ;
     rdfs:label "technical unless" ;
     rdfs:comment "A boolean rr:Input (rinf-atlas#156): a failure of the rule is rr:Technical and not derogable unless the train's value for the input is true; with no value the rule keeps its rr:category and its finding says the value is not stated. Only the vehicles fitted with what the rule is about count for the input (a value of the rule other than its rr:anyTrack choices); the train cannot prevent it when one of them says false, and that vehicle sets the finding. Read by the planner's evaluator; TripleTrail's tier filters keep the rule's declared category." .
 
 rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
     rdfs:label "missing reason" ;
-    rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line): the finding is not applicable, with this reason (architect, #142). Ported from RINF Atlas (atlas:missingReason)." .
+    rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line), or why a rule with rr:whenMissing rr:NotApplicable does not apply where the track has no value: the finding is not applicable, with this reason (architect, #142, rinf-atlas#161). Ported from RINF Atlas (atlas:missingReason)." .
 
 rr:linked a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "linked" ;
@@ -242,13 +262,8 @@ rr:valuePath a owl:ObjectProperty ; rdfs:label "value path" ; rdfs:comment "A SH
 rr:BrakeNotFitted a rr:Choice ; rdfs:label "Not fitted"@en .
 rr:BrakeEmergencyOnly a rr:Choice ; rdfs:label "Emergency brake only"@en .
 rr:BrakeService a rr:Choice ; rdfs:label "Service and emergency brake"@en .
-rr:SafeConsistLengthNone a rr:Choice ; rdfs:label "Not available"@en .
-rr:SafeConsistLengthSil2 a rr:Choice ; rdfs:label "SIL 2"@en .
-rr:SafeConsistLengthSil4 a rr:Choice ; rdfs:label "SIL 4"@en .
 rr:Choice a owl:Class ; rdfs:label "Choice" ; rdfs:comment "A value a vehicle carries for a rule with rr:option." .
 
-rr:safeConsistLength a owl:ObjectProperty ; rdfs:label "safe consist length information on board" ;
-    rdfs:comment "The track values the leading cab's safe consist length information is good for (rule safeConsistLength; ERA has no vehicle type property for it). Written by the train profile from the rr:option picked." .
 rr:pathValue a owl:AnnotationProperty ;
     rdfs:label "path value" ;
     rdfs:comment "The value a vehicle type states on the rule's compat:vehiclePath for this rr:option (era:hasMagneticBrake true or false), so that a consumer storing the vehicle path's own value (RINF Atlas) maps it to the option. The train profile still writes the option's rr:matches and rr:maybe (architect, rinf-atlas#176)." .
@@ -261,7 +276,7 @@ rr:meanBrakingDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
 
 rr:brakingDistance a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "braking distance" ;
-    rdfs:comment "The train's value is a mean braking deceleration a (m/s²). The braking distance v·t + v²/2a' (v in m/s) must not exceed the track's value on compat:edgePath (compat:constraint sh:minInclusive). v is the lower of the track's highest rr:speedPath value and the train's rr:speedFrom input; t is the train's rr:responseFrom input, else rr:responseDefault (s); a' is a less g·i/1000 for i the steepest gradient (mm/m, either sign, since the direction of travel is not known per track) on rr:gradientPath, and a itself where the track has none. Without either speed, or where rr:caveatPath is true (the infrastructure manager publishes more braking requirements), the result is unknown. A pass is an estimate, and the finding says so with the computed distance; a failure names the speed at which the train would meet the distance. Read by the planner's evaluator only: the train profile writes nothing for the rule, so TripleTrail does not filter on it." .
+    rdfs:comment "The train's value is a mean braking deceleration a (m/s²). The braking distance v·t + v²/2a' (v in m/s) must not exceed the track's value on compat:edgePath (compat:constraint sh:minInclusive). v is the lower of the track's highest rr:speedPath value and the train's rr:speedFrom input; t is the train's rr:responseFrom input, else rr:responseDefault (s); a' is a less g·i/1000 for i the steepest gradient (mm/m, either sign, since the direction of travel is not known per track) on rr:gradientPath, and a itself where the track has none. Without either speed the result is unknown; more braking requirements of the infrastructure manager are the rule's rr:checkPath. A pass is an estimate, and the finding says so with the computed distance; a failure names the speed at which the train would meet the distance. Read by the planner's evaluator only: the train profile writes nothing for the rule, so TripleTrail does not filter on it." .
 rr:speedPath a owl:ObjectProperty ; rdfs:label "speed path" ; rdfs:comment "A SHACL path from the track to its speed (km/h), for rr:brakingDistance." .
 rr:speedFrom a owl:ObjectProperty ; rdfs:label "speed from" ; rdfs:comment "The rr:Input holding the train's maximum speed, for rr:brakingDistance." .
 rr:responseFrom a owl:ObjectProperty ; rdfs:label "response from" ; rdfs:comment "The rr:Input holding the train's equivalent brake response time (s), for rr:brakingDistance." .
@@ -270,7 +285,15 @@ rr:gradientPath a owl:ObjectProperty ; rdfs:label "gradient path" ; rdfs:comment
 rr:brakeResponseTime a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "brake response time" ;
     rdfs:comment "The train's equivalent brake response time (s), entered for the whole train (rule brakeResponseTime). ERA has no vehicle type property for it." .
-rr:caveatPath a owl:ObjectProperty ; rdfs:label "caveat path" ; rdfs:comment "A SHACL path from the track to a boolean: true makes the result unknown, for rr:brakingDistance." .
+rr:checkPath a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "check path" ;
+    rdfs:comment "A SHACL path from the track to values that ask for a specific check (gauging check locations, a train detection system's specific check, structure check locations, more braking requirements). Where the track has a value there that is not an rr:checkIgnore, a pass becomes unknown (level B) with the mitigation rr:SpecificCheck and the message rr:checkMessage; a failure stays a failure. Read by the planner's evaluator only, so TripleTrail lets the track pass. Replaces rr:caveatPath, which only the braking distance had (architect, rinf-atlas#162)." .
+rr:checkIgnore a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "check ignore" ;
+    rdfs:comment "A value at an rr:checkPath that asks for nothing (false, a NotApplicable concept)." .
+rr:checkMessage a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "check message" ;
+    rdfs:comment "The message of a pass turned unknown by rr:checkPath, a language-tagged template; {check} is the values found." .
 rr:capPath a owl:ObjectProperty ;
     rdfs:label "cap path" ;
     rdfs:comment "On a compat:selectBy: a SHACL path from the track (the rule's focus, not the record) to a number that caps the train value the records are selected by. With the train's maximum speed and era:maximumPermittedSpeed, the records at the lower of the two apply: a train never runs faster than the track allows (architect, rinf-atlas#176). Read by the planner's evaluator; the TripleTrail rule graphs leave such a compat:selectBy out, so the filter compares every record and stays permissive." .

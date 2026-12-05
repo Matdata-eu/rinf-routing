@@ -58,14 +58,16 @@ function actions(f: Finding, s: Segment): string[] {
   const im = s.infrastructure_manager ?? t('detail.theIm');
   // A value is missing: completing it is what helps, not the rule's remedies for a failure.
   if (f.result === 'not_checked') return [t('act.addValue')];
-  if (f.result === 'unknown') return [t('act.publish', { im })];
+  if (f.result === 'unknown' && !f.mitigation?.includes('specific_check')) return [t('act.publish', { im })];
   const text: Record<string, string> = {
     other_route: t('act.other_route'),
+    special_permission: t('act.special_permission', { im }),
     traction_change: t('act.traction_change'),
     transloading: t('act.transloading'),
     exceptional_transport: t('act.exceptional_transport', { im }),
     replan_train: t('act.replan_train'),
     complete_data: t('act.publish', { im }),
+    specific_check: t('act.specific_check', { im }),
   };
   return (f.mitigation ?? []).map((m) => text[m]).filter(Boolean);
 }

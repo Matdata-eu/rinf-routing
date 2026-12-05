@@ -138,10 +138,12 @@ def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
-        for b in g.objects(rule, RR.brakingDistance):  # speed, caveat, gradient: read beside the rule's path
-            for p in (RR.speedPath, RR.caveatPath, RR.gradientPath):
+        for b in g.objects(rule, RR.brakingDistance):  # speed and gradient, read beside the rule's path
+            for p in (RR.speedPath, RR.gradientPath):
                 if (extra := g.value(b, p)) is not None:
                     out.update(prefix + c for c in _alternatives(g, extra))
+        for check in g.objects(rule, RR.checkPath):  # specific checks (rinf-atlas#162)
+            out.update(prefix + c for c in _alternatives(g, check))
         for imp in g.objects(rule, RR.impliedValue):
             imply([prefix + c for c in _alternatives(g, g.value(imp, RR.path))], imp)
         for sel in g.objects(rule, COMPAT.selectBy):  # the cap is read beside the rule's path
@@ -254,6 +256,9 @@ class VehiclePath:
     # rr:anyOf (ETCS or class B): the group's name; the profile writes the values of all the
     # group's rules at the group's predicate (network/tiers.py), with a withoutValue's matches too.
     any_of: str | None = None
+    # rr:notApplicableWhen: (input key, value) pairs; a train whose value for the key includes the
+    # value is not concerned (a passenger train and the freight length), so nothing is written.
+    not_applicable_when: tuple[tuple[str, str], ...] = ()
     # rr:valueAlias: a vehicle value that stands for a track value (ERATV's axle counters is RINF's
     # wheel detector), so the profile writes the track value too.
     aliases: tuple[tuple[str, str], ...] = ()
@@ -348,8 +353,20 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
                 without_matches=frozenset(str(v) for v in g.objects(rule, RR.withoutMatches)),
                 any_of=str(a) if (a := g.value(rule, RR.anyOf)) is not None else None,
                 aliases=value_aliases(g, rule),
+                not_applicable_when=not_applicable_when(g, rule),
             )
     return out
+
+
+def not_applicable_when(g: Graph, rule) -> tuple[tuple[str, str], ...]:
+    """A rule's rr:notApplicableWhen pairs: (the input's rr:key, the value that excludes the train)."""
+    out = []
+    for n in g.objects(rule, RR.notApplicableWhen):
+        k, v = g.value(n, RR.key), g.value(n, RR.value)
+        if k is None or v is None:
+            raise UnsupportedPath(f"{rule}: rr:notApplicableWhen needs rr:key and rr:value")
+        out.append((str(k), str(v)))
+    return tuple(sorted(out))
 
 
 @dataclass

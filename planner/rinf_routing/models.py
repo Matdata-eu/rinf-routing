@@ -55,11 +55,13 @@ class RuleCategory(StrEnum):
 
 class Mitigation(StrEnum):
     OTHER_ROUTE = "other_route"
+    SPECIAL_PERMISSION = "special_permission"  # a planning limit the IM may lift (rinf-atlas#161)
     TRACTION_CHANGE = "traction_change"
     TRANSLOADING = "transloading"
     EXCEPTIONAL_TRANSPORT = "exceptional_transport"
     REPLAN_TRAIN = "replan_train"  # shorter, slower, other stop
     COMPLETE_DATA = "complete_data"
+    SPECIFIC_CHECK = "specific_check"  # values match, the IM asks for a specific check (rinf-atlas#162)
 
 
 class Level(StrEnum):

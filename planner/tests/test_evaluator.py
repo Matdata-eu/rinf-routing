@@ -307,7 +307,9 @@ def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     by_key = {f.key: f for f in Evaluator(RULES, rules).evaluate(data, "urn:track", combined)}
     assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
     assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
-    assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
+    # in scope: checked; the track has no freight length limit, which RINF does not require everywhere
+    assert by_key["trainLength"].result is RuleResult.NOT_APPLICABLE
+    assert "RINF publishes no freight length limit here" in by_key["trainLength"].message
 
 
 def test_no_contact_line_is_the_reason_a_contact_line_rule_does_not_apply():
@@ -424,6 +426,28 @@ def test_group_kinds_per_vehicle():
     }
 
 
+def test_a_passenger_train_is_not_concerned_by_the_freight_length():
+    """rinf-atlas#161 (architect): rr:notApplicableWhen on the input service; TripleTrail gets
+    nothing for the rule either, and an empty service keeps the rule."""
+    from rinf_routing.engine.stopgap.profiles import profile
+    from rinf_routing.network.rule_data import vehicle_paths
+
+    passenger = "http://w3id.org/rinf-routing/ns#PassengerService"
+    f = _run(
+        "trainLength", "<urn:track> era:maxPermittedTrainLength 400 .", {"trainLength": 600, "service": [passenger]}
+    )
+    assert f.result is RuleResult.NOT_APPLICABLE and f.set_by == []
+    assert "It is a passenger train, so the rule does not apply" in f.message
+    paths = vehicle_paths((ROOT / "rules" / "rules.ttl").read_text())
+    length = "http://data.europa.eu/949/lengthOfVehicle"
+    assert not [t for t in profile({"trainLength": 600, "service": [passenger]}, paths).triples if length in t]
+    assert [t for t in profile({"trainLength": 600}, paths).triples if length in t]
+    bad = _run("trainLength", "<urn:track> era:maxPermittedTrainLength 400 .", {"trainLength": 600})
+    assert bad.result is RuleResult.FAIL
+    assert bad.mitigation[:2] == [Mitigation.OTHER_ROUTE, Mitigation.SPECIAL_PERMISSION]
+    assert "needs a special permission" in bad.message
+
+
 def test_the_braking_estimate_says_its_distance_and_the_speed_that_fits():
     """rinf-atlas#164: a pass is compatible on this estimate, a failure names the speed at
     which the train meets the track's distance."""
@@ -497,3 +521,52 @@ def test_a_brake_the_train_cannot_switch_off_fails_technically(loco, wagon, cate
     assert (f.category.value, f.derogable, f.set_by) == (category, derogable, set_by)
     assert ("Brake isolation not stated" in f.message) is note
     assert level_of([f]) is (Level.E if category == "technical" else Level.C)
+
+
+def test_a_specific_check_turns_a_pass_into_unknown():
+    """rinf-atlas#162 (architect): rr:checkPath; the values match but the infrastructure manager
+    asks for a specific check, so B with the mitigation specific_check, not missing data."""
+    ga = "http://data.europa.eu/949/concepts/gaugings/10"
+    f = _run(
+        "gaugingProfile",
+        f'<urn:track> era:gaugingProfile <{ga}> ; era:gaugingCheckLocation "12.000" .',
+        {"gaugingProfile": [ga]},
+    )
+    assert f.result is RuleResult.UNKNOWN and f.mitigation == [Mitigation.SPECIFIC_CHECK]
+    assert f.message.startswith("Specific check needed: the infrastructure manager names gauging check locations")
+    assert "12.000" in f.message
+    plain = _run("gaugingProfile", f"<urn:track> era:gaugingProfile <{ga}> .", {"gaugingProfile": [ga]})
+    assert plain.result is RuleResult.PASS
+
+
+def test_a_specific_check_leaves_a_failure_and_ignores_placeholders():
+    td = "http://data.europa.eu/949/concepts/train-detection/"
+    chk = "http://data.europa.eu/949/concepts/train-detection-specific-checks/"
+    track = "<urn:track> era:trainDetectionSystem <urn:tds> . <urn:tds> era:trainDetectionSystemType <{t}> ; era:trainDetectionSystemSpecificCheck <{c}> ."
+    ok = _run(
+        "trainDetectionSystemType",
+        track.format(t=td + "20", c=chk + "NotApplicable"),
+        {"trainDetectionSystemType": [td + "20"]},
+    )
+    assert ok.result is RuleResult.PASS
+    check = _run(
+        "trainDetectionSystemType",
+        track.format(t=td + "20", c=chk + "DE_TC_140"),
+        {"trainDetectionSystemType": [td + "20"]},
+    )
+    assert check.result is RuleResult.UNKNOWN and check.mitigation == [Mitigation.SPECIFIC_CHECK]
+    bad = _run(
+        "trainDetectionSystemType",
+        track.format(t=td + "20", c=chk + "DE_TC_140"),
+        {"trainDetectionSystemType": [td + "30"]},
+    )
+    assert bad.result is RuleResult.FAIL and Mitigation.SPECIFIC_CHECK not in bad.mitigation
+
+
+def test_braking_requirements_false_ask_for_nothing():
+    f = _run(
+        "brakingDeceleration",
+        "<urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation false .",
+        {"brakingDeceleration": 1.0},
+    )
+    assert f.result is RuleResult.PASS

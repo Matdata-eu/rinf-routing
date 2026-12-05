@@ -41,7 +41,11 @@ def test_every_case_file_names_a_rule():
 def test_four_cases(key):
     doc = yaml.safe_load((ROOT / "rules" / "tests" / f"{key}.yaml").read_text())
     assert doc["rule"] == key
-    assert {c["expect"] for c in doc["cases"]} >= RESULTS
+    # a rule whose missing track value is not applicable (rr:whenMissing) shows that instead of unknown
+    want = RESULTS
+    if RULES.value(_rule(key), RR.whenMissing) == RR.NotApplicable:
+        want = (RESULTS - {"unknown"}) | {"not_applicable"}
+    assert {c["expect"] for c in doc["cases"]} >= want
     for c in doc["cases"]:
         track = Graph().parse(data=TRACK_PREFIXES + c["track"], format="turtle")
         assert len(track) > 0, c

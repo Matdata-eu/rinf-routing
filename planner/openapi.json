@@ -2296,11 +2296,13 @@
    "Mitigation": {
     "enum": [
      "other_route",
+     "special_permission",
      "traction_change",
      "transloading",
      "exceptional_transport",
      "replan_train",
-     "complete_data"
+     "complete_data",
+     "specific_check"
     ],
     "title": "Mitigation",
     "type": "string"

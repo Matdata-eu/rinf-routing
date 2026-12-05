@@ -301,10 +301,18 @@ class Evaluator:
 
     def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
         node = URIRef(rule.iri)
-        if cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
+        excluded = [
+            (k, v) for k, v in rule.not_applicable_when if v in map(str, _list(getattr(values.get(k), "value", None)))
+        ]
+        if excluded:  # rr:notApplicableWhen: a passenger train and the freight length (rinf-atlas#161)
+            out = Outcome(
+                NOT_APPLICABLE, [], _en(self.g, node, RR.notApplicableReason) or "It does not concern the train"
+            )
+        elif cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
             out = Outcome(NOT_APPLICABLE, [])
         else:
             out = self._rule(node, data, focus, values, rule.key)
+        check = self._check(node, data, focus) if out.result is PASS else []
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
@@ -319,21 +327,38 @@ class Evaluator:
         return Finding(
             rule=rule.iri,
             key=rule.key,
-            result=out.result,
+            result=UNKNOWN if check else out.result,
             category=category,
             derogable=derogable,
-            mitigation=self._mitigation(rule, out, cv),
-            message=self._message(node, rule, out, train_value, cv) + note,
+            mitigation=[Mitigation.SPECIFIC_CHECK] if check else self._mitigation(rule, out, cv),
+            message=self._check_message(node, check)
+            if check
+            else self._message(node, rule, out, train_value, cv) + note,
             infra_value=_show(out.edge, self._labels) or None,
             train_value=_show(train_value, self._labels) or None,
             set_by=setters
             if setters is not None
             else list(cv.set_by)
-            if cv is not None and out.result is not NOT_CHECKED
+            if cv is not None and out.result is not NOT_CHECKED and not excluded
             else [],
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
+
+    def _check(self, node, data: Graph, focus) -> list:
+        """rr:checkPath: the track values that ask for a specific check, rr:checkIgnore left out.
+        A pass with any of them is unknown: the values match, the infrastructure manager wants a
+        specific check (architect, rinf-atlas#162)."""
+        g = self.g
+        ignore = {_key(_py(v)) for v in g.objects(node, RR.checkIgnore)}
+        found = []
+        for p in g.objects(node, RR.checkPath):
+            found += [v for v in (_py(t) for t in data.objects(focus, shacl_path(g, p))) if _key(v) not in ignore]
+        return list(dict.fromkeys(found))
+
+    def _check_message(self, node, check: list) -> str:
+        text = _en(self.g, node, RR.checkMessage) or "Specific check needed: {check}."
+        return text.replace("{check}", _show(check, self._labels))
 
     def _mitigation(self, rule: Rule, out: Outcome, cv: CombinedValue | None) -> list[Mitigation]:
         """The rule's mitigations; on a fail set only by traction groups a traction change comes
@@ -501,8 +526,11 @@ class Evaluator:
         """A track without a value: with rr:noneFrom, a track that states the system is absent (the
         other rule's noneValue, "not electrified") makes the rule not applicable, for the reason
         rr:missingReason ("No contact line"; architect, #142). A track that says nothing there
-        stays unknown, as missing data does."""
+        stays unknown, as missing data does, unless the rule says rr:whenMissing rr:NotApplicable:
+        RINF requires its value on part of the network only (freight train length, rinf-atlas#161)."""
         g = self.g
+        if g.value(node, RR.whenMissing) == RR.NotApplicable:
+            return Outcome(NOT_APPLICABLE, [], _en(g, node, RR.missingReason) or "RINF publishes no value here")
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
             # the other rule's track values, its rr:impliedValue too (contact line type /40)
@@ -596,9 +624,6 @@ class Evaluator:
         dists = [n for n in map(_num, edge) if n is not None]
         if not dists:
             return Outcome(FAIL if fail_missing else UNKNOWN, edge)
-        caveat = g.value(b, RR.caveatPath)
-        if caveat is not None and any(_py(t) is True for t in data.objects(focus, shacl_path(g, caveat))):
-            return Outcome(UNKNOWN, edge)
         speed_path = shacl_path(g, g.value(b, RR.speedPath))
         # a line speed of 0 (or none) says nothing about the speed trains run at: left out
         line = [n for n in (_num(_py(t)) for t in data.objects(focus, speed_path)) if n]
