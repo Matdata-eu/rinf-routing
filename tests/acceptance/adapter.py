@@ -155,6 +155,11 @@ def train(train_id: str, trains: dict, data: str) -> dict:
     }
 
 
+def endpoint(req: dict) -> str:
+    """Where a scenario's request goes: ``mode: matrix`` compares its trains (#160, #306)."""
+    return "/api/journeys/compare" if req.get("mode") == "matrix" else "/api/journeys"
+
+
 def to_request(req: dict, trains: dict, data: str, resolve=None) -> dict:
     """resolve(name) -> IRI, for real places; Fixtureland places need none."""
 
@@ -238,4 +243,6 @@ def from_response(body: dict, diagnosis: dict | None = None) -> Answer:
                 segment_suggestions=seg_suggestions,
             )
         )
+    if "rules" in body and isinstance(body.get("trains"), list):  # a CompareResponse
+        body = {**body, "matrix": {t["train"]: t["level"] for t in body["trains"]}}
     return Answer(plans=plans, diagnosis=diagnosis, raw=body)

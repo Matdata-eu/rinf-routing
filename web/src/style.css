@@ -622,3 +622,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--border); } }
 .err-box .btn { margin-top: 6px; }
 .offline-banner { background: var(--lv-C-bg); color: var(--lv-C-ink); padding: 6px 16px; font-size: 13px; }
+
+/* Trains the planner only checked along the main train's routes (#260, #287). */
+.not-searched { border-left: 3px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-text); border-radius: 4px; padding: 4px 8px; margin: 6px 0; }
+.help.warn { color: inherit; font-weight: 600; }

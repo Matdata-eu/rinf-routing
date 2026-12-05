@@ -60,6 +60,7 @@ ROUTING_DATASET = "routing"
 # 4: #175 ETCS and radio rule data; 5: #205 facilities;
 # 6: #193 vehicle paths aligned with RINF Atlas; 7: #225 curated LHS; 8: #269 border-op links;
 # 9: rinf-atlas#158 train integrity and safe consist length implied by the ETCS level;
+# 10: rinf-atlas#157 vehicle paths in the rules graph (minInServiceWheelDiameter, ...)
 # 12: rinf-atlas#156 brake prevention inputs in the rules graph
 SCHEMA_VERSION = 12
 

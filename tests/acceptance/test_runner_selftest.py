@@ -144,3 +144,24 @@ def test_failed_rules_only():
         check(from_response(e_plan), {"failed_rules_only": ["energySupplySystem"]}, elapsed=0.1)
     with pytest.raises(AssertionError):
         check(from_response(GOOD), {"failed_rules_only": ["wheelSetGauge"]}, elapsed=0.1)
+
+
+FX22 = next(s for s in load_scenarios() if s["id"] == "FX-22")
+CHANGED = {"kind": "changed", "element": f"{FX}track-Q-R-2099", "today_element": f"{FX}track-Q-R",
+           "leg": 0, "segment": 0, "key": "trainLength", "value": "400.0", "today_value": "750",
+           "result": "fail", "today_result": "pass", "valid_from": "2099-01-01"}
+
+
+def _with_changes(changes):
+    return {"plans": [{**plan(1, "C", True, 10, [seg(0, "Q", "R")]), "changes": changes}]}
+
+
+def test_changed_entry_is_checked_with_both_values():
+    from test_scenarios import _changes
+
+    _changes(from_response(_with_changes([CHANGED])), FX22["expect"]["changes"], 0.1)
+    for wrong in ({"today_value": "400"}, {"result": "pass"}, {"today_element": f"{FX}track-C-X"}):
+        with pytest.raises(AssertionError, match="no change matches"):
+            _changes(from_response(_with_changes([{**CHANGED, **wrong}])), FX22["expect"]["changes"], 0.1)
+    with pytest.raises(AssertionError, match="among the changes"):
+        _changes(from_response(_with_changes([])), FX22["expect"]["changes"], 0.1)
