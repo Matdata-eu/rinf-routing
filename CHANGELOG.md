@@ -24,6 +24,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
   needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
   `rr:matches` may now be a boolean (rinf-atlas#213).
+- API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
+  `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
+  `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
+  network build is now 503 `not_built` instead of a 404 for the place.
 - Axle load is not applicable on a track where the line category rule gives pass or fail
   ("The train's line category is checked instead"); where the line category is unknown, axle
   load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
