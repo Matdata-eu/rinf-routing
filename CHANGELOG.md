@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Network builds on a TripleTrail shared with RINF Atlas can wait for a build window
+  (`RR_BUILD_WINDOW`, `RR_BUILD_TZ`) and pause between stages, backing off while TripleTrail
+  answers slowly (`RR_BUILD_PAUSE_S`) (#436).
 - Acceptance: RINF-03 (M3, #218) starts at the LHS's km 0 (1520 mm only) and checks the
   transload plan, Sławków among the plans and the 1520 train alone without transloading; a
   second case from Hrubieszów runs the 1435 train the whole way. New runner checks
