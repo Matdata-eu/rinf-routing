@@ -6,3 +6,6 @@ services:
   web:
     ports: !override
       - "127.0.0.1:8090:80"
+    environment:  # the scenarios and the load test all come through one tunnel (#393)
+      RR_NGINX_API_RATE: "1000"
+      RR_NGINX_TILE_RATE: "1000"

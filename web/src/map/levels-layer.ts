@@ -1,11 +1,11 @@
 // The network coloured by outcome level (Network view, #159): every edge in the view with the
 // level the chosen train reaches on it (POST /api/network/levels, #158), in the plan colours with
 // the darker edge and the casing (#68). Level B and unknown edges are dashed.
-import * as maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import type { Level, NetworkLevels } from '../api/types';
 import { isDark, offThemeChange, onThemeChange } from '../state/theme';
 import { LEVEL_ORDER, LEVELS } from '../ui/levels';
-import { whenStyle } from './index';
+import { whenStyle } from './style';
 
 /** A level, or 'unknown' for an edge without a track to check. */
 export type NetLevel = Level | 'unknown';

@@ -1,6 +1,7 @@
 {
   "bundle": {
-    "initialJs": 360,
+    "initialJs": 80,
+    "mapAfterPanel": 330,
     "css": 20,
     "lazyScreen": 15,
     "mapWorker": 155
@@ -9,7 +10,8 @@
     "minScore": 45,
     "maxLcpMs": 7000,
     "maxTbtMs": 2000,
-    "maxCls": 0.1
+    "maxCls": 0.1,
+    "maxTransferKb": 680
   },
   "screens": {
     "Plan": "/#env=uat",
