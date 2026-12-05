@@ -1,5 +1,5 @@
 // Words and numbers about a plan, shared by the Plans and Plan detail screens.
-import type { Plan } from '../api/types';
+import type { Finding, Level, Plan, Segment } from '../api/types';
 
 export const NETWORK: Record<string, string> = { micro: 'micro topology', sol: 'sections of line', border: 'border links', connector: 'connectors' };
 
@@ -28,3 +28,13 @@ export function titles(plans: Plan[]): Map<string, string> {
     return [p.id, p.is_shortest ? `${t} (shortest route)` : t];
   }));
 }
+
+/** The level one finding sets on its own (ADR 0004). */
+export function findingLevel(f: Finding): Level {
+  if (f.result === 'fail') return f.category === 'operational' ? 'C' : f.derogable ? 'D' : 'E';
+  if (f.result === 'unknown' || f.result === 'not_checked') return 'B';
+  return 'A';
+}
+
+/** "Brig – Domodossola", or "Segment 5" when the planner names no places. */
+export const placeOf = (s: Segment) => (s.from_place && s.to_place ? `${s.from_place} – ${s.to_place}` : `Segment ${s.index + 1}`);

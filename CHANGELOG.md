@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: plan exports on Plan detail: a print view for A4 that saves to PDF from the browser (map,
+  route by level, findings by segment, train, date and dataset versions, always light), a CSV
+  of segments and findings, one row per finding, and the route as GeoJSON with the level per
+  segment. No driver data in any of them. See docs/exports.md.
 - Web: strip along the route under the map on Plan detail: the plan's segments to scale,
   coloured by level with the route outline, places and countries; pointing at or focusing a
   segment marks it on the map and shows its findings, what changes there and what would help
