@@ -20,6 +20,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Findings name a concept by its English label ("1435 mm", "GC") instead of its code ("40"),
   read from the environment's ERA vocabulary and kept between requests (#120).
+- Rules: the power supply cases name the systems as RINF tracks and ERATV vehicle types both
+  publish them (`energy-supply-systems/AC10`, `DC30`), not an invented `rinf/AC25000` form (#125).
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.
@@ -38,6 +40,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: raised pantographs, ported from RINF Atlas: the track's table of raised pantographs
+  and their spacing per speed against the train's number of raised pantographs and the new
+  pantograph spacing input, at the train's maximum speed.
 - Rules: the train's maximum speed (an `rr:Input`) picks the load capabilities that apply for line
   category, axle load and the new mass per metre rule, ported from RINF Atlas.
 - Planner: the candidate report: a route's findings grouped into segments with an outcome level,
