@@ -112,8 +112,8 @@ export const networkScreen: ScreenDef = {
       picked = id;
       layer.mark(geom);
       const run = ++edgeRun;
-      const props = current?.features.find((x) => x.properties.id === id)?.properties;
-      const title = props?.label ?? shortName(id);
+      const props = current?.features.find((x) => x.id === id)?.properties;
+      const title = props?.track ? `Track ${shortName(props.track)}` : 'Section without a track';
       const close = h('button', { type: 'button', class: 'btn small', 'aria-label': 'Close section details' }, '✕');
       close.addEventListener('click', closeEdge);
       const head = h('div', { class: 'net-edge-head' }, h('h3', {}, title), close);
@@ -128,7 +128,6 @@ export const networkScreen: ScreenDef = {
 
     function edgeDetails(res: EdgeResponse): Node[] {
       const out: Node[] = [res.level ? levelBadge(res.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short)];
-      if (res.track) out.push(h('p', { class: 'muted small' }, `Track ${shortName(res.track)}`));
       const lowering = res.findings.filter((f) => findingLevel(f)).sort((a, b) => RANK[findingLevel(a)!] - RANK[findingLevel(b)!]);
       const passing = res.findings.length - lowering.length;
       if (!res.track) out.push(h('p', {}, UNKNOWN_TEXT.help));
@@ -156,7 +155,11 @@ export const networkScreen: ScreenDef = {
         const mine = ++run;
         const t = train!;
         status.replaceChildren(h('p', { class: 'loading' }, 'Checking the network in view…'));
-        networkLevels({ bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], train: t, zoom: Math.round(map.getZoom() * 10) / 10, ...(date ? { date } : {}) }).then((res) => {
+        // Country zoom and wider: fewer edges, so the answer stays small (~0.5 kB an edge).
+        const limit = map.getZoom() < 7 ? 8000 : 20000;
+        const clamp = (x: number, m: number) => Math.max(-m, Math.min(m, x));
+        const bbox: [number, number, number, number] = [clamp(b.getWest(), 180), clamp(b.getSouth(), 90), clamp(b.getEast(), 180), clamp(b.getNorth(), 90)];
+        networkLevels({ bbox, train: t, limit, ...(date ? { date } : {}) }).then((res) => {
           if (!alive || mine !== run) return;
           current = res;
           status.removeAttribute('data-drawn');
@@ -164,7 +167,7 @@ export const networkScreen: ScreenDef = {
           // Marks when the map has drawn the answer, so a click finds its sections (and tests wait for it).
           map.once('idle', () => { if (mine === run) status.setAttribute('data-drawn', 'true'); });
           for (const l of NET_LEVELS) {
-            const n = l === 'unknown' ? (res.levels?.unknown ?? 0) + (res.levels?.null ?? 0) : res.levels?.[l] ?? 0;
+            const n = res.levels?.[l === 'unknown' ? 'none' : l] ?? 0;
             counts.get(l)!.textContent = `(${n.toLocaleString('en')})`;
           }
           const total = res.features.length;

@@ -55,7 +55,9 @@ export function showLevels(map: maplibregl.Map, onPick: (f: maplibregl.MapGeoJSO
 
   return {
     set(fc: GeoJSON.FeatureCollection) {
-      whenStyle(map, () => { add(); (map.getSource('net-levels') as maplibregl.GeoJSONSource | undefined)?.setData(fc); });
+      // MapLibre keeps only numeric feature ids: the edge IRI goes into the properties too.
+      const data = { ...fc, features: fc.features.map((f) => ({ ...f, properties: { ...f.properties, id: f.id } })) };
+      whenStyle(map, () => { add(); (map.getSource('net-levels') as maplibregl.GeoJSONSource | undefined)?.setData(data); });
     },
     filter(levels: Set<NetLevel>) { shown = new Set(levels); apply(); },
     mark(g: GeoJSON.Geometry | null) {

@@ -1,17 +1,20 @@
 {
  "type": "FeatureCollection",
+ "env": "uat",
+ "date": "2026-12-05",
  "truncated": true,
  "levels": {
   "A": 2,
   "B": 1,
   "C": 1,
+  "D": 0,
   "E": 1,
-  "null": 1
+  "none": 1
  },
  "features": [
   {
    "type": "Feature",
-   "id": "urn:edge:alpha-bravo",
+   "id": "urn:fx:track/alpha-bravo",
    "geometry": {
     "type": "LineString",
     "coordinates": [
@@ -26,88 +29,14 @@
     ]
    },
    "properties": {
-    "id": "urn:fx:edge/alpha-bravo",
     "track": "urn:fx:track/alpha-bravo",
-    "level": "E",
     "network": "micro",
-    "label": "Alpha \u2013 Bravo"
+    "level": "E"
    }
   },
   {
    "type": "Feature",
-   "id": "urn:edge:bravo-charlie",
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      6,
-      53
-     ],
-     [
-      14,
-      53
-     ]
-    ]
-   },
-   "properties": {
-    "id": "urn:fx:edge/bravo-charlie",
-    "track": "urn:fx:track/bravo-charlie",
-    "level": "A",
-    "network": "micro",
-    "label": "Bravo \u2013 Charlie"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "urn:edge:charlie-delta",
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      14,
-      53
-     ],
-     [
-      14,
-      47
-     ]
-    ]
-   },
-   "properties": {
-    "id": "urn:fx:edge/charlie-delta",
-    "track": "urn:fx:track/charlie-delta",
-    "level": "A",
-    "network": "sol",
-    "label": "Charlie \u2013 Delta"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "urn:edge:delta-echo",
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      6,
-      47
-     ],
-     [
-      14,
-      47
-     ]
-    ]
-   },
-   "properties": {
-    "id": "urn:fx:edge/delta-echo",
-    "track": "urn:fx:track/delta-echo",
-    "level": "B",
-    "network": "micro",
-    "label": "Delta \u2013 Echo"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "urn:edge:echo-foxtrot",
+   "id": "urn:fx:track/echo-foxtrot",
    "geometry": {
     "type": "LineString",
     "coordinates": [
@@ -122,16 +51,80 @@
     ]
    },
    "properties": {
-    "id": "urn:fx:edge/echo-foxtrot",
     "track": "urn:fx:track/echo-foxtrot",
-    "level": "C",
     "network": "micro",
-    "label": "Echo \u2013 Foxtrot"
+    "level": "C"
    }
   },
   {
    "type": "Feature",
-   "id": "urn:edge:foxtrot-golf",
+   "id": "urn:fx:track/delta-echo",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      6,
+      47
+     ],
+     [
+      14,
+      47
+     ]
+    ]
+   },
+   "properties": {
+    "track": "urn:fx:track/delta-echo",
+    "network": "micro",
+    "level": "B"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:fx:track/bravo-charlie",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      6,
+      53
+     ],
+     [
+      14,
+      53
+     ]
+    ]
+   },
+   "properties": {
+    "track": "urn:fx:track/bravo-charlie",
+    "network": "micro",
+    "level": "A"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:fx:track/charlie-delta",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      14,
+      53
+     ],
+     [
+      14,
+      47
+     ]
+    ]
+   },
+   "properties": {
+    "track": "urn:fx:track/charlie-delta",
+    "network": "sol",
+    "level": "A"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:fx:edge/foxtrot-golf",
    "geometry": {
     "type": "LineString",
     "coordinates": [
@@ -146,11 +139,9 @@
     ]
    },
    "properties": {
-    "id": "urn:fx:edge/foxtrot-golf",
     "track": null,
-    "level": null,
     "network": "sol",
-    "label": null
+    "level": null
    }
   }
  ]

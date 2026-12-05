@@ -1,8 +1,7 @@
 {
- "id": "urn:fx:edge/alpha-bravo",
+ "id": "urn:fx:track/alpha-bravo",
  "track": "urn:fx:track/alpha-bravo",
  "level": "E",
- "label": "Alpha \u2013 Bravo",
  "network": "micro",
  "findings": [
   {

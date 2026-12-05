@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect, mockPlanner, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
-// The Network view (#159) against POST /api/network/levels and /api/network/edge in the shape
-// agreed for #158: a synthetic Fixtureland-like box with one edge per level and one without a
+// The Network view (#159) against POST /api/network/levels (shape of PR 209) and
+// /api/network/edge: a synthetic Fixtureland-like box with one edge per level and one without a
 // track. Alpha – Bravo (level E) runs along the map's centre line, so a click there hits it.
 const LEVELS = JSON.parse(readFileSync(new URL('./data/network-levels.json', import.meta.url), 'utf8'));
 const EDGE = JSON.parse(readFileSync(new URL('./data/network-edge.json', import.meta.url), 'utf8'));
@@ -32,6 +32,7 @@ test('network: the view is coloured by level, with counts and a filter per level
   const req = asked.find((a) => a.path === '/api/network/levels')!.body;
   expect(req.env).toBe('uat');
   expect((req.bbox as number[]).length).toBe(4);
+  expect(req.limit).toBe(8000);
   expect((req.train as { label: string }).label).toBe(await page.getByLabel('Train').inputValue());
   await expect(page.getByLabel(/^A · Compatible/)).toBeChecked();
   await expect(page.locator('label[for="net-lvl-A"]')).toContainText('(2)');
@@ -50,14 +51,14 @@ test('network: a section shows why it has its level', async ({ page }) => {
   await drawn(page);
   await canvas(page).click();
   const box = page.locator('.net-edge');
-  await expect(box.getByRole('heading', { name: 'Alpha – Bravo' })).toBeVisible();
+  await expect(box.getByRole('heading', { name: 'Track alpha-bravo' })).toBeVisible();
   await expect(box.getByText('The track gauge is 1668 mm; the train needs 1435 mm.')).toBeVisible();
   await expect(box.getByText('RINF: 1668 mm · Train: 1435 mm')).toBeVisible();
   await expect(box.getByText('1 other rule passes.')).toBeVisible();
   // Worst first: the gauge (E) before the train length (C).
   await expect(box.locator('li').first()).toContainText('track gauge');
   const edge = asked.find((a) => a.path === '/api/network/edge')!.body;
-  expect(edge).toMatchObject({ env: 'uat', id: 'urn:fx:edge/alpha-bravo' });
+  expect(edge).toMatchObject({ env: 'uat', id: 'urn:fx:track/alpha-bravo' });
   await box.getByRole('button', { name: 'Close section details' }).click();
   await expect(box).toBeHidden();
 });
