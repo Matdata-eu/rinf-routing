@@ -11,6 +11,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on
+  1520 mm only, so a grain journey can start where only broad gauge runs (#218).
 - Axle load is not applicable on a track where the line category rule gives pass or fail
   ("The train's line category is checked instead"); where the line category is unknown, axle
   load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
