@@ -68,7 +68,8 @@ for reading by hand). `RR_LOG_LEVEL` sets the level (default `INFO`).
 
 ## Limits
 
-Every number is per uvicorn worker (the image runs two), set by environment variable.
+Every number is per uvicorn worker, set by environment variable. The image runs two workers, so the
+effective rate limit and heavy-request cap are double what is set.
 
 | What | Default | Answer |
 |---|---|---|
@@ -89,8 +90,15 @@ Field bounds (`models.py`):
 - A cover takes 200 drivers. Each driver has at most 2,000 route knowledge entries, 200 vehicles, 50 systems and 20 languages.
 - Place search `q`: 100 characters. ERATV search: 100.
 
-Behind the web container's nginx, the client address comes from `X-Forwarded-For`, which
-uvicorn's `--proxy-headers` trusts from the proxy only. The rate-limit defaults depend on how the
+**Client address.** Requests reach the planner through the web container's nginx, so the address
+the rate limit uses must come from `X-Forwarded-For`. nginx appends the client's address to it in
+`/api/`. Uvicorn's `--proxy-headers` reads it only from addresses in `FORWARDED_ALLOW_IPS`. The
+image sets this to loopback and the private ranges Docker networks use, where nginx is. Uvicorn
+then takes the right-most entry that is not trusted, which is the address nginx appended, so a
+client cannot choose its own bucket by sending the header. If another proxy (a TLS terminator)
+sits in front of nginx, configure nginx's `real_ip` module for it, or every user shares that
+proxy's bucket. Keep the planner's port unpublished, or published on loopback only as compose
+does, because a caller inside a trusted range can set the header. The rate-limit defaults depend on how the
 planner is hosted, so set them for a public demo. 30 a minute with a burst of 20 lets a person
 plan freely.
 

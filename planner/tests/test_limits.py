@@ -126,3 +126,22 @@ def test_tripletrail_calls_have_timeouts_and_a_connection_cap(monkeypatch):
     client = TripleTrail(Settings())._client
     assert client.timeout.read == 12 and client.timeout.connect == 5
     assert client._transport._pool._max_connections == 7
+
+
+def test_rate_limit_buckets_follow_the_forwarded_client_address(monkeypatch):
+    """#289 review: behind nginx each client gets its own bucket, from the address nginx appends
+    to X-Forwarded-For; an address the client puts first does not choose the bucket."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    monkeypatch.setenv("RR_RATE_LIMIT_PER_MIN", "6")
+    monkeypatch.setenv("RR_RATE_LIMIT_BURST", "1")
+    behind_nginx = ProxyHeadersMiddleware(main.app, trusted_hosts="testclient")  # TestClient's address
+    with TestClient(main.app), TestClient(behind_nginx) as c:
+
+        def get(xff: str) -> int:
+            return c.get("/api/health", headers={"X-Forwarded-For": xff}).status_code
+
+        assert [get("198.51.100.1"), get("198.51.100.2")] == [200, 200]
+        assert get("198.51.100.1") == 429
+        assert get("203.0.113.9, 198.51.100.2") == 429  # spoofed first entry: still client .2
+        assert get("198.51.100.3") == 200
