@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Network: Switzerland is linked to France, Germany and Italy. A border point that the other
+  side did not type as one now links to the nearest operational point of another graph within
+  300 m (`border-op`); Switzerland types none of its points at those borders as border points,
+  so it was reachable only from Austria (#269).
 - Web: a long request's seconds counter is no longer read out every second by screen readers,
   only what is being done and the slow note; cancelling a journey on one screen no longer fails it
   for another screen waiting on the same journey (#261 review).

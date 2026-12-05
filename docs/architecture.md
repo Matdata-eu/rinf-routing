@@ -79,7 +79,7 @@ writes `prod` or `uat`:
 | `micro` | A move into a linear element through a navigable relation, in graphs whose micro topology passes the quality gate (below). Reversal only on elements an operational point is placed on, up to 2 km long (element length + 1 km) | `<element>#fwd`, `<element>#bwd` |
 | `connector` | From `<op>#dep` into, and from the elements into `<op>#arr`, for points on micro topology, cost 0 | `<op>#dep`, `<op>#arr` |
 | `sol` | One edge per running track of a section of line, in the other graphs | the point's IRI |
-| `border` | Links derived between infrastructure managers: same UOPID, else border points within 300 m, else micro dead ends within 300 m of another graph's point | as above |
+| `border` | Links derived between infrastructure managers: same UOPID, else border points within 300 m, else a border point and the nearest point of another graph within 300 m (#269), else micro dead ends within 300 m of another graph's point | as above |
 
 Each edge also carries `?c_track` (the rules' focus node: `pgr:focus "c_track"`),
 `?c_country`, `?c_im` and `?c_speed` (km/h). On micro topology the track is the one whose net
