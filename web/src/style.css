@@ -650,7 +650,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   label:has(> input[type='checkbox']), label:has(> input[type='radio']) { display: flex; align-items: center; gap: 6px; min-height: 44px; }
   #map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
   .plan-title { display: block; min-height: 44px; align-content: center; }
-  a.more, a.back, .journey a { display: inline-flex; align-items: center; min-height: 44px; }
+  a.more, a.back, .journey a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .tabs [role='tab'], .cmp-cell { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--border); } }
