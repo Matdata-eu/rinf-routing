@@ -11,6 +11,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- CI can run on a self-hosted runner (#422): repository variables `RR_RUNNER`, `RR_RUNNER_STAGING`
+  and `RR_RUNNER_LIGHT` choose the runner (unset: `ubuntu-latest`); jobs clean up their compose
+  stacks, images and packages, and heavy jobs queue one at a time. docs/operations.md, CI runners.
 - Every rule is not applicable where the track or its contact line states `era:notApplicable`
   for the property the rule reads; the network build copies those statements (ADR 0004).
 - Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
