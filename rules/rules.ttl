@@ -183,6 +183,39 @@ rule:pantographHead a compat:Rule ;
     sh:message "The track accepts pantograph heads {edge} and the train has {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no pantograph head for this track."@en .
 
+# ERA's contact-strip-materials concepts: 10 copper, 20 plain carbon, 30 copper steel, 40 copper
+# alloy, 50 impregnated carbon, 60 carbon with additive material, 70 carbon with cladded copper,
+# 80 sintered copper, 90 other. RINF (1.1.1.2.3.4) lists the materials a contact line permits;
+# ERATV (4.10.10) the ones a vehicle may be fitted with, per energy supply system, partly as
+# free text (eratv/...): the clear ones are aliased to RINF's codes, the others compare as they
+# are. TSI OPE Appendix D1 checks it (rinf-atlas#162). The metallic content of impregnated
+# carbon (era:contactStripMaterialMetallicContent) is not compared yet.
+rule:contactStripMaterial a compat:Rule ;
+    rdfs:label "Contact strip material"@en ;
+    rdfs:comment "The contact line permits a contact strip material that every vehicle with a raised pantograph may be fitted with."@en ;
+    rr:key "contactStripMaterial" ;
+    rr:order 45 ;
+    rr:paramGroup "Energy"@en ;
+    rr:group "energy" ;
+    compat:vehiclePath ( era:configDependentParameter era:contactStripMaterial ) ;
+    compat:edgePath era:contactStripMaterial ;
+    compat:constraint sh:hasValue ;
+    rr:valueAlias
+        [ rr:value <http://data.europa.eu/949/concepts/contact-strip-materials/eratv/copper> ; rr:sameAs <http://data.europa.eu/949/concepts/contact-strip-materials/10> ] ,
+        [ rr:value <http://data.europa.eu/949/concepts/contact-strip-materials/eratv/plain-carbon> ; rr:sameAs <http://data.europa.eu/949/concepts/contact-strip-materials/20> ] ,
+        [ rr:value <http://data.europa.eu/949/concepts/contact-strip-materials/eratv/copper-steel> ; rr:sameAs <http://data.europa.eu/949/concepts/contact-strip-materials/30> ] ,
+        [ rr:value <http://data.europa.eu/949/concepts/contact-strip-materials/eratv/carbon-with-additive-material> ; rr:sameAs <http://data.europa.eu/949/concepts/contact-strip-materials/60> ] ,
+        [ rr:value <http://data.europa.eu/949/concepts/contact-strip-materials/eratv/carbon-with-additive-material-sk01acu> ; rr:sameAs <http://data.europa.eu/949/concepts/contact-strip-materials/60> ] ,
+        [ rr:value <http://data.europa.eu/949/concepts/contact-strip-materials/eratv/carbon-with-cladded-copper> ; rr:sameAs <http://data.europa.eu/949/concepts/contact-strip-materials/70> ] ,
+        [ rr:value <http://data.europa.eu/949/concepts/contact-strip-materials/eratv/carbon-with-cladded-copper-kasperowski-type-> ; rr:sameAs <http://data.europa.eu/949/concepts/contact-strip-materials/70> ] ;
+    rr:noneFrom rule:energySupplySystem ;
+    rr:missingReason "No contact line"@en ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The contact line permits contact strips of {edge} and the train has {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no permitted contact strip material for this track."@en .
+
 rule:maximumContactWireHeight a compat:Rule ;
     rdfs:label "Maximum contact wire height reached"@en ;
     rdfs:comment "The track's maximum contact wire height is not above the highest wire the pantograph reaches (m)."@en ;

@@ -105,6 +105,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Web: a plan for another date lists what differs from today along it (new elements, and values
   that change with today's and the date's value and result), each with Show on the map, and the
   sections of today's shortest route that are gone on that date, dashed red on the map (#297).
+- Rules: contact strip material (TSI OPE Appendix D1, rinf-atlas#162). The contact line must permit
+  a material every vehicle with a raised pantograph may be fitted with (RINF 1.1.1.2.3.4, ERATV
+  4.10.10); clear ERATV free-text materials are aliased to RINF's codes. Technical, not
+  derogable; not applicable without a contact line. Network schema 15.
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
