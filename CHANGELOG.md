@@ -57,6 +57,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
+  tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
+  failure step prints the planner's error-level lines.
 - Local stack: docker-compose.yml pins the RINF Atlas worker to 2.1.0 (RR_ATLAS_VERSION) instead
   of `latest`, so a cached Atlas 1.x image no longer waits for a Postgres host `db`; RR_ENVS
   accepts spaces ("prod, uat"). The worker skips Atlas's SHACL quality pass, which rinf-routing
