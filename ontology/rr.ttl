@@ -261,9 +261,15 @@ rr:meanBrakingDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
 
 rr:brakingDistance a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "braking distance" ;
-    rdfs:comment "The train's value is a mean braking deceleration a (m/s²). The braking distance (v/3.6)²/2a from v, the lower of the track's highest rr:speedPath value and the train's rr:speedFrom input, must not exceed the track's value on compat:edgePath (compat:constraint sh:minInclusive). Without either speed, or where rr:caveatPath is true (the infrastructure manager publishes more braking requirements), the result is unknown. Read by the planner's evaluator only: the train profile writes nothing for the rule, so TripleTrail does not filter on it." .
+    rdfs:comment "The train's value is a mean braking deceleration a (m/s²). The braking distance v·t + v²/2a' (v in m/s) must not exceed the track's value on compat:edgePath (compat:constraint sh:minInclusive). v is the lower of the track's highest rr:speedPath value and the train's rr:speedFrom input; t is the train's rr:responseFrom input, else rr:responseDefault (s); a' is a less g·i/1000 for i the steepest gradient (mm/m, either sign, since the direction of travel is not known per track) on rr:gradientPath, and a itself where the track has none. Without either speed, or where rr:caveatPath is true (the infrastructure manager publishes more braking requirements), the result is unknown. A pass is an estimate, and the finding says so with the computed distance; a failure names the speed at which the train would meet the distance. Read by the planner's evaluator only: the train profile writes nothing for the rule, so TripleTrail does not filter on it." .
 rr:speedPath a owl:ObjectProperty ; rdfs:label "speed path" ; rdfs:comment "A SHACL path from the track to its speed (km/h), for rr:brakingDistance." .
 rr:speedFrom a owl:ObjectProperty ; rdfs:label "speed from" ; rdfs:comment "The rr:Input holding the train's maximum speed, for rr:brakingDistance." .
+rr:responseFrom a owl:ObjectProperty ; rdfs:label "response from" ; rdfs:comment "The rr:Input holding the train's equivalent brake response time (s), for rr:brakingDistance." .
+rr:responseDefault a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "response default" ; rdfs:comment "The brake response time (s) rr:brakingDistance uses when the train has no rr:responseFrom value." .
+rr:gradientPath a owl:ObjectProperty ; rdfs:label "gradient path" ; rdfs:comment "A SHACL path from the track to its gradient profile (RINF 1.1.1.1.3.6, literals \"±gradient(±km)\" in mm/m), for rr:brakingDistance." .
+rr:brakeResponseTime a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "brake response time" ;
+    rdfs:comment "The train's equivalent brake response time (s), entered for the whole train (rule brakeResponseTime). ERA has no vehicle type property for it." .
 rr:caveatPath a owl:ObjectProperty ; rdfs:label "caveat path" ; rdfs:comment "A SHACL path from the track to a boolean: true makes the result unknown, for rr:brakingDistance." .
 rr:capPath a owl:ObjectProperty ;
     rdfs:label "cap path" ;

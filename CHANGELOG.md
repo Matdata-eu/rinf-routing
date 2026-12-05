@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the braking distance adds the distance run during the brake response time (new input
+  `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
+  gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
+  a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
 - Rules: current limitation is not applicable to a train with own traction on a track without
   a contact line, like the other contact line rules, and a maximum train current of 0 A counts
   as no value (rinf-atlas#159). Network schema 11.
