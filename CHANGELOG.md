@@ -9,6 +9,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   side did not type as one now links to the nearest operational point of another graph within
   300 m (`border-op`); Switzerland types none of its points at those borders as border points,
   so it was reachable only from Austria (#269).
+- Journeys: each finding names the RINF dataset (graph) that publishes its track or section, or
+  the curated graph for curated data; it was always empty.
 - Places: a name whose last word is short ("Oslo S") is found again: the search also matches the
   whole words, not only the last one as a prefix, and an exact name ranks first (#268).
 - A border link or connector in a plan no longer gets the rules' findings as if it were a track

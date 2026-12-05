@@ -179,3 +179,30 @@ def test_change_dates_refuse_an_unknown_environment_and_a_bad_date():
         assert c.get("/api/datasets/nope/change-dates").status_code == 404
         assert c.get("/api/datasets/prod/change-dates", params={"from": "5 Dec"}).status_code == 422
         assert "ChangeDates" in c.get("/api/openapi.json").json()["components"]["schemas"]
+
+
+async def test_findings_take_the_graph_that_publishes_their_element():
+    """#269: every finding says which dataset it comes from; a curated element its curated graph."""
+    from rinf_routing.network.curated import CURATED_GRAPH
+
+    t1, t2, lhs = "http://ex/t1", "http://ex/t2", "http://ex/lhs"
+
+    def handler(request):
+        q = dict(httpx.QueryParams(request.content.decode()))["query"]
+        if request.url.path.startswith("/net-test"):
+            rows = [{"e": {"value": lhs}}] if f"<{lhs}>" in q else []
+        else:
+            rows = [
+                {"e": {"value": t1}, "g": {"value": "http://data.europa.eu/949/graph/0085"}},
+                {"e": {"value": t2}, "g": {"value": "http://w3id.org/rinf-routing/graph/derived"}},
+                {"e": {"value": t2}, "g": {"value": "http://data.europa.eu/949/graph/0083"}},
+            ]
+        return httpx.Response(200, json={"results": {"bindings": rows}})
+
+    tt = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    got = await datasets.of_elements(tt, "test", "net-test", [t1, t2, lhs, "urn:rr:link:test:1#0"])
+    assert got == {
+        t1: "http://data.europa.eu/949/graph/0085",
+        t2: "http://data.europa.eu/949/graph/0083",
+        lhs: CURATED_GRAPH,
+    }
