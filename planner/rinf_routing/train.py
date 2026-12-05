@@ -131,6 +131,26 @@ def _pantograph_spacing(train: Train, values: list[dict], own: list[float], leng
     return min(vals) if vals else None
 
 
+def _braked_mass_percentage(rule: Rule, train: Train, values: list[dict], scope: list[int]) -> float | None:
+    """The train's braked mass percentage λ = Σ braked mass / Σ mass · 100 (#349, architect).
+    ERATV 4.7.6 gives each vehicle type its braked mass B (t) and its percentage λv, so its mass is
+    B · 100 / λv, for the load condition both are declared for. Empty when a vehicle lacks either
+    value (also an unbraked vehicle, λv 0): never a partial sum."""
+    bk = rule.braked_mass_from or "brakedMass"
+    braked = mass = 0.0
+    for i in scope:
+        lam, bm = values[i].get(rule.key), values[i].get(bk)
+        if is_empty(lam) or is_empty(bm):
+            return None
+        lam, bm = _number(lam, rule.key), _number(bm, bk)
+        if lam <= 0 or bm <= 0:
+            return None
+        n = train.groups[i].count
+        braked += n * bm
+        mass += n * bm * 100 / lam
+    return round(100 * braked / mass, 1) if mass else None
+
+
 def _output(v: Any) -> Any:
     if isinstance(v, float) and v.is_integer():
         return int(v)
@@ -179,6 +199,10 @@ def combine(rules: Iterable[Rule], train: Train) -> CombinedTrain:
             if is_empty(v) and default is not None:
                 v = default
             (missing if is_empty(v) else have).append((i, v))
+        if by == "ratio":
+            val = _braked_mass_percentage(r, train, values, scope)
+            out.append(CombinedValue(key=key, value=_output(val), set_by=_ids(train, scope) if val is not None else []))
+            continue
         if by == "spacing":
             own = [_number(v, key) for _, v in have]
             val = _pantograph_spacing(train, values, own, r.length_from or "trainLength")

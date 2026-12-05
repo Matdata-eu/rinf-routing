@@ -84,6 +84,17 @@ rr:Union a rr:Combination ; rdfs:label "most demanding choice" .
 rr:All a rr:Combination ; rdfs:label "yes only when all have it" .
 rr:PantographSpacing a rr:Combination ; rdfs:label "pantograph spacing" ;
     rdfs:comment "The shortest distance between raised pantographs, within a unit or between the centres of units (from rr:lengthFrom)." .
+rr:BrakedMassPercentage a rr:Combination ; rdfs:label "braked mass percentage" ;
+    rdfs:comment "The train's braked mass percentage λ = Σ braked mass / Σ mass · 100 over the vehicles in scope, each counted as often as it occurs. A vehicle's mass is its braked mass (from rr:brakedMassFrom) · 100 / its own percentage, both from ERATV 4.7.6. Empty when a vehicle lacks either value: never a partial sum (architect, #349)." .
+rr:brakedMassFrom a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "braked mass from" ;
+    rdfs:comment "For rr:BrakedMassPercentage: the rr:key of the characteristic holding each vehicle's braked mass (t)." .
+rr:brakePosition a owl:DatatypeProperty ;
+    rdfs:label "brake position" ;
+    rdfs:comment "The train's brake position (rr:BrakePositionG, rr:BrakePositionP, rr:BrakePositionR), entered for the whole train (rule brakePosition). ERA has no vehicle type property for it." .
+rr:BrakePositionG a owl:NamedIndividual ; rdfs:label "G (goods)" .
+rr:BrakePositionP a owl:NamedIndividual ; rdfs:label "P (passenger)" .
+rr:BrakePositionR a owl:NamedIndividual ; rdfs:label "R (rapid)" .
 
 # ---- mitigations, in the order they are suggested (rr:rank, lowest first) ----
 

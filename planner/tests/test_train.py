@@ -331,3 +331,25 @@ def test_the_gauging_rule_nests_g1_ga_gb_gc():
     )
     (v,) = [c for c in combine([rule], train).values]
     assert v.value == [era + "30"]
+
+
+def test_the_braked_mass_percentage_is_worked_out_from_every_vehicle():
+    """#349 (architect): λ = Σ braked mass / Σ mass, a vehicle's mass from its ERATV 4.7.6 braked
+    mass and percentage; empty when a vehicle lacks either, never a partial sum; an entered
+    value wins."""
+    rules = [
+        r for r in load_rules(str(ROOT / "rules" / "rules.ttl")) if r.key in ("brakedMass", "brakedMassPercentage")
+    ]
+    loco = {"id": "loco", "label": "Loco", "values": {"brakedMass": 140, "brakedMassPercentage": 68}}  # 205.9 t
+    wagon = {"id": "wagon", "label": "Wagon", "values": {"brakedMass": 58.5, "brakedMassPercentage": 65}}  # 90 t
+    t = _train([loco, wagon], [LOCO_G, {"vehicle": "wagon", "count": 10}])
+    p = _by_key(combine(rules, t))
+    assert p["brakedMass"].value == 140 + 585
+    # (140 + 585) / (205.9 + 900) = 65.6 %
+    assert p["brakedMassPercentage"].value == 65.6 and p["brakedMassPercentage"].set_by == ["loco", "wagon"]
+    bare = {"id": "bare", "label": "Bare", "values": {"brakedMassPercentage": 100}}
+    t = _train([loco, bare], [LOCO_G, {"vehicle": "bare"}])
+    p = _by_key(combine(rules, t))
+    assert p["brakedMassPercentage"].value is None and p["brakedMassPercentage"].set_by == []
+    t = _train([loco, bare], [LOCO_G, {"vehicle": "bare"}], {"brakedMassPercentage": 80})
+    assert _by_key(combine(rules, t))["brakedMassPercentage"].value == 80

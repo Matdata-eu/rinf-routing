@@ -70,7 +70,8 @@ ROUTING_DATASET = "routing"
 # 17: rinf-atlas#162 specific check paths (rr:checkPath) in the rule data;
 # 18: rinf-atlas#155 not electrified from era:notApplicable, contact line type rule;
 # 19: rinf-atlas#155 the contact line type's vehicle path is rr:contactLineSystemType
-SCHEMA_VERSION = 19
+# 21: #349 braked mass inputs and rr:BrakedMassPercentage in the rules graph (20 is #316)
+SCHEMA_VERSION = 21
 
 
 @dataclass
