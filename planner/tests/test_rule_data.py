@@ -454,3 +454,14 @@ async def test_load_streams_each_query_to_the_sink_and_counts_distinct_triples()
     )
     kept = await rule_data.load(_Constructs(tt.answers), "prod", IMPLIED)
     assert kept.ntriples.count("\n") == 3 and kept.stats == data.stats
+
+
+def test_a_value_alias_writes_the_track_value_it_stands_for():
+    """rr:valueAlias (#176): ERATV's axle counters run where RINF says wheel detector."""
+    from rinf_routing.network.rule_data import read_rules, vehicle_paths
+
+    vp = vehicle_paths(read_rules())["trainDetectionSystemType"]
+    axle = "http://data.europa.eu/949/concepts/train-detection/eratv/axle-counters"
+    wheel = "http://data.europa.eu/949/concepts/train-detection/20"
+    assert vp.with_aliases([axle]) == [axle, wheel]
+    assert vp.with_aliases([wheel]) == [wheel]
