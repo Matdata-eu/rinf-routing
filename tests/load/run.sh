@@ -18,6 +18,14 @@ command -v locust >/dev/null || { echo "locust is not installed (pip install -r 
 mkdir -p "$OUT"
 [[ "$STAGE" =~ ^[0-9]+[smh]$ ]] || { echo "LOAD_STAGE: a number with s, m or h" >&2; exit 2; }
 
+# Where one journey's time goes, before any load (single user, cold then warm), and what the
+# server's CPU is (shared vCPUs show as steal time in vmstat's "st" column).
+python3 "$HERE/profile.py" "$HOST" "$OUT" "${LOAD_PROFILE_RUNS:-5}" || echo "profile failed" >&2
+if [ -n "$TARGET" ]; then
+  ssh -o BatchMode=yes ${SSH_KEY:+-i "$SSH_KEY"} "$TARGET" \
+    'nproc; grep -m1 "model name" /proc/cpuinfo; free -m; vmstat 1 5' > "$OUT/server.txt" 2>&1 || true
+fi
+
 for n in $USERS; do
   [[ "$n" =~ ^[0-9]+$ ]] || { echo "LOAD_USERS: numbers only" >&2; exit 2; }
   echo "== $n users for $STAGE"
@@ -39,4 +47,6 @@ for n in $USERS; do
   if [ "$rc" -eq 3 ]; then echo "load test setup failed: the places did not resolve on $HOST" >&2; exit 3; fi
 done
 python3 "$HERE/summarize.py" "$OUT" $USERS > "$OUT/report.md"
+[ -f "$OUT/profile.md" ] && { echo; cat "$OUT/profile.md"; } >> "$OUT/report.md"
+[ -f "$OUT/server.txt" ] && { printf '\n## Server\n\n```\n'; cat "$OUT/server.txt"; printf '```\n'; } >> "$OUT/report.md"
 cat "$OUT/report.md"
