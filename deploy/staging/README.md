@@ -11,8 +11,12 @@ for benchmarks (ADR 0010):
 3. `wait-for-sync.sh`: wait until the worker's graphs for the tested environments (input `datasets`, default `prod`; the worker syncs PROD first, then UAT) stop changing. The first run
    syncs everything (hours; raise `sync_timeout`, max about 330 minutes per run, and run it
    again if needed: the volume keeps what was loaded). Later runs only load ERA's changes.
-4. Run QA's real-data scenarios through an SSH tunnel; results are the run's artifact.
-5. Delete the server and its one-time SSH key, also after a failure. A `sweep` job deletes any
+4. `wait-for-network.sh`: wait until the planner has built each tested environment's routing
+   network with the deployed code from the synced data (`GET /readyz?fresh=true`). A deploy that
+   bumps the build's SCHEMA_VERSION or a sync with ERA changes triggers a rebuild (10-15 min for
+   PROD); scenarios run before that see the old network on a busy TripleTrail (#299).
+5. Run QA's real-data scenarios through an SSH tunnel; results are the run's artifact.
+6. Delete the server and its one-time SSH key, also after a failure. A `sweep` job deletes any
    staging server older than 8 hours.
 
 `keep_minutes` keeps the server up after the tests for a look by hand; the run log shows its

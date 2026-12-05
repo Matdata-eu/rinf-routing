@@ -2402,6 +2402,18 @@
       ],
       "description": "The build's SCHEMA_VERSION",
       "title": "Schema Version"
+     },
+     "up_to_date": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data TripleTrail holds now; false while a rebuild is due or running",
+      "title": "Up To Date"
      }
     },
     "required": [
@@ -4525,6 +4537,20 @@
    "get": {
     "description": "Readiness (#288): TripleTrail answers and every environment has a routing network, with\nthe versions it was built from. 503 when not ready.",
     "operationId": "readyz_readyz_get",
+    "parameters": [
+     {
+      "description": "Also require every network to be built by this planner's code from the data TripleTrail holds now, i.e. no rebuild is due or running (#299). Costs a data version query per environment, so leave it off for frequent health checks.",
+      "in": "query",
+      "name": "fresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "description": "Also require every network to be built by this planner's code from the data TripleTrail holds now, i.e. no rebuild is due or running (#299). Costs a data version query per environment, so leave it off for frequent health checks.",
+       "title": "Fresh",
+       "type": "boolean"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -4535,6 +4561,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      },
      "503": {
       "content": {

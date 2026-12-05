@@ -712,6 +712,11 @@ class NetworkReady(_Model):
     current_schema: bool = Field(False, description="Built by this planner's SCHEMA_VERSION; else a rebuild is due")
     built_at: str | None = None
     build_seconds: float | None = None
+    up_to_date: bool | None = Field(
+        None,
+        description="Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data "
+        "TripleTrail holds now; false while a rebuild is due or running",
+    )
 
 
 class Ready(_Model):

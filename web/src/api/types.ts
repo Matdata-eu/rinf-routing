@@ -503,6 +503,8 @@ export interface NetworkReady {
   current_schema?: boolean;
   built_at?: string | null;
   build_seconds?: number | null;
+  /** Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data TripleTrail holds now; false while a rebuild is due or running */
+  up_to_date?: boolean | null;
 }
 
 /** One value a vehicle parameter can take (a concept of the ERA code list). */
