@@ -75,6 +75,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network: a deploy that changes what the network build writes rebuilds the network at the next
+  refresh, also when the RINF data did not change (`SCHEMA_VERSION`, #171).
 - Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
   Plans card never shows "does not apply" as a plan's reason (#172).
 - Journeys: segments name their operational points and infrastructure manager

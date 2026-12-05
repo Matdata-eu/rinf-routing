@@ -138,7 +138,12 @@ off) the worker's records in the `atlas` dataset (`RR_ATLAS_DATASET`): the data 
 hash of the (graph, fingerprint) pairs loaded for the environment. When it differs from the
 network's `rr:dataVersion`, the network is rebuilt and the report logged. Without worker records
 (data loaded by hand, the test fixtures) the version is a hash of each data graph's triple count,
-so a load by hand also triggers a rebuild; an environment without data is not built. Errors
+so a load by hand also triggers a rebuild; an environment without data is not built. The network also records the
+build's `SCHEMA_VERSION` (`network/build.py`, `rr:schemaVersion`): a network built by code with
+another one is rebuilt by the next refresh, so a deploy that changes what the build writes
+reaches a running server without new data (#171). **Bump `SCHEMA_VERSION` in every PR that
+changes what the build materialises** (edges and their attributes, the rule data, derived facts,
+the networks). Errors
 reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
 
 **Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
