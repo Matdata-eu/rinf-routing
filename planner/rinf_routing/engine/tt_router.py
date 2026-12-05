@@ -29,11 +29,12 @@ from rdflib import Graph
 from ..models import NetworkLevel, Train
 from ..network import build, rule_data, tiers, validity
 from ..network.links import coords
+from ..network.materialise import edge_places, vertex_place  # noqa: F401 (re-exported)
 from ..network.queries import HYBRID, PGR, RR, is_iri, net_dataset
 from ..rules import parse_rules
 from ..train import combine
 from ..tripletrail import TripleTrail
-from . import Route, RouteEdge, Snapped
+from . import Avoid, Route, RouteEdge, Snapped
 from .stopgap import profiles
 
 ROUTE_TIMEOUT_S = 60.0
@@ -53,27 +54,19 @@ class DateOutOfRange(LookupError):
     """The journey date is before the network's first validity window."""
 
 
-def vertex_place(v: str) -> str | None:
-    """The operational point a vertex stands for: ``<op>#dep``/``<op>#arr`` on micro topology,
-    the point itself on sections of line; None for a micro element's end (``#fwd``/``#bwd``)."""
-    base, _, tail = v.rpartition("#")
-    if tail in ("dep", "arr"):
-        return base
-    if tail in ("fwd", "bwd") or v.startswith("urn:rr:"):
-        return None
-    return v
-
-
-def edge_places(source: str, target: str, ops: Sequence[str] = ()) -> list[str]:
-    out: list[str] = []
-    for p in [vertex_place(source), *ops, vertex_place(target)]:
-        if p and (not out or out[-1] != p):
-            out.append(p)
-    return out
-
-
 def _country(iri: str | None) -> str | None:
     return iri.rstrip("/").rsplit("/", 1)[-1] if iri else None
+
+
+def avoid_constraint(avoid: Avoid) -> str | None:
+    """A ``pgr:constraint`` leaving out the edges that pass an avoided point (``?c_at``) or run
+    over an avoided track (``?c_track``). Both may be unbound, and an error would reject the edge,
+    hence COALESCE. The IRIs passed is_iri, so they hold no quote or space."""
+    parts = [f'!CONTAINS(COALESCE(?c_at, ""), " {p} ")' for p in avoid.places if is_iri(p)]
+    tracks = [json.dumps(t) for t in avoid.tracks if is_iri(t)]
+    if tracks:
+        parts.append(f'!(COALESCE(STR(?c_track), "") IN ({", ".join(tracks)}))')
+    return " && ".join(parts) or None
 
 
 def route_query(
@@ -83,6 +76,7 @@ def route_query(
     vehicle: str | None = None,
     rules_graph: str | None = None,
     network: str = HYBRID,
+    constraint: str | None = None,
 ) -> str:
     """pgr_KSP from ``start`` to ``end``; the vertices are strings, written as JSON literals."""
     filt = (
@@ -90,6 +84,8 @@ def route_query(
         if vehicle and rules_graph
         else ""
     )
+    if constraint:
+        filt += f"pgr:constraint {json.dumps(constraint)} ;\n     "
     return f"""PREFIX pgr: <{PGR}>
 SELECT ?path ?seq ?edge ?node ?cost ?agg ?geom WHERE {{ SERVICE <http://w3id.org/tripletrail/pgr> {{
   [] pgr:function pgr:pgr_KSP ; pgr:network <{network}> ; pgr:directed true ; pgr:K {int(k)} ;
@@ -166,9 +162,17 @@ class TripleTrailRouter:
         return p.iri
 
     async def _search(
-        self, env: str, start: str, end: str, k: int, vehicle: str | None, tier: int, network: str = HYBRID
+        self,
+        env: str,
+        start: str,
+        end: str,
+        k: int,
+        vehicle: str | None,
+        tier: int,
+        network: str = HYBRID,
+        constraint: str | None = None,
     ) -> list[list[dict]]:
-        q = route_query(start, end, k, vehicle, tiers.graph(tier), network)
+        q = route_query(start, end, k, vehicle, tiers.graph(tier), network, constraint)
         return paths(await self._tt.select(net_dataset(env), q, timeout=ROUTE_TIMEOUT_S))
 
     async def _edges(self, env: str, ids: set[str]) -> dict[str, dict]:
@@ -227,20 +231,29 @@ SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?count
         tier: int,
         k: int,
         date: str | None,
+        avoid: Avoid = Avoid(),
     ) -> list[Route]:
         day = date or validity.today()
         network = await build.network_for(self._tt, env, day)
         if network is None:
             raise DateOutOfRange(f"no network for {day} in {env}: before its first validity window")
         vehicle = await self.vehicle(env, train, tier)
-        meta = {"vehicle": vehicle, "rules": tiers.graph(tier) if vehicle else None, "network": network}
+        constraint = avoid_constraint(avoid)
+        meta = {
+            "vehicle": vehicle,
+            "rules": tiers.graph(tier) if vehicle else None,
+            "network": network,
+            "constraint": constraint,
+        }
         stops = [origin, *via, destination]
         if len(stops) == 2:
-            found = await self._search(env, origin.depart[0], destination.arrive[0], k, vehicle, tier, network)
+            found = await self._search(
+                env, origin.depart[0], destination.arrive[0], k, vehicle, tier, network, constraint
+            )
         else:
             legs = []
             for a, b in zip(stops, stops[1:], strict=False):
-                leg = await self._search(env, a.depart[0], b.arrive[0], 1, vehicle, tier, network)
+                leg = await self._search(env, a.depart[0], b.arrive[0], 1, vehicle, tier, network, constraint)
                 if not leg:
                     return []  # a leg without a route: no route through every via point
                 legs.append(leg[0])

@@ -1,5 +1,14 @@
 import { test as base, type Page } from '@playwright/test';
-import type { Meta } from '../src/api/types';
+import type { Meta, Place } from '../src/api/types';
+import PLACES from '../src/api/fixtures/places.json' with { type: 'json' };
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** GET /api/places over the example places: codes, then names that start with the text, then the rest. */
+export function findPlaces(q: string, limit = 10): Place[] {
+  const t = fold(q.trim());
+  const rank = (p: Place) => (fold(p.uopid ?? '') === t ? 0 : fold(p.uopid ?? '').startsWith(t) ? 1 : fold(p.label).startsWith(t) ? 2 : 3);
+  return (PLACES as Place[]).filter((p) => fold(p.label).includes(t) || fold(p.uopid ?? '').startsWith(t)).sort((a, b) => rank(a) - rank(b)).slice(0, limit);
+}
 
 export const META: Meta = {
   version: '0.1.0',
@@ -29,6 +38,7 @@ export async function mockPlanner(page: Page, meta: Meta | 'down' = META, journe
     if (meta === 'down') return r.abort('connectionrefused');
     const path = new URL(req.url()).pathname;
     if (path === '/api/meta') return r.fulfill({ json: meta });
+    if (path === '/api/places') { const u = new URL(req.url()); return r.fulfill({ json: findPlaces(u.searchParams.get('q') ?? '', Number(u.searchParams.get('limit') ?? 10)) }); }
     if (path === '/api/journeys') {
       const a = journeys();
       if (a.delayMs) await new Promise((res) => setTimeout(res, a.delayMs));

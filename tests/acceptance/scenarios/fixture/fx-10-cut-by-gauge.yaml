@@ -9,4 +9,5 @@ expect:
     rule: wheelSetGauge
     frontier: [FXU2, FXU4]        # where 1520 mm ends
     message: "(?i)track gauge.*(Victor|Yankee)"
+  no_not_applicable_findings: true   # the diesel train's energy rules stay out of the findings (#172)
   max_seconds: 3
