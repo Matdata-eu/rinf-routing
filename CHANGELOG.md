@@ -4,6 +4,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Security
+- The web container sends a Content-Security-Policy, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` and, behind TLS, HSTS; it hides its version, limits
+  bodies to 1 MiB (16 MiB for a driver cover) and rate-limits each address on the API and the
+  map API (`RR_NGINX_API_RATE`, `RR_NGINX_TILE_RATE`). Every service has a health check.
+  `deploy/check-hardening.sh` checks a running stack; docs/operations.md covers the public
+  instance and backups (#393).
+
 ## [0.4.0] - 2026-12-05
 
 The first release: journeys from A to B with explanations and comparisons, staged journeys,
