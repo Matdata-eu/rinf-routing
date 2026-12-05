@@ -131,3 +131,10 @@ def test_the_journey_request_refuses_a_date_with_a_quote():
     for bad in ('2026-12-04" } #', "2026-02-30"):
         with pytest.raises(ValidationError):
             JourneyRequest(**base, date=bad)
+
+
+def test_change_dates_count_what_starts_and_what_ends_from_the_day_after():
+    ps = [Period("2026-01-01", "2026-12-31"), Period("2027-01-01"), Period("2027-01-01", "2027-06-30"), Period()]
+    assert validity.change_dates(ps, "2026-12-05") == [("2027-01-01", 2, 1), ("2027-07-01", 0, 1)]
+    assert validity.change_dates(ps, "2025-01-01", "2026-12-31") == [("2026-01-01", 1, 0)]
+    assert validity.change_dates([validity.ALWAYS, Period(None, "9999-12-31")], "0001-01-01") == []
