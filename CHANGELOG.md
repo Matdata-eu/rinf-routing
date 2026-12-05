@@ -45,11 +45,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   into `net-{env}` only (graph `…/graph/curated`, `RR_CURATED_PATH`); every curated track carries
   the finding "Not in RINF: curated from public sources". **Release note for 0.3.0: the grain
   journey runs on RINF data plus this curated LHS segment, because RINF lacks the LHS.**
-- Web: the text of the top bar, Help, the first-run guide, the level names and the planner
-  problems comes from a message catalogue with English as the source, so other languages can be
-  added without code changes (#259, part 1; docs/i18n.md). The language follows the browser when
-  it is offered and falls back to English; Help has a language picker. Numbers and dates are
-  formatted for the language. A test fails on text written into the code.
+- Web: every text of the interface comes from a message catalogue with English as the source, so
+  other languages can be added without code changes (#259; docs/i18n.md), including the map's own
+  controls. The language follows the browser when it is offered and falls back to English; Help
+  has a language picker. Numbers and dates are formatted for the language. A test fails on text
+  written into the code, and every screen is checked in a pseudo-language. What the planner and
+  RINF say (rule labels, findings, place and manager names) stays as they send it.
 - Web: Help (#257): the five outcome levels, how routes are found, staged journeys, drivers,
   where the data comes from and what stays in this browser; a "?" at the top opens the part about
   the screen in view (`#screen=help&topic=…`). A three-step guide shows on the first visit and

@@ -2,6 +2,7 @@
 // localStorage only, never in a link, and sent to the planner only for one cover analysis.
 // The shape is Driver of ADR 0016, generated in api/types.ts.
 import type { Driver, LanguageSkill, RouteKnowledge, SystemCompetence, VehicleCompetence } from '../api/types';
+import { t } from '../i18n';
 
 export type { Driver, LanguageSkill, RouteKnowledge, SystemCompetence, VehicleCompetence };
 export type LanguageLevel = LanguageSkill['level'];
@@ -81,6 +82,6 @@ export function parseDrivers(text: string): SavedDriver[] {
   const data = JSON.parse(text) as unknown;
   const list = Array.isArray(data) ? data : (data as { drivers?: unknown })?.drivers;
   const out = (Array.isArray(list) ? list : []).map(cleanDriver).filter((d): d is SavedDriver => !!d);
-  if (!out.length) throw new Error('the file holds no drivers (each needs a code)');
+  if (!out.length) throw new Error(t('drivers.fileEmpty'));
   return out;
 }

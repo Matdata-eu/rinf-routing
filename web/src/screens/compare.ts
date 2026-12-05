@@ -10,6 +10,7 @@ import { LEVEL_TEXT, levelBadge } from '../ui/levels';
 import { km } from '../ui/plan-text';
 import type { ScreenDef } from './index';
 import { allTrains, currentRequest, currentTitle } from './plan';
+import { rich, t } from '../i18n';
 
 export const MAX_COMPARED = 5;
 
@@ -22,7 +23,7 @@ function download(name: string, text: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const RESULT_TEXT: Record<RuleResult, string> = { pass: 'Passes', fail: 'Fails', unknown: 'No value in RINF', not_checked: 'Train has no value', not_applicable: 'Does not apply' };
+const resultText = (r: RuleResult) => t(`result.${r}`);
 
 /** The level a rule's result sets for a train, as a finding would (ADR 0004); null: does not apply. */
 function cellLevel(key: string, r: RuleResult): Level | null {
@@ -38,32 +39,38 @@ const ORDER: (Level | null)[] = ['E', 'D', 'C', 'B', 'A', null];
 /** One CSV of the matrix: a row per rule, a column per train, plus the best plan's level. */
 export function compareCsv(res: CompareResponse, trains: Train[]): string {
   const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
-  const label = (id: string) => trains.find((t) => t.id === id)?.label ?? id;
+  const label = (id: string) => trains.find((tr) => tr.id === id)?.label ?? id;
   const rows = [
-    ['rule_key', 'rule', ...res.trains.map((t) => label(t.train))],
-    ['', 'Best plan level', ...res.trains.map((t) => t.level ?? 'no route')],
-    ['', 'Best plan length km', ...res.trains.map((t) => (t.plan ? String(Math.round(t.plan.length_km * 10) / 10) : ''))],
-    ...res.rules.map((r) => [r.key, ruleLabel(r.key), ...res.trains.map((t) => r.results[t.train] ?? '')]),
+    ['rule_key', 'rule', ...res.trains.map((c) => label(c.train))], // i18n-ok: column keys
+    ['', t('cmp.csvLevel'), ...res.trains.map((c) => c.level ?? t('cmp.csvNoRoute'))],
+    ['', t('cmp.csvLength'), ...res.trains.map((c) => (c.plan ? String(Math.round(c.plan.length_km * 10) / 10) : ''))],
+    ...res.rules.map((r) => [r.key, ruleLabel(r.key), ...res.trains.map((c) => r.results[c.train] ?? '')]),
   ];
   return `﻿${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+}
+
+/** The journey's places, as data; "this journey" without them. */
+function journeyName(): Node | string {
+  const title = currentTitle().replace(/, [^,]+$/, '');
+  return title ? h('span', { translate: 'no' }, title) : t('cmp.thisJourney');
 }
 
 export const compareScreen: ScreenDef = {
   id: 'compare',
   navAs: 'plans',
   render(panel, { store }) {
-    const back = h('a', { href: '#screen=plans', class: 'back' }, '← Plans');
+    const back = h('a', { href: '#screen=plans', class: 'back' }, t('cmp.back'));
     back.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plans', cmp: store.get().cmp }); });
-    const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, 'Compare trains');
+    const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, t('cmp.title'));
     const body = h('div', { class: 'compare', 'aria-live': 'polite' });
     panel.replaceChildren(back, heading, body);
     let alive = true;
 
     const req = currentRequest(store.get());
     if (!req) {
-      const toPlan = h('a', { href: '#screen=plan' }, 'Plan screen');
+      const toPlan = h('a', { href: '#screen=plan' }, t('cmp.planScreen'));
       toPlan.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plan' }); });
-      body.replaceChildren(h('p', {}, 'No journey asked yet. Say where from, where to and with which train on the ', toPlan, '.'));
+      body.replaceChildren(h('p', {}, ...rich('cmp.noJourney', { link: toPlan })));
       return;
     }
     const main = req.trains[0];
@@ -73,40 +80,40 @@ export const compareScreen: ScreenDef = {
     (fromLink ? decodeTrains(fromLink) : Promise.resolve([])).then((linked) => {
       if (!alive) return;
       const pool: Train[] = [];
-      const add = (t: Train) => { if (!pool.some((x) => x.label === t.label)) pool.push(t); };
+      const add = (tr: Train) => { if (!pool.some((x) => x.label === tr.label)) pool.push(tr); };
       add(main);
       linked.forEach(add);
       allTrains().forEach(add);
-      const picked = new Set(linked.length ? linked.map((t) => t.label) : [main.label]);
+      const picked = new Set(linked.length ? linked.map((tr) => tr.label) : [main.label]);
       if (!picked.size) picked.add(main.label);
       picker(pool, picked, linked.length > 1);
     });
 
     function picker(pool: Train[], picked: Set<string>, run: boolean) {
       const err = h('div', { class: 'err', id: 'cmp-err' });
-      const boxes = pool.map((t, i) => {
+      const boxes = pool.map((tr, i) => {
         const box = h('input', { type: 'checkbox', id: `cmp-${i}`, 'aria-describedby': 'cmp-help cmp-err' }) as HTMLInputElement;
-        box.checked = picked.has(t.label);
-        box.addEventListener('change', () => { if (box.checked) picked.add(t.label); else picked.delete(t.label); limit(); });
-        return h('div', { class: 'opt' }, box, h('label', { for: `cmp-${i}` }, t.label, t.label === main.label ? h('span', { class: 'muted small' }, ' (this journey’s train)') : null));
+        box.checked = picked.has(tr.label);
+        box.addEventListener('change', () => { if (box.checked) picked.add(tr.label); else picked.delete(tr.label); limit(); });
+        return h('div', { class: 'opt' }, box, h('label', { for: `cmp-${i}` }, h('span', { translate: 'no' }, tr.label), tr.label === main.label ? h('span', { class: 'muted small' }, t('cmp.journeyTrain')) : null));
       });
       const limit = () => {
         const full = picked.size >= MAX_COMPARED;
         boxes.forEach((b, i) => { const box = b.querySelector('input')!; box.disabled = full && !picked.has(pool[i].label); });
-        count.textContent = `${picked.size} of at most ${MAX_COMPARED} chosen.`;
+        count.textContent = t('cmp.count', { n: picked.size, max: MAX_COMPARED });
       };
       const count = h('span', { class: 'muted small' });
-      const go = h('button', { type: 'submit', class: 'btn pri' }, 'Compare');
+      const go = h('button', { type: 'submit', class: 'btn pri' }, t('cmp.go'));
       const form = h('form', { class: 'cmp-pick', novalidate: true },
-        h('fieldset', {}, h('legend', { class: 'lbl' }, 'Trains to compare'),
-          h('p', { id: 'cmp-help', class: 'help' }, `Up to ${MAX_COMPARED} trains on ${currentTitle().replace(/, [^,]+$/, '') || 'this journey'}.`),
+        h('fieldset', {}, h('legend', { class: 'lbl' }, t('cmp.legend')),
+          h('p', { id: 'cmp-help', class: 'help' }, ...rich('cmp.help', { max: MAX_COMPARED, journey: journeyName() })),
           ...boxes, count),
         err, go);
       const result = h('div', { class: 'cmp-result' });
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault();
-        const trains = pool.filter((t) => picked.has(t.label));
-        if (trains.length < 2) { err.textContent = 'Choose at least two trains.'; (boxes[0].querySelector('input') as HTMLInputElement).focus(); return; }
+        const trains = pool.filter((tr) => picked.has(tr.label));
+        if (trains.length < 2) { err.textContent = t('cmp.atLeastTwo'); (boxes[0].querySelector('input') as HTMLInputElement).focus(); return; }
         err.textContent = '';
         const cmp = await encodeTrains(trains);
         store.set({ cmp }, { replace: true });
@@ -114,35 +121,35 @@ export const compareScreen: ScreenDef = {
       });
       body.replaceChildren(form, result);
       limit();
-      if (run) compare(pool.filter((t) => picked.has(t.label)), result);
+      if (run) compare(pool.filter((tr) => picked.has(tr.label)), result);
     }
 
     let ctl: AbortController | null = null;
     function compare(trains: Train[], out: HTMLElement) {
       // Distinct ids for the planner; labels stay the user's.
-      const sent = trains.map((t, i) => ({ ...t, id: `t${i + 1}` }));
+      const sent = trains.map((tr, i) => ({ ...tr, id: `t${i + 1}` }));
       const q: CompareRequest = { ...req!, trains: sent };
       ctl?.abort();
       const mine = ctl = new AbortController();
-      const busy = busyBox(`Comparing ${trains.length} trains`, () => mine.abort(), { slowText: 'Each train is checked along the whole journey.' });
+      const busy = busyBox(t('cmp.comparing', { n: trains.length }), () => mine.abort(), { slowText: t('cmp.slow') });
       out.replaceChildren(busy.el);
       const again = () => compare(trains, out);
       api.compare(q, mine.signal).then((res) => { if (alive && mine === ctl) out.replaceChildren(matrix(res, sent)); }, (e: unknown) => {
         if (!alive || mine !== ctl) return;
-        const p = problemOf(e, { doing: 'compare the trains', notYet: 'The planner cannot compare trains yet.', status: { 404: 'The planner cannot compare trains yet.', 422: 'The planner did not accept these trains on this journey.' } });
-        out.replaceChildren(p ? problemBox(p, again) : cancelledBox('Comparison', again));
+        const p = problemOf(e, { doing: t('cmp.doing'), notYet: t('cmp.notYet'), status: { 404: t('cmp.notYet'), 422: t('cmp.refused') } });
+        out.replaceChildren(p ? problemBox(p, again) : cancelledBox(t('cmp.comparison'), again));
       }).finally(() => busy.stop());
     }
 
     /** Opens a train's best plan on Plan detail: that train becomes the journey's train. */
-    async function open(t: Train, planId: string) {
-      const packed = await encodeTrain(t).catch(() => '');
-      const link = journeyToLink({ ...req!, trains: [t] }, packed);
+    async function open(tr: Train, planId: string) {
+      const packed = await encodeTrain(tr).catch(() => '');
+      const link = journeyToLink({ ...req!, trains: [tr] }, packed);
       store.set({ screen: 'detail', plan: planId, ...link });
     }
 
     function matrix(res: CompareResponse, trains: Train[]): HTMLElement {
-      const byId = new Map(trains.map((t) => [t.id, t]));
+      const byId = new Map(trains.map((tr) => [tr.id, tr]));
       const cols = res.trains;
       const worst = (r: CompareResponse['rules'][number]) => Math.min(...cols.map((c) => ORDER.indexOf(cellLevel(r.key, r.results[c.train] ?? 'pass'))));
       const rules = res.rules.slice().sort((a, b) => worst(a) - worst(b));
@@ -154,29 +161,30 @@ export const compareScreen: ScreenDef = {
         b.addEventListener('click', () => open(byId.get(c.train)!, c.plan!.id));
         return b;
       };
-      const csv = h('button', { type: 'button', class: 'btn small' }, 'Download CSV');
+      const csv = h('button', { type: 'button', class: 'btn small' }, t('cmp.csv'));
       csv.addEventListener('click', () => download('train-comparison.csv', compareCsv(res, trains), 'text/csv;charset=utf-8'));
       return h('div', {},
-        h('div', { class: 'cmp-scroll', tabindex: '0', role: 'region', 'aria-label': 'Comparison, scrolls sideways' },
+        h('div', { class: 'cmp-scroll', tabindex: '0', role: 'region', 'aria-label': t('cmp.scroll') },
           h('table', { class: 'cmp-table' },
-            h('caption', {}, rules.length ? `${rules.length} rule${rules.length === 1 ? '' : 's'} differ between the trains` : 'Every rule gives the same result for these trains'),
-            h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Rule'), ...cols.map((c) => h('th', { scope: 'col' }, byId.get(c.train)?.label ?? c.train)))),
+            h('caption', {}, rules.length ? t('cmp.differ', { n: rules.length }) : t('cmp.same')),
+            h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, t('cmp.rule')), ...cols.map((c) => h('th', { scope: 'col', translate: 'no' }, byId.get(c.train)?.label ?? c.train)))),
             h('tbody', {},
-              h('tr', { class: 'cmp-best' }, h('th', { scope: 'row' }, 'Best plan'), ...cols.map((c) => {
+              h('tr', { class: 'cmp-best' }, h('th', { scope: 'row' }, t('cmp.best')), ...cols.map((c) => {
                 const name = byId.get(c.train)?.label ?? c.train;
                 return h('td', {}, c.level && c.plan
-                  ? cellButton(c, [levelBadge(c.level, { short: true }), h('span', { class: 'muted small' }, ` ${km(c.plan.length_km)} km`)], `${name}: best plan ${c.level}, ${LEVEL_TEXT[c.level].short}, ${km(c.plan.length_km)} km. Open its plan detail`)
-                  : h('span', { class: 'muted' }, 'No route'));
+                  ? cellButton(c, [levelBadge(c.level, { short: true }), h('span', { class: 'muted small' }, ` ${t('unit.km', { km: km(c.plan.length_km) })}`)], t('cmp.bestLabel', { train: name, level: c.level, label: LEVEL_TEXT[c.level].short, km: km(c.plan.length_km) }))
+                  : h('span', { class: 'muted' }, t('cmp.noRoute')));
               })),
-              ...rules.map((r) => h('tr', {}, h('th', { scope: 'row' }, ruleLabel(r.key)), ...cols.map((c) => {
+              ...rules.map((r) => h('tr', {}, h('th', { scope: 'row', translate: 'no' }, ruleLabel(r.key)), ...cols.map((c) => {
                 const result = r.results[c.train] ?? 'pass';
                 const lv = cellLevel(r.key, result);
                 const name = byId.get(c.train)?.label ?? c.train;
-                const content = [lv ? levelBadge(lv, { short: true }) : h('span', { class: 'cmp-na' }, '–'), h('span', { class: 'cmp-text' }, RESULT_TEXT[result])];
-                return h('td', { class: lv ? `cmp-lv-${lv}` : 'cmp-na-cell' }, cellButton(c, content, `${ruleLabel(r.key)} for ${name}: ${RESULT_TEXT[result]}${lv ? `, ${lv}` : ''}. Open its plan detail`));
+                const content = [lv ? levelBadge(lv, { short: true }) : h('span', { class: 'cmp-na' }, '–'), h('span', { class: 'cmp-text' }, resultText(result))];
+                const label = { rule: ruleLabel(r.key), train: name, result: resultText(result) };
+                return h('td', { class: lv ? `cmp-lv-${lv}` : 'cmp-na-cell' }, cellButton(c, content, lv ? t('cmp.cellLabelLevel', { ...label, level: lv }) : t('cmp.cellLabel', label)));
               }))),
             ))),
-        h('p', { class: 'muted small' }, 'Each column is the train’s best plan on this journey. Click a cell to see that plan’s findings.'),
+        h('p', { class: 'muted small' }, t('cmp.note')),
         h('div', { class: 'row' }, csv),
       );
     }
