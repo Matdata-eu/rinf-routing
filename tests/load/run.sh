@@ -31,9 +31,12 @@ for n in $USERS; do
       done ) &
     sampler=$!
   fi
+  rc=0
   locust -f "$HERE/locustfile.py" --host "$HOST" --headless --only-summary \
-    -u "$n" -r "$n" -t "$STAGE" --stop-timeout 30 --csv "$OUT/stage-$n" || true
+    -u "$n" -r "$n" -t "$STAGE" --stop-timeout 30 --csv "$OUT/stage-$n" || rc=$?
   [ -n "$sampler" ] && kill "$sampler" 2>/dev/null || true
+  # 1 means some requests failed, which the report counts; 3 means the places did not resolve
+  if [ "$rc" -eq 3 ]; then echo "load test setup failed: the places did not resolve on $HOST" >&2; exit 3; fi
 done
 python3 "$HERE/summarize.py" "$OUT" $USERS > "$OUT/report.md"
 cat "$OUT/report.md"

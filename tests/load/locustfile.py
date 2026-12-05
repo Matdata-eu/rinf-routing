@@ -16,6 +16,7 @@ requests the real-data scenarios send. Place names are resolved once, at the sta
 
 from __future__ import annotations
 
+import logging
 import random
 import sys
 from pathlib import Path
@@ -35,16 +36,30 @@ IRIS: dict[str, str] = {}
 BODIES: dict[str, dict] = {}
 
 
+SETUP_FAILED = 3  # run.sh stops on this exit code: no stage can run without the places
+
+
 @events.test_start.add_listener
 def resolve_places(environment, **_):
-    """Turn the place names into IRIs once, with the planner's own search (as the scenarios do)."""
+    """Turn the place names into IRIs once, with the planner's own search (as the scenarios do).
+    If that fails, stop the run with SETUP_FAILED instead of sending requests without bodies."""
+    try:
+        _resolve(environment.host)
+    except Exception as e:  # noqa: BLE001 - any failure here makes the stage meaningless
+        logging.error("load test setup failed: %s", e)
+        environment.process_exit_code = SETUP_FAILED
+        if environment.runner is not None:
+            environment.runner.quit()
+
+
+def _resolve(host: str) -> None:
     import httpx
 
-    with httpx.Client(base_url=environment.host, timeout=60) as c:
+    with httpx.Client(base_url=host, timeout=60) as c:
         for name in PLACES:
             hits = c.get("/api/places", params={"q": name, "env": "prod"}).raise_for_status().json()
             if not hits:
-                raise SystemExit(f"no place called {name!r} on PROD")
+                raise LookupError(f"no place called {name!r} on PROD")
             exact = [h for h in hits if h.get("label", "").casefold() == name.casefold()]
             IRIS[name] = (exact or hits)[0]["iri"]
     resolve = IRIS.__getitem__

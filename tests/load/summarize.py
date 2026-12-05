@@ -40,10 +40,25 @@ def memory(out: Path, n: str) -> dict[str, tuple[float, float]]:
     return peak
 
 
+def unavailable(out: Path, n: str) -> dict[tuple[str, str], int]:
+    """The 503 answers per request, from Locust's failures file (its Error names the status)."""
+    p = out / f"stage-{n}_failures.csv"
+    found: dict[tuple[str, str], int] = {}
+    if not p.exists():
+        return found
+    with p.open(newline="") as f:
+        for r in csv.DictReader(f):
+            if "503" in r.get("Error", ""):
+                k = (r["Method"], r["Name"])
+                found[k] = found.get(k, 0) + int(r["Occurrences"])
+    return found
+
+
 def main() -> None:
     out, users = Path(sys.argv[1]), sys.argv[2:]
     print("# Load test results\n")
-    print("Times in ms. Errors are failed requests (HTTP status >= 400 or no answer) over all requests.\n")
+    print("Times in ms. Errors are failed requests (HTTP status >= 400 or no answer) over all requests; "
+          "503 counts the requests the heavy-request cap or a TripleTrail timeout turned away.\n")
     broke = None
     for n in users:
         rows = [r for r in stats(out, n) if r["Name"] != "Aggregated"]
@@ -52,12 +67,13 @@ def main() -> None:
         if not rows:
             print("No results (the stage did not run).\n")
             continue
-        print("| Request | Count | p50 | p95 | Max | Errors |")
-        print("|---|--:|--:|--:|--:|--:|")
+        busy = unavailable(out, n)
+        print("| Request | Count | p50 | p95 | Max | Errors | 503 |")
+        print("|---|--:|--:|--:|--:|--:|--:|")
         for r in sorted(rows, key=lambda r: r["Name"]):
             count, fails = int(r["Request Count"]), int(r["Failure Count"])
             err = f"{fails / count:.1%}" if count else "-"
-            print(f"| {r['Type']} {r['Name']} | {count} | {r['50%']} | {r['95%']} | {float(r['Max Response Time']):.0f} | {err} |")
+            print(f"| {r['Type']} {r['Name']} | {count} | {r['50%']} | {r['95%']} | {float(r['Max Response Time']):.0f} | {err} | {busy.get((r['Type'], r['Name']), 0)} |")
             if r["Name"].startswith("journey ") and r["95%"] not in ("N/A", "") and float(r["95%"]) > BUDGET_S * 1000:
                 broke = broke or n
         if agg:
