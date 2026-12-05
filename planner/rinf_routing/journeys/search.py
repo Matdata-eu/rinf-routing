@@ -3,7 +3,8 @@
 - The five search tiers (ADR 0004) run concurrently, each a Router call for ``k`` routes. Tier 5
   has no rule filter: its first route is the shortest route, always shown as reference.
 - Candidates with the same **signature**, the operational points they pass in order, differ only
-  inside stations: the shorter is kept (the stricter tier on a tie).
+  inside stations: the stricter tier's is kept (the shorter within a tier). A looser tier's route
+  is often a little shorter through a station track the train cannot use (#276).
 - Every distinct candidate is reported (journeys/report.py), then ranked by level, handovers,
   length and tier. Up to ``max_plans`` are returned, the reference always among them.
 
@@ -27,6 +28,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from ..config import get_settings
 from ..engine import (
     Avoid,
     Diagnoser,
@@ -99,14 +101,18 @@ def signature(route: Route) -> tuple[str, ...]:
 
 
 def distinct(found: dict[int, list[Route]]) -> list[Candidate]:
-    """One candidate per signature: the shorter route, then the stricter tier. The first route of
-    tier 5 is the shortest route; the candidate standing for its signature is marked."""
+    """One candidate per signature: the stricter tier's route, then the shorter. The first route of
+    tier 5 is the shortest route; the candidate standing for its signature is marked.
+
+    Not the shorter first: on Oslo S to Bergen, tier 5 runs through non-electrified station tracks
+    (Evanger, Vaksdal, Hønefoss, ...) a few metres shorter than the electrified through tracks of
+    tier 2, with the same points passed, and the electric train got level E (#276)."""
     best: dict[tuple[str, ...], Candidate] = {}
     for tier in sorted(found):
         for route in found[tier]:
             c = Candidate(route, signature(route), tier)
             kept = best.get(c.signature)
-            if kept is None or route.length_km < kept.route.length_km - 1e-9:
+            if kept is None or (tier == kept.tier and route.length_km < kept.route.length_km - 1e-9):
                 best[c.signature] = c
     shortest = found.get(5) or []
     if shortest:
@@ -272,9 +278,11 @@ async def _plans(
     k: int,
     timings: dict[str, float],
     shared: dict[int, list[Route]] | None = None,
+    candidates_out: list[Candidate] | None = None,
 ) -> list[Plan]:
     """The ranked plans of one train. ``shared`` holds tiers already routed (tier 5 does not
-    depend on the train); ``timings`` gets the route and report times."""
+    depend on the train); ``timings`` gets the route and report times; ``candidates_out`` gets
+    the candidate routes."""
     origin, destination, via = snapped[0], snapped[1], snapped[2:]
     shared = shared or {}
 
@@ -300,9 +308,15 @@ async def _plans(
     found = dict(zip(TIERS, tiers_found, strict=True))
     timings["route"] = _ms(t1)
     candidates = distinct(found)
+    if candidates_out is not None:
+        candidates_out.extend(candidates)
 
     t1 = time.perf_counter()
-    reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
+    many = getattr(reporter, "report_many", None)  # one read of the tracks the candidates share (#275)
+    if many is not None:
+        reports = await many(req.env, [c.route for c in candidates], train)
+    else:
+        reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
     timings["report"] = _ms(t1)
 
     plans = rank([_plan(c, f, train.id) for c, f in zip(candidates, reports, strict=True)], req.options.max_plans)
@@ -413,6 +427,18 @@ async def _staged_soft(
         return []
 
 
+async def _checked_plans(
+    req: JourneyRequest, train: Train, main: Awaitable[list[Plan]], candidates: list[Candidate], reporter: Reporter
+) -> list[Plan]:
+    """A train past the cap on full searches (#260): the main train's candidate routes reported
+    for it, ranked; no routing of its own, so a route only it could take is not found."""
+    await main
+    reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
+    plans = rank([_plan(c, f, train.id) for c, f in zip(candidates, reports, strict=True)], req.options.max_plans)
+    await with_sections(req.env, plans, reporter)
+    return plans
+
+
 async def search(
     req: JourneyRequest,
     snapper: Snapper,
@@ -420,27 +446,33 @@ async def search(
     reporter: Reporter,
     k: int = DEFAULT_K,
     staging: Staging | None = None,
+    max_full: int | None = None,
 ) -> JourneyResponse:
-    """Raises places.NotSnappable when a place is not on the routing network. Each train gets
-    its own tiered search; with ``staging`` and two trains or more, plans that hand over between
-    them join the ranking (ADR 0015)."""
+    """Raises places.NotSnappable when a place is not on the routing network. The first
+    ``max_full`` trains (RR_MAX_TRAINS_FULL_SEARCH) each get their own tiered search; the others
+    are reported along the main train's candidate routes (#260). With ``staging`` and two trains
+    or more, plans that hand over between them join the ranking (ADR 0015)."""
+    max_full = max(1, max_full if max_full is not None else get_settings().max_trains_full_search)
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     snapped, avoid = await _snap(req, snapper)
     timings["snap"] = _ms(t0)
-    others: list[dict[str, float]] = [{} for _ in req.trains[1:]]
+    full, checked = req.trains[1:max_full], req.trains[max_full:]
+    others: list[dict[str, float]] = [{} for _ in full]
+    candidates: list[Candidate] = []
+    main = asyncio.ensure_future(
+        _plans(req, req.trains[0], snapped, avoid, router, reporter, k, timings, candidates_out=candidates)
+    )
     work = [
-        _plans(req, req.trains[0], snapped, avoid, router, reporter, k, timings),
-        *(
-            _plans(req, t, snapped, avoid, router, reporter, k, tm)
-            for t, tm in zip(req.trains[1:], others, strict=True)
-        ),
+        main,
+        *(_plans(req, t, snapped, avoid, router, reporter, k, tm) for t, tm in zip(full, others, strict=True)),
+        *(_checked_plans(req, t, main, candidates, reporter) for t in checked),
     ]
     if staging is not None and staging_wanted(req):
         work.append(_staged_soft(req, snapped, avoid, router, reporter, staging, timings))
     found = await asyncio.gather(*work)
     plans = found[0] if len(found) == 1 else rank([p for ps in found for p in ps], req.options.max_plans)
-    for t, tm in zip(req.trains[1:], others, strict=True):
+    for t, tm in zip(full, others, strict=True):
         if "total" not in tm and tm:
             timings[f"train_{t.id}"] = round(sum(v for key, v in tm.items() if key in ("route", "report")), 1)
     timings["total"] = _ms(t0)
@@ -450,6 +482,7 @@ async def search(
         plans=plans,
         diagnosis_available=_below(plans, req.options),
         timings_ms=timings,
+        trains_not_searched=[t.id for t in checked],
     )
 
 

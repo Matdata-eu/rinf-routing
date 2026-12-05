@@ -167,3 +167,22 @@ x:l1 era:lineId "6343" . x:l2 era:lineId "035000-1" .
         x + "sol3": ([x + "sol3"], []),
     }
     assert tt.queries == ["prod"]
+
+
+def test_parse_nt_reads_what_rdflib_reads():
+    """#285: the Reporter's own N-Triples reader gives the same graph as rdflib's parser."""
+    from rdflib import Graph
+    from rdflib.compare import isomorphic
+
+    from rinf_routing.engine.stopgap.reporter import parse_nt
+
+    text = (
+        '<http://a/x> <http://a/p> "a \\"q\\" \\u00e9\\n"@fr .\n'
+        '_:b1 <http://a/p> "1.5"^^<http://www.w3.org/2001/XMLSchema#decimal> .\n'
+        "<http://a/x> <http://a/q> _:b1 .\n"
+        '<http://a/x> <http://a/r> "<not an IRI> _:nor a node" .\n'
+        "\n"
+    )
+    ours = Graph(store="SimpleMemory")
+    parse_nt(text, ours)
+    assert isomorphic(ours, Graph().parse(data=text, format="nt"))
