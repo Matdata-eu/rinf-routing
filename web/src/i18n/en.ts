@@ -280,8 +280,10 @@ export const en = {
   'plan.noRecent': 'Your last journeys appear here.',
   'plan.exampleJourneys': 'Example journeys',
   'plan.worked.title': 'New here? See an example',
-  'plan.worked.text': 'One click plans Oslo S to Bergen with an example passenger train, so you can see what a result looks like and why it gets its level.',
+  'plan.worked.text': 'One click plans Oslo S to Bergen with an example diesel train, so you can see what a result looks like and why it gets its level.',
   'plan.worked.go': 'Show the example',
+  'plan.worked.failsText': 'Or see {link}: the same journey with an electric train.',
+  'plan.worked.fails': 'why a route can fail',
 
   // Plan words shared by Plans and Plan detail (src/ui/plan-text.ts, src/ui/route-strip.ts)
   'net.micro': 'micro topology',
