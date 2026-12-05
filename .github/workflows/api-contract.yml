@@ -1,0 +1,71 @@
+name: API contract
+
+# #404, docs/api.md "Stability": a pull request may not break a stable endpoint of the planner
+# API (planner/openapi.json) within a major version. oasdiff compares the base's document with
+# the pull request's; experimental (x-stability-level alpha) and internal (draft) endpoints are
+# not checked. To accept an intended break, raise the major of api.API_VERSION, or add the label
+# `api:breaking` (for example to correct a mistake before clients use it). The breaking changes
+# are then listed, not failed.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - planner/openapi.json
+      - .github/workflows/api-contract.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  breaking:
+    name: Breaking changes to the stable API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Is a breaking change accepted?
+        id: accept
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'api:breaking') }}
+        run: |
+          major() { jq -r '.info.version' | cut -d. -f1; }
+          base=$(git show "$BASE_SHA:planner/openapi.json" | major)
+          head=$(major < planner/openapi.json)
+          echo "API version: major $base on the base, $head here"
+          if [ "$LABELED" = "true" ]; then
+            echo "Label api:breaking: breaking changes are listed, not failed."
+            echo "accepted=true" >> "$GITHUB_OUTPUT"
+          elif [ "$head" -gt "$base" ]; then
+            echo "Major version raised: breaking changes are listed, not failed."
+            echo "accepted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "accepted=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The specs stay in CI (review: false) and nothing is posted on the pull request.
+      - name: Check (fails on a breaking change)
+        if: steps.accept.outputs.accepted != 'true'
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
+        with:
+          base: ${{ github.event.pull_request.base.sha }}:planner/openapi.json
+          revision: HEAD:planner/openapi.json
+          fail-on: ERR
+          review: false
+          github-token: ""
+
+      - name: List (an accepted break)
+        if: steps.accept.outputs.accepted == 'true'
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
+        with:
+          base: ${{ github.event.pull_request.base.sha }}:planner/openapi.json
+          revision: HEAD:planner/openapi.json
+          review: false
+          github-token: ""

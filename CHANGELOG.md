@@ -11,6 +11,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
+  marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
+  the stability promise and deprecation rules, and CI fails on a breaking change to a stable
+  endpoint without a major version bump (#404).
 - Axle load is not applicable on a track where the line category rule gives pass or fail
   ("The train's line category is checked instead"); where the line category is unknown, axle
   load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself

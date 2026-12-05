@@ -806,7 +806,11 @@ class Environment(_Model):
 
 
 class Meta(_Model):
-    version: str
+    version: str = Field(description="The planner's release version")
+    api_version: str = Field(
+        description="The version of this API's contract (docs/api.md, Stability): stable endpoints change "
+        "only additively within a major version"
+    )
     environments: list[Environment]
     rules: list[RuleInfo]
     inputs: list[VehicleParam] = Field(

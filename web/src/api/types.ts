@@ -472,7 +472,10 @@ export interface LevelCount {
 }
 
 export interface Meta {
+  /** The planner's release version */
   version: string;
+  /** The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version */
+  api_version: string;
   environments: Environment[];
   rules: RuleInfo[];
   /** Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values. */

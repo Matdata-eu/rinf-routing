@@ -12,6 +12,7 @@ export function findPlaces(q: string, limit = 10): Place[] {
 
 export const META: Meta = {
   version: '0.1.0',
+  api_version: '1.0.0',
   environments: [
     { id: 'prod', label: 'PROD', data_version: '2026-11-28' },
     { id: 'uat', label: 'UAT', data_version: '2026-12-02' },
