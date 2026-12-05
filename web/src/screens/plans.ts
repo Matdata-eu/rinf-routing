@@ -1,7 +1,7 @@
 // Plans: three to five ways to make the journey, compared side by side (UI mockups, Plans
 // screen). Runs the request the Plan screen built. Until the planner computes journeys (it
 // answers 501), it shows example plans from api/fixtures and says so.
-import { PlannerError, type JourneyResponse, type Plan } from '../api/client';
+import { PlannerError, type JourneyResponse, type Level, type Plan } from '../api/client';
 import { loadJourney } from '../state/journey';
 import { hm, km, networkShare, titles, uniq } from '../ui/plan-text';
 import { showPlans } from '../map/routes';
@@ -19,6 +19,7 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
   const counts = p.finding_counts?.length ? p.finding_counts : LEVEL_ORDER.filter((l) => l !== 'A').map((l) => ({ level: l, count: segs.filter((s) => s.level === l).length })).filter((c) => c.count);
   const pick = h('button', { type: 'button', class: 'plan-title', 'aria-pressed': String(selected) }, name);
   pick.addEventListener('click', onPick);
+  const cost = (p as Plan & { constraint_cost?: { level: Level; length_km: number; message: string } | null }).constraint_cost;
   const worst = segs.find((s) => s.level === p.level && s.findings?.length)?.findings?.[0];
   return h('article', { class: `plan-card${selected ? ' on' : ''}`, 'aria-label': `Plan ${p.rank}` },
     h('div', { class: 'plan-head' }, h('span', { class: 'rank' }, String(p.rank)), levelBadge(p.level), p.is_shortest ? h('span', { class: 'tag' }, 'Shortest') : null),
@@ -30,6 +31,8 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
       h('span', { class: 'muted' }, (p.countries ?? []).join(' · '))),
     ims.length ? h('div', { class: 'muted small' }, `Infrastructure managers: ${ims.join(', ')}`) : null,
     worst ? h('div', { class: 'why' }, worst.message) : null,
+    // What the via and avoid places cost this plan (#155): the best route without them.
+    cost ? h('div', { class: 'cost small' }, h('b', {}, 'Without your via and avoid places: '), levelBadge(cost.level, { short: true }), ` ${km(cost.length_km)} km. `, cost.message) : null,
     h('div', { class: 'chips' },
       ...counts.map((c) => h('span', { class: `chip lv-${c.level}` }, `${c.count} × ${c.level}`)),
       findings.length ? h('span', { class: 'muted small' }, `${findings.length} finding${findings.length === 1 ? '' : 's'}: ${tech} technical, ${findings.length - tech} operational`) : h('span', { class: 'muted small' }, 'no findings'),

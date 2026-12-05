@@ -56,7 +56,7 @@ export function saveVehicles(list: SavedVehicle[]): boolean {
 export interface RecentJourney {
   label: string;
   request: JourneyRequest;
-  places: { origin: Place | null; destination: Place | null; via: (Place | null)[] };
+  places: { origin: Place | null; destination: Place | null; via: (Place | null)[]; avoid?: (Place | null)[] };
   at: string;
 }
 

@@ -172,7 +172,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .err-summary { background: var(--danger-bg); color: var(--danger-text); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
 .endpoints { display: grid; gap: 10px; }
 .row { display: flex; align-items: center; gap: 8px; }
-.via { display: grid; gap: 10px; padding-left: 16px; border-left: 2px solid var(--border); }
+.via { display: grid; gap: 10px; padding-left: 16px; border-left: 2px solid var(--border); list-style: none; margin: 0; }
+.via:empty { display: none; }
+.via.avoid { border-left-color: #b3261e; margin-bottom: 4px; }
+.avoids { display: grid; gap: 6px; justify-items: start; }
+.via-item { display: grid; gap: 4px; }
+.via-item.dragging { opacity: .5; }
+.via-tools { gap: 6px; }
+.via-tools .btn.small { min-width: 32px; min-height: 32px; padding: 0 8px; }
+.grip { cursor: grab; color: var(--muted); font-size: 16px; user-select: none; }
 .via:empty { display: none; }
 .place-field { position: relative; }
 .suggest { position: absolute; z-index: 5; left: 0; right: 0; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); }
@@ -197,6 +205,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pin-a { background: #10273f; }
 .pin-b { background: #1f4e79; }
 .pin-via { background: #4a5868; }
+/* A place to avoid (#156): a red ring with a cross, unlike the filled journey pins. */
+.cost { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); }
+.pin-avoid { background: #fff; color: #b3261e; border: 3px solid #b3261e; font-size: 13px; }
 
 /* Plans screen */
 .plans { display: grid; gap: 12px; margin-top: 8px; }
