@@ -9,7 +9,7 @@ import { savedVehicles, saveVehicles, type SavedVehicle } from '../state/storage
 import { h } from '../ui/dom';
 import { trainBuilder } from '../ui/train-builder';
 import { filesBox } from '../ui/files';
-import { checkable, vehicleEditor } from '../ui/vehicle-editor';
+import { checkable, vehicleEditor, vehicleInputs } from '../ui/vehicle-editor';
 import { lastMeta, whenMeta } from '../api/client';
 import { eratvValues } from '../state/eratv-values';
 import type { ParamPath } from '../state/transfer';
@@ -153,7 +153,8 @@ export const trainsScreen: ScreenDef = {
       const labels = cfgs.length > 1 ? cfgs.filter((_, i) => picked.has(i)).map((c) => t('eratv.config', { name, config: c })) : [name];
       const date = (type.fetchedAt ?? '').slice(0, 10);
       // Each configuration's values from the type's Turtle, for the values the rules read (#132).
-      const params = (lastMeta()?.rules ?? []).flatMap((r) => r.vehicle ?? []) as ParamPath[];
+      // the rules' vehicle values, and the inputs no rule reads yet (braked mass, #353)
+      const params = [...(lastMeta()?.rules ?? []).flatMap((r) => r.vehicle ?? []), ...vehicleInputs(lastMeta()?.inputs)] as ParamPath[];
       const chosen = cfgs.length > 1 ? cfgs.filter((_, i) => picked.has(i)) : [cfgs[0] ?? null];
       let unread = false;
       const made: SavedVehicle[] = labels.map((label, i) => {
