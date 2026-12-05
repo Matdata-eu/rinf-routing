@@ -12,6 +12,9 @@ from pathlib import Path
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from . import __version__, datasets, drivers, eratv, limits, ops, warmup
 from .config import get_settings
@@ -101,6 +104,18 @@ app = FastAPI(
     docs_url="/api/docs",
 )
 app.include_router(eratv.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """A 422 says where and why a value is wrong, never the value: FastAPI's default copies each
+    invalid value into ``input`` (and some into ``ctx``), and a driver's name or competence must
+    never come back in an error (ADR 0007, 0016; #381). Applies to every route: a request body
+    is the user's, and errors can end up in logs."""
+    detail = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(detail)})
+
+
 # Outermost last: the access log and metrics also see what the limits refuse (#289).
 app.add_middleware(limits.BodyLimit)
 app.add_middleware(limits.RateLimit)
