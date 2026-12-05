@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from rinf_routing import datasets
 from rinf_routing.config import Settings
 from rinf_routing.network import build, places, rule_data, sync, tiers, validity
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
@@ -88,6 +89,19 @@ async def test_build_links_tracks_and_routes_across_networks(tt):
     t21 = [r for r in by_level["sol"] if r["id"] == f"{EX}T21"][0]
     assert t21["c_speed"] == "120" and t21["c_country"].endswith("/SWE") and t21["c_im"] == f"{EX}IM-SE"
 
+    # The points the route passes, micro topology included (rr:op), for the search's signature.
+    from rinf_routing.engine.snapper import NetworkSnapper
+    from rinf_routing.engine.tt_router import TripleTrailRouter
+    from rinf_routing.journeys.search import signature
+    from rinf_routing.models import PlaceRef, Train
+
+    snapper = NetworkSnapper(tt)
+    a, z = [await snapper.snap(DS, PlaceRef(iri=f"{EX}{x}")) for x in "AZ"]
+    train = Train(id="t", label="t", vehicles=[], groups=[])
+    found = await TripleTrailRouter(tt).routes(DS, a, z, [], train, tier=5, k=1, date=None)
+    passed = signature(found[0])
+    assert passed[0] == f"{EX}A" and passed[-1] == f"{EX}Z" and len(passed) == len(set(passed)) > 2
+
 
 async def test_refresh_is_a_no_op_when_nothing_changed(tt):
     await build.build(tt, DS, await sync.data_version(tt, "no-such-dataset", DS))
@@ -102,7 +116,8 @@ async def test_the_build_never_writes_the_environment_dataset(tt):
     # The network reads only net-test's default graph; the named graphs there are the rules
     # graphs pgr:rules reads by name: the rules (issue #44) and those of tiers 1, 3 and 4 (#19).
     named = await tt.select(net_dataset(DS), "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?s ?p ?o } }")
-    assert sorted(r["g"] for r in named) == sorted([rule_data.RULES_GRAPH, *tiers.derived_graphs("")])
+    expected = {rule_data.RULES_GRAPH, *tiers.derived_graphs("")}
+    assert expected <= {r["g"] for r in named} <= expected | {rule_data.DERIVED_GRAPH}
 
 
 async def test_places_and_snapping_on_the_built_network(tt):
@@ -143,3 +158,10 @@ async def test_one_network_per_validity_window(tt):
     assert [p.iri for p in zulu] == [f"{EX}Z"]
     near = await places.nearest(tt, DS, 10.6, 59.0)
     assert f"{EX}Z2099" not in [p.iri for p in near] and near[0].iri == f"{EX}Z"
+    # On a date of the future version, the place search and a map click find that one (#93).
+    assert [p.iri for p in await places.search(tt, DS, "zulu", day="2099-06-01")] == [f"{EX}Z2099"]
+    near = await places.nearest(tt, DS, 10.6, 59.0, day="2099-06-01")
+    assert f"{EX}Z" not in [p.iri for p in near] and f"{EX}Z2099" in [p.iri for p in near]
+    used = await datasets.used(tt, DS, "no-such-dataset", [f"{EX}Z2099", f"{EX}A", "not an iri"])
+    assert [d.graph for d in used] == ["http://data.europa.eu/949/graph/9001", "http://data.europa.eu/949/graph/9003"]
+    assert used[0].label == "9001" and used[0].published is None

@@ -1,0 +1,257 @@
+"""Where and why the network is cut for a train (issue #63): the Diagnoser of the engine seam
+(ADR 0006) until TripleTrail explains a missing route itself (tripletrail#945).
+
+For each leg, under the search tier the request's options accept:
+
+1. A route at that tier: nothing to explain (``connected``).
+2. No route even without rules (tier 5) on the journey's date: ``not-connected``, with the
+   datasets of the two places, since no track joins them.
+3. Otherwise ``cut-by-rule``. What the origin reaches under the tier's rules (``pgr_drivingDistance``
+   forward from its departure vertices) and what is joined to the destination (undirected, from
+   its arrival vertices) are two parts of the network; the edges of the dated network between
+   them are the ones the rules left out. When the parts do not touch (another cut lies between
+   them), the edges leaving the origin's part are taken instead. The Reporter says which rule
+   leaves each edge out; the cuts are grouped by rule, with the operational points on the
+   origin's side.
+
+The destination's part is undirected: railway edges mostly run both ways, and pgRouting has no
+reverse search, so a one-way approach to the destination can make the frontier a little wide.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections.abc import Sequence
+
+from ...levels import level_of, tier_admits
+from ...models import (
+    Cut,
+    DatasetUsed,
+    Diagnosis,
+    DiagnosisKind,
+    Finding,
+    NetworkLevel,
+    Place,
+    RuleResult,
+    Train,
+)
+from ...network import build, places, tiers, validity
+from ...network.queries import PGR, RR, net_dataset
+from ...tripletrail import TripleTrail
+from .. import Reporter, Route, RouteEdge, Snapped
+from ..tt_router import DateOutOfRange, TripleTrailRouter, edge_places
+
+TIMEOUT_S = 60.0
+FAR = "1e15"  # a driving distance past every route: the whole reachable part
+
+
+def reach(
+    vertices: Sequence[str], network: str, vehicle: str | None, rules: str | None, directed: bool, var: str
+) -> str:
+    """The SERVICE block binding ``?{var}`` to every vertex reached from ``vertices``."""
+    starts = " ; ".join(f"pgr:start_vid {json.dumps(v)}" for v in vertices)
+    filt = f'pgr:vehicle <{vehicle}> ; pgr:rules <{rules}> ; pgr:focus "c_track" ; ' if vehicle and rules else ""
+    return f"""SERVICE <http://w3id.org/tripletrail/pgr> {{
+    [] pgr:function pgr:pgr_drivingDistance ; pgr:network <{network}> ; pgr:directed {str(directed).lower()} ;
+       {starts} ; pgr:distance {FAR} ; {filt}pgr:node ?{var} . }}"""
+
+
+def _valid(day: str) -> str:
+    d = f'"{validity.iso_day(day)}"^^<http://www.w3.org/2001/XMLSchema#date>'
+    return (
+        "OPTIONAL { ?e rr:validFrom ?vf } OPTIONAL { ?e rr:validUntil ?vu }\n"
+        f"  FILTER((!BOUND(?vf) || ?vf <= {d}) && (!BOUND(?vu) || ?vu >= {d}))"
+    )
+
+
+_COLUMNS = """?e ?f ?d (SAMPLE(?lv) AS ?level) (SAMPLE(STR(?tr)) AS ?track)
+       (GROUP_CONCAT(DISTINCT STR(?op); separator=" ") AS ?ops)"""
+_EDGE = """?e rr:level ?lv . OPTIONAL { ?e rr:track ?tr } OPTIONAL { ?e rr:op ?op }"""
+
+
+def between_query(origin: str, destination: str, day: str) -> str:
+    """Edges of the dated network from the origin's part (?f) to the destination's (?d), either
+    way along the edge."""
+    return f"""PREFIX pgr: <{PGR}>
+PREFIX rr: <{RR}>
+SELECT {_COLUMNS} WHERE {{
+  {origin}
+  {destination}
+  {{ ?e rr:source ?f ; rr:target ?d }} UNION {{ ?e rr:source ?d ; rr:target ?f ; rr:reverseCost ?rc }}
+  {_EDGE}
+  {_valid(day)}
+}} GROUP BY ?e ?f ?d"""
+
+
+def leaving_query(origin: str, origin_as_d: str, day: str) -> str:
+    """Edges of the dated network leaving the origin's part (?f) to a vertex outside it (?d);
+    ``origin_as_d`` is the same reach binding ``?d``."""
+    return f"""PREFIX pgr: <{PGR}>
+PREFIX rr: <{RR}>
+SELECT {_COLUMNS} WHERE {{
+  {origin}
+  {{ ?e rr:source ?f ; rr:target ?d }} UNION {{ ?e rr:target ?f ; rr:source ?d ; rr:reverseCost ?rc }}
+  MINUS {{ {origin_as_d} }}
+  {_EDGE}
+  {_valid(day)}
+}} GROUP BY ?e ?f ?d"""
+
+
+def blocking(findings: Sequence[Finding], tier: int) -> list[Finding]:
+    """The findings that leave an edge out of the tier's network."""
+    return [f for f in findings if f.result is not RuleResult.NOT_CHECKED and not tier_admits(tier, level_of([f]))]
+
+
+def side_place(row: dict) -> str | None:
+    """The operational point on the origin's side of a cut edge."""
+    ops = (row.get("ops") or "").split()
+    along = edge_places(row["f"], row["d"], ops)
+    return along[0] if along else None
+
+
+def group_cuts(rows: list[dict], findings: dict[str, dict[str, list[Finding]]], tier: int) -> list[dict]:
+    """Per rule: its first blocking finding, the origin-side points, elements and edge count."""
+    by: dict[str, dict] = {}
+    for r in rows:
+        element = r.get("track") or r["e"]
+        per_track = findings.get(element, {})
+        fs = per_track.get(element) or next(iter(per_track.values()), [])
+        for f in blocking(fs, tier):
+            g = by.setdefault(f.rule, {"finding": f, "places": [], "elements": [], "edges": 0})
+            g["edges"] += 1
+            if (p := side_place(r)) and p not in g["places"]:
+                g["places"].append(p)
+            if element not in g["elements"]:
+                g["elements"].append(element)
+    return sorted(by.values(), key=lambda g: (-g["edges"], g["finding"].key))
+
+
+def _list(labels: list[str]) -> str:
+    return labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
+
+
+class StopgapDiagnoser:
+    def __init__(self, tt: TripleTrail, router: TripleTrailRouter, reporter: Reporter) -> None:
+        self._tt, self._router, self._reporter = tt, router, reporter
+
+    async def diagnose(
+        self, env: str, stops: Sequence[Snapped], train: Train, tier: int, date: str | None
+    ) -> Diagnosis:
+        t0 = time.perf_counter()
+        day = date or validity.today()
+        network = await build.network_for(self._tt, env, day)
+        if network is None:
+            raise DateOutOfRange(f"no network for {day} in {env}: before its first validity window")
+        for leg, (a, b) in enumerate(zip(stops, stops[1:], strict=False)):
+            if await self._router.routes(env, a, b, [], train, tier, 1, date):
+                continue
+            if not await self._router.routes(env, a, b, [], train, 5, 1, date):
+                d = await self._not_connected(env, a, b, tier, day)
+            else:
+                d = await self._cut(env, a, b, train, tier, day, network)
+            d.leg = leg
+            d.timings_ms["total"] = round((time.perf_counter() - t0) * 1000, 1)
+            return d
+        return Diagnosis(
+            kind=DiagnosisKind.CONNECTED,
+            tier=tier,
+            message=f"A route reaches the accepted level (search tier {tier}): nothing cuts the network.",
+            timings_ms={"total": round((time.perf_counter() - t0) * 1000, 1)},
+        )
+
+    async def _graphs(self, env: str, op: str | None) -> list[str]:
+        if not op:
+            return []
+        rows = await self._tt.select(env, f"SELECT DISTINCT ?g WHERE {{ GRAPH ?g {{ <{op}> ?p ?o }} }}")
+        return sorted(r["g"] for r in rows)
+
+    async def _not_connected(self, env: str, a: Snapped, b: Snapped, tier: int, day: str) -> Diagnosis:
+        ga, gb = await asyncio.gather(self._graphs(env, a.place_iri), self._graphs(env, b.place_iri))
+        used = list(dict.fromkeys(ga + gb))
+        if ga and ga == gb:
+            named = f" Both are published in {_list(ga)}, which has no track between them that day."
+        elif ga and gb:
+            named = f" {a.label} is published in {_list(ga)}, {b.label} in {_list(gb)}."
+        else:
+            named = ""
+        return Diagnosis(
+            kind=DiagnosisKind.NOT_CONNECTED,
+            tier=tier,
+            message=f"{a.label} and {b.label} are not connected on {day}: no track joins them, "
+            f"whatever the train.{named}",
+            datasets=[DatasetUsed(graph=g, label=g.rsplit("/", 1)[-1]) for g in used],
+        )
+
+    async def _cut(
+        self, env: str, a: Snapped, b: Snapped, train: Train, tier: int, day: str, network: str
+    ) -> Diagnosis:
+        timings: dict[str, float] = {}
+        t0 = time.perf_counter()
+        vehicle = await self._router.vehicle(env, train, tier)
+        rules = tiers.graph(tier)
+        origin = reach(a.depart, network, vehicle, rules, True, "f")
+        dest = reach(b.arrive, network, vehicle, rules, False, "d")
+        ds = net_dataset(env)
+        rows = await self._tt.select(ds, between_query(origin, dest, day), timeout=TIMEOUT_S)
+        if not rows:  # another cut lies between the two parts: say where the origin's part ends
+            again = reach(a.depart, network, vehicle, rules, True, "d")
+            rows = await self._tt.select(ds, leaving_query(origin, again, day), timeout=TIMEOUT_S)
+        timings["reach"] = round((time.perf_counter() - t0) * 1000, 1)
+
+        t1 = time.perf_counter()
+        route = Route(
+            edges=[
+                RouteEdge(
+                    edge_id=r["e"],
+                    element=r.get("track") or r["e"],
+                    from_km=0.0,
+                    to_km=0.0,
+                    network_level=NetworkLevel(r.get("level") or "sol"),
+                )
+                for r in rows
+            ],
+            length_km=0.0,
+            tier=tier,
+        )
+        findings = await self._reporter.report(env, route, train) if rows else {}
+        groups = group_cuts(rows, findings, tier)
+        iris = list(dict.fromkeys(p for g in groups for p in g["places"]))
+        found = await asyncio.gather(*(places.details(self._tt, env, p) for p in iris))
+        by_iri = {p: d or Place(iri=p, label=p) for p, d in zip(iris, found, strict=True)}
+        timings["report"] = round((time.perf_counter() - t1) * 1000, 1)
+
+        cuts = [
+            Cut(
+                rule=g["finding"].rule,
+                key=g["finding"].key,
+                result=g["finding"].result,
+                category=g["finding"].category,
+                derogable=g["finding"].derogable,
+                message=g["finding"].message,
+                places=[by_iri[p] for p in g["places"]],
+                elements=g["elements"],
+                edges=g["edges"],
+            )
+            for g in groups
+        ]
+        if cuts:
+            top = cuts[0]
+            where = f" (at {_list([p.label for p in top.places])})" if top.places else ""
+            more = f" {len(cuts) - 1} more rule(s) cut it too." if len(cuts) > 1 else ""
+            message = f"{top.message.rstrip().rstrip('.')}{where}.{more}"
+        else:
+            message = (
+                f"The train's rules leave no route from {a.label} to {b.label} at search tier {tier}, "
+                "but the edges they leave out could not be named."
+            )
+        return Diagnosis(
+            kind=DiagnosisKind.CUT_BY_RULE,
+            tier=tier,
+            message=message,
+            rule=cuts[0].key if cuts else None,
+            frontier=list(by_iri.values()),
+            cuts=cuts,
+            timings_ms=timings,
+        )

@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
+  train current and regenerative brake are not applicable with the reason "No contact line",
+  instead of a pass or unknown; they stay unknown where the data is missing (#142).
+
 ### Added
 - Web: shareable journeys. A planned journey goes into the link (places, options, date and the
   whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
@@ -11,6 +16,28 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 - Web: trains and vehicles as files on the Trains screen. Export and import JSON (also RINF
   Atlas's vehicles), and vehicles as Turtle (`era:VehicleType`); docs/files.md.
+- `GET /api/meta`: the braking distance rule lists the maximum speed as a vehicle parameter too,
+  since it takes the train's own maximum speed when lower than the line speed (#124).
+- API: a journey's plans state the date they were computed for and the RINF datasets they pass,
+  with their publication dates; `/api/places` and `/api/places/nearest` take `date` and return
+  only the points valid that day (#93).
+- `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
+  places are not connected at all that day (naming their datasets) or which rules cut the network
+  and where, grouped by rule with the points on the origin's side (#63).
+- Rules: a "No ETCS installed" choice for the ETCS level (`rr:withoutValue`, ported from RINF
+  Atlas): the vehicle runs where the track has level N, 0 or NTC. A track that declares ETCS
+  not applicable counts as level N (#110).
+- Report: suggestions per segment, the change that would resolve each finding (a vehicle value
+  that passes, a derogation, or RINF data) and the level the segment would then reach; a failed
+  finding says which train values would pass (`passes_with`) (#138).
+- `GET /api/meta`: `VehicleParam.era_factor` converts an ERATV value to the rule's unit (axle
+  load: kg to t), for the vehicle editor's ERATV import (#143).
+- `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
+  editor asks for the maximum speed (km/h) of the load capability rules (#124).
+- Rules: ETCS or class B train protection as alternatives (`rr:anyOf`, from RINF Atlas): a train
+  with both runs where the track has either, in the findings and in the route search. A train
+  without ETCS runs on its class B system under an ETCS overlay; class B "None" (`/00`) is no
+  system (#110).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.
@@ -24,6 +51,29 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Journeys: segments name their operational points and infrastructure manager
+  (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
+  name the vehicles by label; `set_by` keeps the ids (#153).
+- Rules: a train with one raised pantograph and no count is checked as raising one
+  (`rr:vehicleDefault`), instead of not checked, so an electric train can reach level A (#154).
+- Network: the PROD network build no longer runs out of memory. It copied every parameter each
+  track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
+  rule data at once; it now copies only those and streams the rest to TripleTrail (#136).
+- Findings name a concept by its English label ("1435 mm", "GC") instead of its code ("40"),
+  read from the environment's ERA vocabulary and kept between requests (#120).
+- Routing: an electric-only train is no longer routed over track RINF states as not electrified
+  (contact line type `contact-line-systems/40`), and a track that declares red tail lights or
+  ETCS not applicable is read as such by the route search too. The network build writes these
+  implied values where RINF states none, and keeps a copy in the named graph
+  `http://w3id.org/rinf-routing/graph/derived`.
+- Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
+  tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
+  batches of tracks side by side (#25's under-2 s target).
+- Rules: the power supply cases name the systems as RINF tracks and ERATV vehicle types both
+  publish them (`energy-supply-systems/AC10`, `DC30`), not an invented `rinf/AC25000` form (#125).
+- Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
+  without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
+  combined train says so with `CombinedValue.applicable`; the train builder shows it.
 - Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
   type `contact-line-systems/40` without an energy supply system: an electric-only train now
   fails there (level E) instead of unknown.
@@ -39,6 +89,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: braking distance, ported from RINF Atlas: the distance at the train's mean braking
+  deceleration from the line speed (or its maximum speed, if lower) against the track's
+  maximum braking distance (`rr:brakingDistance`, evaluated by the planner only).
+- Rules: raised pantographs, ported from RINF Atlas: the track's table of raised pantographs
+  and their spacing per speed against the train's number of raised pantographs and the new
+  pantograph spacing input, at the train's maximum speed.
+- Rules: the train's maximum speed (an `rr:Input`) picks the load capabilities that apply for line
+  category, axle load and the new mass per metre rule, ported from RINF Atlas.
 - Planner: the candidate report: a route's findings grouped into segments with an outcome level,
   sections of line judged by their best running track (ADR 0014). Search tier 1 now also fails
   record fields with a missing value (a load capability without a line category).
@@ -114,3 +172,6 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`GET /api/places/nearest`), and snapping to micro topology or sections of line (#18).
 - Router for one search tier on TripleTrail: K alternatives, via points, a rules graph per tier
   (A to E), the train as a stored profile, and the route's edges and geometry (#19).
+- `POST /api/journeys`: the five search tiers at once, routes with the same operational points
+  merged, plans ranked by level, handovers and length, the shortest route always shown, and
+  `leg.places` with the points a leg passes (#25).

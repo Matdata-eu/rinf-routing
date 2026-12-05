@@ -21,7 +21,8 @@ rrsh:Rule a sh:NodeShape ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
         rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
         rrsh:paramGroup, rrsh:unit, rrsh:datatype, rrsh:requires, rrsh:impliedValue, rrsh:option,
-        rrsh:noneFrom, rrsh:linked .
+        rrsh:noneFrom, rrsh:linked, rrsh:withoutValue, rrsh:withoutMatches, rrsh:brakingDistance,
+        rrsh:anyOf .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -97,6 +98,21 @@ rrsh:messageWhenMissing sh:path rr:messageWhenMissing ;
     sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ; sh:qualifiedMinCount 1 ;
     sh:message "rr:messageWhenMissing is a language-tagged template with an English version; placeholders are {edge}, {vehicle}, {setBy} and {element}." .
 
+rrsh:Input a sh:NodeShape ;
+    sh:targetClass rr:Input ;
+    sh:property rrsh:key, rrsh:scope, rrsh:group, rrsh:combineBy ,
+        [ sh:path compat:vehiclePath ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An input has one compat:vehiclePath." ] ;
+    sh:not [ sh:class compat:Rule ] ;
+    sh:message "An rr:Input has a key, a scope, a group and a vehicle path, and is not a compat:Rule." .
+
+rrsh:brakingDistance sh:path rr:brakingDistance ;
+    sh:maxCount 1 ;
+    sh:node [
+        sh:property [ sh:path rr:speedPath ; sh:minCount 1 ; sh:maxCount 1 ] ,
+            [ sh:path rr:speedFrom ; sh:maxCount 1 ; sh:class rr:Input ] ,
+            [ sh:path rr:caveatPath ; sh:maxCount 1 ] ;
+    ] ;
+    sh:message "An rr:brakingDistance has one rr:speedPath, and at most one rr:speedFrom (an rr:Input) and one rr:caveatPath." .
 rrsh:paramGroup sh:path rr:paramGroup ;
     sh:minCount 1 ;
     sh:languageIn ( "en" ) ;
@@ -136,6 +152,20 @@ rrsh:option sh:path rr:option ;
         sh:or ( [ sh:path rr:matches ; sh:minCount 1 ] [ sh:path rr:anyTrack ; sh:hasValue true ] ) ;
     ] ;
     sh:message "An rr:option has one IRI rr:choice, an English rdfs:label, one sh:order, and rr:matches values or rr:anyTrack true." .
+
+rrsh:anyOf sh:path rr:anyOf ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[a-z][A-Za-z0-9]*$" ;
+    sh:message "A rule has at most one rr:anyOf, a lowerCamelCase group name." .
+
+rrsh:withoutValue sh:path rr:withoutValue ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A rule has at most one IRI rr:withoutValue." .
+rrsh:withoutMatches sh:path rr:withoutMatches ;
+    sh:nodeKind sh:IRI ;
+    sh:message "rr:withoutMatches are IRIs: the track values a vehicle without the system runs on." .
 
 rrsh:noneFrom sh:path rr:noneFrom ;
     sh:maxCount 1 ;
