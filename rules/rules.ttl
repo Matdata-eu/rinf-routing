@@ -233,6 +233,7 @@ rule:maxTrainCurrent a compat:Rule ;
     compat:vehiclePath ( era:configDependentParameter era:catenaryMaxRatedCurrent ) ;
     compat:edgePath ( era:contactLineSystem era:maxTrainCurrent ) ;
     compat:constraint sh:minInclusive ;
+    rr:unknownValue 0 ;  # a maximum train current of 0 A says nothing (rinf-atlas#159)
     rr:noneFrom rule:energySupplySystem ;
     rr:missingReason "No contact line"@en ;
     rr:combineBy rr:Sum ;
@@ -657,6 +658,10 @@ rule:currentLimitation a compat:Rule ;
     compat:edgePath ( era:contactLineSystem era:currentLimitationRequired ) ;
     compat:constraint sh:in ;
     rr:requires true ;
+    # Like the other contact line rules: not applicable for a train with own traction on a track
+    # without a contact line (rinf-atlas#159).
+    rr:noneFrom rule:energySupplySystem ;
+    rr:missingReason "No contact line"@en ;
     rr:category rr:Operational ;
     rr:scope rr:RaisedPantographs ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
