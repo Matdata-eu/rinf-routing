@@ -10,6 +10,22 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   switch and data version (#279). The UAT notice no longer repeats the data version.
 - Web: Compare, Network, Trains, Drivers and Plan detail load when first shown, and nginx caches
   the hashed assets for a year (#279).
+- Rules: current limitation is not applicable to a train with own traction on a track without
+  a contact line, like the other contact line rules, and a maximum train current of 0 A counts
+  as no value (rinf-atlas#159). Network schema 11.
+- Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
+  minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
+  `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`
+  (4.10.14). The braking distance no longer takes ERATV's peak deceleration as its mean
+  deceleration (`rr:meanBrakingDeceleration`, entered). Values a train already has keep their
+  keys. Network schema 10.
+- Fixtureland: passing values for the curve radius, temperature range, ETCS system compatibility,
+  GSM-R voice and data, class B radio and automatic dropping device rules, so a plain track and a
+  complete train reach level A again. New versioned track Quebec - Romeo with scenarios FX-22 and
+  FX-23 for `changed` on a future date (#298).
+- Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
+  longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
+  require them (rinf-atlas#158). Network schema 9.
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
@@ -72,6 +88,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Web: a performance budget checked in CI (#279; docs/performance.md): bundle sizes and mobile
   Lighthouse (score, LCP, TBT, CLS) on Plan, Plans, Plan detail and Network against
   `web/perf/budget.json`.
+- Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
+  others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
+  along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
 - Journeys: a plan for a date other than today lists what along it differs from today (#294).
   `new` covers elements not valid today. `changed` covers a version valid today on which a rule
   reads another value, with both values. The response's `closed_today` lists the elements of
