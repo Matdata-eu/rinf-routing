@@ -14,6 +14,17 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
+  level, and the rules whose result differs between them; places are snapped and the unfiltered
+  tier routed once for all (#160).
+- Web: plan exports on Plan detail: a print view for A4 that saves to PDF from the browser (map,
+  route by level, findings by segment, train, date and dataset versions, always light), a CSV
+  of segments and findings, one row per finding, and the route as GeoJSON with the level per
+  segment. No driver data in any of them. See docs/exports.md.
+- Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
+  rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
+  "How is this checked?" from the rule, validation per field, code lists with a filter, and how
+  many rules can check the vehicle. An empty value is not checked.
 - Web: via and avoid in the journey form: via points in order, moved with buttons, Alt+arrow
   keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
   pin. Both go into the request, the link and the journey's title (also in the print view). A
@@ -70,6 +81,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network: a deploy that changes what the network build writes rebuilds the network at the next
+  refresh, also when the RINF data did not change (`SCHEMA_VERSION`, #171).
 - Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
   Plans card never shows "does not apply" as a plan's reason (#172).
 - Journeys: segments name their operational points and infrastructure manager

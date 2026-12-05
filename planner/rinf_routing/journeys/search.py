@@ -35,6 +35,7 @@ from ..models import (
     Level,
     PlaceRef,
     Plan,
+    Train,
 )
 from ..network import places, validity
 from ..network.tiers import TIERS
@@ -195,21 +196,34 @@ async def _free_best(req, origin, destination, train, router: Router, reporter: 
     return None
 
 
-async def search(
-    req: JourneyRequest, snapper: Snapper, router: Router, reporter: Reporter, k: int = DEFAULT_K
-) -> JourneyResponse:
-    """Raises places.NotSnappable when a place is not on the routing network."""
-    timings: dict[str, float] = {}
-    t0 = time.perf_counter()
+async def _snap(req: JourneyRequest, snapper: Snapper) -> tuple[list[Snapped], Avoid]:
+    """Origin, destination, then the via points; and the avoided places."""
     snapped, avoid = await asyncio.gather(
         asyncio.gather(*(snapper.snap(req.env, ref, req.date) for ref in [req.origin, req.destination, *req.via])),
         resolve_avoid(snapper, req.env, req.avoid, req.date),
     )
+    return list(snapped), avoid
+
+
+async def _plans(
+    req: JourneyRequest,
+    train: Train,
+    snapped: Sequence[Snapped],
+    avoid: Avoid,
+    router: Router,
+    reporter: Reporter,
+    k: int,
+    timings: dict[str, float],
+    shared: dict[int, list[Route]] | None = None,
+) -> list[Plan]:
+    """The ranked plans of one train. ``shared`` holds tiers already routed (tier 5 does not
+    depend on the train); ``timings`` gets the route and report times."""
     origin, destination, via = snapped[0], snapped[1], snapped[2:]
-    timings["snap"] = _ms(t0)
-    train = req.trains[0]
+    shared = shared or {}
 
     async def tier(t: int) -> list[Route]:
+        if t in shared:
+            return shared[t]
         t1 = time.perf_counter()
         routes = await router.routes(req.env, origin, destination, via, train, t, k, req.date, avoid)
         timings[f"tier_{t}"] = _ms(t1)
@@ -246,13 +260,30 @@ async def search(
                     message=f"Without the via and avoid places ({named}) the best route is level {level} "
                     f"and {length:g} km; this plan is level {p.level} and {p.length_km:g} km.",
                 )
-    accepted = _ORDER.index(accepted_level(req.options))
+    return plans
+
+
+def _below(plans: Sequence[Plan], options: JourneyOptions) -> bool:
+    """No plan reaches the level the options accept."""
+    accepted = _ORDER.index(accepted_level(options))
+    return not any(_ORDER.index(p.level) <= accepted for p in plans)
+
+
+async def search(
+    req: JourneyRequest, snapper: Snapper, router: Router, reporter: Reporter, k: int = DEFAULT_K
+) -> JourneyResponse:
+    """Raises places.NotSnappable when a place is not on the routing network."""
+    timings: dict[str, float] = {}
+    t0 = time.perf_counter()
+    snapped, avoid = await _snap(req, snapper)
+    timings["snap"] = _ms(t0)
+    plans = await _plans(req, req.trains[0], snapped, avoid, router, reporter, k, timings)
     timings["total"] = _ms(t0)
     return JourneyResponse(
         request_id=str(uuid.uuid4()),
         date=req.date or validity.today(),
         plans=plans,
-        diagnosis_available=not any(_ORDER.index(p.level) <= accepted for p in plans),
+        diagnosis_available=_below(plans, req.options),
         timings_ms=timings,
     )
 

@@ -13,6 +13,7 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
+| `POST /api/journeys/compare` | done | Up to five trains on one journey: each one's best plan and level, the rules that differ |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
 | `POST /api/journeys/diagnose` | done (stopgap, tripletrail#945) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
@@ -163,6 +164,21 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
   RINF dataset; null when it has none (#153).
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
+
+## POST /api/journeys/compare
+
+The vehicle alternatives matrix (#160): the body of `POST /api/journeys` with up to five
+`trains` (distinct ids), all compared as main trains.
+
+- `trains[]`, in the request's order: `level` and `plan` are the train's best plan (rank 1 of
+  its own search, as `/api/journeys` would rank it), null when no route was found;
+  `diagnosis_available` as in `/api/journeys`, for that train.
+- `rules[]`: only the rules whose result differs between the trains that have a plan, with
+  `results` per train id: the rule's worst result over the segments of that train's best plan,
+  `pass` when it found nothing there. The web names a rule from `RuleInfo` by `key`.
+- Shared work runs once: the places are snapped once and tier 5 (no rule filter) is routed once
+  for all trains; tiers 1 to 4 and the reports run per train, side by side. `timings_ms` gives
+  each train's as `<train id>.route`, `<train id>.report`, ...
 
 ## POST /api/journeys/diagnose
 

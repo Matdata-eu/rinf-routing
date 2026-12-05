@@ -7,20 +7,17 @@ import { showPlans } from '../map/routes';
 import { loadJourney } from '../state/journey';
 import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
-import { hm, km, NETWORK, titles, uniq } from '../ui/plan-text';
+import { findingLevel, hm, km, NETWORK, placeOf, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
+import { printSheet } from '../ui/print-sheet';
+import { download, exportName, planCsv, planGeoJson } from '../state/plan-export';
 import type { ScreenDef } from './index';
 import { currentRequest, currentTitle } from './plan';
 
-/** The level one finding sets on its own (ADR 0004). */
-export function findingLevel(f: Finding): Level {
-  if (f.result === 'fail') return f.category === 'operational' ? 'C' : f.derogable ? 'D' : 'E';
-  if (f.result === 'unknown' || f.result === 'not_checked') return 'B';
-  return 'A';
-}
+export { findingLevel };
 
 const worse = (a: Level, b: Level) => LEVEL_ORDER.indexOf(b) - LEVEL_ORDER.indexOf(a);
-const place = (s: Segment) => (s.from_place && s.to_place ? `${s.from_place} – ${s.to_place}` : `Segment ${s.index + 1}`);
+const place = placeOf;
 const span = (s: Segment) => `km ${km(s.from_km)} to ${km(s.to_km)}, ${km(s.to_km - s.from_km)} km`;
 const lastPart = (iri: string) => decodeURIComponent(iri.replace(/[#/]+$/, '').split(/[#/]/).pop() ?? iri);
 
@@ -90,7 +87,32 @@ export const detailScreen: ScreenDef = {
     panel.replaceChildren(back, heading, body);
     let alive = true;
     let strip: HTMLElement | null = null;
-    const done = () => { alive = false; routes.remove(); legend.remove(); strip?.remove(); map.getContainer().classList.remove('has-strip'); };
+    let sheet: HTMLElement | null = null;
+    let makeSheet: ((img: string | null) => HTMLElement) | null = null;
+    // Ctrl+P works too: the sheet is then built at once, without waiting for a picture of the map.
+    const beforePrint = () => { if (!sheet && makeSheet) { sheet = makeSheet(lastImage); document.body.append(sheet); } };
+    const afterPrint = () => { sheet?.remove(); sheet = null; };
+    let lastImage: string | null = null;
+    addEventListener('beforeprint', beforePrint);
+    addEventListener('afterprint', afterPrint);
+    const done = () => {
+      alive = false; routes.remove(); legend.remove(); strip?.remove(); map.getContainer().classList.remove('has-strip');
+      afterPrint(); removeEventListener('beforeprint', beforePrint); removeEventListener('afterprint', afterPrint);
+    };
+
+    /** A picture of the map once it has drawn the whole plan (WebGL keeps no buffer, so it is taken
+     *  in the render event). Null when the map does not draw within a few seconds. */
+    function mapPicture(): Promise<string | null> {
+      return new Promise((ok) => {
+        const give = (v: string | null) => { clearTimeout(t); ok(v); };
+        const t = setTimeout(() => give(null), 4000);
+        const snap = () => {
+          map.once('render', () => { try { give(map.getCanvas().toDataURL('image/png')); } catch { give(null); } });
+          map.triggerRepaint();
+        };
+        if (map.loaded() && map.areTilesLoaded()) snap(); else map.once('idle', snap);
+      });
+    }
 
     const req = currentRequest(store.get());
     const toPlan = h('a', { href: '#screen=plan' }, 'Plan screen');
@@ -152,6 +174,33 @@ export const detailScreen: ScreenDef = {
           h('ul', {}, ...clean.map(({ s }) => h('li', {}, `${place(s)} · ${span(s)}`)))) : null,
         nFindings ? null : h('p', {}, 'No findings: every rule passes on every segment.'),
       );
+
+      // Take the plan out: print or PDF, CSV for a spreadsheet, GeoJSON for a GIS (#144).
+      const title = heading.textContent ?? `Plan ${plan.rank}`;
+      const env = lastMeta()?.environments.find((e) => e.id === store.get().env);
+      makeSheet = (img) => printSheet({
+        plan, res, req, title, journey: currentTitle(), mapImage: img, link: location.href,
+        data: `RINF ${env?.label ?? store.get().env.toUpperCase()}${env?.data_version ? ` (data ${env.data_version})` : ''}`,
+        ruleLabel, setBy: (f, leg) => setBy(f, req, leg), actions,
+      });
+      const printBtn = h('button', { type: 'button', class: 'btn small' }, 'Print or save as PDF');
+      printBtn.addEventListener('click', async () => {
+        printBtn.disabled = true;
+        routes.highlight(null, 0, 0, { zoom: false });
+        routes.fit([plan]);
+        lastImage = await mapPicture();
+        printBtn.disabled = false;
+        if (!alive) return;
+        afterPrint();
+        sheet = makeSheet!(lastImage);
+        document.body.append(sheet);
+        print();
+      });
+      const csvBtn = h('button', { type: 'button', class: 'btn small' }, 'Download CSV');
+      csvBtn.addEventListener('click', () => download(exportName(plan, title, 'csv'), planCsv(plan, req, lastMeta()?.rules ?? []), 'text/csv;charset=utf-8'));
+      const geoBtn = h('button', { type: 'button', class: 'btn small' }, 'Download GeoJSON');
+      geoBtn.addEventListener('click', () => download(exportName(plan, title, 'geojson'), `${JSON.stringify(planGeoJson(plan, req, title), null, 1)}\n`, 'application/geo+json'));
+      head.append(h('div', { class: 'row exports', role: 'group', 'aria-label': 'Take this plan out' }, printBtn, csvBtn, geoBtn));
 
       const data = dataPanel(plan, res, req);
       const tabs = tablist([[`Findings (${nFindings})`, findings], ['Data and coverage', data]]);
