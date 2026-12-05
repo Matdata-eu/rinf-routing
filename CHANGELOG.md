@@ -12,6 +12,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`RR_MAX_HEAVY_REQUESTS`, was 4), and `docker-compose.yml` limits each client to 30 API
   requests a minute (`RR_RATE_LIMIT_PER_MIN`; off on staging).
 
+### Changed
+- The planner's number of uvicorn workers is a setting, `RR_WORKERS` (default 2). Staging runs 4,
+  since its load test left six of eight vCPU idle (#366).
+
 ### Fixed
 - Acceptance: two untimed warm-up requests before each timed one (`RR_WARMUPS`).
 - Acceptance: timed scenarios report the planner's own time and the answer's size next to the
