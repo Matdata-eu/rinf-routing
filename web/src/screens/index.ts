@@ -61,4 +61,5 @@ export const SCREEN_DEFS: ScreenDef[] = [
   lazy('trains', () => import('./trains').then((m) => m.trainsScreen)),
   lazy('drivers', () => import('./drivers').then((m) => m.driversScreen)),
   helpScreen,
+  lazy('about', () => import('./about').then((m) => m.aboutScreen)),
 ];

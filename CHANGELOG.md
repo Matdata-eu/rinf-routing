@@ -9,6 +9,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   is not a thenable; the print sheet says "Check needed" on a segment whose only open findings
   ask for a specific check; the estimate note describes its vehicle field (review follow-ups
   of PRs 332, 335, 336).
+- nginx refuses a `timeout` argument on the public TripleTrail paths, so outside callers can't raise TripleTrail's timeout (#342).
 - Network build: TripleTrail cut every request at 120 s, so a PROD rebuild on staging failed at
   its final MOVE (about 7M triples, minutes long) and started again, for ever. Each planner call
   now asks TripleTrail for its own timeout (API requests `RR_TIMEOUT_S`, the build 900 s), which
@@ -16,6 +17,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- Web: an About page (what the app is, who makes it, data sources and the loaded data versions,
+  links, a licence placeholder) with What's new from CHANGELOG.md, and a dot on About after an
+  update. A disclaimer to acknowledge on the first visit says the plans do not replace an RU's
+  route compatibility check (#338).
 - Web: the vehicle editor marks a value as an estimate while the value it needs as well is
   missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
 - Web: the train editor has a brake response time (s) for the whole train, used by the braking

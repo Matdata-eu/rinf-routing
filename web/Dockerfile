@@ -6,6 +6,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+# What's new on the About page comes from the repository's CHANGELOG.md (#338): docker compose
+# passes the repository as the `repo` build context.
+COPY --from=repo CHANGELOG.md /CHANGELOG.md
+ENV RR_CHANGELOG=/CHANGELOG.md
 # Shown in the About dialog; CI passes the release tag (falls back to package.json).
 ARG APP_VERSION
 ENV APP_VERSION=$APP_VERSION
