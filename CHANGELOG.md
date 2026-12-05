@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- CI can run on a self-hosted runner (#422): repository variables `RR_RUNNER`, `RR_RUNNER_STAGING`
+  and `RR_RUNNER_LIGHT` choose the runner (unset: `ubuntu-latest`); jobs clean up their compose
+  stacks, images and packages, and heavy jobs queue one at a time. docs/operations.md, CI runners.
 - API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
   marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
   the stability promise and deprecation rules, and CI fails on a breaking change to a stable
