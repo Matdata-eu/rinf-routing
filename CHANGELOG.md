@@ -18,7 +18,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   ERATV's concepts, so a saved train with `rr:FireCategoryA/B/None` needs its value mapped;
   options carry `rr:pathValue`. Load capabilities and raised pantographs are selected at the
   lower of the train's and the track's maximum speed (`rr:capPath`, evaluator only). The brakes
-  are grouped under "Brakes" and the automatic dropping device under "Energy".
+  are grouped under "Brakes" and the automatic dropping device under "Energy". A Turtle train
+  file exported before this change names these values by the old rr: paths and does not import
+  them; JSON files and stored trains are mapped by the web.
 
 ### Added
 - Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
