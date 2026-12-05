@@ -19,10 +19,13 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+
+import httpx
 
 from ..engine import (
     Avoid,
@@ -52,7 +55,10 @@ from ..models import (
 )
 from ..network import places, validity
 from ..network.tiers import TIERS
+from ..tripletrail import TripleTrailError
 from . import report
+
+log = logging.getLogger(__name__)
 
 DEFAULT_K = 3
 _ORDER = list(Level)
@@ -353,6 +359,10 @@ async def _staged_plans(
     trains = {t.id: t for t in req.trains}
 
     async def plan(seq: StagedSequence) -> Plan | None:
+        keys = [k for lg in seq.legs for k in (lg.origin, lg.destination)] + [h.place for h in seq.handovers]
+        if not all(k in by_key for k in keys) or not all(lg.train in trains for lg in seq.legs):
+            log.warning("staged sequence left out: a place or train the search was not given")
+            return None
         legs = await asyncio.gather(
             *(
                 router.routes(
@@ -384,6 +394,25 @@ async def _staged_plans(
     return plans
 
 
+async def _staged_soft(
+    req: JourneyRequest,
+    snapped: Sequence[Snapped],
+    avoid: Avoid,
+    router: Router,
+    reporter: Reporter,
+    staging: Staging,
+    timings: dict[str, float],
+) -> list[Plan]:
+    """The staged plans, or none when TripleTrail fails or times out: the single-train plans
+    still answer the request, and ``timings`` gets ``staged_failed``."""
+    try:
+        return await _staged_plans(req, snapped, avoid, router, reporter, staging, timings)
+    except (TripleTrailError, httpx.HTTPError) as e:
+        log.warning("staged plans left out: %s", e)
+        timings["staged_failed"] = 1
+        return []
+
+
 async def search(
     req: JourneyRequest,
     snapper: Snapper,
@@ -408,7 +437,7 @@ async def search(
         ),
     ]
     if staging is not None and staging_wanted(req):
-        work.append(_staged_plans(req, snapped, avoid, router, reporter, staging, timings))
+        work.append(_staged_soft(req, snapped, avoid, router, reporter, staging, timings))
     found = await asyncio.gather(*work)
     plans = found[0] if len(found) == 1 else rank([p for ps in found for p in ps], req.options.max_plans)
     for t, tm in zip(req.trains[1:], others, strict=True):

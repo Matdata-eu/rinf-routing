@@ -124,7 +124,8 @@ shorter is kept (the stricter tier on a tie). Every distinct route is reported, 
 level, handovers, length and tier. `plan.tier` is the tier that found it. `timings_ms` gives
 `snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
 
-Each train in `trains` gets its own tiered search, and all their plans are ranked together.
+Each train in `trains` gets its own tiered search, and all their plans are ranked together, so
+the time a request takes grows with the number of trains.
 `date` picks the network of its validity window (ADR 0011, #92).
 
 **Staged journeys** (ADR 0015, #203). A staged search runs when the request has two trains or
@@ -149,7 +150,8 @@ accepted tier.
 
 A handover adds a fixed planning weight to the plan's cost (`handover.cost_km`, from
 `RR_COST_*_KM`). The plan's level is the worst leg's level. `timings_ms` adds `handover_places`,
-`staged_search` and `staged_legs`.
+`staged_search` and `staged_legs`. If TripleTrail fails or times out during the staged search,
+the response holds only the single-train plans and `timings_ms` has `staged_failed`.
 
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by

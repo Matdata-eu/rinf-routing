@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: a TripleTrail error or timeout in the staged search no longer fails
+  `POST /api/journeys`; the single-train plans are returned and `timings_ms` has `staged_failed`.
 - A plan no longer fails when TripleTrail cannot list the datasets it passes: the list is empty.
 - Web, checked against a real Fixtureland journey: place search asks the planner
   (`/api/places`) instead of the example list; places and infrastructure managers that the

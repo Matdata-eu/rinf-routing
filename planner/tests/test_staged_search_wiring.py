@@ -1,6 +1,7 @@
 """Staged journeys in POST /api/journeys (issue #203, ADR 0015): single-train plans per train,
 plus the staged search's sequences, each leg routed and reported with its own train."""
 
+import httpx
 from test_search import OP, FakeReporter, FakeSnapper, route
 
 from rinf_routing.engine import HandoverPlace, Snapped, StagedHandover, StagedLeg, StagedSequence
@@ -110,3 +111,27 @@ async def test_a_sequence_whose_leg_has_no_route_is_left_out():
         request(), FakeSnapper(), NoLeg(), FakeReporter(), staging=search.Staging(Staged(), places)
     )
     assert all(not p.handovers for p in res.plans)
+
+
+async def test_a_staged_search_failure_leaves_the_single_train_plans():
+    class Down(Staged):
+        async def sequences(self, *a, **kw):
+            raise httpx.ReadTimeout("slow")
+
+    res = await search.search(
+        request(), FakeSnapper(), Router(), FakeReporter(), staging=search.Staging(Down(), places)
+    )
+    assert res.plans and all(not p.handovers for p in res.plans)
+    assert res.timings_ms["staged_failed"] == 1
+
+
+async def test_a_sequence_with_a_place_the_search_was_not_given_is_left_out():
+    class Stray(Staged):
+        async def sequences(self, *a, **kw):
+            legs = (StagedLeg("broad", OP + "A", OP + "X", 10.0), StagedLeg("std", OP + "X", OP + "F", 10.0))
+            return [StagedSequence(legs, (StagedHandover(OP + "X", T, "broad", "std", 300.0, 0, None),), 320.0)]
+
+    res = await search.search(
+        request(), FakeSnapper(), Router(), FakeReporter(), staging=search.Staging(Stray(), places)
+    )
+    assert res.plans and all(not p.handovers for p in res.plans)
