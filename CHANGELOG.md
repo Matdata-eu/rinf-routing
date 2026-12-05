@@ -35,6 +35,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Rules: a train with one raised pantograph and no count is checked as raising one
+  (`rr:vehicleDefault`), instead of not checked, so an electric train can reach level A (#154).
 - Network: the PROD network build no longer runs out of memory. It copied every parameter each
   track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
   rule data at once; it now copies only those and streams the rest to TripleTrail (#136).

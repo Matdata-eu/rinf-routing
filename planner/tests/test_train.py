@@ -104,8 +104,8 @@ def test_combine_a_freight_train(rules):
     assert p["brakingDeceleration"].value == 0.6 and p["brakingDeceleration"].set_by == []
     assert p["etcsLevel"].value == ["L2"] and p["etcsLevel"].set_by == ["loco"]
     assert p["fuel"].value == ["electric"]  # traction units only: the wagons have none
-    # a single pantograph unit left empty: the number of raised pantographs is not checked
-    assert p["raisedPantographs"].value is None
+    # a single pantograph unit left empty raises one (rr:vehicleDefault, #154)
+    assert p["raisedPantographs"].value == 1 and p["raisedPantographs"].set_by == ["loco"]
 
 
 def test_combine_two_units(rules):

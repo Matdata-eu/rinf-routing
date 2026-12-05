@@ -60,7 +60,7 @@ all have it) or `rr:PantographSpacing` (needs `rr:lengthFrom`, the key of the le
 characteristic). Without it the most demanding vehicle counts: the highest value for
 `sh:minInclusive`, the lowest for `sh:maxInclusive`, the values in common for `sh:hasValue` and
 `sh:in`. `rr:vehicleDefault` stands in for a vehicle in scope without a value (one raised
-pantograph per unit), once the train has two such vehicles or one has a value. A characteristic
+pantograph per unit), also when it is the only one (#154). A characteristic
 is not checked when a vehicle that counts has no value.
 
 ### Mitigations
