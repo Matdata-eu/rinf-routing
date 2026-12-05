@@ -132,16 +132,23 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
 
     net = Graph().parse(
         data=PREFIXES
-        + """<urn:t1> era:wheelSetGauge 1435 ; era:contactLineSystem [ era:energySupplySystem <urn:ac> ] .
+        + """<urn:t1> era:wheelSetGauge 1435 ; era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ;
+            era:trainDetectionSystem [ era:trainDetectionSystemType <urn:tc> ] .
         <urn:t2> era:wheelSetGauge 1668 ; era:trackLoadCapability [ era:loadCapabilityLineCategory lclc:90 ] .
         <urn:t3> era:wheelSetGauge 1000 .""",
         format="turtle",
+    )
+    vocab = Graph().parse(  # the ERA vocabulary, in the environment's dataset
+        data='<urn:tc> <http://www.w3.org/2004/02/skos/core#prefLabel> "track circuit"@en .', format="turtle"
     )
     asked = []
 
     def fake(request: httpx.Request) -> httpx.Response:
         asked.append(request.url.path)
         q = parse_qs(request.content.decode())["query"][0]
+        if request.url.path == "/prod/query":
+            body = vocab.query(q).serialize(format="json")
+            return httpx.Response(200, content=body, headers={"Content-Type": "application/sparql-results+json"})
         return httpx.Response(200, text=net.query(q).graph.serialize(format="nt"))
 
     tt = TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake)))
@@ -152,11 +159,19 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     train = Train(
         id="t",
         label="t",
-        vehicles=[{"id": "v", "label": "Loco", "values": {"wheelSetGauge": 1435, "axleLoad": 20}}],
+        vehicles=[
+            {
+                "id": "v",
+                "label": "Loco",
+                "values": {"wheelSetGauge": 1435, "axleLoad": 20, "trainDetectionSystemType": ["urn:tc", "urn:ac"]},
+            }
+        ],
         groups=[{"vehicle": "v"}],
     )
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
-    assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"] and asked == ["/net-prod/query"]
+    assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"]
+    data_q = [a for a in asked if a == "/net-prod/query"]
+    assert len(data_q) == len(reporter.chains) and asked[-1] == "/prod/query"  # one query per chain, then labels
     assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {}
     out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
     assert all(list(per) == [e] for e, per in out.items())  # micro: the element's own track
@@ -164,6 +179,10 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     assert by["urn:t1"]["wheelSetGauge"] == "pass" and by["urn:t2"]["wheelSetGauge"] == "fail"
     assert by["urn:t1"]["axleLoad"] == "unknown" and by["urn:t2"]["axleLoad"] == "pass"
     assert by["urn:t1"]["etcsLevel"] == "not_checked"
+    tds = next(f for f in out["urn:t1"]["urn:t1"] if f.key == "trainDetectionSystemType")
+    # #120: a concept by its label, not its code; one without a label by its code
+    assert tds.infra_value == "track circuit" and tds.train_value == "track circuit, urn:ac"
+    assert "track circuit" in tds.message
 
 
 async def test_reporter_reads_every_track_of_a_section():
@@ -224,6 +243,14 @@ async def test_reporter_without_any_track_asks_nothing():
     train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
     route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
     assert await reporter.report("prod", route, train) == {"op A#dep": {}}
+
+
+def test_a_deceleration_of_zero_is_the_trains_fault():
+    """#75 review: the request's value, a 422 in /api/journeys, not a broken rule."""
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    with pytest.raises(TrainValueError):
+        _run("brakingDeceleration", "<urn:track> era:maximumBrakingDistance 1000 .", {"brakingDeceleration": 0})
 
 
 def test_tracks_with_the_same_rule_data_share_a_signature():
