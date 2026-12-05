@@ -17,25 +17,46 @@ export class PlannerError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Seconds the planner asks to wait before trying again (Retry-After on 429 and 503). */
+    readonly retryAfter?: number,
   ) {
     super(message);
   }
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, { withEnv = true, raw }: { withEnv?: boolean; raw?: Blob } = {}): Promise<T> {
+/** True for a request the user cancelled (an AbortSignal fired): not an error to show. */
+export const isAborted = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+/** Retry-After as seconds: a number, or an HTTP date. */
+function retryAfterOf(r: Response): number | undefined {
+  const v = r.headers.get('retry-after');
+  if (!v) return undefined;
+  const n = Number(v);
+  if (Number.isFinite(n)) return Math.max(0, Math.round(n));
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? Math.max(0, Math.round((t - Date.now()) / 1000)) : undefined;
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, { withEnv = true, raw, signal }: { withEnv?: boolean; raw?: Blob; signal?: AbortSignal } = {}): Promise<T> {
   // GET carries the environment as `?env=`; POST in the body, as the planner's models define.
   const url = method === 'GET' && currentEnv && withEnv ? `/api${path}${path.includes('?') ? '&' : '?'}env=${encodeURIComponent(currentEnv)}` : `/api${path}`;
   const payload = body && withEnv && currentEnv && body.env === undefined ? { ...body, env: currentEnv } : body;
   let r: Response;
   try {
     r = await fetch(url, raw
-      ? { method, headers: { 'Content-Type': 'application/xml' }, body: raw }
-      : { method, headers: payload ? { 'Content-Type': 'application/json' } : undefined, body: payload ? JSON.stringify(payload) : undefined });
-  } catch {
+      ? { method, headers: { 'Content-Type': 'application/xml' }, body: raw, signal }
+      : { method, headers: payload ? { 'Content-Type': 'application/json' } : undefined, body: payload ? JSON.stringify(payload) : undefined, signal });
+  } catch (e) {
+    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
     throw new PlannerError('The planner cannot be reached.', 0);
   }
-  if (!r.ok) throw new PlannerError(`${method} /api${path}: ${r.status}`, r.status);
-  return (await r.json()) as T;
+  if (!r.ok) throw new PlannerError(`${method} /api${path}: ${r.status}`, r.status, retryAfterOf(r));
+  try {
+    return (await r.json()) as T;
+  } catch {
+    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    throw new PlannerError(`${method} /api${path}: unreadable answer`, 502);
+  }
 }
 
 let meta: Meta | null = null;
@@ -72,13 +93,13 @@ export const api = {
   /** Which drivers can take which stretch of a plan, and the smallest cover (ADR 0016). The body
    *  holds personal data: sent only when the user asks, never stored. */
   cover: (req: CoverRequest) => call<CoverResponse>('POST', '/drivers/cover', req as unknown as Record<string, unknown>),
-  journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
+  journeys: (req: JourneyRequest, signal?: AbortSignal) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>, { signal }),
   /** Where and why the network is cut, when no plan reaches the accepted level (docs/api.md). */
   diagnose: (req: JourneyRequest) => call<Diagnosis>('POST', '/journeys/diagnose', req as unknown as Record<string, unknown>),
   /** Up to five trains on one journey, the rules whose result differs (#160). */
-  compare: (req: CompareRequest) => call<CompareResponse>('POST', '/journeys/compare', req as unknown as Record<string, unknown>),
+  compare: (req: CompareRequest, signal?: AbortSignal) => call<CompareResponse>('POST', '/journeys/compare', req as unknown as Record<string, unknown>, { signal }),
   /** The level a train reaches on every edge in a box (#158). */
-  networkLevels: (req: NetworkLevelsRequest) => call<NetworkLevels>('POST', '/network/levels', req as unknown as Record<string, unknown>),
+  networkLevels: (req: NetworkLevelsRequest, signal?: AbortSignal) => call<NetworkLevels>('POST', '/network/levels', req as unknown as Record<string, unknown>, { signal }),
   /** One edge's findings for a train (#222). */
   networkEdge: (req: NetworkEdgeRequest) => call<NetworkEdge>('POST', '/network/edge', req as unknown as Record<string, unknown>),
 };

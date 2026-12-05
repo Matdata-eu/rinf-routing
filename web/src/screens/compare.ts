@@ -1,10 +1,11 @@
 // Compare trains on one journey (#181): up to five trains, each one's best plan and level, and
 // the rules whose result differs between them (POST /api/journeys/compare). Trains are columns,
 // rules rows; a cell opens that train's plan detail. The compared trains go into the link (`cmp`).
-import { api, lastMeta, PlannerError, type CompareRequest, type CompareResponse, type Level, type RuleResult, type Train } from '../api/client';
+import { api, lastMeta, type CompareRequest, type CompareResponse, type Level, type RuleResult, type Train } from '../api/client';
 import { journeyToLink } from '../state/journey-link';
 import { decodeTrains, encodeTrain, encodeTrains } from '../state/train-link';
 import { h } from '../ui/dom';
+import { busyBox, cancelledBox, problemBox, problemOf } from '../ui/problem';
 import { LEVEL_TEXT, levelBadge } from '../ui/levels';
 import { km } from '../ui/plan-text';
 import type { ScreenDef } from './index';
@@ -117,18 +118,21 @@ export const compareScreen: ScreenDef = {
       if (run) compare(pool.filter((t) => picked.has(t.label)), result);
     }
 
+    let ctl: AbortController | null = null;
     function compare(trains: Train[], out: HTMLElement) {
       // Distinct ids for the planner; labels stay the user's.
       const sent = trains.map((t, i) => ({ ...t, id: `t${i + 1}` }));
       const q: CompareRequest = { ...req!, trains: sent };
-      out.replaceChildren(h('p', { class: 'loading', role: 'status' }, `Comparing ${trains.length} trains…`));
-      api.compare(q).then((res) => { if (alive) out.replaceChildren(matrix(res, sent)); }, (e: unknown) => {
-        if (!alive) return;
-        const st = e instanceof PlannerError ? e.status : 0;
-        const retry = h('button', { type: 'button', class: 'btn small' }, 'Try again');
-        retry.addEventListener('click', () => compare(trains, out));
-        out.replaceChildren(h('div', { class: 'note err-box', role: 'alert' }, st === 501 || st === 404 ? 'The planner cannot compare trains yet.' : `The comparison failed (${st ? `error ${st}` : 'the planner cannot be reached'}). `, st === 501 || st === 404 ? null : retry));
-      });
+      ctl?.abort();
+      const mine = ctl = new AbortController();
+      const busy = busyBox(`Comparing ${trains.length} trains`, () => mine.abort(), { slowText: 'Each train is checked along the whole journey.' });
+      out.replaceChildren(busy.el);
+      const again = () => compare(trains, out);
+      api.compare(q, mine.signal).then((res) => { if (alive && mine === ctl) out.replaceChildren(matrix(res, sent)); }, (e: unknown) => {
+        if (!alive || mine !== ctl) return;
+        const p = problemOf(e, { doing: 'compare the trains', notYet: 'The planner cannot compare trains yet.', status: { 404: 'The planner cannot compare trains yet.', 422: 'The planner did not accept these trains on this journey.' } });
+        out.replaceChildren(p ? problemBox(p, again) : cancelledBox('Comparison', again));
+      }).finally(() => busy.stop());
     }
 
     /** Opens a train's best plan on Plan detail: that train becomes the journey's train. */
@@ -178,6 +182,6 @@ export const compareScreen: ScreenDef = {
       );
     }
 
-    return () => { alive = false; };
+    return () => { alive = false; ctl?.abort(); };
   },
 };
