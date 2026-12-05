@@ -60,6 +60,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   fits GB and GC); the planner adds them before combining the train. The gauging rule nests
   G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
   profile (#229).
+- `POST /api/network/edge` (#222): one edge of the Network view with its level and findings for
+  a train, as a plan's segment over it shows them.
 - `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
   edge with the train's level (A to E) on its track, for the Network view.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
