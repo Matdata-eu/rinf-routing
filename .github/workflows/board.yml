@@ -55,7 +55,7 @@ env:
 
 jobs:
   board:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
     timeout-minutes: 10
     env:
       PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
