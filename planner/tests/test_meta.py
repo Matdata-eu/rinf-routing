@@ -149,6 +149,14 @@ def test_meta_has_an_etag(client):
     assert again.status_code == 304 and again.headers["etag"] == r.headers["etag"]
 
 
+
+def test_meta_says_axle_load_alone_is_an_estimate(client):
+    """rinf-atlas#166: the editor warns when axle load is filled in without mass per metre."""
+    rules = {x["key"]: x for x in client.get("/api/meta").json()["rules"]}
+    assert rules["axleLoad"]["estimate_without"] == "massPerMetre"
+    assert "EN 15528" in rules["axleLoad"]["estimate_note"]
+    assert rules["massPerMetre"]["estimate_without"] is None
+
 async def test_rules_come_in_their_shared_order():
     """rr:order (rinf-atlas#176): the vehicle editor lists the rules as RINF Atlas does."""
     _, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))

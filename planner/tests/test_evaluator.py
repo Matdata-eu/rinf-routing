@@ -570,3 +570,20 @@ def test_braking_requirements_false_ask_for_nothing():
         {"brakingDeceleration": 1.0},
     )
     assert f.result is RuleResult.PASS
+
+
+@pytest.mark.parametrize(
+    ("train", "track", "note"),
+    [
+        ({"axleLoad": 20}, "lclc:90", True),
+        ({"axleLoad": 25}, "lclc:90", True),
+        ({"axleLoad": 20, "massPerMetre": 6.4}, "lclc:90", False),
+        ({"axleLoad": 20}, None, False),  # unknown: nothing to call an estimate
+    ],
+)
+def test_axle_load_alone_is_an_estimate(train, track, note):
+    """rinf-atlas#166: EN 15528 needs the mass per metre too, so axle load alone says so."""
+    lc = f"<urn:lc> era:loadCapabilityLineCategory {track} ; era:loadCapabilitySpeed 100 ." if track else ""
+    f = _run("axleLoad", f"<urn:track> era:trackLoadCapability <urn:lc> . {lc}", train)
+    assert ("only an estimate" in f.message) is note, f.message
+

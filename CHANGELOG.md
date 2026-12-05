@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Rules: an axle load given without a mass per metre is called an estimate in the finding, and
+  `/api/meta` names the pair (`estimate_without`, `estimate_note`) so the vehicle editor can warn
+  (EN 15528, rinf-atlas#166).
+
 ### Fixed
 - Rules: the train length rule is what RINF's value is, the freight train length without special
   permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
