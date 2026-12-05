@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
+  again after a network build, so the first user after a restart gets steady-state times. Bounded
+  by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+
 ## [0.4.0] - 2026-12-05
 
 The first release: journeys from A to B with explanations and comparisons, staged journeys,

@@ -122,11 +122,43 @@ process (one worker) peaked at 340 MB and ended at 290 MB. Without the bounds it
 With `RR_WORKERS=4`, plan on about 1.4 GB for the planner.
 
 Because the cache belongs to each worker, a journey is fast only on a worker that has already
-reported it. After a restart or a rebuild, the first long journey on each worker costs what it
-did without the cache (Antwerp to Milan: about 4 s of server time on staging, #371). A timed test
-of steady state must therefore warm every worker first: send at least `RR_WORKERS` untimed
-requests, each on a new connection, because uvicorn's workers share one listening socket and a
-reused connection stays on one worker.
+reported it. Without a warm-up, the first long journey on each worker after a restart or a
+rebuild costs what it did without the cache (Antwerp to Milan: about 4 s of server time on
+staging, #371). The warm-up below takes that cost before users do.
+
+## Warm-up
+
+Each uvicorn worker plans the journeys in `data/warmup.json` (`RR_WARMUP_PATH`) before it takes
+requests (#394). That reads the network's pages into TripleTrail's memory and fills the worker's
+Reporter cache, so the first user after a restart gets steady-state times. The file lists
+`{env, origin, destination, train}`; the places are names, found with the planner's own place
+search (an exact label first). Keep it to the journeys users run most: today Oslo S to Bergen
+(electric) and Antwerp-Noord to Milano Smistamento (multi-system freight).
+
+- **Before readiness.** uvicorn hands a worker connections only once its startup has finished,
+  and the warm-up runs inside the startup. A cold worker therefore stays out of rotation, and the
+  container's health check (`/healthz`) only passes once a worker is warm. The image allows
+  180 s for that (`HEALTHCHECK --start-period`).
+- **Bounded.** The warm-up stops after `RR_WARMUP_TIMEOUT_S` (default 120 s, 0 turns it off) and
+  never stops the planner from starting: a journey that fails is logged (`"warmup"` in the JSON
+  log) and the next one runs. Environments whose network is not built yet are skipped, so a new
+  stack starts at once and builds its network as before.
+- **After a rebuild.** Every `RR_NETWORK_WATCH_S`, each worker reads the build time of each
+  network and warms up again when one changed. The worker keeps answering meanwhile, so requests
+  in the first seconds after a rebuild can still be slow.
+
+Staging restarts the planner after the scenarios' network wait and reports how long it took to
+be ready and the time of the first journeys on new connections, `RR_WORKERS + 2` per warm-up
+journey, measured inside the planner container (step "First requests after a restart"). It fails
+when one takes longer than `RR_FIRST_REQUEST_BUDGET_S` (repository variable, default 10 s).
+To time the first requests on another server:
+
+```sh
+docker compose exec planner python -m rinf_routing.warmup --repeat 6 --budget 10
+```
+
+A timed test of steady state no longer needs untimed requests per worker first, but the
+acceptance scenarios keep theirs: they also run against stacks started without a warm-up file.
 
 ## Load test
 
@@ -200,8 +232,8 @@ Budget per server class, for one user with a warm TripleTrail, measured from out
 | cpx42, 8 shared vCPU (staging) | 2 s | 5 s | between 5 and 10 |
 | Dedicated vCPU (CCX line) or a laptop | 1 s | 3.5 s | not measured |
 
-The first request after TripleTrail starts is not in the budget: the acceptance scenarios send
-an untimed warm-up first.
+The first request after a restart is in the budget once the warm-up has run (see Warm-up); the
+acceptance scenarios still send an untimed warm-up first.
 
 ## Threat model
 
