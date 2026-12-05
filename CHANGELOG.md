@@ -22,6 +22,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Driver cover: where the driver changes, a border link or a run inside a station just before
+  the change goes to the next driver, so the change is at the border point of the first driver's
+  network (Gouvy-Frontière, not Troisvierges across the border) (#237).
 - A journey on a later date through a country RINF republishes under new IRIs (Germany 2027)
   found no route when a place was picked today: the planner now takes the point's version valid
   on the journey date (#403).
