@@ -91,6 +91,18 @@ def coords(wkt: str) -> list[tuple[float, float]]:
     return list(zip(nums[0::2], nums[1::2], strict=False))
 
 
+def position(r: dict) -> tuple[float, float] | None:
+    """An operational point's position: its own geometry, else its primary location's net
+    reference, else its first net reference that is a point (#170). RINF mostly publishes it
+    on the net reference: on PROD (2026-12-05) 7,731 of 65,874 points have their own."""
+    for key in ("wkt", "wkt1", "wkt2"):
+        wkt = (r.get(key) or "").strip()
+        body = wkt.split(">", 1)[1].strip() if wkt.startswith("<") else wkt
+        if body.upper().startswith("POINT") and (pts := coords(body)):
+            return pts[0]
+    return None
+
+
 def op_type_code(t: str | None) -> str:
     return t.rsplit("/", 1)[-1] if t else ""
 
@@ -100,19 +112,21 @@ async def load_ops(tt: TripleTrail, dataset: str, micro_graphs: set[str], timeou
         dataset,
         PREFIXES
         + """PREFIX geo: <http://www.opengis.net/ont/geosparql#>
-SELECT ?g ?op ?uopid ?type (SAMPLE(?w) AS ?wkt) WHERE {
+SELECT ?g ?op ?uopid ?type (SAMPLE(STR(?w0)) AS ?wkt) (SAMPLE(STR(?w1)) AS ?wkt1) (SAMPLE(STR(?w2)) AS ?wkt2)
+WHERE {
   GRAPH ?g { ?op a era:OperationalPoint ; era:uopid ?uopid .
     OPTIONAL { ?op era:opType ?type }
-    OPTIONAL { ?op geo:hasGeometry/geo:asWKT ?w } }
+    OPTIONAL { ?op geo:hasGeometry/geo:asWKT ?w0 }
+    OPTIONAL { ?op era:primaryLocation/era:netReference/geo:hasGeometry/geo:asWKT ?w1 }
+    OPTIONAL { ?op era:netReference/geo:hasGeometry/geo:asWKT ?w2 } }
 } GROUP BY ?g ?op ?uopid ?type""",
         timeout=timeout,
     )
     ops = []
     for r in rows:
         op = Op(r["op"], r["g"], r["uopid"].strip().upper(), op_type_code(r.get("type")), micro=r["g"] in micro_graphs)
-        pts = coords(r["wkt"]) if r.get("wkt") else []
-        if pts:
-            op.lon, op.lat = pts[0]
+        if (at := position(r)) is not None:
+            op.lon, op.lat = at
         ops.append(op)
     return ops
 

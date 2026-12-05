@@ -35,6 +35,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network and places: edges are drawn along their section or element on PROD (section edges
+  with a geometry 13,540 → 128,990), and places have a position: a point's position is read from
+  its net reference when it has none of its own, as most RINF points do (#170).
 - Network: the PROD network build no longer runs out of memory. It copied every parameter each
   track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
   rule data at once; it now copies only those and streams the rest to TripleTrail (#136).
