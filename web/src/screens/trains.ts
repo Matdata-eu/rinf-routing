@@ -42,7 +42,10 @@ function failure(e: unknown): { text: string; upload: boolean } {
     return { text: st !== undefined ? t(`eratv.fail.${st}`) : t('eratv.failStatus', { status: e.status }), upload: e.status === 503 };
   }
   const r = e as { message?: string; reason?: string };
-  return { text: r.message || t('eratv.failed'), upload: ['captcha', 'blocked', 'limit', 'disabled', 'timeout'].includes(r.reason ?? '') };
+  // ERATV's own reasons in plain words (#411); the planner's text only for a reason not known here.
+  const reasons = ['captcha', 'blocked', 'limit', 'disabled', 'timeout'] as const;
+  const known = reasons.find((x) => x === r.reason);
+  return { text: known ? t(`eratv.reason.${known}`) : r.message || t('eratv.failed'), upload: !!known };
 }
 
 export const trainsScreen: ScreenDef = {

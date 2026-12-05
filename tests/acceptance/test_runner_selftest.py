@@ -165,3 +165,41 @@ def test_changed_entry_is_checked_with_both_values():
             _changes(from_response(_with_changes([{**CHANGED, **wrong}])), FX22["expect"]["changes"], 0.1)
     with pytest.raises(AssertionError, match="among the changes"):
         _changes(from_response(_with_changes([])), FX22["expect"]["changes"], 0.1)
+
+
+FX13 = next(s for s in load_scenarios() if s["id"] == "FX-13")
+
+
+def _covered(parts, coverage):
+    ans = from_response({"plans": []})
+    ans.cover = {"legs": [{"leg": 0, "cover": parts, "coverage": coverage}]}
+    return ans
+
+
+def test_driver_cover_is_checked():
+    from test_scenarios import _cover, _not_qualified
+
+    ok = [{"driver": "D-ANN", "from_place": f"{FX}op-A", "to_place": f"{FX}op-G"},
+          {"driver": "D-BO", "from_place": f"{FX}op-G", "to_place": f"{FX}op-F"}]
+    cy = [{"driver": "D-CY", "parts": [{"stretch": 0, "ok": False, "reasons": ["vehicle"]}]}]
+    _cover(_covered(ok, cy), FX13["expect"]["cover"], 0.1)
+    _not_qualified(_covered(ok, cy), FX13["expect"]["not_qualified"], 0.1)
+    with pytest.raises(AssertionError, match="lacks"):
+        _cover(_covered(ok[:1], cy), FX13["expect"]["cover"], 0.1)
+    with pytest.raises(AssertionError, match="can take a stretch"):
+        _not_qualified(_covered(ok, [{"driver": "D-CY", "parts": [{"stretch": 0, "ok": True}]}]),
+                       FX13["expect"]["not_qualified"], 0.1)
+
+
+def test_driver_data_in_an_error_or_log_fails_the_privacy_check():
+    from test_scenarios import _privacy
+
+    ans = from_response({"plans": []})
+    ans.privacy = {"errors": ['{"detail":[{"loc":["body","drivers",0,"name"],"msg":"too long"}]}'], "logs": "GET /x 200"}
+    _privacy(ans, FX13["expect"]["privacy"], 0.1)
+    ans.privacy["errors"].append('{"detail":[{"input":"Ann Example xxxx"}]}')
+    with pytest.raises(AssertionError, match="echoes driver data"):
+        _privacy(ans, FX13["expect"]["privacy"], 0.1)
+    ans.privacy = {"errors": [], "logs": "cover for D-BO"}
+    with pytest.raises(AssertionError, match="log names drivers"):
+        _privacy(ans, FX13["expect"]["privacy"], 0.1)

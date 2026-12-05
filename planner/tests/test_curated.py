@@ -20,16 +20,17 @@ def _lhs() -> Graph:
     return curated.read(ROOT / "data" / "curated")
 
 
-def test_the_lhs_is_three_curated_1520_sections_between_four_points():
+def test_the_lhs_is_four_curated_1520_sections_between_five_points():
     g = _lhs()
     edges = curated.edges(g)
     assert [(e.source.rsplit("op-", 1)[1], e.target.rsplit("op-", 1)[1]) for e in edges] == [
         ("bilgoraj", "slawkow-poludniowy"),
         ("hrubieszow", "zamosc-bortatycze"),
+        ("most-na-bugu", "hrubieszow"),
         ("zamosc-bortatycze", "bilgoraj"),
     ]
-    # the kilometre posts: Hrubieszów LHS 3.123, Sławków Południowy LHS 394.650
-    assert round(sum(e.cost for e in edges)) == 391_527
+    # the kilometre posts: the border on the Bug 0.000, Sławków Południowy LHS 394.650
+    assert round(sum(e.cost for e in edges)) == 394_650
     assert all(e.level == "sol" and e.reverse_cost == e.cost and e.track.startswith(LHS + "track-") for e in edges)
     assert all(e.geom.startswith("LINESTRING(") and e.country.endswith("/POL") for e in edges)
     for e in edges:
@@ -38,10 +39,10 @@ def test_the_lhs_is_three_curated_1520_sections_between_four_points():
     # every element is marked and cited
     for s in set(g.subjects(RR.curated, None)):
         assert g.value(s, RR.curated) == Literal(True) and g.value(s, DCTERMS.source) is not None, s
-    assert len(set(g.subjects(RR.curated, Literal(True)))) == 14
+    assert len(set(g.subjects(RR.curated, Literal(True)))) == 18
     assert not set(
         g.subjects(RR.source, None)
-    )  # rr:source is an edge's source vertex  # the IM, 4 points, 3 x (section, track, contact line)
+    )  # rr:source is an edge's source vertex  # the IM, 5 points, 4 x (section, track, contact line)
 
 
 def test_not_electrified_gives_the_energy_rules_none_value():
@@ -64,6 +65,7 @@ def test_each_point_transfers_to_the_plk_station_both_ways():
         (LHS + "op-slawkow-poludniowy", "urn:plk:slawkow"),
         ("urn:plk:slawkow", LHS + "op-slawkow-poludniowy"),
     }
+    assert not any("most-na-bugu" in a or "most-na-bugu" in b for a, b in arcs)  # 1520 mm only
     assert all(e.level == "border" and e.cost == 0 and e.link.startswith("urn:rr:curated-transfer:") for e in edges)
     assert len(edges) == 4
 

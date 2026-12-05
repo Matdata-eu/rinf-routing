@@ -108,6 +108,7 @@ jobs:
         env:
           RR_URL: http://localhost:18090
           RR_DATA: fixture
+          RR_LOG_CMD: docker compose logs --no-color planner   # FX-13: no driver data in the log (#237)
         run: pytest -q -rxX tests/acceptance/test_scenarios.py --junitxml=acceptance-fixture.xml
       - name: Logs on failure
         if: failure() && steps.stack.outputs.present == 'true'

@@ -119,3 +119,30 @@ test('planner down at start: the banner offers to try again', async ({ page }) =
   await expect(page.locator('#banner')).toContainText('The planner cannot be reached, so it cannot load the RINF data.');
   await expect(page.locator('#banner').getByRole('button', { name: 'Try again' })).toBeVisible();
 });
+
+test('journeys: the network is still being built (503 not_built), then answers (#411)', async ({ page }) => {
+  let n = 0;
+  await ask(page, () => (n++ === 0 ? { status: 503, json: { detail: 'not built', reason: 'not_built' }, headers: { 'Retry-After': '1' } } : { status: 200, json: TWO }));
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('still loading the railway network from RINF');
+  await expect(alert).toHaveAttribute('data-problem', 'not-built');
+  await expect(alert).not.toContainText('not built');
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: '2 plans found' })).toBeVisible();
+});
+
+test('journeys: the RINF data store is down (503 tripletrail) in plain words (#411)', async ({ page }) => {
+  await ask(page, () => ({ status: 503, json: { detail: 'TripleTrail is unreachable', reason: 'tripletrail' } }));
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('cannot reach its RINF data store right now');
+  await expect(alert).not.toContainText('TripleTrail');
+  await expect(alert.getByRole('button', { name: 'Try again' })).toBeEnabled();
+});
+
+test('place search: rate limited says to wait, not that search is broken (#411)', async ({ page }) => {
+  await mockPlanner(page);
+  await page.route((u) => u.pathname === '/api/places', (r) => r.fulfill({ status: 429, json: { detail: 'too many requests', reason: 'rate_limited' }, headers: { 'Retry-After': '5' } }));
+  await page.goto('/#env=uat');
+  await page.getByRole('combobox', { name: 'From' }).fill('Köln');
+  await expect(page.getByText('Too many searches in a short time. Wait a moment, then type again, or click the map.')).toBeVisible();
+});
