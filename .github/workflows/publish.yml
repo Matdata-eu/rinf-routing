@@ -39,7 +39,11 @@ concurrency:
 jobs:
   image:
     name: ${{ matrix.service }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
+    # One image build at a time on the self-hosted runner (#422); no limit on GitHub's runners.
+    concurrency:
+      group: ${{ vars.RR_RUNNER && 'self-hosted-docker' || format('{0}-{1}-{2}', github.run_id, github.job, matrix.service) }}
+      queue: max
     strategy:
       fail-fast: false
       matrix:
