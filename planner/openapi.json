@@ -3289,7 +3289,7 @@
   },
   "/api/drivers/cover": {
    "post": {
-    "description": "Which drivers can take which part of a plan (ADR 0016). Never log or store the body. Not built yet.",
+    "description": "Which drivers can take which part of a plan (ADR 0016, #233). Driver records are personal\ndata: the body is never logged, stored or cached, and no error names a driver.",
     "operationId": "drivers_cover_api_drivers_cover_post",
     "requestBody": {
      "content": {
