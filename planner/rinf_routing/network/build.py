@@ -62,8 +62,9 @@ ROUTING_DATASET = "routing"
 # 9: rinf-atlas#158 train integrity and safe consist length implied by the ETCS level;
 # 10: rinf-atlas#157 vehicle paths in the rules graph (minInServiceWheelDiameter, ...);
 # 11: rinf-atlas#159 a maximum train current of 0 left out of the rule data;
-# 12: #308 safe consist length on the vehicle as era:safeConsistLengthInformationNecessary
-SCHEMA_VERSION = 12
+# 12: PR 313; 13: PR 314 (gradient profile in the rule data);
+# 14: #308 safe consist length on the vehicle as era:safeConsistLengthInformationNecessary
+SCHEMA_VERSION = 14
 
 
 @dataclass

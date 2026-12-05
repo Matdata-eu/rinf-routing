@@ -67,7 +67,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: safe consist length on the vehicle uses ERA's safe-consist-length codes on
   `era:safeConsistLengthInformationNecessary`, as ERATV 4.13.1.10 states them, instead of
   `rr:SafeConsistLength*` choices, so an ERATV import fills it. Trains stored in the browser, links
-  and files are migrated (network `SCHEMA_VERSION` 12, #308).
+  and files are migrated (network `SCHEMA_VERSION` 14, #308).
 - Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
   to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
