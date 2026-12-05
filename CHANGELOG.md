@@ -59,6 +59,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
   (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
   (rinf-atlas#212).
+- A demo instance (`RR_DEMO`) says so in a dismissible notice: public RINF data, no accounts,
+  data stays in the browser, with a link to About. While new RINF data is loaded into an
+  environment's network, a line under the top bar says answers may be slow or from the previous
+  data, and goes once the network is rebuilt (#411).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
@@ -76,6 +80,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
   again after a network build, so the first user after a restart gets steady-state times. Bounded
   by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+- About says RINF Routing is offered for evaluation only, not for production use, and no longer
+  links to the source repository. The accessibility statement is a Help topic, linked from
+  About (#421).
 - The web app shows its panel before the map library has loaded: the first page loads 60 kB
   of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
   1.1 s instead of 2.7 s. The map follows when it is ready (#400).
