@@ -7,12 +7,12 @@ describes behaviour. ADR 0008 governs changes.
 | Method and path | Status | Purpose |
 |---|---|---|
 | `GET /api/health` | done | `ok` when TripleTrail answers |
-| `GET /api/meta` | skeleton | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
+| `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
-| `POST /api/journeys` | 501 | Ranked plans with legs, segments, findings, geometry |
+| `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
 | `POST /api/journeys/diagnose` | planned (phase 2) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
@@ -45,6 +45,25 @@ nearest point as above) to vertices of the routing network (`rinf_routing/networ
 
 Points along an edge (between operational points) are not snapped yet.
 
+## GET /api/meta
+
+Response: `Meta`: the environments, and every rule of `rules/rules.ttl` as a `RuleInfo` with its
+class, scope, mitigations, help text and `vehicle`, the values the rule reads from a vehicle
+(issue #90). The vehicle editor draws one field per `VehicleParam`:
+
+- `key`: where the value goes in `Vehicle.values` (the rule's `rr:key`); `path`: the ERA vehicle
+  property it comes from (the last step of the rule's `compat:vehiclePath`, or its field's).
+- `datatype`: `concept` (pick from `values`, several allowed: `multiple`), `decimal`, `integer`
+  (`rr:datatype xsd:integer`) or `boolean`; `unit` from `rr:unit`; `group` from `rr:paramGroup`.
+- `values` (concepts): the ERA code list of the track property the rule compares with
+  (`era:inSkosConceptScheme`, deprecated concepts left out), with English labels; the rule's
+  `compat:noneValue` first, marked `none`. `comment` is the ERA property's `rdfs:comment`, else
+  the rule's.
+
+The rules are read once; the code lists, labels and comments come from TripleTrail (the first
+environment's dataset) on the first request that reaches it. Until then the parameters come
+without them. The response carries an `ETag`; `If-None-Match` with it gives 304.
+
 ## POST /api/trains/combine
 
 Request: a `Train` (vehicles, and groups front to back that name a vehicle with a count, a kind
@@ -56,7 +75,9 @@ first group, raised pantographs, the last group, or a value entered in `Train.va
 whole train), and `rr:combineBy` makes one value of theirs (docs/rules.md). A value entered in
 `Train.values` always wins. `set_by` names the vehicles without which the value would differ
 (all of them for a sum; each tied vehicle for a tie). `value` is `null` when a vehicle that
-counts has no value: the rule is then not checked. Vehicles with no value in common for a
+counts has no value: the rule is then not checked. `applicable` is `false` (and `value` `null`)
+when the scope selects no group, for example raised pantographs on a diesel train: the rule is
+then not applicable (ADR 0004). Vehicles with no value in common for a
 terms rule give `["urn:rinf-routing:no-common-value"]`, which matches no track.
 
 Errors: 422 when a group names a vehicle the train does not have, or a value has the wrong
@@ -76,8 +97,18 @@ route is always included (`is_shortest: true`), even at level E. Each plan's lev
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
 reaches the level the options accept.
 
-Errors: 422 for an invalid request; 404 when a place cannot be snapped (body names it); 503 when
+Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
+
+How plans are found (ADR 0014, `journeys/search.py`): the five search tiers run at once, each
+asking for 3 routes; tier 5 has no rule filter and its first route is the shortest. Routes that
+pass the same operational points in the same order differ only inside stations, so only the
+shorter is kept (the stricter tier on a tie). Every distinct route is reported, then ranked by
+level, handovers, length and tier. `plan.tier` is the tier that found it. `timings_ms` gives
+`snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
+
+For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
+0.3.0, and `avoid` is not used yet. `date` picks the network of its validity window (ADR 0011, #92).
 
 ### Plan structure
 
@@ -92,6 +123,9 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - On a **section of line** the route does not pick a track: the segment takes the running track
   of the section with the best level, and its sentences end with "(at least one track of this
   section)". A section without tracks is judged on its own.
+- `segment.from_place` and `to_place` are the first and last operational point of the segment
+  (the last point before, or the first after, when it starts or ends inside a micro element).
+  `leg.places` lists every operational point the leg passes, in order, even inside one segment.
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
 

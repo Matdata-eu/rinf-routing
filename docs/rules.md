@@ -134,17 +134,20 @@ alternatives (#76).
 | energy | `maximumContactWireHeight` | Maximum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `minimumContactWireHeight` | Minimum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `pantographHead` | Pantograph head | Technical | RaisedPantographs | default |
+| energy | `raisedPantographs` | Raised pantographs | Operational | RaisedPantographs | Sum (1 per unit) |
 | signalling | `etcsLevel` | ETCS level on board | Technical | LeadingCab | default |
 | signalling | `protectionLegacySystem` | Class B train protection | Technical | LeadingCab | default |
 | signalling | `trainDetectionSystemType` | Train detection systems | Technical | AllVehicles | default |
 | load | `axleLoad` | Axle load | Technical, derogable | AllVehicles | default |
 | load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
+| load | `massPerMetre` | Mass per metre | Technical, derogable | AllVehicles | default |
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
 | equipment | `currentLimitation` | Current or power limitation on board | Operational | RaisedPantographs | default (all) |
 | equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
 | equipment | `redTailLights` | Steady red tail lights | Operational | TailVehicle | default (all) |
 | equipment | `trainIntegrity` | Train integrity confirmed on board | Operational | LeadingCab | default (all) |
+| equipment | `fireCategory` | Fire safety category (tunnels) | Technical, derogable | AllVehicles | Union (options) |
 | equipment | `safeConsistLength` | Safe consist length information on board | Operational | LeadingCab | Union (options) |
 | brakes | `eddyCurrentBrake` | Eddy current brake | Operational | AllVehicles | Union (options) |
 | brakes | `magneticBrake` | Magnetic track brake | Operational | AllVehicles | Union (options) |
@@ -163,6 +166,16 @@ values. A train combines to `true` only when every vehicle in scope has the equi
 says a track value another way: a track that declares the parameter not applicable does not
 require red tail lights. Only the planner's evaluator reads it; TripleTrail lets such a track
 pass as if it had no value, which gives the same route.
+
+### Inputs
+
+`rule:maxSpeed a rr:Input` is a train characteristic that is not checked on its own: the train's
+maximum speed (km/h), the lowest of its vehicles' (`rr:combineBy rr:Min`) or entered for the
+train. The `compat:selectBy` sub-rules of `lineCategory`, `axleLoad` and `massPerMetre` name it
+with `rr:key "maxSpeed"`, so only the load capabilities at a speed of at least the train's
+apply (a capability without a speed applies at any speed). Without a maximum speed every load
+capability applies. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
+vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
 
 ### Options the vehicle picks
 
@@ -184,10 +197,41 @@ the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBra
 nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
 maybe passes there, as unknown does. Findings show a choice by its label.
 
-`rr:noneFrom rule:energySupplySystem` (regenerative brake) names the rule whose
+`rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value passes when the train has
 that none value (it also runs without a contact line) and the track states that value on that
 rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
+
+### Linked features
+
+`rule:fireCategory` compares the train with the track's tunnels, not with the track itself.
+`rr:linked [ rr:path ; rr:featureClass era:Tunnel ; rr:valuePath era:rollingStockFireCategory ]`
+names the features (the track's parts, `era:isPartOf` or `era:hasPart`, of class
+`era:Tunnel`) and the value read on each, or its `rr:impliedValue` (a tunnel that declares the
+parameter not applicable counts as `rsf:30`, no category required). A track without a tunnel
+passes. `compat:edgePath` is the same path followed by the value path, so TripleTrail compares
+the same values; it cannot tell a tunnel from another part of the track, which matters only if
+another part ever carries a fire category.
+
+### Inputs
+
+`rule:maxSpeed a rr:Input` is a train characteristic that is not checked on its own: the train's
+maximum speed (km/h), the lowest of its vehicles' (`rr:combineBy rr:Min`) or entered for the
+train. The `compat:selectBy` sub-rules of `lineCategory`, `axleLoad` and `massPerMetre` name it
+with `rr:key "maxSpeed"`, so only the load capabilities at a speed of at least the train's
+apply (a capability without a speed applies at any speed). Without a maximum speed every load
+capability applies. `rule:pantographSpacing` is an input too: the shortest distance between raised
+pantographs (m), within a unit or between the centres of units with one raised each
+(`rr:combineBy rr:PantographSpacing`).
+
+A rule over records has one `compat:field` without an `rr:key`: it reads the rule's own train
+value. Other fields name an input with `rr:key`. `raisedPantographs` compares the number of
+raised pantographs with each row of the track's table (`era:raisedPantographsNumber`, at least
+the train's) and the spacing input with its distance (`era:raisedPantographsDistance`, at most
+the train's), for the rows at the train's speed or above (`era:raisedPantographsSpeed`). One row
+must allow the train. Without the train's speed every row applies, as TripleTrail does; RINF
+Atlas then needs every row to allow it. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
+vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
 
 ### Test cases
 

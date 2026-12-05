@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -10,8 +11,9 @@ from rdflib import Graph
 
 from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError
 from rinf_routing.levels import level_of
-from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult
+from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult, Train, Vehicle, VehicleGroup
 from rinf_routing.rules import parse_rules
+from rinf_routing.train import combine
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIXES = """PREFIX era: <http://data.europa.eu/949/>
@@ -26,6 +28,21 @@ CASES = [
     for doc in [yaml.safe_load(p.read_text())]
     for i, c in enumerate(doc["cases"])
 ]
+
+
+# ERA's energy-supply-systems scheme, which both RINF tracks and ERATV vehicle types use (#125)
+ENERGY = "http://data.europa.eu/949/concepts/energy-supply-systems/"
+ENERGY_CONCEPTS = {"AC10", "AC20", "DC30", "DC40", "DC60", "DC70", "DC80", "DC90", "notFitted"}
+
+
+def test_cases_use_real_energy_supply_systems():
+    """The cases name the systems as RINF and ERATV publish them, so they say what real data does."""
+    used = {
+        m
+        for p in (ROOT / "rules" / "tests").glob("*.yaml")
+        for m in re.findall(re.escape(ENERGY) + r"([^>\s\"']+)", p.read_text())
+    }
+    assert used and used <= ENERGY_CONCEPTS, used - ENERGY_CONCEPTS
 
 
 def _train(values: dict) -> CombinedTrain:
@@ -60,13 +77,13 @@ def test_a_train_with_the_none_value_is_not_concerned_by_the_rule():
     """ADR 0004: own traction (contact-line-systems/40) makes the power supply rule not applicable,
     whatever the track says; an electric-only train fails a track stated as not electrified."""
     none = "http://data.europa.eu/949/concepts/contact-line-systems/40"
-    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC25kV50Hz"]}
+    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
     na = RuleResult.NOT_APPLICABLE
     assert _run("energySupplySystem", "<urn:track> era:trackId 'x' .", bimode).result is na
     wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
     assert _run("energySupplySystem", wired, {"energySupplySystem": [none]}).result is na
     finding = _run("energySupplySystem", wired, bimode)
-    assert finding.result is na and "does not apply" in finding.message
+    assert finding.result is na and "Loco 1 also runs without it" in finding.message
     unwired = f"<urn:track> era:contactLineSystem [ era:energySupplySystem <{none}> ] ."
     electric = _run("energySupplySystem", unwired, {"energySupplySystem": ["urn:ac"]})
     assert electric.result is RuleResult.FAIL
@@ -228,3 +245,17 @@ def test_tracks_with_the_same_rule_data_share_a_signature():
     assert sig["a"] == sig["b"]  # other contact line node, same values
     assert sig["a"] != sig["c"]  # another current
     assert sig["a"] != sig["d"]  # a tunnel linked to the track
+
+
+def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
+    """#115, ADR 0004: a diesel train (no raised pantograph) and the contact line rules."""
+    diesel = Vehicle(id="d", label="Diesel", values={"maxTrainCurrent": 0, "trainLength": 20})
+    train = Train(id="t", label="T", vehicles=[diesel], groups=[VehicleGroup(vehicle="d", count=1)])
+    rules = [r for r in ALL if r.key in ("maxTrainCurrent", "trainLength")]
+    combined = combine(rules, train)
+    assert {v.key: v.applicable for v in combined.values} == {"maxTrainCurrent": False, "trainLength": True}
+    data = Graph().parse(data=PREFIXES + "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .")
+    by_key = {f.key: f for f in Evaluator(RULES, rules).evaluate(data, "urn:track", combined)}
+    assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
+    assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
+    assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value

@@ -35,6 +35,7 @@ class RouteEdge:
     country: str | None = None
     infrastructure_manager: str | None = None
     line_speed_kmh: float | None = None
+    places: list[str] = field(default_factory=list)  # operational points passed on the edge, in order
 
 
 @dataclass

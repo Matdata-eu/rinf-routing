@@ -8,6 +8,7 @@ Atlas's evaluator (``api/app2/compat2.py``) does, and returns five results inste
 TripleTrail's two (ADR 0004):
 
 - ``not_checked``: the train has no value for the rule;
+- ``not_applicable``: the rule's scope selects no vehicle of the train (no raised pantograph);
 - ``unknown``: the track has none (where TripleTrail lets it pass), or only unranked
   categories, or only records without the compared field;
 - ``fail``: both have a value and the constraint does not hold, or ``compat:whenMissing
@@ -20,7 +21,8 @@ A route is never filtered here; what passes and fails agrees with TripleTrail's 
 (``unknown`` is a pass there). Train values are the combined train's (``train.combine``), in
 the units the track uses, so ``compat:factor`` is not applied: it converts the ERATV vehicle's
 units for TripleTrail. A sub-rule (``compat:field``, ``compat:selectBy``) reads the train value
-under its own ``rr:key``; a rule's only field without one reads the rule's.
+under its own ``rr:key``; a rule's only field without one reads the rule's (raised pantographs:
+the number of pantographs, beside the field that reads the spacing input).
 """
 
 from __future__ import annotations
@@ -155,7 +157,7 @@ class Evaluator:
 
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph if isinstance(rules_graph, _RulesGraph) else _RulesGraph(rules_graph)
-        self.rules = list(rules)
+        self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -171,7 +173,10 @@ class Evaluator:
 
     def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
         node = URIRef(rule.iri)
-        out = self._rule(node, data, focus, values, rule.key)
+        if cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
+            out = Outcome(NOT_APPLICABLE, [])
+        else:
+            out = self._rule(node, data, focus, values, rule.key)
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
@@ -192,6 +197,8 @@ class Evaluator:
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
             return f"The train has no value for {rule.label.lower()}, so it is not checked."
+        if out.result is NOT_APPLICABLE and cv is not None and not cv.applicable:
+            return f"{rule.label}: the train has no vehicle this rule is about, so it does not apply."
         if out.result is NOT_APPLICABLE:
             who = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
             return f"{rule.label}: {who} also runs without it, so the rule does not apply."
@@ -224,12 +231,14 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
+            return Outcome(PASS, [])  # nothing linked to compare with (a track without a tunnel)
         if g.value(node, RR.requires) == Literal(True):
             # equipment: a train with it accepts every track value, one without it only false
             if any(not isinstance(v, bool) for v in train):
                 raise EvaluatorError(f"{key}: expected true or false")
             if True in train:
-                return Outcome(PASS, [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus))
+                return Outcome(PASS, self._edge(node, data, focus, path))
             train = [False]
         if (node, RR.option, None) in g:
             return self._optioned(node, data, focus, path, train, values, fail_missing, key)
@@ -237,9 +246,9 @@ class Evaluator:
         if any(v in nones for v in train):
             # it also runs without the system (own traction): the rule does not concern it (ADR 0004)
             return Outcome(NOT_APPLICABLE, [_py(t) for t in data.objects(focus, path)])
-        edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        edge = self._edge(node, data, focus, path)
         if not edge:
-            return Outcome(FAIL if fail_missing else UNKNOWN, [])
+            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
         if ranks:
             return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
@@ -266,7 +275,7 @@ class Evaluator:
             if str(v) not in options:
                 raise EvaluatorError(f"{key}: {v!r} is not one of the rule's options")
             picked.append(options[str(v)])
-        edge = [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        edge = self._edge(node, data, focus, path)
         anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
         if all(anyt):
             return Outcome(PASS, edge)
@@ -296,6 +305,25 @@ class Evaluator:
                 if there and there <= nones:  # explicitly not electrified; no data is unknown
                     return PASS
         return FAIL if fail_missing else UNKNOWN
+
+    def _linked(self, link, data: Graph, focus) -> list:
+        """rr:linked: the features of rr:featureClass linked to the track by rr:path (its tunnels)."""
+        g = self.g
+        cls = g.value(link, RR.featureClass)
+        found = data.objects(focus, shacl_path(g, g.value(link, RR.path)))
+        return [f for f in dict.fromkeys(found) if cls is None or (f, RDF.type, cls) in data]
+
+    def _edge(self, node, data: Graph, focus, path) -> list:
+        """The track values a rule compares: on its compat:edgePath, else its rr:impliedValue; with
+        rr:linked, those of each linked feature (rr:valuePath), the implied value per feature."""
+        g = self.g
+        if (link := g.value(node, RR.linked)) is None:
+            return [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+        vp = shacl_path(g, g.value(link, RR.valuePath))
+        out = []
+        for f in self._linked(link, data, focus):
+            out += [_py(t) for t in data.objects(f, vp)] or self._implied(node, data, f)
+        return out
 
     def _implied(self, node, data: Graph, focus) -> list:
         """rr:impliedValue: the values a track without one says another way (not applicable)."""
@@ -348,9 +376,11 @@ class Evaluator:
         if kind not in ("hasValue", "in"):
             raise EvaluatorError(f"{node}: a rule with compat:field has sh:hasValue or sh:in")
 
+        keyless = [f for f in fields if self.g.value(f, RR.key) is None]
+
         def sub_key(sub) -> str | None:
             own = self.g.value(sub, RR.key)
-            return str(own) if own is not None else key if len(fields) == 1 and sub in fields else None
+            return str(own) if own is not None else key if keyless == [sub] else None
 
         selects = list(self.g.objects(node, COMPAT.selectBy))
         records = list(data.objects(focus, path))
