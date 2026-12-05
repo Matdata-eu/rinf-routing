@@ -20,6 +20,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
+  driver data comes back in an error (ADR 0007, 0016; #381).
 - Acceptance: warm-ups go on new connections and staging sends six, so every planner worker's
   cache is warm before the timed request (#365).
 - Acceptance: on staging the time budget gates on the time measured on the server, not through
