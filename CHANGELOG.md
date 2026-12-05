@@ -20,6 +20,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- Braking distance: a train's declared emergency stopping distance (ERATV 4.7.5, new input
+  `emergencyStoppingDistance`, `rr:declaredFrom`) comes before the mean deceleration. It counts
+  only when every vehicle declares one, and the finding says which of the two it used (#316).
 - Web: a vehicle added from ERATV gets its declared emergency stopping distance (ERATV 4.7.5),
   the longest of its type's braking profiles, so the braking check can use it (#348).
 - Web: an About page (what the app is, who makes it, data sources and the loaded data versions,

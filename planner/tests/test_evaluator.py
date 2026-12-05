@@ -586,3 +586,68 @@ def test_axle_load_alone_is_an_estimate(train, track, note):
     lc = f"<urn:lc> era:loadCapabilityLineCategory {track} ; era:loadCapabilitySpeed 100 ." if track else ""
     f = _run("axleLoad", f"<urn:track> era:trackLoadCapability <urn:lc> . {lc}", train)
     assert ("only an estimate" in f.message) is note, f.message
+
+
+def test_the_declared_stopping_distance_comes_before_the_estimate():
+    """#316 (architect): the declared emergency stopping distance (ERATV 4.7.5) is one point, at
+    the train's maximum speed. At that speed on the level it decides; from a lower speed a pass is
+    safe and a fail unproven (unknown); the mean deceleration is the fallback only without it."""
+    track = "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ."
+    train = {"maxSpeed": 160, "brakingDeceleration": 0.5}
+    ok = _run("brakingDeceleration", track, {**train, "emergencyStoppingDistance": 950})
+    assert ok.result is RuleResult.PASS
+    assert "Declared emergency stopping distance from 160 km/h: 950 m: compatible." in ok.message
+    bad = _run("brakingDeceleration", track, {**train, "brakingDeceleration": 2, "emergencyStoppingDistance": 1100})
+    assert bad.result is RuleResult.FAIL and "1100 m, over the track's 1000 m." in bad.message
+    # a 200 km/h train on a 120 km/h line: 950 m from 200 km/h is less from 120 km/h, a safe pass
+    slow = "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 120 ."
+    fast = {"maxSpeed": 200, "emergencyStoppingDistance": 950}
+    low = _run("brakingDeceleration", slow, fast)
+    assert low.result is RuleResult.PASS and "so less from 120 km/h: compatible." in low.message
+    # ... but over the track's distance it proves nothing: unknown, and it says why
+    short = "<urn:track> era:maximumBrakingDistance 500 ; era:maximumPermittedSpeed 120 ."
+    unk = _run("brakingDeceleration", short, fast)
+    assert unk.result is RuleResult.UNKNOWN
+    assert "no stopping distance is declared for that speed" in unk.message
+    # on a gradient: an estimate from the deceleration that gives D, a pass only
+    grad = '<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "-10.0(+1.0)" .'
+    est = _run("brakingDeceleration", grad, {"maxSpeed": 160, "emergencyStoppingDistance": 800})
+    assert est.result is RuleResult.PASS and "compatible on this estimate" in est.message
+    steep = _run("brakingDeceleration", grad, {"maxSpeed": 160, "emergencyStoppingDistance": 990})
+    assert steep.result is RuleResult.UNKNOWN and "10 mm/m gradient" in steep.message
+    # without a maximum speed the declared distance says nothing: the deceleration counts
+    dec = _run("brakingDeceleration", track, {"emergencyStoppingDistance": 950, "brakingDeceleration": 1.0})
+    assert dec.result is RuleResult.FAIL and "at a mean deceleration of 1 m/s²" in dec.message
+    # neither: not checked
+    none = _run("brakingDeceleration", track, {"emergencyStoppingDistance": 950})
+    assert none.result is RuleResult.NOT_CHECKED
+
+
+def test_a_declared_distance_shorter_than_the_response_is_the_trains_fault():
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    with pytest.raises(TrainValueError):
+        _run(
+            "brakingDeceleration",
+            '<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "-5.0(+1.0)" .',
+            {"emergencyStoppingDistance": 50, "maxSpeed": 160},
+        )
+
+
+def test_the_declared_distance_counts_only_when_every_vehicle_has_one():
+    """#316: a unit declares its own distance; a train counts the longest, and only when each
+    vehicle declares one (a locomotive and wagons keep the estimate)."""
+    from rinf_routing.train import combine
+
+    rules = [r for r in ALL if r.key == "emergencyStoppingDistance"]
+    emu = Vehicle(id="emu", label="EMU", values={"emergencyStoppingDistance": 950})
+    emu2 = Vehicle(id="emu2", label="EMU 2", values={"emergencyStoppingDistance": 1020})
+    wagon = Vehicle(id="wagon", label="Wagon", values={})
+    two = Train(
+        id="t", label="t", vehicles=[emu, emu2], groups=[VehicleGroup(vehicle="emu"), VehicleGroup(vehicle="emu2")]
+    )
+    assert combine(rules, two).values[0].value == 1020
+    mixed = Train(
+        id="t", label="t", vehicles=[emu, wagon], groups=[VehicleGroup(vehicle="emu"), VehicleGroup(vehicle="wagon")]
+    )
+    assert combine(rules, mixed).values[0].value is None

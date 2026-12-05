@@ -70,7 +70,8 @@ ROUTING_DATASET = "routing"
 # 17: rinf-atlas#162 specific check paths (rr:checkPath) in the rule data;
 # 18: rinf-atlas#155 not electrified from era:notApplicable, contact line type rule;
 # 19: rinf-atlas#155 the contact line type's vehicle path is rr:contactLineSystemType
-SCHEMA_VERSION = 19
+# 20: #316 declared emergency stopping distance (rr:declaredFrom) in the rules graph
+SCHEMA_VERSION = 20
 
 
 @dataclass
