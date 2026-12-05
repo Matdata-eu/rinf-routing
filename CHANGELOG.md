@@ -14,6 +14,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Rules: `rr:alsoFits` on a rule says that a vehicle value implies others (a GA vehicle also
+  fits GB and GC); the planner adds them before combining the train (#229).
 - Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
   horizontal curve radius, temperature range (T1, T2, T3, TRX) and automatic dropping device.
   `rr:unknownValue` drops a track value that says nothing (a radius of 0); the network build does

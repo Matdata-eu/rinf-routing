@@ -217,3 +217,48 @@ def test_max_speed_is_an_input_the_slowest_vehicle_sets():
     assert got.value == 100 and got.set_by == ["b"]
     entered = _train(train.model_dump()["vehicles"], [{"vehicle": "a"}, {"vehicle": "b"}], {"maxSpeed": 80})
     assert _by_key(combine(shipped, entered))["maxSpeed"].value == 80
+
+
+GAUGING = """
+PREFIX compat: <http://w3id.org/tripletrail/compat#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX rr: <http://w3id.org/rinf-routing/ns#>
+PREFIX g: <http://ex/gauge/>
+<http://ex/rule#gauging> a compat:Rule ; rr:key "gaugingProfile" ; compat:constraint sh:hasValue ;
+    rr:scope rr:AllVehicles ; rr:category rr:Technical ; rr:derogable true ;
+    rr:alsoFits [ rr:value g:GA ; rr:fits g:GB ] , [ rr:value g:GB ; rr:fits g:GC ] .
+"""
+
+
+def _gauging(loco: list[str], wagon: list[str]) -> tuple:
+    rules = parse_rules(Graph().parse(data=GAUGING, format="turtle"))
+    train = Train.model_validate(
+        {
+            "id": "t",
+            "label": "t",
+            "vehicles": [
+                {"id": "loco", "label": "Loco", "values": {"gaugingProfile": loco}},
+                {"id": "wagon", "label": "Wagon", "values": {"gaugingProfile": wagon}},
+            ],
+            "groups": [{"vehicle": "loco", "kind": "traction"}, {"vehicle": "wagon", "count": 10}],
+        }
+    )
+    (v,) = combine(rules, train).values
+    return v.value, v.set_by
+
+
+def test_also_fits_is_closed_under_itself():
+    (rule,) = parse_rules(Graph().parse(data=GAUGING, format="turtle"))
+    assert dict(rule.also_fits) == {
+        "http://ex/gauge/GA": ("http://ex/gauge/GB", "http://ex/gauge/GC"),
+        "http://ex/gauge/GB": ("http://ex/gauge/GC",),
+    }
+
+
+def test_a_gc_loco_with_ga_wagons_fits_gc():
+    """#229: a GA wagon also fits GB and GC, so the train is not left without a common profile."""
+    g = "http://ex/gauge/"
+    assert _gauging([g + "GC"], [g + "GA"]) == ([g + "GC"], ["loco"])
+    assert _gauging([g + "GB"], [g + "GA"]) == ([g + "GB", g + "GC"], ["loco"])
+    # a profile the table does not name stays as it is
+    assert _gauging([g + "DE3"], [g + "GA"])[0] == [NO_COMMON]
