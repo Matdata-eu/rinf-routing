@@ -75,7 +75,8 @@ ROUTING_DATASET = "routing"
 # 22: #349 redesign: entered stopping distance inputs replace the braked mass ones
 # 23: rinf-atlas#166 rr:notApplicableWhen [ rr:rule ] on axle load in the rules graph
 # 24: rinf-atlas#213 snow, ice and hail rule (era:hasSevereWeatherConditions rule data)
-SCHEMA_VERSION = 24
+# 25: rinf-atlas#214 hot axle box rule data, booleans copied in canonical form
+SCHEMA_VERSION = 25
 
 
 @dataclass

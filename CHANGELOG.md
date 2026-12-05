@@ -11,6 +11,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
+  hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
+  compliant, or a specific case where there is a detector, asks for a check. New
+  `rr:checkWhere` and `rr:noCheck`. The network build writes booleans in canonical form
+  (Austria's "0"/"1") (rinf-atlas#214).
 - Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
   needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
   `rr:matches` may now be a boolean (rinf-atlas#213).

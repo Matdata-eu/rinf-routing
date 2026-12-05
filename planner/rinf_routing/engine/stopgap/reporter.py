@@ -326,6 +326,7 @@ class Outcome:
     set_by: tuple[str, ...] = ()
     # records only at a lower speed allow the train: an operational fail, run at this speed (#383)
     up_to: float | None = None
+    no_check: bool = False  # every picked rr:option says rr:noCheck: rr:checkPath does not concern it
 
 
 class Evaluator:
@@ -435,7 +436,7 @@ class Evaluator:
             out = Outcome(NOT_APPLICABLE, [])
         else:
             out = self._rule(node, data, focus, values, rule.key)
-        check = self._check(node, data, focus) if out.result is PASS else []
+        check = self._check(node, data, focus) if out.result is PASS and not out.no_check else []
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
@@ -487,8 +488,14 @@ class Evaluator:
         g = self.g
         ignore = {_key(_py(v)) for v in g.objects(node, RR.checkIgnore)}
         found = []
+        # rr:checkWhere: only the values (linked detectors) that state rr:value at rr:path
+        where = [(shacl_path(g, g.value(w, RR.path)), g.value(w, RR.value)) for w in g.objects(node, RR.checkWhere)]
         for p in g.objects(node, RR.checkPath):
-            found += [v for v in (_py(t) for t in data.objects(focus, shacl_path(g, p))) if _key(v) not in ignore]
+            for t in data.objects(focus, shacl_path(g, p)):
+                if where and not all(_py(w) in {_py(x) for x in data.objects(t, wp)} for wp, w in where):
+                    continue
+                if _key(_py(t)) not in ignore:
+                    found.append(_py(t))
         return list(dict.fromkeys(found))
 
     def _check_message(self, node, check: list) -> str:
@@ -649,8 +656,9 @@ class Evaluator:
             picked.append(options[str(v)])
         edge = self._edge(node, data, focus, path)
         anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
+        free = bool(picked) and all(g.value(o, RR.noCheck) == Literal(True) for o in picked)
         if all(anyt):
-            return Outcome(PASS, edge)
+            return Outcome(PASS, edge, no_check=free)
         every = {str(x) for o in options.values() for p in (RR.matches, RR.maybe) for x in g.objects(o, p)}
         ok: set[str] | None = None
         maybe: set[str] | None = None
