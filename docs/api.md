@@ -14,7 +14,7 @@ describes behaviour. ADR 0008 governs changes.
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
-| `POST /api/journeys/diagnose` | planned (phase 2) | Where and why the network is cut |
+| `POST /api/journeys/diagnose` | done (stopgap, tripletrail#945) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
 | `POST /api/drivers/cover` | planned (phase 4) | Which drivers can take which part of a plan |
 | `/api/eratv/...` | done | RINF Atlas's ERATV lookups, unchanged |
@@ -22,7 +22,9 @@ describes behaviour. ADR 0008 governs changes.
 
 ## GET /api/places
 
-`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10). Answers
+`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
+default today: only points valid that day, as the journey on that date sees them; 422 when it is
+not a date). Answers
 `Place[]`, best first: an exact UOPID first, then names that start with `q`, then TripleTrail's
 full-text ranking (`tt:search` over `era:opName` and `era:uopid`, the last word as a prefix, so it
 works as you type). Every operational point of the environment is searchable, also one that is not
@@ -30,8 +32,9 @@ on the routing network; `POST /api/journeys` answers 404 for such a place.
 
 ## GET /api/places/nearest
 
-`lon`, `lat` (WGS84), `env`. Answers the `Place` a map click resolves to: of the ten nearest
-operational points, the nearest one on the routing network. 404 when none of them is.
+`lon`, `lat` (WGS84), `env`, `date` (as above). Answers the `Place` a map click resolves to: of
+the ten nearest operational points valid on the date, the nearest one on the routing network. 404
+when none of them is. A journey snaps its positions the same way, on its own `date`.
 
 ## Snapping
 
@@ -55,10 +58,18 @@ class, scope, mitigations, help text and `vehicle`, the values the rule reads fr
   property it comes from (the last step of the rule's `compat:vehiclePath`, or its field's).
 - `datatype`: `concept` (pick from `values`, several allowed: `multiple`), `decimal`, `integer`
   (`rr:datatype xsd:integer`) or `boolean`; `unit` from `rr:unit`; `group` from `rr:paramGroup`.
+- `era_factor`: multiply the ERA property's value, as ERATV gives it, by this to get the value in
+  `unit` (the rule's `compat:factor`). Only axle load has one (0.001: ERATV in kg, the rules in t);
+  for every other parameter ERATV and the rules use the same unit (#143, as RINF Atlas's
+  `atlas:pathFactor`).
 - `values` (concepts): the ERA code list of the track property the rule compares with
   (`era:inSkosConceptScheme`, deprecated concepts left out), with English labels; the rule's
   `compat:noneValue` first, marked `none`. `comment` is the ERA property's `rdfs:comment`, else
   the rule's.
+- An `rr:Input` the rule reads (its `compat:selectBy` or `compat:field` names its `rr:key`) comes
+  after the rule's own parameter (#124): the maximum speed under the load capability rules, the
+  pantograph spacing under raised pantographs. An input is no rule of its own, so the same
+  parameter can come under several rules: the editor shows one field per `key`.
 
 The rules are read once; the code lists, labels and comments come from TripleTrail (the first
 environment's dataset) on the first request that reaches it. Until then the parameters come
@@ -95,7 +106,11 @@ today): only elements valid on that date are routed over (ADR 0011).
 Response: `JourneyResponse` with 1 to `max_plans` plans, best first. The unconstrained shortest
 route is always included (`is_shortest: true`), even at level E. Each plan's level is the worst
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
-reaches the level the options accept.
+reaches the level the options accept. `date` is the day the plans were computed for (the
+request's, else today in UTC). `datasets` lists the RINF datasets that publish the operational
+points the plans pass, with their title and `published` (ERA's modification date) where RINF
+Atlas records them; without worker records the label is the graph's code and `published` is
+empty.
 
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
@@ -118,16 +133,50 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
-  with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
-  sentence. All results, passes included, come from `/api/journeys/explain`.
+  with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
+  and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.
+- A failed finding carries `passes_with` where the rule can say in one condition: the train
+  values that would pass the track (`one_of` or `all_of` the IRIs or choices in `values`,
+  `at_most`/`below`/`at_least`/`above` a number in the track's units, or `equipped`). Records,
+  ranked categories and braking distances leave it out.
+- `segment.suggestions` (#138), best resulting level first: per finding, the change that would
+  resolve it and the segment's `level` then, the other findings unchanged. `kind` is `vehicle`
+  (a value that passes, from `passes_with`, or one to enter where the train has none),
+  `derogation` (a derogable technical rule, ADR 0004) or `data` (RINF lacks the track's value).
+  The web app names the rule and its vehicle parameter from `RuleInfo` by `key`.
 - On a **section of line** the route does not pick a track: the segment takes the running track
   of the section with the best level, and its sentences end with "(at least one track of this
   section)". A section without tracks is judged on its own.
 - `segment.from_place` and `to_place` are the first and last operational point of the segment
   (the last point before, or the first after, when it starts or ends inside a micro element).
   `leg.places` lists every operational point the leg passes, in order, even inside one segment.
+  `from_place_label`, `to_place_label` and `infrastructure_manager_label` are their names
+  (`era:opName`, else `era:name`, `skos:prefLabel` or `rdfs:label`), read from the environment's
+  RINF dataset; null when it has none (#153).
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
+
+## POST /api/journeys/diagnose
+
+Request: the same `JourneyRequest` as `/api/journeys`. Call it when `diagnosis_available` is
+true. It diagnoses the main train (`trains[0]`) at the search tier the options accept (A only:
+tier 1; missing data: 2; operational: 3; exceptional transport: 4), on the journey's `date`,
+leg by leg with via points, and returns a `Diagnosis` for the first leg that is cut (`leg`):
+
+- `connected`: a route reaches the accepted level; nothing to explain.
+- `not-connected`: no track joins the two places that day, whatever the train. `datasets`
+  names the datasets of the two places.
+- `cut-by-rule`: the network joins them, but rules leave out every way. `cuts` groups the left
+  out edges by rule, most edges first, each with the rule's sentence for one of them (both
+  values), the operational points on the origin's side (`places`) and the tracks (`elements`).
+  `rule` is the key of the first cut, `frontier` the points of every cut, and `message` the
+  first cut's sentence with its places.
+
+How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
+under the tier's rules and what is joined to the destination are two parts of the network; the
+edges between them are the ones the rules left out (when the parts do not touch, the edges
+leaving the origin's part). The Reporter names the rule behind each. Errors as for
+`/api/journeys`.
 
 ## ERATV
 

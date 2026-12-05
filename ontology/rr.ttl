@@ -70,7 +70,7 @@ rr:combineBy a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Comb
     rdfs:comment "How the values of the vehicles in scope make the train's. Optional: without it the most demanding vehicle counts, from compat:constraint (the highest value for sh:minInclusive, the lowest for sh:maxInclusive, the values all have for sh:hasValue and sh:in)." .
 rr:vehicleDefault a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
     rdfs:label "vehicle default" ;
-    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), once the train has two such vehicles or one has a value." .
+    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), also when it is the only one (#154)." .
 rr:lengthFrom a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "length from" ;
     rdfs:comment "For rr:PantographSpacing: the rr:key of the characteristic holding each vehicle's length." .
@@ -156,6 +156,15 @@ rr:datatype a owl:AnnotationProperty ;
 rr:withoutLabel a owl:AnnotationProperty ; rdfs:range xsd:string ;
     rdfs:label "without label" ;
     rdfs:comment "Label of the rule's 'without' choice in the vehicle editor (No ETCS installed)." .
+rr:anyOf a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "any of" ;
+    rdfs:comment "A name shared by alternative rules (ETCS level and class B train protection: trainProtection): a track passes them when it passes any one of them that the train has a value for, the best result of the group counting for each. A rule whose rr:withoutValue the train picked carries no system: it is no alternative for the others and passes only when another passes (a train without ETCS runs on its class B system). Ported from RINF Atlas (atlas:anyOf). For TripleTrail the build adds one rule per group over the alternatives' paths (network/tiers.py)." .
+rr:withoutValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "without value" ;
+    rdfs:comment "The IRI a vehicle picks to say it does not have the system at all (No ETCS installed: etcs-levels/10, level N), labelled by rr:withoutLabel. A train whose values include it is compared with the track as if it also had the rr:withoutMatches values: a track that only has other values requires the system. Ported from RINF Atlas (atlas:withoutValue). Read by the planner's evaluator and the train profile." .
+rr:withoutMatches a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "without matches" ;
+    rdfs:comment "The track values a vehicle without the system runs on, for rr:withoutValue (ETCS: levels N, 0 and NTC)." .
 
 # ---- equipment the track may require (RINF Atlas atlas:requires, atlas:impliedValue) ----
 
@@ -196,7 +205,11 @@ rr:anyTrack a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:bool
     rdfs:comment "true: the option is compatible with every track (a brake that is not fitted)." .
 rr:noneFrom a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:Rule ;
     rdfs:label "none from" ;
-    rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule passes when the train has that rule's noneValue and the track states only that value on that rule's compat:edgePath (not electrified); it is unknown otherwise, also where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+    rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule that states only that rule's noneValue there (not electrified, also through its rr:impliedValue) makes the rule not applicable, for the reason rr:missingReason; it is unknown where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+
+rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "missing reason" ;
+    rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line): the finding is not applicable, with this reason (architect, #142). Ported from RINF Atlas (atlas:missingReason)." .
 
 rr:linked a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "linked" ;
@@ -230,6 +243,18 @@ rr:regenerativeBrakeUse a owl:ObjectProperty ; rdfs:label "regenerative brake us
 rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "maximum deceleration" ;
     rdfs:comment "The train's highest deceleration when braking (m/s²), entered for the whole train (rule maxDeceleration)." .
+
+# ---- braking distance (RINF Atlas atlas:brakingDistance) ----
+
+rr:brakingDistance a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "braking distance" ;
+    rdfs:comment "The train's value is a mean braking deceleration a (m/s²). The braking distance (v/3.6)²/2a from v, the lower of the track's highest rr:speedPath value and the train's rr:speedFrom input, must not exceed the track's value on compat:edgePath (compat:constraint sh:minInclusive). Without either speed, or where rr:caveatPath is true (the infrastructure manager publishes more braking requirements), the result is unknown. Read by the planner's evaluator only: the train profile writes nothing for the rule, so TripleTrail does not filter on it." .
+rr:speedPath a owl:ObjectProperty ; rdfs:label "speed path" ; rdfs:comment "A SHACL path from the track to its speed (km/h), for rr:brakingDistance." .
+rr:speedFrom a owl:ObjectProperty ; rdfs:label "speed from" ; rdfs:comment "The rr:Input holding the train's maximum speed, for rr:brakingDistance." .
+rr:caveatPath a owl:ObjectProperty ; rdfs:label "caveat path" ; rdfs:comment "A SHACL path from the track to a boolean: true makes the result unknown, for rr:brakingDistance." .
+rr:meanBrakingDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "mean braking deceleration" ;
+    rdfs:comment "Mean deceleration of the train in a full service brake application, m/s², entered for the whole train (rule brakingDeceleration)." .
 
 # ---- trains, plans and the rest: classes only for now (see docs/architecture.md) ----
 

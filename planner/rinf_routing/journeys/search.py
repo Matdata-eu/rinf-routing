@@ -20,8 +20,9 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ..engine import Reporter, Route, Router, Snapped, Snapper
-from ..models import JourneyOptions, JourneyRequest, JourneyResponse, Leg, Level, Plan
+from ..engine import Diagnoser, Reporter, Route, Router, Snapped, Snapper
+from ..models import Diagnosis, JourneyOptions, JourneyRequest, JourneyResponse, Leg, Level, Plan
+from ..network import validity
 from ..network.tiers import TIERS
 from . import report
 
@@ -82,7 +83,8 @@ def accepted_level(options: JourneyOptions) -> Level:
 
 
 def place_segments(leg: Leg, route: Route) -> None:
-    """Name each segment's first and last operational point, and the leg's points in order. A
+    """Name each segment's first and last operational point (with the names the router read), and
+    the leg's points in order. A
     segment that starts or ends inside a micro element takes the last point before it and the
     first point after it."""
     edges = route.edges
@@ -101,6 +103,9 @@ def place_segments(leg: Leg, route: Route) -> None:
         after = next((p for later in seen[n:] for p in later), None)
         seg.to_place = seen[n][-1] if seen[n] else after
         before = seg.to_place or before
+        seg.from_place_label = route.labels.get(seg.from_place or "")
+        seg.to_place_label = route.labels.get(seg.to_place or "")
+        seg.infrastructure_manager_label = route.labels.get(seg.infrastructure_manager or "")
     leg.places = list(signature(route))
 
 
@@ -147,7 +152,7 @@ async def search(
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     snapped: list[Snapped] = await asyncio.gather(
-        *(snapper.snap(req.env, ref) for ref in [req.origin, req.destination, *req.via])
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, req.destination, *req.via])
     )
     origin, destination, via = snapped[0], snapped[1], snapped[2:]
     timings["snap"] = _ms(t0)
@@ -173,7 +178,26 @@ async def search(
     timings["total"] = _ms(t0)
     return JourneyResponse(
         request_id=str(uuid.uuid4()),
+        date=req.date or validity.today(),
         plans=plans,
         diagnosis_available=not any(_ORDER.index(p.level) <= accepted for p in plans),
         timings_ms=timings,
     )
+
+
+def accepted_tier(options: JourneyOptions) -> int:
+    """The search tier whose network admits exactly the levels the options accept (ADR 0004)."""
+    return _ORDER.index(accepted_level(options)) + 1
+
+
+async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) -> Diagnosis:
+    """Where and why the network is cut for the main train, at the tier the options accept.
+    Raises places.NotSnappable when a place is not on the routing network."""
+    t0 = time.perf_counter()
+    stops: list[Snapped] = await asyncio.gather(
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, *req.via, req.destination])
+    )
+    snap = _ms(t0)
+    d = await diagnoser.diagnose(req.env, stops, req.trains[0], accepted_tier(req.options), req.date)
+    d.timings_ms = {"snap": snap, **d.timings_ms, "total": _ms(t0)}
+    return d

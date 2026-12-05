@@ -155,7 +155,40 @@ def check_findings(p, want: list) -> None:
             assert set(f.at) == set(w["at"]), f"{f.rule} at {f.at}, expected {w['at']}"
         if "message" in w:
             assert re.search(w["message"], f.message), f"message {f.message!r} !~ {w['message']!r}"
+        if "passes_with" in w:
+            check_passes_with(f.passes_with, w["passes_with"], f.rule)
         assert f.message.strip(), f"{f.rule}: every finding needs a sentence"
+
+
+def _same_value(got: str, want) -> bool:
+    """IRIs compare as strings, numbers as numbers ("400" and "400.0" are the same bound)."""
+    try:
+        return abs(float(got) - float(want)) < 1e-9
+    except (TypeError, ValueError):
+        return str(got) == str(want)
+
+
+def check_passes_with(got: dict | None, want: dict, rule: str) -> None:
+    assert got, f"{rule}: no passes_with, expected {want}"
+    if "constraint" in want:
+        assert got.get("constraint") == want["constraint"], f"{rule}: passes_with {got}, expected {want}"
+    for w in want.get("values", []):
+        assert any(_same_value(g, w) for g in got.get("values", [])), f"{rule}: passes_with {got}, expected {want}"
+
+
+def check_segment_suggestions(p, want: list) -> None:
+    """Each wanted suggestion must be among the plan's segment suggestions (#138)."""
+    got = p.segment_suggestions
+    for w in want:
+        hits = [s for s in got if s.rule == w["rule"] and s.kind == w.get("kind", s.kind)]
+        if "at" in w:
+            hits = [s for s in hits if s.at and set(s.at) == set(w["at"])]
+        assert hits, f"no {w.get('kind', '')} suggestion for {w['rule']}; got {[(s.rule, s.kind, s.at) for s in got]}"
+        s = hits[0]
+        if "level" in w:
+            assert s.level == w["level"], f"{s.rule} {s.kind} suggestion reaches {s.level}, expected {w['level']}"
+        if "passes_with" in w:
+            check_passes_with(s.passes_with, w["passes_with"], s.rule)
 
 
 def _diagnosis(ans, want, _):
@@ -191,6 +224,12 @@ def _not_handover(ans, want, _):
     assert not at & set(want), f"handover at {at & set(want)}, which has no facility"
 
 
+def _border_links_used(ans, want, _):
+    """A route across a border uses a derived border link (ADR 0009), and says so."""
+    used = "border" in best(ans).network_levels
+    assert used == want, f"border links used: {used}, expected {want}; network levels {best(ans).network_levels}"
+
+
 def _plans(ans, want, _):
     assert len(ans.plans) == want, f"{len(ans.plans)} plans, expected {want}"
 
@@ -224,7 +263,9 @@ CHECKS = {
     "diagnosis": _diagnosis,
     "max_seconds": _seconds,
     "suggestions_include": _suggestions,
+    "segment_suggestions": lambda ans, w, _: check_segment_suggestions(best(ans), w),
     "not_handover_at": _not_handover,
+    "border_links_used": _border_links_used,
     "plans": _plans,
     "plans_min": _plans_min,
     "every_finding_has": _every_finding_has,

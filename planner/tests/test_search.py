@@ -117,6 +117,18 @@ def test_merged_segment_still_lists_every_point_on_the_leg():
     assert p.legs[0].places == [OP + "A", OP + "G", OP + "F"]
 
 
+def test_segments_carry_the_names_the_router_read():
+    r = route("A", "G", "F")
+    for e in r.edges:
+        e.infrastructure_manager = "http://example.org/im"
+    r.labels = {OP + "A": "Alpha", OP + "F": "Foxtrot", "http://example.org/im": "Fixtureland Infrastructure"}
+    seg = search._plan(search.Candidate(r, search.signature(r), 1), {}, "t").legs[0].segments[0]
+    assert (seg.from_place, seg.from_place_label, seg.to_place_label) == (OP + "A", "Alpha", "Foxtrot")
+    assert seg.infrastructure_manager_label == "Fixtureland Infrastructure"
+    bare = search._plan(search.Candidate(route("A", "B"), (), 1), {}, "t").legs[0].segments[0]
+    assert bare.from_place_label is None and bare.infrastructure_manager_label is None
+
+
 def _plan(level: Level, km: float, tier: int, shortest=False):
     r = route("A", "B", km=km, tier=tier)
     p = search._plan(search.Candidate(r, search.signature(r), tier, shortest), {}, "t")
@@ -140,7 +152,11 @@ def test_rank_by_level_then_length_then_tier_and_keep_the_shortest():
 
 
 class FakeSnapper:
-    async def snap(self, env, ref):
+    def __init__(self):
+        self.days = []
+
+    async def snap(self, env, ref, day=None):
+        self.days.append(day)
         op = ref.iri
         return Snapped(ref=ref, vertices=[op], label=op, depart=[op], arrive=[op], network_level=SOL, place_iri=op)
 
@@ -196,6 +212,28 @@ async def test_diagnosis_when_no_plan_reaches_the_accepted_level():
     assert [p.level for p in res.plans] == [Level.E] and res.diagnosis_available
 
 
+async def test_the_response_states_the_date_and_the_places_snap_on_it(monkeypatch):
+    monkeypatch.setattr(search.validity, "today", lambda: "2026-12-05")
+    snapper = FakeSnapper()
+    res = await search.search(request(), snapper, FakeRouter(), FakeReporter())
+    assert res.date == "2026-12-05" and snapper.days == [None, None]
+    req = request()
+    req.date = "2027-01-02"
+    snapper = FakeSnapper()
+    res = await search.search(req, snapper, FakeRouter(), FakeReporter())
+    assert res.date == "2027-01-02" and snapper.days == ["2027-01-02"] * 2
+
+
+def test_place_endpoints_answer_422_for_a_bad_date():
+    from fastapi.testclient import TestClient
+
+    from rinf_routing import main
+
+    with TestClient(main.app) as c:
+        for url in ("/api/places?q=x&date=2026-02-30", "/api/places/nearest?lon=4&lat=51&date=tomorrow"):
+            assert c.get(url).status_code == 422, url
+
+
 def test_endpoint_answers_404_for_a_place_off_the_network(monkeypatch):
     from fastapi.testclient import TestClient
 
@@ -203,7 +241,7 @@ def test_endpoint_answers_404_for_a_place_off_the_network(monkeypatch):
     from rinf_routing.network import places
 
     class Off:
-        async def snap(self, env, ref):
+        async def snap(self, env, ref, day=None):
             raise places.NotSnappable(f"{ref.iri} is not on the routing network")
 
     monkeypatch.setattr(main, "_engine", lambda: (Off(), FakeRouter(), FakeReporter()))
@@ -247,3 +285,20 @@ def test_endpoint_answers_422_for_a_date_before_the_first_network(monkeypatch):
     with TestClient(main.app) as c:
         r = c.post("/api/journeys", json=body)
     assert r.status_code == 422 and "before its first validity window" in r.json()["detail"]
+
+
+def test_endpoint_answers_422_for_a_train_value_a_rule_cannot_take(monkeypatch):
+    """A deceleration of 0 m/s² (rule brakingDeceleration) is the request's fault, not a 500."""
+    from fastapi.testclient import TestClient
+
+    from rinf_routing import main
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    class Strict(FakeReporter):
+        async def report(self, env, r, train):
+            raise TrainValueError("brakingDeceleration: the deceleration must be a number above 0")
+
+    monkeypatch.setattr(main, "_engine", lambda: (FakeSnapper(), FakeRouter(), Strict()))
+    with TestClient(main.app) as c:
+        r = c.post("/api/journeys", json=request().model_dump(mode="json"))
+    assert r.status_code == 422 and "deceleration" in r.json()["detail"]
