@@ -5,7 +5,7 @@
 import type { Finding, JourneyRequest, JourneyResponse, Plan, Segment } from '../api/types';
 import { h } from './dom';
 import { LEVEL_ORDER, LEVEL_TEXT, levelBadge } from './levels';
-import { findingLevel, hm, km, placeOf, segFacts } from './plan-text';
+import { findingLevel, hm, km, placeOf, segFacts, needsCheck } from './plan-text';
 import { dayEl, num, t } from '../i18n';
 
 export interface SheetInput {
@@ -26,6 +26,7 @@ export interface SheetInput {
   actions: (f: Finding, s: Segment) => string[];
 }
 
+const onlyChecks = (fs: Finding[]) => { const b = fs.filter((f) => findingLevel(f) === 'B'); return b.length > 0 && b.every(needsCheck); };
 const worse = (a: Finding, b: Finding) => LEVEL_ORDER.indexOf(findingLevel(b)) - LEVEL_ORDER.indexOf(findingLevel(a));
 const lastPart = (iri: string) => decodeURIComponent(iri.replace(/[#/]+$/, '').split(/[#/]/).pop() ?? iri);
 
@@ -71,7 +72,8 @@ export function printSheet(x: SheetInput): HTMLElement {
     h('section', {},
       h('h2', {}, t('print.findings', { n: withFindings.reduce((a, { s }) => a + s.findings!.length, 0) })),
       ...withFindings.map(({ s, leg }) => h('div', { class: 'ps-seg' },
-        h('h3', {}, levelBadge(s.level, { short: true }), ' ', placeOf(s)),
+        // A B segment whose only open findings ask for a specific check says so, as Plan detail does.
+        h('h3', {}, levelBadge(s.level, { short: true, ...(s.level === 'B' && onlyChecks(s.findings!) ? { label: t('level.B.check') } : {}) }), ' ', placeOf(s)),
         h('p', { class: 'ps-muted' }, ...segFacts(s, t('print.span', { from: km(s.from_km), to: km(s.to_km) }))),
         h('table', { class: 'ps-findings ps-rules' },
           h('thead', {}, h('tr', {}, h('th', {}, t('print.level')), h('th', {}, t('print.rule')), h('th', {}, t('print.finding')), h('th', {}, t('detail.infra')), h('th', {}, t('detail.train')))),
@@ -81,7 +83,7 @@ export function printSheet(x: SheetInput): HTMLElement {
             h('td', {}, h('span', { translate: 'no' }, f.message),
               x.actions(f, s).length ? h('div', { class: 'ps-muted' }, x.actions(f, s).join(' ')) : null,
               (f.elements ?? []).length ? h('div', { class: 'ps-muted' }, t('print.elements', { list: f.elements!.map(lastPart).join(', ') })) : null),
-            h('td', {}, f.infra_value ?? (f.result === 'unknown' ? t('detail.noRinf') : '–')),
+            h('td', {}, f.infra_value ?? (f.result === 'unknown' && !needsCheck(f) ? t('detail.noRinf') : '–')),
             h('td', {}, f.train_value ?? (f.result === 'not_checked' ? t('detail.noValue') : '–'), f.set_by?.length ? h('div', { class: 'ps-muted' }, x.setBy(f, leg)) : null))))))),
       clean.length ? h('p', {}, t('print.passing', { n: clean.length, total: segs.length, places: clean.map(({ s }) => placeOf(s)).join(', ') })) : null,
       withFindings.length ? null : h('p', {}, t('detail.noFindings'))),

@@ -79,8 +79,13 @@ async def test_an_input_is_a_parameter_of_the_rules_that_read_it():
         "Speed and braking",
     )
     assert [p.key for p in infos["axleLoad"].vehicle] == ["axleLoad", "maxSpeed"]
-    # the braking distance takes the train's own maximum speed (rr:speedFrom)
-    assert [p.key for p in infos["brakingDeceleration"].vehicle] == ["brakingDeceleration", "maxSpeed"]
+    # the braking distance takes the train's own maximum speed (rr:speedFrom) and its declared
+    # stopping distance (rr:declaredFrom, #316)
+    assert [p.key for p in infos["brakingDeceleration"].vehicle] == [
+        "brakingDeceleration",
+        "maxSpeed",
+        "emergencyStoppingDistance",
+    ]
 
 
 async def test_parameters_carry_datatype_unit_group_and_code_list():
@@ -109,6 +114,8 @@ async def test_parameters_carry_datatype_unit_group_and_code_list():
     assert supply.values[0].none and supply.values[0].label == "Not electrified"
     (head,) = infos["pantographHead"].vehicle
     assert head.path == ERA + "vehiclePantographHead"  # the last step of the vehicle path
+    # how several values make one, for the web's nested ERATV values (rr:combineBy or its default)
+    assert (gauge.combine_by, current.combine_by, axle.combine_by) == ("intersection", "sum", "max")
 
 
 async def test_the_without_choice_comes_first_and_once():
@@ -149,9 +156,38 @@ def test_meta_has_an_etag(client):
     assert again.status_code == 304 and again.headers["etag"] == r.headers["etag"]
 
 
+def test_meta_says_axle_load_alone_is_an_estimate(client):
+    """rinf-atlas#166: the editor warns when axle load is filled in without mass per metre."""
+    rules = {x["key"]: x for x in client.get("/api/meta").json()["rules"]}
+    assert rules["axleLoad"]["estimate_without"] == "massPerMetre"
+    assert "EN 15528" in rules["axleLoad"]["estimate_note"]
+    assert rules["massPerMetre"]["estimate_without"] is None
+
+
 async def test_rules_come_in_their_shared_order():
     """rr:order (rinf-atlas#176): the vehicle editor lists the rules as RINF Atlas does."""
     _, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))
     orders = [i.order for i in infos.values()]
     assert None not in orders and orders == sorted(orders)
     assert list(infos)[:2] == ["wheelSetGauge", "gaugingProfile"]
+
+
+async def test_inputs_no_rule_reads_are_listed_for_the_editors():
+    """#349: braked mass, its percentage and the brake position are read by no rule yet; meta
+    lists them (and the service) in inputs, a choice with its rr:option values."""
+    from rinf_routing.meta import MetaBuilder
+
+    b = MetaBuilder((ROOT / "rules" / "rules.ttl").read_text())
+    ins = {p.key: p for p in b.input_infos()}
+    assert {"brakedMass", "brakedMassPercentage", "brakePosition", "service"} <= set(ins)
+    assert "maxSpeed" not in ins  # the load capability rules list it
+    bm = ins["brakedMassPercentage"]
+    assert (bm.path, bm.unit, bm.datatype, bm.scope) == (
+        "http://data.europa.eu/949/withBrakedMassPercentage",
+        "%",
+        "decimal",
+        "all",
+    )
+    assert [v.label for v in ins["brakePosition"].values] == ["G (goods)", "P (passenger)", "R (rapid)"]
+    orders = [p.order for p in b.input_infos()]
+    assert orders == sorted(orders)

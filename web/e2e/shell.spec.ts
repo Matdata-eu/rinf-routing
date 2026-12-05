@@ -1,10 +1,10 @@
-import { expect, isPlanner, META, mockPlanner, test } from './fixtures';
+import { expect, isPlanner, META, mockPlanner, test, unfold } from './fixtures';
 
 test('shell shows every screen in the navigation and switches between them', async ({ page }) => {
   await mockPlanner(page);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Screens' });
-  await expect(nav.getByRole('link')).toHaveText(['Plan', 'Plans', 'Network', 'Trains', 'Drivers', 'Help']);
+  await expect(nav.getByRole('link')).toHaveText(['Plan', 'Plans', 'Network', 'Trains', 'Drivers', 'Help', 'About']);
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
 
   await nav.getByRole('link', { name: 'Trains' }).click();
@@ -94,7 +94,7 @@ test('keyboard: skip link, home, screens, then the environment switch', async ({
   const order = [
     page.getByRole('link', { name: 'Skip to content' }),
     page.getByRole('link', { name: 'RINF Routing' }),
-    ...['Plan', 'Plans', 'Network', 'Trains', 'Drivers', 'Help'].map((name) => page.getByRole('link', { name, exact: true })),
+    ...['Plan', 'Plans', 'Network', 'Trains', 'Drivers', 'Help', 'About'].map((name) => page.getByRole('link', { name, exact: true })),
     envSwitch(page).getByRole('button', { name: 'PROD' }),
     envSwitch(page).getByRole('button', { name: 'UAT' }),
   ];
@@ -124,6 +124,7 @@ test('keyboard: the skip link moves focus and keeps the screen and environment',
 test('map: RINF network from TripleTrail over OpenStreetMap, OpenRailwayMap as an option', async ({ page }) => {
   await mockPlanner(page);
   await page.goto('/');
+  await unfold(page.locator('details.layer-ctrl'));
   const layers = page.getByRole('group', { name: 'Layers' });
   await expect(layers.getByLabel('RINF network')).toBeChecked();
   await expect(layers.getByLabel('OpenStreetMap')).toBeChecked();

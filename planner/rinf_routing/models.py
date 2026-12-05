@@ -55,11 +55,13 @@ class RuleCategory(StrEnum):
 
 class Mitigation(StrEnum):
     OTHER_ROUTE = "other_route"
+    SPECIAL_PERMISSION = "special_permission"  # a planning limit the IM may lift (rinf-atlas#161)
     TRACTION_CHANGE = "traction_change"
     TRANSLOADING = "transloading"
     EXCEPTIONAL_TRANSPORT = "exceptional_transport"
     REPLAN_TRAIN = "replan_train"  # shorter, slower, other stop
     COMPLETE_DATA = "complete_data"
+    SPECIFIC_CHECK = "specific_check"  # values match, the IM asks for a specific check (rinf-atlas#162)
 
 
 class Level(StrEnum):
@@ -730,6 +732,15 @@ class VehicleParam(_Model):
     values: list[ParamValue] = Field(default_factory=list, description="For concepts: the code list, English labels")
     comment: str | None = Field(default=None, description="The ERA property's rdfs:comment")
     group: str = Field(description="Editor section, e.g. Gauge and dimensions, Energy, Signalling")
+    scope: str | None = Field(
+        default=None, description="Meta.inputs only: the vehicles whose values make the train's (rr:scope)"
+    )
+    order: int | None = Field(default=None, description="Meta.inputs only: rr:order, lowest first")
+    combine_by: Literal["sum", "max", "min", "intersection", "union", "all", "spacing", "ratio"] = Field(
+        description="How the vehicles' values make the train's (rr:combineBy, else what the constraint "
+        "implies): also which of several values one vehicle states counts, e.g. max for the "
+        "largest of an ERATV record's nested values"
+    )
 
 
 class RuleInfo(_Model):
@@ -745,6 +756,12 @@ class RuleInfo(_Model):
     vehicle: list[VehicleParam] = Field(
         default_factory=list, description="The vehicle values the rule reads; empty: no vehicle input"
     )
+    estimate_without: str | None = Field(
+        default=None,
+        description="rr:estimateWithout: the key of another rule the vehicle needs a value for too, else this "
+        "rule's result is an estimate (axle load without mass per metre); the editor warns with estimate_note",
+    )
+    estimate_note: str | None = None
 
 
 class Environment(_Model):
@@ -761,6 +778,11 @@ class Meta(_Model):
     version: str
     environments: list[Environment]
     rules: list[RuleInfo]
+    inputs: list[VehicleParam] = Field(
+        default_factory=list,
+        description="Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, "
+        "braked mass percentage, brake position, service (#349). A choice lists its rr:option values.",
+    )
 
 
 class Health(_Model):

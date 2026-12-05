@@ -34,14 +34,17 @@ COMBINATIONS = {
     RR.Union: "union",
     RR.All: "all",
     RR.PantographSpacing: "spacing",
+    RR.BrakedMassPercentage: "ratio",
 }
 MITIGATIONS = {
     RR.OtherRoute: Mitigation.OTHER_ROUTE,
+    RR.SpecialPermission: Mitigation.SPECIAL_PERMISSION,
     RR.ReplanTrain: Mitigation.REPLAN_TRAIN,
     RR.TractionChange: Mitigation.TRACTION_CHANGE,
     RR.Transloading: Mitigation.TRANSLOADING,
     RR.ExceptionalTransport: Mitigation.EXCEPTIONAL_TRANSPORT,
     RR.CompleteData: Mitigation.COMPLETE_DATA,
+    RR.SpecificCheck: Mitigation.SPECIFIC_CHECK,
 }
 # compat:constraint local name -> kind of value the train carries
 _TERMS = {"hasValue", "in"}
@@ -61,15 +64,19 @@ class Rule:
     derogable: bool
     scope: str  # all, traction, leading, pantograph, tail, train
     constraint: str  # local name of compat:constraint, e.g. minInclusive
-    combine_by: str | None = None  # sum, max, min, intersection, union, all, spacing; None = default
+    combine_by: str | None = None  # sum, max, min, intersection, union, all, spacing, ratio; None = default
     vehicle_default: float | None = None
     length_from: str | None = None
+    braked_mass_from: str | None = None  # rr:brakedMassFrom, for rr:BrakedMassPercentage (#349)
     group: str = ""
     mitigation: tuple[Mitigation, ...] = field(default_factory=tuple)
     ranks: int = 0  # compat:rank paths: with more than one the train gives categories, not a number
     requires: bool = False  # rr:requires: equipment the track may require, true or false on the train
     # rr:alsoFits: a vehicle value that implies others (a GA vehicle fits GB and GC), closed
     also_fits: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    input_kind: str = "number"  # an rr:Input with rr:option carries choices (terms)
+    # rr:notApplicableWhen: (input key, value) pairs that make the rule not concern the train
+    not_applicable_when: tuple[tuple[str, str], ...] = ()
     boolean_input: bool = False  # an rr:Input with rr:datatype xsd:boolean
     # rr:technicalUnless: the key of a boolean input; when the train says false, a failure of this
     # rule is technical, not its declared category (a brake it cannot switch off, rinf-atlas#156)
@@ -77,6 +84,10 @@ class Rule:
     # On the input rr:technicalUnless names: the rule it decides and that rule's choices that mean
     # "not fitted". Only vehicles fitted with the brake count for the input (rinf-atlas#156).
     fitted_with: tuple[str, tuple[str, ...]] | None = None
+    # rr:estimateWithout: the key of the rule whose value the train needs too, else the result is
+    # an estimate and the finding ends with rr:estimateNote (axle load alone, rinf-atlas#166)
+    estimate_without: str | None = None
+    estimate_note: str | None = None
 
     @property
     def is_input(self) -> bool:
@@ -87,7 +98,7 @@ class Rule:
     def kind(self) -> str:
         """terms, number or boolean: the shape of the train's value."""
         if self.is_input:
-            return "boolean" if self.boolean_input else "number"
+            return "boolean" if self.boolean_input else self.input_kind
         if self.requires:
             return "boolean"
         if self.constraint in _NUMBER and self.ranks <= 1:
@@ -138,6 +149,25 @@ def _technical_unless(g: Graph, s) -> str | None:
     return str(key)
 
 
+def _estimate_without(g: Graph, s) -> str | None:
+    node = _one(g, s, RR.estimateWithout)
+    if node is None:
+        return None
+    key = _one(g, node, RR.key)
+    if key is None or _one(g, s, RR.estimateNote) is None:
+        raise RuleError(f"{s}: rr:estimateWithout names a rule with an rr:key, and goes with rr:estimateNote")
+    return str(key)
+
+
+def _en_literal(g: Graph, s, p) -> str | None:
+    """The English (or untagged) literal of ``p``."""
+    vals = list(g.objects(s, p))
+    for v in vals:
+        if getattr(v, "language", None) == "en":
+            return str(v)
+    return str(vals[0]) if vals else None
+
+
 def parse_rules(g: Graph) -> list[Rule]:
     """Every compat:Rule and rr:Input of `g`, sorted by key."""
     out = []
@@ -157,6 +187,7 @@ def parse_rules(g: Graph) -> list[Rule]:
             raise RuleError(f"{key}: unknown rr:combineBy {by}")
         dv = _one(g, s, RR.vehicleDefault)
         lf = _one(g, s, RR.lengthFrom)
+        bmf = _one(g, s, RR.brakedMassFrom)
         label = g.value(s, RDFS.label)
         mit = sorted(
             (MITIGATIONS[m] for m in g.objects(s, RR.mitigation) if m in MITIGATIONS),
@@ -186,14 +217,23 @@ def parse_rules(g: Graph) -> list[Rule]:
                 combine_by=COMBINATIONS[by] if by is not None else None,
                 vehicle_default=float(dv) if dv is not None else None,
                 length_from=str(lf) if lf is not None else None,
+                braked_mass_from=str(bmf) if bmf is not None else None,
                 group=str(_one(g, s, RR.group) or ""),
                 mitigation=tuple(mit),
                 ranks=len(list(g.objects(own, COMPAT.rank))),
                 requires=bool(getattr(_one(g, s, RR.requires), "toPython", lambda: False)()),
                 also_fits=_also_fits(g, s, str(key)),
+                input_kind="terms" if s in inputs and (s, RR.option, None) in g else "number",
+                not_applicable_when=tuple(
+                    sorted(
+                        (str(g.value(n, RR.key)), str(g.value(n, RR.value))) for n in g.objects(s, RR.notApplicableWhen)
+                    )
+                ),
                 boolean_input=s in inputs and _one(g, s, RR.datatype) == XSD.boolean,
                 technical_unless=_technical_unless(g, s),
                 fitted_with=fitted_with,
+                estimate_without=_estimate_without(g, s),
+                estimate_note=_en_literal(g, s, RR.estimateNote),
             )
         )
     return sorted(out, key=lambda r: r.key)

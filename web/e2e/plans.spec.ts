@@ -1,4 +1,4 @@
-import { expect, mockPlanner, test, type JourneyAnswer } from './fixtures';
+import { expect, mockPlanner, test, unfold, type JourneyAnswer } from './fixtures';
 import type { Page } from '@playwright/test';
 import { LEVEL_ORDER, LEVELS } from '../src/ui/levels';
 import TWO from '../src/api/fixtures/journey-two-plans.json' with { type: 'json' };
@@ -69,6 +69,7 @@ test('routes are drawn per segment by level, with B dashed and an icon off level
   expect(f.segs).toContain('shortest:E');
   expect(f.icons).toBe(f.segs.filter((s: string) => !s.endsWith(':A')).length);
   // Every level explains itself in the legend.
+  await unfold(page.locator('details.map-legend'));
   await page.getByRole('region', { name: 'Outcome levels' }).getByText('D Exceptional transport may be possible').click();
   await expect(page.getByText('Ask for an exceptional transport.')).toBeVisible();
 });

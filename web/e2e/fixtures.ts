@@ -31,6 +31,8 @@ export async function mockPlanner(page: Page, meta: Meta | 'down' = META, journe
   const requests: { method: string; url: URL; body: unknown }[] = [];
   // The first-run guide (#257) has its own test: elsewhere it is seen already.
   await page.addInitScript(() => { if (!sessionStorage.getItem('rr.guideTest')) localStorage.setItem('rr.guideSeen', '1'); });
+  // The same for the first-run disclaimer (#338).
+  await page.addInitScript(() => { if (!sessionStorage.getItem('rr.disclaimerTest')) localStorage.setItem('rr.disclaimer', '2026-12-05'); });
   await page.route(/tile\.openstreetmap\.org|tiles\.openrailwaymap\.org/, (r) => r.fulfill({ body: PNG, contentType: 'image/png' }));
   // TripleTrail's vector tiles: an empty tile is a valid one.
   await page.route((u) => u.pathname.startsWith('/tt/'), (r) => r.fulfill({ body: Buffer.alloc(0), contentType: 'application/vnd.mapbox-vector-tile' }));
@@ -53,3 +55,14 @@ export async function mockPlanner(page: Page, meta: Meta | 'down' = META, journe
 
 export const test = base;
 export { expect } from '@playwright/test';
+
+/** Opens a <details> that starts folded on a phone (the map's layer list and legend, #339). */
+export async function unfold(details: import('@playwright/test').Locator) {
+  if (!(await details.evaluate((d) => (d as HTMLDetailsElement).open))) await details.locator('summary').first().click();
+}
+
+/** A point on the map at a share of its width and height, so a click lands on it at any size. */
+export async function mapAt(page: import('@playwright/test').Page, fx: number, fy: number) {
+  const box = (await page.locator('#map canvas').boundingBox())!;
+  return { x: Math.round(box.width * fx), y: Math.round(box.height * fy) };
+}

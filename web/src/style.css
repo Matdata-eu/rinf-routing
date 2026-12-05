@@ -131,7 +131,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .spacer { flex: 1; }
 .env { display: flex; align-items: center; gap: 8px; }
 .env-switch { display: flex; background: var(--bar-2); border-radius: 8px; padding: 3px; gap: 2px; }
-.env-switch:empty { display: none; }
+.env-switch:empty { visibility: hidden; width: 104px; height: 34px; box-sizing: border-box; } /* room for PROD/UAT before /api/meta, so the bar does not jump (#279) */
 .seg { border: 0; background: transparent; color: var(--bar-muted); padding: 4px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 28px; }
 .seg[aria-pressed='true'] { background: #fff; color: #10273f; }
 .theme-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--bar-muted); cursor: pointer; }
@@ -147,16 +147,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .skip { position: absolute; left: -9999px; }
 .skip:focus { left: 0.5rem; top: 0.5rem; z-index: 10; background: var(--surface); padding: 0.3rem 0.6rem; }
 
-.layer-ctrl { color: var(--text); border: 0; padding: 6px 10px; margin: 0; background: var(--surface); font-size: 13px; }
-.layer-ctrl legend { float: left; width: 100%; font-weight: 600; padding: 0; margin-bottom: 2px; color: var(--muted); font-size: 12px; }
-.layer-ctrl legend + * { clear: both; }
+.layer-ctrl { color: var(--text); padding: 6px 10px; margin: 0; background: var(--surface); font-size: 13px; }
+.layer-ctrl summary { font-weight: 600; color: var(--muted); font-size: 12px; cursor: pointer; }
+.layer-ctrl fieldset { border: 0; padding: 0; margin: 2px 0 0; }
 .layer-ctrl label { display: block; white-space: nowrap; cursor: pointer; }
 
 @media (max-width: 720px) {
   .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   #panel { overflow-wrap: anywhere; }
-  #panel { border-right: 0; border-bottom: 1px solid var(--border); max-height: 40vh; padding: 14px 16px; }
-  .top { padding-top: 8px; }
+  /* A fixed height, so the map does not jump down when the screen's content arrives (#279). */
+  #panel { border-right: 0; border-bottom: 1px solid var(--border); height: 40vh; padding: 14px 16px; }
+  .top { padding: 8px 12px 0; gap: 4px 6px; }
+  .env-version { min-width: 0; font-size: 12px; }
+  .brand { margin-right: 0; }
   .screens { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; min-height: 44px; }
   .spacer { display: none; }
 }
@@ -165,7 +168,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (max-width: 720px) and (max-height: 560px) {
   #app { height: auto; min-height: 100%; }
   .body { grid-template-rows: auto auto; }
-  #panel { max-height: none; overflow: visible; }
+  #panel { height: auto; max-height: none; overflow: visible; }
   #map { height: max(320px, 80vh); }
 }
 
@@ -351,7 +354,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .share input { min-width: 16rem; }
 .shared-note { border-left: 3px solid var(--accent, #1f4e79); padding-left: 8px; }
 /* Datasets dialog (RINF Atlas's, with the routing column) */
-.env-version { border: 0; background: transparent; cursor: pointer; border-radius: 6px; padding: 4px 6px; min-height: 32px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.env-version { border: 0; background: transparent; cursor: pointer; border-radius: 6px; padding: 4px 6px; min-height: 32px; min-width: calc(15ch + 12px); /* "data 2026-11-28": no jump when it arrives (#279) */ text-decoration: underline dotted; text-underline-offset: 3px; }
 .env-version:hover { background: var(--bar-2); color: var(--bar-text); }
 .datasets-dialog { width: min(1100px, 96vw); max-height: 88vh; padding: 16px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .datasets-dialog::backdrop { background: rgb(10 22 34 / 45%); }
@@ -615,10 +618,41 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .guide-head { display: flex; justify-content: space-between; align-items: center; }
 .guide-head p { margin: 0; }
 .guide-nav { justify-content: space-between; margin-top: 12px; }
+
+/* About, the disclaimer and What's new (#338) */
+.disclaimer { max-width: 520px; width: calc(100vw - 32px); box-sizing: border-box; max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--border); border-top: 4px solid var(--warn-border, #b45309); border-radius: 12px; background: var(--surface); color: var(--text); padding: 16px 20px; box-shadow: var(--shadow); }
+.disclaimer::backdrop { background: rgb(0 0 0 / 0.45); }
+.disclaimer h2 { margin: 2px 0 8px; font-size: 19px; }
+.disclaimer h2:focus { outline: none; }
+.disclaimer p { line-height: 1.5; }
+.disclaimer .row { justify-content: flex-end; margin-top: 12px; }
+.about-section { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 14px; }
+.about-section h3 { margin: 0 0 6px; font-size: 16px; }
+.about-section h4 { margin: 10px 0 4px; font-size: 14px; }
+.about-section p, .about-section li { line-height: 1.5; }
+.about-versions { margin: 4px 0 8px; }
+.news-dot { width: 8px; height: 8px; margin-left: 5px; border-radius: 50%; background: var(--signal); }
 /* Long requests and problems (#258). */
 .busy { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.9s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* Touch screens (#339): every control at least 44 × 44 px (WCAG 2.5.5), whatever the width. Text
+   that only reads stays as it is; a control's hit area grows, its look mostly does not. */
+@media (pointer: coarse) {
+  .btn, .btn.small, .seg, .env-version, .fld, .fld-inline .fld, .lang-select { min-height: 44px; }
+  .brand { min-height: 44px; }
+  .seg, button.link { min-width: 44px; }
+  .theme-btn { width: 44px; height: 44px; }
+  .help-link { min-width: 44px; height: 44px; }
+  .top-help { border: 9px solid transparent; background-clip: padding-box; box-sizing: border-box; }
+  button.link { min-height: 44px; }
+  summary:not(.maplibregl-ctrl-attrib-button) { min-height: 44px; box-sizing: border-box; align-content: center; }
+  label:has(> input[type='checkbox']), label:has(> input[type='radio']) { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+  #map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .plan-title { display: block; min-height: 44px; align-content: center; }
+  a.more, a.back, .journey a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .tabs [role='tab'], .cmp-cell { min-height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--border); } }
 .err-box .btn { margin-top: 6px; }
 .offline-banner { background: var(--lv-C-bg); color: var(--lv-C-ink); padding: 6px 16px; font-size: 13px; }
@@ -626,3 +660,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Trains the planner only checked along the main train's routes (#260, #287). */
 .not-searched { border-left: 3px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-text); border-radius: 4px; padding: 4px 8px; margin: 6px 0; }
 .help.warn { color: inherit; font-weight: 600; }
+
+/* A value that only gives an estimate until another one is entered (#330). */
+.estimate-note { background: var(--warn-bg); color: var(--warn-text); border-left: 3px solid var(--warn-border); border-radius: 4px; padding: 6px 8px; }
+.tag.estimate-tag { background: var(--warn-bg); color: var(--warn-text); }
+
+/* No map in this browser (#328): the map area says why. */
+#map.no-map { display: flex; align-items: center; justify-content: center; background: var(--surface-2); }
+.no-map-note { max-width: 28rem; margin: 16px; padding: 12px 14px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); font-size: 14px; }

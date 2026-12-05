@@ -129,8 +129,11 @@ export function createMap(container: HTMLElement): RRMap {
     attributionControl: { compact: true },
     locale: mapLocale(),
   });
-  map.addControl(new maplibregl.NavigationControl(), 'top-right');
+  // No compass on a phone: two fingers turn the map, and the small map keeps its room.
+  map.addControl(new maplibregl.NavigationControl({ showCompass: !narrow() }), 'top-right');
   map.addControl(new LayerControl(), 'top-right');
+  // MapLibre opens the compact attribution at first; on a phone it stays the "i" button.
+  if (narrow()) map.once('load', () => map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
   onThemeChange((dark) => {
     const c = themed(dark);
     const apply = () => {
@@ -155,12 +158,19 @@ export function createMap(container: HTMLElement): RRMap {
   });
 }
 
-/** Checkboxes for the base layers; a real <fieldset>, so it works with the keyboard. */
+/** A phone-sized map (#339): the layer list starts folded and the attribution as its "i" button,
+ *  so the small map is not covered by its own controls. */
+const narrow = () => matchMedia('(max-width: 720px)').matches;
+
+/** Checkboxes for the base layers; a real <fieldset>, so it works with the keyboard. Folds away
+ *  under its "Layers" summary, folded from the start on a phone. */
 class LayerControl implements maplibregl.IControl {
   private el?: HTMLElement;
   onAdd(map: maplibregl.Map): HTMLElement {
-    this.el = h('fieldset', { class: 'maplibregl-ctrl maplibregl-ctrl-group layer-ctrl' },
-      h('legend', {}, t('map.layers')),
+    this.el = h('details', { class: 'maplibregl-ctrl maplibregl-ctrl-group layer-ctrl', open: !narrow() },
+      h('summary', {}, t('map.layers')),
+      h('fieldset', {},
+      h('legend', { class: 'sr-only' }, t('map.layers')),
       ...TOGGLES.map((tg) => {
         const box = h('input', { type: 'checkbox', id: `layer-${tg.id}` }) as HTMLInputElement;
         box.checked = tg.visible;
@@ -168,7 +178,7 @@ class LayerControl implements maplibregl.IControl {
           for (const id of tg.layers) map.setLayoutProperty(id, 'visibility', box.checked ? 'visible' : 'none');
         });
         return h('label', { for: `layer-${tg.id}` }, box, ' ', tg.id === 'orm' || tg.id === 'osm' ? h('span', { translate: 'no' }, tg.label) : tg.label);
-      }),
+      })),
     );
     return this.el;
   }

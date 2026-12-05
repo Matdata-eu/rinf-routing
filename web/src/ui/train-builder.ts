@@ -47,6 +47,19 @@ function valueText(v: CombinedValue['value']): string {
   return typeof v === 'number' ? num(v, 2) : String(v);
 }
 
+// Passenger or freight, entered for the whole train (rule service, #320): a rule for one
+// service only, such as the freight length limit, does not concern the other.
+const RR = 'http://w3id.org/rinf-routing/ns#';
+export const SERVICE = { key: 'service', passenger: `${RR}PassengerService`, freight: `${RR}FreightService` } as const;
+/** The brake position, entered for the whole train (rule brakePosition, PR 351): the choices from
+ *  /api/meta when a rule lists it, else these. */
+export const BRAKE_POSITION = { key: 'brakePosition', choices: [
+  { iri: `${RR}BrakePositionG`, label: 'builder.brakeG' }, { iri: `${RR}BrakePositionP`, label: 'builder.brakeP' }, { iri: `${RR}BrakePositionR`, label: 'builder.brakeR' },
+] as const };
+const serviceOf = (tr: Train): string => { const v = tr.values?.[SERVICE.key]; return (Array.isArray(v) ? v[0] : v) as string ?? ''; };
+/** A locomotive with load behind it: the service is most likely freight. */
+const looksFreight = (tr: Train) => tr.groups.length > 1 && tr.groups.some((g) => g.kind === 'load');
+
 export function trainBuilder(): HTMLElement {
   const root = h('section', { class: 'train-builder', 'aria-labelledby': 'trains-title' });
   let trains = savedTrains();
@@ -57,11 +70,32 @@ export function trainBuilder(): HTMLElement {
   let combineTimer: ReturnType<typeof setTimeout> | undefined;
   let dragFrom = -1;
   let note = '';
+  /** The service was filled in here from the load groups, not by the user. */
+  let serviceGuessed = false;
+  /** The user picked a service (or none) for this train: no more guessing. */
+  let serviceTouched = false;
+
+  function setService(v: string) {
+    if (!current) return;
+    const values = { ...(current.values ?? {}) };
+    if (v) values[SERVICE.key] = v; else delete values[SERVICE.key];
+    current.values = values;
+  }
+  /** Freight for a new train with load groups and no service yet, said so beside the field. A
+   *  saved train is never guessed: its empty service may be a "Not said" the user chose. */
+  function guessService(): boolean {
+    if (!current || serviceOf(current) || serviceGuessed || serviceTouched || !looksFreight(current)) return false;
+    if (trains.some((x) => x.id === current!.id)) return false;
+    setService(SERVICE.freight);
+    serviceGuessed = true;
+    return true;
+  }
 
   const vehicleOf = (id: string) => current?.vehicles.find((v) => v.id === id);
   const groupName = (g: VehicleGroup) => vehicleOf(g.vehicle)?.label ?? t('builder.missingVehicle');
 
   function changed() {
+    guessService();
     dirty = true;
     note = '';
     clearTimeout(combineTimer);
@@ -84,8 +118,10 @@ export function trainBuilder(): HTMLElement {
 
   function open(t: Train | null) {
     current = t ? structuredClone(t) : null;
+    serviceGuessed = false;
+    serviceTouched = false;
     derivePicked = null;
-    dirty = false;
+    dirty = guessService(); // a guess is a change: Save keeps it
     combined = null;
     note = '';
     draw();
@@ -288,6 +324,107 @@ export function trainBuilder(): HTMLElement {
     root.querySelector<HTMLElement>('#derive-go')?.focus();
   }
 
+  // ---------- whole-train values ----------
+  /** A whole-train choice (service, brake position): the options from /api/meta (Meta.inputs,
+   *  else a rule's vehicle list), else `fallback`; "Not said" first. */
+  function choiceField(o: { key: string; id: string; label: string; help: string; fallback: { iri: string; label: string }[];
+    value: string; onChange: (v: string) => void }): HTMLElement {
+    const meta = lastMeta();
+    const fromMeta = [...(meta?.inputs ?? []), ...(meta?.rules ?? []).flatMap((r) => r.vehicle ?? [])].find((p) => p.key === o.key)?.values;
+    const choices = fromMeta?.length ? fromMeta.map((v) => ({ iri: v.iri, label: v.label, data: true }))
+      : o.fallback.map((c) => ({ ...c, data: false }));
+    const sel = h('select', { id: o.id, class: 'fld', 'aria-describedby': `${o.id}-help` },
+      h('option', { value: '' }, t('builder.serviceUnset')),
+      ...choices.map((c) => h('option', { value: c.iri, ...(c.data ? { translate: 'no' } : {}) }, c.label))) as HTMLSelectElement;
+    sel.value = o.value;
+    sel.addEventListener('change', () => o.onChange(sel.value));
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: o.id }, o.label), sel,
+      h('div', { class: 'help', id: `${o.id}-help` }, o.help));
+  }
+
+  function serviceField(): HTMLElement {
+    // the two the planner knows (PR 319) when the meta lists none
+    const guessed = serviceGuessed && serviceOf(current!) === SERVICE.freight;
+    return choiceField({
+      key: SERVICE.key, id: 'train-service', label: t('builder.service'),
+      help: guessed ? t('builder.serviceGuessed') : t('builder.serviceHelp'),
+      fallback: [{ iri: SERVICE.passenger, label: t('builder.servicePassenger') }, { iri: SERVICE.freight, label: t('builder.serviceFreight') }],
+      value: serviceOf(current!),
+      onChange: (v) => { setService(v); serviceGuessed = false; serviceTouched = true; changed(); },
+    });
+  }
+
+  /** The brake response time (rule brakeResponseTime, #315): seconds, empty means the planner's 2 s. */
+  function responseField(): HTMLElement {
+    const key = 'brakeResponseTime';
+    const v = current!.values?.[key];
+    const field = h('input', { id: 'train-response', class: 'fld num', type: 'number', min: '0', max: '120', step: '0.5', inputmode: 'decimal', value: v == null ? '' : String(v), 'aria-describedby': 'train-response-help train-response-err' }) as HTMLInputElement;
+    const err = h('div', { class: 'err', id: 'train-response-err' });
+    field.addEventListener('change', () => {
+      const raw = field.value.trim();
+      const n = Number(raw);
+      if (raw && (!Number.isFinite(n) || n < 0 || n > 120)) { err.textContent = t('builder.responseBad'); field.setAttribute('aria-invalid', 'true'); return; }
+      err.textContent = '';
+      field.removeAttribute('aria-invalid');
+      const values = { ...(current!.values ?? {}) };
+      if (raw) values[key] = n; else delete values[key];
+      current!.values = values;
+      changed();
+    });
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: 'train-response' }, t('builder.response')), h('span', { class: 'unit-row' }, field, ' ', t('builder.seconds')),
+      h('div', { class: 'help', id: 'train-response-help' }, t('builder.responseHelp')), err);
+  }
+
+  /** The brake position for the whole train (rule brakePosition, #353): G, P or R, or not said. */
+  function brakePositionField(): HTMLElement {
+    const key = BRAKE_POSITION.key;
+    const v = current!.values?.[key];
+    return choiceField({
+      key, id: 'train-brake-position', label: t('builder.brakePosition'), help: t('builder.brakePositionHelp'),
+      fallback: BRAKE_POSITION.choices.map((c) => ({ iri: c.iri, label: t(c.label) })),
+      value: ((Array.isArray(v) ? v[0] : v) as string) ?? '',
+      onChange: (x) => {
+        const values = { ...(current!.values ?? {}) };
+        if (x) values[key] = x; else delete values[key];
+        current!.values = values;
+        changed();
+      },
+    });
+  }
+
+  /** The braked mass percentage λ (rule brakedMassPercentage, #353): worked out by the planner from
+   *  the vehicles' braked mass and percentage (combine), or entered here, which wins. */
+  function lambdaField(): HTMLElement {
+    const key = 'brakedMassPercentage';
+    const entered = current!.values?.[key];
+    const computed = !entered && combined && !('error' in combined) ? combined.values.find((r) => r.key === key) : undefined;
+    const field = h('input', {
+      id: 'train-lambda', class: 'fld num', type: 'number', min: '0', max: '250', step: '1', inputmode: 'decimal',
+      value: entered == null ? '' : String(entered), placeholder: computed?.value != null ? num(Number(computed.value), 1) : '',
+      'aria-describedby': 'train-lambda-help train-lambda-err',
+    }) as HTMLInputElement;
+    const err = h('div', { class: 'err', id: 'train-lambda-err' });
+    field.addEventListener('change', () => {
+      const raw = field.value.trim();
+      const n = Number(raw);
+      if (raw && (!Number.isFinite(n) || n <= 0 || n > 250)) { err.textContent = t('builder.lambdaBad'); field.setAttribute('aria-invalid', 'true'); return; }
+      err.textContent = '';
+      field.removeAttribute('aria-invalid');
+      const values = { ...(current!.values ?? {}) };
+      if (raw) values[key] = n; else delete values[key];
+      current!.values = values;
+      changed();
+    });
+    const help = entered != null ? t('builder.lambdaEntered')
+      : computed?.value != null ? t('builder.lambdaComputed', { n: num(Number(computed.value), 1) })
+      : computed ? t('builder.lambdaMissing') : t('builder.lambdaHelp');
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: 'train-lambda' }, t('builder.lambda')), h('span', { class: 'unit-row' }, field, ' %'),
+      h('div', { class: 'help', id: 'train-lambda-help' }, help), err);
+  }
+
   // ---------- combined values ----------
   function combinedTable(): HTMLElement | null {
     if (!current?.groups.length) return null;
@@ -346,6 +483,10 @@ export function trainBuilder(): HTMLElement {
       parts.push(
         h('div', { class: 'train-edit' },
           h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, t('builder.name')), nameField),
+          serviceField(),
+          responseField(),
+          lambdaField(),
+          brakePositionField(),
           current.groups.length ? drawing() : h('p', { class: 'muted small' }, t('builder.empty')),
           lead > 0 ? h('p', { class: 'err' }, t('builder.cabNotFront')) : null,
           current.groups.length && lead < 0 ? h('p', { class: 'help' }, t('builder.noCab')) : null,

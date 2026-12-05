@@ -24,6 +24,11 @@ transport may be possible; not compatible.
   `not_applicable`, not `fail`. An electric-only train on such a track still fails. Leaving the
   value empty stays `not_checked` (level B at best), because the app cannot tell a diesel
   vehicle from an incomplete one.
+- A rule may declare that a missing infrastructure value means not applicable, when RINF only
+  requires the value on part of the network (`rr:whenMissing rr:NotApplicable`; the TEN-T
+  freight train length, rinf-atlas#161). A rule is also `not_applicable` when the train's
+  value for an input names the rule's `rr:notApplicableWhen` value (a passenger train and the
+  freight train length).
 - Each rule is classified `technical` or `operational`, and technical rules `derogable` or not.
 - Levels, first that applies wins: **E** non-derogable technical fail; **D** derogable technical
   fail; **C** operational fail; **B** unknown or not checked; **A** all pass.

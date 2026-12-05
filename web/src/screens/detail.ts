@@ -10,7 +10,8 @@ import { problemBox, problemOf } from '../ui/problem';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import { changesPanel } from '../ui/changes';
 import { showClosed } from '../map/closed-layer';
-import { checkedOnlyNote, findingLevel, hm, km, NETWORK, placeOf, segFacts, titles, uniq } from '../ui/plan-text';
+import { isNoMap } from '../map/no-map';
+import { checkedOnlyNote, findingLevel, needsCheck, hm, km, NETWORK, placeOf, segFacts, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
 import { driverCoverPanel } from '../ui/driver-cover';
 import { printSheet } from '../ui/print-sheet';
@@ -48,6 +49,9 @@ function describeUrl(iri: string, env: string): string {
   return safe(tpl ? tpl.replaceAll('{iri}', encodeURIComponent(iri)).replaceAll('{env}', encodeURIComponent(env)) : iri);
 }
 
+/** A finding's level badge: "B · Check needed" when the track asks for a specific check. */
+const findingBadge = (f: Finding) => levelBadge(findingLevel(f), { short: true, ...(needsCheck(f) ? { label: t('level.B.check') } : {}) });
+
 function setBy(f: Finding, req: JourneyRequest, leg: string): string {
   const train = req.trains.find((x) => x.id === leg) ?? req.trains[0];
   if (!f.set_by?.length) return t('detail.wholeTrain');
@@ -58,14 +62,16 @@ function actions(f: Finding, s: Segment): string[] {
   const im = s.infrastructure_manager ?? t('detail.theIm');
   // A value is missing: completing it is what helps, not the rule's remedies for a failure.
   if (f.result === 'not_checked') return [t('act.addValue')];
-  if (f.result === 'unknown') return [t('act.publish', { im })];
+  if (f.result === 'unknown' && !f.mitigation?.includes('specific_check')) return [t('act.publish', { im })];
   const text: Record<string, string> = {
     other_route: t('act.other_route'),
+    special_permission: t('act.special_permission', { im }),
     traction_change: t('act.traction_change'),
     transloading: t('act.transloading'),
     exceptional_transport: t('act.exceptional_transport', { im }),
     replan_train: t('act.replan_train'),
     complete_data: t('act.publish', { im }),
+    specific_check: t('act.specific_check', { im }),
   };
   return (f.mitigation ?? []).map((m) => text[m]).filter(Boolean);
 }
@@ -203,7 +209,7 @@ export const detailScreen: ScreenDef = {
         printBtn.disabled = true;
         routes.highlight(null, 0, 0, { zoom: false });
         routes.fit([plan]);
-        lastImage = await mapPicture();
+        lastImage = isNoMap(map) ? null : await mapPicture();
         printBtn.disabled = false;
         if (!alive) return;
         afterPrint();
@@ -248,7 +254,7 @@ export const detailScreen: ScreenDef = {
           h('span', { class: 'muted small' }, ...segFacts(s, span(s)))),
         prev && changes.length ? h('p', { class: 'small' }, ...rich('detail.changes', { changes: changes.join('; ') })) : null,
         fs.length
-          ? h('ul', { class: 'strip-findings' }, ...fs.map((f) => h('li', {}, levelBadge(findingLevel(f), { short: true }), ' ', h('b', { translate: 'no' }, ruleLabel(f)), ': ', h('span', { translate: 'no' }, f.message),
+          ? h('ul', { class: 'strip-findings' }, ...fs.map((f) => h('li', {}, findingBadge(f), ' ', h('b', { translate: 'no' }, ruleLabel(f)), ': ', h('span', { translate: 'no' }, f.message),
             f.set_by?.length ? h('span', { class: 'muted' }, ` (${setBy(f, req, leg)})`) : null)))
           : h('p', { class: 'small' }, t('detail.allPassHere')),
         help.length ? h('div', { class: 'small' }, ...rich('detail.helpHere', { help: help.join(' ') })) : null,
@@ -256,7 +262,6 @@ export const detailScreen: ScreenDef = {
     }
 
     function findingCard(f: Finding, s: Segment, leg: string, plan: Plan, req: JourneyRequest): HTMLElement {
-      const lv = findingLevel(f);
       const category = f.category === 'technical' || f.category === 'operational' ? t(`category.${f.category}`) : f.category;
       const cls = f.category === 'technical' ? t(f.derogable ? 'detail.waivable' : 'detail.notWaivable', { category }) : category;
       const acts = actions(f, s);
@@ -266,7 +271,7 @@ export const detailScreen: ScreenDef = {
       const more = h('details', { class: 'finding-more' },
         h('summary', {}, t('detail.more')),
         h('dl', { class: 'kv' },
-          h('dt', {}, t('detail.infra')), h('dd', f.infra_value ? { translate: 'no' } : {}, f.infra_value ?? (f.result === 'unknown' ? t('detail.noRinf') : '–')),
+          h('dt', {}, t('detail.infra')), h('dd', f.infra_value ? { translate: 'no' } : {}, f.infra_value ?? (f.result === 'unknown' && !needsCheck(f) ? t('detail.noRinf') : '–')),
           h('dt', {}, t('detail.train')), h('dd', f.train_value ? { translate: 'no' } : {}, f.train_value ?? (f.result === 'not_checked' ? t('detail.noValue') : '–')),
           h('dt', {}, t('detail.setBy')), h('dd', {}, setBy(f, req, leg)),
           h('dt', {}, t('detail.elements')), h('dd', {}, els.length ? h('ul', { class: 'els' }, ...els.map((iri) => h('li', {}, h('a', { href: describeUrl(iri, env), target: '_blank', rel: 'noopener', title: iri, translate: 'no' }, lastPart(iri)), h('span', { class: 'sr' }, ` ${t('detail.newTab')}`)))) : t('detail.notListed')),
@@ -280,7 +285,7 @@ export const detailScreen: ScreenDef = {
       const show = h('button', { type: 'button', class: 'link' }, t('detail.show'));
       show.addEventListener('click', () => routes.highlight(plan, s.from_km, s.to_km));
       return h('article', { class: 'finding' },
-        h('div', { class: 'plan-head' }, levelBadge(lv, { short: true }), h('span', { class: 'muted small' }, h('span', { translate: 'no' }, ruleLabel(f)), ` · ${cls}`)),
+        h('div', { class: 'plan-head' }, findingBadge(f), h('span', { class: 'muted small' }, h('span', { translate: 'no' }, ruleLabel(f)), ` · ${cls}`)),
         h('p', { class: 'msg', translate: 'no' }, f.message),
         acts.length ? h('ul', { class: 'acts', 'aria-label': t('detail.whatToDo') }, ...acts.map((a) => h('li', {}, a))) : null,
         h('div', { class: 'row' }, show),
@@ -298,8 +303,10 @@ export const detailScreen: ScreenDef = {
       const shares = [...by].sort((a, b) => b[1] - a[1]);
       const sol = segs.filter((s) => s.network_level === 'sol');
       const missing = new Map<string, { km: number; who: Set<string>; train: boolean }>();
+      const checks = new Map<string, number>();
       for (const s of segs) for (const f of s.findings ?? []) {
         if (f.result !== 'unknown' && f.result !== 'not_checked') continue;
+        if (needsCheck(f)) { checks.set(f.key, (checks.get(f.key) ?? 0) + s.to_km - s.from_km); continue; }
         const m = missing.get(f.key) ?? { km: 0, who: new Set(), train: f.result === 'not_checked' };
         m.km += s.to_km - s.from_km;
         if (s.infrastructure_manager) m.who.add(s.infrastructure_manager);
@@ -323,6 +330,8 @@ export const detailScreen: ScreenDef = {
           missing.size
             ? h('ul', { class: 'plain' }, ...[...missing].map(([k, m]) => h('li', {}, m.train ? t('detail.missingTrain', { rule: label(k), km: km(m.km) }) : t('detail.missingRinf', { rule: label(k), km: km(m.km), ims: [...m.who].join(', ') }))))
             : h('p', {}, t('detail.noMissing'))),
+        checks.size ? h('div', {}, h('b', {}, t('detail.checks')),
+          h('ul', { class: 'plain' }, ...[...checks].map(([k, n]) => h('li', {}, t('detail.checkKm', { rule: label(k), km: km(n) }))))) : null,
         h('p', { class: 'muted small' }, t('detail.disclaimer')),
       );
     }

@@ -10,10 +10,88 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`load_test`). See docs/operations.md (#323).
 
 ### Fixed
+- Staging: "Create the server" waits up to 10 minutes for a cancelled run to free the data
+  volume and retries a failed create; "Keep the server for a look" runs only when a server
+  was created.
+- Web: without WebGL, printing a plan no longer waits for a map picture, and the stand-in map
+  is not a thenable; the print sheet says "Check needed" on a segment whose only open findings
+  ask for a specific check; the estimate note describes its vehicle field (review follow-ups
+  of PRs 332, 335, 336).
+- nginx refuses a `timeout` argument on the public TripleTrail paths, so outside callers can't raise TripleTrail's timeout (#342).
+- Network build: TripleTrail cut every request at 120 s, so a PROD rebuild on staging failed at
+  its final MOVE (about 7M triples, minutes long) and started again, for ever. Each planner call
+  now asks TripleTrail for its own timeout (API requests `RR_TIMEOUT_S`, the build 900 s), which
+  `deploy/tripletrail-limits.json` allows up to 1800 s; the map API keeps 120 s. The build logs
+  each stage with its duration (#340).
+
+### Added
+- /api/meta: each vehicle parameter carries `combine_by`, how vehicles' values combine (for
+  the web's nested ERATV values).
+- Web: braking inputs in the editors. A vehicle has a braked mass and a braked mass percentage
+  (filled from ERATV 4.7.6 where known), and a train shows the λ the planner works out from its
+  vehicles, which can be overridden, and takes a brake position (G, P or R) (#353).
+- Train inputs for braking: braked mass and braked mass percentage (λ, worked out from every
+  vehicle's ERATV 4.7.6 values, never from part of the train) and brake position G/P/R. No rule
+  reads λ yet: its conversion to a stopping distance waits for a verified source (#349).
+- Braking distance: a train's declared emergency stopping distance (ERATV 4.7.5, new input
+  `emergencyStoppingDistance`, `rr:declaredFrom`) comes before the mean deceleration. It counts
+  only when every vehicle declares one, and the finding says which of the two it used (#316).
+- Web: a vehicle added from ERATV gets its declared emergency stopping distance (ERATV 4.7.5),
+  the longest of its type's braking profiles, so the braking check can use it (#348).
+- Web: an About page (what the app is, who makes it, data sources and the loaded data versions,
+  links, a licence placeholder) with What's new from CHANGELOG.md, and a dot on About after an
+  update. A disclaimer to acknowledge on the first visit says the plans do not replace an RU's
+  route compatibility check (#338).
+- Web: the vehicle editor marks a value as an estimate while the value it needs as well is
+  missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
+- Web: the train editor has a brake response time (s) for the whole train, used by the braking
+  distance estimate; empty means the planner's 2 s (#315).
+- Rules: an axle load given without a mass per metre is called an estimate in the finding, and
+  `/api/meta` names the pair (`estimate_without`, `estimate_note`) so the vehicle editor can warn
+  (EN 15528, rinf-atlas#166).
+- Rules: the contact line type (overhead line, third rail, fourth rail) is compared with the
+  types the vehicle collects current from, so a 750 V DC overhead vehicle no longer matches a
+  750 V DC third rail (rinf-atlas#155). The vehicle's value is `rr:contactLineSystemType`: ERA
+  defines the property only for the track's contact line. Network schema 19.
+
+### Changed
+- Web: phone layout (#339). On a touch screen every control is at least 44 × 44 px; at 720 px
+  and less the top bar is tighter, the map's layer list starts folded, the attribution stays its
+  "i" button and there is no compass. The whole e2e suite also runs on a 360 × 740 phone, and
+  e2e/phone.spec.ts checks every screen for sideways scrolling and small touch targets.
+
+- Web: the performance budget counts the best of up to three Lighthouse runs per screen
+  instead of the median, and stops once a run is within budget, so runner noise no longer fails
+  unrelated PRs (#329).
+
+### Fixed
+- Web: in a browser without WebGL the app no longer stops before it starts. The map area says the
+  map needs WebGL; planning, plans, trains, drivers and help work without it, and the network
+  view says it needs the map (#328).
+- Rules: a track that says its energy supply system or contact line does not apply
+  (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
+  electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).
+
+### Fixed
+- Web on phones: the page no longer jumps while it loads (layout shift 0.18 to 0.44 down to
+  under 0.02): the side panel has a fixed height, and the top bar keeps room for the environment
+  switch and data version (#279). The UAT notice no longer repeats the data version.
+- Web: Compare, Network, Trains, Drivers and Plan detail load when first shown, and nginx caches
+  the hashed assets for a year (#279).
+- Rules: the train length rule is what RINF's value is, the freight train length without special
+  permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
+  concerned, a track without the value publishes no limit (not applicable, not unknown), and a
+  longer freight train needs a special permission (new mitigation `special_permission`, level C).
+  Network schema 14.
 - Rules: the braking distance adds the distance run during the brake response time (new input
   `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
   gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
   a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
+- Rules: a track that asks for a specific check no longer passes plainly (rinf-atlas#162). Gauging
+  check locations and transversal documents, a train detection system's specific check or French
+  limitation, and structure check locations turn a pass into unknown (level B) with the new
+  mitigation `specific_check` and a "Specific check needed" message (`rr:checkPath`, replacing the
+  braking rule's `rr:caveatPath`). Network schema 16.
 - Rules: current limitation is not applicable to a train with own traction on a track without
   a contact line, like the other contact line rules, and a maximum train current of 0 A counts
   as no value (rinf-atlas#159). Network schema 11.
@@ -82,6 +160,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Web: a finding that is B because the infrastructure manager asks for a specific check reads
+  "B · Check needed", not "Data missing", and the plan's data tab lists these checks apart from
+  missing data; the level B legend and Help say so (PR 322).
+- Rules: safe consist length on the vehicle uses ERA's safe-consist-length codes on
+  `era:safeConsistLengthInformationNecessary`, as ERATV 4.13.1.10 states them, instead of
+  `rr:SafeConsistLength*` choices, so an ERATV import fills it. Trains stored in the browser, links
+  and files are migrated (network `SCHEMA_VERSION` 15, #308).
 - Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
   to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
@@ -98,9 +183,19 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the train editor has a Service field, passenger or freight, for the whole train. It
+  starts as freight for a train with load groups and says so; trains stored without it keep
+  working, and every rule then applies (#320).
+- Web: a performance budget checked in CI (#279; docs/performance.md): bundle sizes and mobile
+  Lighthouse (score, LCP, TBT, CLS) on Plan, Plans, Plan detail and Network against
+  `web/perf/budget.json`.
 - Web: a plan for another date lists what differs from today along it (new elements, and values
   that change with today's and the date's value and result), each with Show on the map, and the
   sections of today's shortest route that are gone on that date, dashed red on the map (#297).
+- Rules: contact strip material (TSI OPE Appendix D1, rinf-atlas#162). The contact line must permit
+  a material every vehicle with a raised pantograph may be fitted with (RINF 1.1.1.2.3.4, ERATV
+  4.10.10); clear ERATV free-text materials are aliased to RINF's codes. Technical, not
+  derogable; not applicable without a contact line. Network schema 15.
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).

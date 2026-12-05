@@ -22,7 +22,14 @@ rrsh:Rule a sh:NodeShape ;
         rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
         rrsh:paramGroup, rrsh:unit, rrsh:datatype, rrsh:requires, rrsh:impliedValue, rrsh:option,
         rrsh:noneFrom, rrsh:linked, rrsh:withoutValue, rrsh:withoutMatches, rrsh:brakingDistance,
-        rrsh:anyOf, rrsh:unknownValue .
+        rrsh:anyOf, rrsh:unknownValue, rrsh:checkMessage .
+
+rrsh:checkMessage sh:path rr:checkMessage ;
+    sh:maxCount 1 ;
+    sh:datatype rdf:langString ;
+    sh:languageIn ( "en" ) ;
+    sh:pattern "^(?:[^{}]|\\{check\\})*$" ;
+    sh:message "rr:checkMessage is one English template; its only placeholder is {check}." .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -56,7 +63,7 @@ rrsh:scope sh:path rr:scope ;
 
 rrsh:mitigation sh:path rr:mitigation ;
     sh:minCount 1 ;
-    sh:in ( rr:OtherRoute rr:ReplanTrain rr:TractionChange rr:Transloading rr:ExceptionalTransport rr:CompleteData ) ;
+    sh:in ( rr:OtherRoute rr:SpecialPermission rr:ReplanTrain rr:TractionChange rr:Transloading rr:ExceptionalTransport rr:CompleteData ) ;
     sh:message "A rule has one or more rr:mitigation from ontology/rr.ttl." .
 
 rrsh:group sh:path rr:group ;
@@ -66,7 +73,7 @@ rrsh:group sh:path rr:group ;
 
 rrsh:combineBy sh:path rr:combineBy ;
     sh:maxCount 1 ;
-    sh:in ( rr:Sum rr:Max rr:Min rr:Intersection rr:Union rr:All rr:PantographSpacing ) ;
+    sh:in ( rr:Sum rr:Max rr:Min rr:Intersection rr:Union rr:All rr:PantographSpacing rr:BrakedMassPercentage ) ;
     sh:message "A rule has at most one rr:combineBy from ontology/rr.ttl." .
 
 rrsh:lengthFrom sh:path rr:lengthFrom ;
@@ -77,6 +84,16 @@ rrsh:lengthFrom sh:path rr:lengthFrom ;
         sh:message "A rule combined by rr:PantographSpacing names the length characteristic in rr:lengthFrom." ;
         sh:select """
             SELECT $this WHERE { $this rr:combineBy rr:PantographSpacing . FILTER NOT EXISTS { $this $PATH ?l } }"""
+    ] .
+
+rrsh:brakedMassFrom sh:path rr:brakedMassFrom ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:sparql [
+        sh:prefixes rrsh: ;
+        sh:message "A rule combined by rr:BrakedMassPercentage names the braked mass characteristic in rr:brakedMassFrom." ;
+        sh:select """
+            SELECT $this WHERE { $this rr:combineBy rr:BrakedMassPercentage . FILTER NOT EXISTS { $this $PATH ?l } }"""
     ] .
 
 # Message templates: language-tagged, English required, one per language, and only the known
@@ -100,7 +117,7 @@ rrsh:messageWhenMissing sh:path rr:messageWhenMissing ;
 
 rrsh:Input a sh:NodeShape ;
     sh:targetClass rr:Input ;
-    sh:property rrsh:key, rrsh:scope, rrsh:group, rrsh:combineBy ,
+    sh:property rrsh:key, rrsh:scope, rrsh:group, rrsh:combineBy , rrsh:brakedMassFrom ,
         [ sh:path compat:vehiclePath ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An input has one compat:vehiclePath." ] ;
     sh:not [ sh:class compat:Rule ] ;
     sh:message "An rr:Input has a key, a scope, a group and a vehicle path, and is not a compat:Rule." .
@@ -109,10 +126,9 @@ rrsh:brakingDistance sh:path rr:brakingDistance ;
     sh:maxCount 1 ;
     sh:node [
         sh:property [ sh:path rr:speedPath ; sh:minCount 1 ; sh:maxCount 1 ] ,
-            [ sh:path rr:speedFrom ; sh:maxCount 1 ; sh:class rr:Input ] ,
-            [ sh:path rr:caveatPath ; sh:maxCount 1 ] ;
+            [ sh:path rr:speedFrom ; sh:maxCount 1 ; sh:class rr:Input ] ;
     ] ;
-    sh:message "An rr:brakingDistance has one rr:speedPath, and at most one rr:speedFrom (an rr:Input) and one rr:caveatPath." .
+    sh:message "An rr:brakingDistance has one rr:speedPath, and at most one rr:speedFrom (an rr:Input)." .
 rrsh:paramGroup sh:path rr:paramGroup ;
     sh:minCount 1 ;
     sh:languageIn ( "en" ) ;

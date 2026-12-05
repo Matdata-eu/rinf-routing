@@ -15,7 +15,7 @@ const ul = (...keys: MessageKey[]) => h('ul', {}, ...keys.map((k) => h('li', {},
 const BODIES: Record<string, () => (Node | string)[]> = {
   levels: () => [
     p('help.levels.1'), levelLegend(), p('help.levels.2'),
-    ul('help.levels.pass', 'help.levels.fail', 'help.levels.noValue', 'help.levels.trainNoValue', 'help.levels.notApplicable'),
+    ul('help.levels.pass', 'help.levels.fail', 'help.levels.noValue', 'help.levels.trainNoValue', 'help.levels.check', 'help.levels.notApplicable'),
     p('help.levels.3'), p('help.levels.4'),
   ],
   search: () => [

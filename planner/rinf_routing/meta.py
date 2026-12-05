@@ -18,11 +18,12 @@ from dataclasses import dataclass
 
 from rdflib import Graph, Literal, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import RDF, RDFS, XSD
+from rdflib.namespace import RDF, RDFS, SH, XSD
 
 from .models import Meta, ParamValue, RuleInfo, VehicleParam
 from .network.queries import is_iri
 from .rules import COMPAT, RR, Rule, parse_rules
+from .train import combine_by
 from .tripletrail import TripleTrail
 
 log = logging.getLogger("rinf_routing.meta")
@@ -84,6 +85,7 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
                 multiple=datatype == "concept",
                 comment=_en(g, node, RDFS.comment),
                 group=_en(g, node, RR.paramGroup) or r.group.capitalize(),
+                combine_by=combine_by(r),
             ),
             _last(g, g.value(own, COMPAT.edgePath)),
             [str(n) for n in g.objects(node, COMPAT.noneValue)],
@@ -97,10 +99,12 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
 def _inputs(g: Graph, rule: URIRef, inputs: set[str]) -> list[str]:
     """The rr:Input keys a rule reads: an rr:key on its compat:selectBy or compat:field nodes
     (maximum speed for the load capabilities, pantograph spacing for raised pantographs), and the
-    input its rr:brakingDistance takes the speed from (rr:speedFrom: maximum speed)."""
+    inputs its rr:brakingDistance takes the speed and declared stopping distance from."""
     subs = [*g.objects(rule, COMPAT.field), *g.objects(rule, COMPAT.selectBy)]
     subs += [s for f in list(subs) for s in g.objects(f, COMPAT.selectBy)]
-    subs += [s for b in g.objects(rule, RR.brakingDistance) for s in g.objects(b, RR.speedFrom)]
+    subs += [
+        s for b in g.objects(rule, RR.brakingDistance) for p in (RR.speedFrom, RR.declaredFrom) for s in g.objects(b, p)
+    ]
     keys = [str(k) for s in subs if (k := g.value(s, RR.key)) is not None and str(k) in inputs]
     return list(dict.fromkeys(keys))
 
@@ -116,7 +120,30 @@ class MetaBuilder:
         self.inputs = {
             r.key: _inputs(self.graph, URIRef(r.iri), {i.key for i in every if i.is_input}) for r in self.rules
         }
+        read = {k for ks in self.inputs.values() for k in ks}
+        self.free_inputs = [r for r in every if r.is_input and r.key not in read]
         self.vocabulary: dict[str, dict] | None = None
+
+    def input_infos(self) -> list[VehicleParam]:
+        """The rr:Inputs no rule lists among its vehicle values (#349): every value the vehicle
+        and train editors can still offer, a choice with its rr:option values."""
+        g, out = self.graph, []
+        for r in self.free_inputs:
+            p = self.params.get(r.key)
+            if p is None:
+                continue
+            param = p.param.model_copy(deep=True)
+            node = URIRef(r.iri)
+            opts = sorted(g.objects(node, RR.option), key=lambda o: int(g.value(o, SH.order) or 0))
+            param.values = [
+                ParamValue(iri=str(c), label=_en(g, o, RDFS.label) or str(c).rsplit("#", 1)[-1])
+                for o in opts
+                if (c := g.value(o, RR.choice)) is not None
+            ]
+            param.scope = r.scope
+            param.order = int(o) if (o := g.value(node, RR.order)) is not None else None
+            out.append(param)
+        return sorted(out, key=lambda i: i.order if i.order is not None else 10**6)
 
     def rule_infos(self) -> list[RuleInfo]:
         voc = self.vocabulary or {}
@@ -155,6 +182,8 @@ class MetaBuilder:
                     help=_en(self.graph, URIRef(r.iri), RDFS.comment),
                     order=int(o) if (o := self.graph.value(URIRef(r.iri), RR.order)) is not None else None,
                     vehicle=vehicle,
+                    estimate_without=r.estimate_without,
+                    estimate_note=r.estimate_note,
                 )
             )
         # rr:order (shared with RINF Atlas); a rule without one comes last, in file order

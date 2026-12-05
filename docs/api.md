@@ -70,6 +70,10 @@ class, scope, mitigations, help text and `vehicle`, the values the rule reads fr
   `unit` (the rule's `compat:factor`). Only axle load has one (0.001: ERATV in kg, the rules in t);
   for every other parameter ERATV and the rules use the same unit (#143, as RINF Atlas's
   `atlas:pathFactor`).
+- `combine_by`: how several vehicles' values make the train's: `rr:combineBy` (`sum`, `max`, `min`,
+  `intersection`, `union`, `all`, `spacing`, `ratio`), else what the constraint implies (`max` for a
+  minimum, `min` for a maximum, `intersection` for concepts, `all` for booleans). The web uses it
+  too to pick one of the nested values ERATV gives a vehicle.
 - `values` (concepts): the ERA code list of the track property the rule compares with
   (`era:inSkosConceptScheme`, deprecated concepts left out), with English labels; the rule's
   `compat:noneValue` first, marked `none`. `comment` is the ERA property's `rdfs:comment`, else
@@ -78,6 +82,10 @@ class, scope, mitigations, help text and `vehicle`, the values the rule reads fr
   after the rule's own parameter (#124): the maximum speed under the load capability rules, the
   pantograph spacing under raised pantographs. An input is no rule of its own, so the same
   parameter can come under several rules: the editor shows one field per `key`.
+- `inputs`: the `rr:Input`s that no rule lists under `vehicle` (#349), as `VehicleParam`s in
+  `rr:order`, each with its `scope` and `order`: braked mass, braked mass percentage, brake
+  position, service and brake response time today. A choice (`rr:option`) lists its options in
+  `values`, in `sh:order`.
 
 The rules are read once; the code lists, labels and comments come from TripleTrail (the first
 environment's dataset) on the first request that reaches it. Until then the parameters come

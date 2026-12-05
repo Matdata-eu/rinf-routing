@@ -2273,6 +2273,14 @@
       "title": "Environments",
       "type": "array"
      },
+     "inputs": {
+      "description": "Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values.",
+      "items": {
+       "$ref": "#/components/schemas/VehicleParam"
+      },
+      "title": "Inputs",
+      "type": "array"
+     },
      "rules": {
       "items": {
        "$ref": "#/components/schemas/RuleInfo"
@@ -2296,11 +2304,13 @@
    "Mitigation": {
     "enum": [
      "other_route",
+     "special_permission",
      "traction_change",
      "transloading",
      "exceptional_transport",
      "replan_train",
-     "complete_data"
+     "complete_data",
+     "specific_check"
     ],
     "title": "Mitigation",
     "type": "string"
@@ -3045,6 +3055,29 @@
       "title": "Derogable",
       "type": "boolean"
      },
+     "estimate_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimate Note"
+     },
+     "estimate_without": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "rr:estimateWithout: the key of another rule the vehicle needs a value for too, else this rule's result is an estimate (axle load without mass per metre); the editor warns with estimate_note",
+      "title": "Estimate Without"
+     },
      "help": {
       "anyOf": [
        {
@@ -3729,6 +3762,21 @@
     "additionalProperties": false,
     "description": "One field of the vehicle editor: a value a rule reads from the vehicle.",
     "properties": {
+     "combine_by": {
+      "description": "How the vehicles' values make the train's (rr:combineBy, else what the constraint implies): also which of several values one vehicle states counts, e.g. max for the largest of an ERATV record's nested values",
+      "enum": [
+       "sum",
+       "max",
+       "min",
+       "intersection",
+       "union",
+       "all",
+       "spacing",
+       "ratio"
+      ],
+      "title": "Combine By",
+      "type": "string"
+     },
      "comment": {
       "anyOf": [
        {
@@ -3783,10 +3831,34 @@
       "title": "Multiple",
       "type": "boolean"
      },
+     "order": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Meta.inputs only: rr:order, lowest first",
+      "title": "Order"
+     },
      "path": {
       "description": "The ERA vehicle property the value comes from (last step of compat:vehiclePath)",
       "title": "Path",
       "type": "string"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Meta.inputs only: the vehicles whose values make the train's (rr:scope)",
+      "title": "Scope"
      },
      "unit": {
       "anyOf": [
@@ -3815,7 +3887,8 @@
      "label",
      "datatype",
      "multiple",
-     "group"
+     "group",
+     "combine_by"
     ],
     "title": "VehicleParam",
     "type": "object"

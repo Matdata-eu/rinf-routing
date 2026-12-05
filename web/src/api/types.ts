@@ -469,9 +469,11 @@ export interface Meta {
   version: string;
   environments: Environment[];
   rules: RuleInfo[];
+  /** Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values. */
+  inputs?: VehicleParam[];
 }
 
-export type Mitigation = "other_route" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data";
+export type Mitigation = "other_route" | "special_permission" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data" | "specific_check";
 
 export interface NetworkEdge {
   id: string;
@@ -631,6 +633,9 @@ export interface RuleInfo {
   order?: number | null;
   /** The vehicle values the rule reads; empty: no vehicle input */
   vehicle?: VehicleParam[];
+  /** rr:estimateWithout: the key of another rule the vehicle needs a value for too, else this rule's result is an estimate (axle load without mass per metre); the editor warns with estimate_note */
+  estimate_without?: string | null;
+  estimate_note?: string | null;
 }
 
 /** What one rule returns for one infrastructure element and one train. */
@@ -764,6 +769,12 @@ export interface VehicleParam {
   comment?: string | null;
   /** Editor section, e.g. Gauge and dimensions, Energy, Signalling */
   group: string;
+  /** Meta.inputs only: the vehicles whose values make the train's (rr:scope) */
+  scope?: string | null;
+  /** Meta.inputs only: rr:order, lowest first */
+  order?: number | null;
+  /** How the vehicles' values make the train's (rr:combineBy, else what the constraint implies): also which of several values one vehicle states counts, e.g. max for the largest of an ERATV record's nested values */
+  combine_by: "sum" | "max" | "min" | "intersection" | "union" | "all" | "spacing" | "ratio";
 }
 
 export type VehicleRole = "leading_cab" | "pantograph_raised";

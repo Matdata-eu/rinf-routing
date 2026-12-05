@@ -1,4 +1,4 @@
-import { expect, mockPlanner, test } from './fixtures';
+import { expect, mapAt, mockPlanner, test, unfold } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const CURATED = [
@@ -22,6 +22,7 @@ test('curated and own handover places are drawn, and the layer can be turned off
   // The unmatched facility has no position, so two are drawn.
   await expect(page.locator('#map')).toHaveAttribute('data-facilities', '2');
   expect(asked[0]).toContain('env=uat');
+  await unfold(page.locator('details.layer-ctrl'));
   const toggle = page.getByRole('checkbox', { name: 'Handover places' });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
@@ -41,7 +42,7 @@ test('a map click while adding a handover place takes the nearest operational po
   await page.route((u) => u.pathname === '/api/places/nearest', (r) => r.fulfill({ json: { iri: 'http://data.europa.eu/949/functionalInfrastructure/operationalPoints/CH00BSL', label: 'Basel SBB RB', uopid: 'CH00BSL', country: 'CH', lon: 7.61, lat: 47.54 } }));
   await page.locator('details.staged summary').click();
   await page.getByRole('button', { name: '+ Add a handover place' }).click();
-  await page.locator('#map canvas').click({ position: { x: 400, y: 300 } });
+  await page.locator('#map canvas').click({ position: await mapAt(page, 0.4, 0.5) });
   await expect(page.locator('#my-facilities').getByRole('combobox', { name: 'Place' })).toHaveValue(/Basel SBB RB/);
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Basel SBB RB');
   // The journey's endpoints are left alone.

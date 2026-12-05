@@ -22,6 +22,13 @@ print(" ".join(f"{env}={'up_to_date' if nets.get(env, {}).get('up_to_date') else
 PY
 )
   [ "$now" != "$last" ] && { echo "$(date -u +%H:%M) networks: $now"; last=$now; }
+  # Every 5 minutes, what the build is doing: its last log lines, memory, and any OOM kill
+  if [ $(( ($(date +%s) - start) % 300 )) -lt 30 ] && [ $(( $(date +%s) - start )) -ge 60 ]; then
+    echo "--- $(date -u +%H:%M) planner log, memory and OOM kills"
+    "${compose[@]}" logs --no-color --since 5m planner 2>&1 | grep -E "network|Traceback|Error|Killed|rebuild" | tail -8 || true
+    docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' || true
+    dmesg 2>/dev/null | grep -i -E "oom-kill|killed process" | tail -3 || true
+  fi
   if [[ "$now" != *"planner not answering"* ]] && ! grep -qv '=up_to_date$' <<< "$(tr ' ' '\n' <<< "$now")"; then
     echo "networks up to date: $now"; exit 0
   fi

@@ -211,6 +211,7 @@ async def meta(request: Request, response: Response) -> Meta | Response:
         version=__version__,
         environments=[Environment(id=e, label=e.upper(), describe_url=s.describe_url(e)) for e in s.environments],
         rules=builder.rule_infos(),
+        inputs=builder.input_infos(),
     )
     tag = etag(out)
     if request.headers.get("if-none-match") == tag:

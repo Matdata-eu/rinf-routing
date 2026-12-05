@@ -14,8 +14,10 @@ const TOP_N = 8;
 
 export interface Field { param: VehicleParam; rules: RuleInfo[] }
 
-/** One field per vehicle key, in the order of the groups as the planner lists them. */
-export function fieldsOf(rules: RuleInfo[]): { group: string; fields: Field[] }[] {
+/** One field per vehicle key, in the order of the groups as the planner lists them. `inputs`:
+ *  values no rule reads yet (Meta.inputs, #353), such as the braked mass; those for the whole
+ *  train only (scope "train") are not a vehicle's and stay out. */
+export function fieldsOf(rules: RuleInfo[], inputs: VehicleParam[] = []): { group: string; fields: Field[] }[] {
   const byKey = new Map<string, Field>();
   for (const r of rules) {
     for (const p of r.vehicle ?? []) {
@@ -24,10 +26,14 @@ export function fieldsOf(rules: RuleInfo[]): { group: string; fields: Field[] }[
       else byKey.set(p.key, { param: p, rules: [r] });
     }
   }
+  for (const p of vehicleInputs(inputs)) if (!byKey.has(p.key)) byKey.set(p.key, { param: p, rules: [] });
   const groups = new Map<string, Field[]>();
   for (const f of byKey.values()) groups.set(f.param.group, [...(groups.get(f.param.group) ?? []), f]);
   return [...groups].map(([group, fields]) => ({ group, fields }));
 }
+
+/** The inputs a vehicle has a value for: not those entered for the whole train only. */
+export const vehicleInputs = (inputs: VehicleParam[] | undefined) => (inputs ?? []).filter((p) => p.scope !== 'train');
 
 export const isFilled = (v: Value | undefined) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length) && !(typeof v === 'number' && !Number.isFinite(v));
 
@@ -178,20 +184,29 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     const det = h('details', { class: `vcard${filled ? ' filled' : ''}`, 'data-key': p.key }) as HTMLDetailsElement;
     det.open = open.has(p.key) || errors.has(p.key);
     det.addEventListener('toggle', () => { if (det.open) open.add(p.key); else open.delete(p.key); });
-    const how = f.rules.map((r) => h('div', { class: 'how-rule' },
+    const how = !f.rules.length ? [h('div', { class: 'how-rule muted' }, t('veh.inputOnly'))] : f.rules.map((r) => h('div', { class: 'how-rule' },
       h('b', { translate: 'no' }, r.label), ` · ${t(r.derogable ? 'veh.ruleKindDerogable' : 'veh.ruleKind', { category: t(r.category === 'technical' ? 'category.technical' : 'category.operational') })} `,
       h('span', { translate: 'no' }, r.help ?? '')));
     const comment = p.comment && !f.rules.some((r) => r.help === p.comment) ? p.comment : null;
+    // A value that only gives an estimate without another one (rr:estimateWithout, PR 326): the
+    // rule's own note, until that other value is entered. Driven by /api/meta, not by rule keys.
+    const estimates = filled ? f.rules.filter((r) => r.estimate_without && r.estimate_note && !isFilled(values[r.estimate_without])) : [];
     const input = p.datatype === 'decimal' || p.datatype === 'integer' ? numberInput(f, cur, fid)
       : p.datatype === 'string' ? textInput(f, cur, fid)
         : choiceList(f, cur, fid);
+    if (estimates.length) {
+      const field = input.matches('[aria-describedby]') ? input : input.querySelector('[aria-describedby]');
+      field?.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), ...estimates.map((r) => `${fid}-estimate-${r.key}`)].join(' '));
+    }
     det.append(
       h('summary', {}, h('span', { id: `${fid}-name`, class: 'vcard-name', translate: 'no' }, p.label),
-        h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: t('veh.fromEratvTitle'), translate: 'no' }, 'ERATV') : null)),
+        h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: t('veh.fromEratvTitle'), translate: 'no' }, 'ERATV') : null,
+          estimates.length ? h('span', { class: 'tag estimate-tag' }, t('veh.estimate')) : null)),
       h('div', { class: 'vcard-body' },
         fromEratv ? h('p', { class: 'muted small' }, t('veh.fromEratv')) : null,
         comment ? h('p', { class: 'muted small', id: `${fid}-help`, translate: 'no' }, comment) : h('span', { id: `${fid}-help`, hidden: true }) as HTMLElement,
         input,
+        ...estimates.map((r) => h('p', { class: 'estimate-note small', id: `${fid}-estimate-${r.key}` }, h('b', {}, `${t('veh.estimate')}: `), h('span', { translate: 'no' }, r.estimate_note!))),
         h('details', { class: 'how' }, h('summary', {}, t('veh.how')), ...how)));
     return det;
   }
@@ -202,7 +217,7 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     if (!v) { root.replaceChildren(h('p', { class: 'muted' }, t('veh.gone'))); return; }
     const values = v.values ?? {};
     const rules = meta?.rules ?? [];
-    const groups = fieldsOf(rules);
+    const groups = fieldsOf(rules, meta?.inputs);
     const count = checkable(rules, values);
 
     const nameIn = h('input', { type: 'text', id: 'veh-name', class: 'fld', value: v.label, maxlength: '200' }) as HTMLInputElement;

@@ -75,14 +75,40 @@ jobs:
           hcloud ssh-key create --name "$RR_SERVER" --public-key-from-file ~/.ssh/staging.pub
           hcloud volume describe "$RR_VOLUME" >/dev/null 2>&1 \
             || hcloud volume create --name "$RR_VOLUME" --size "$RR_VOLUME_GB" --location "$RR_LOCATION" --format ext4
+          # Runs are serialized (concurrency group staging), so a staging server that exists now
+          # is a leftover of a run whose "Delete the server" step never ran (cancelled, or kept):
+          # delete it, so it frees the volume and stops costing money.
+          hcloud server list -l app=rinf-routing,role=staging -o noheader -o columns=name \
+            | while read -r name; do
+                [ -n "$name" ] || continue
+                echo "::warning::deleting leftover staging server $name"
+                hcloud server delete "$name"
+              done
+          # Hetzner detaches the volume a little after the delete: wait up to 10 minutes for it.
+          for i in $(seq 40); do
+            holder=$(hcloud volume describe "$RR_VOLUME" -o json | jq -r '.server // empty')
+            [ -z "$holder" ] && break
+            echo "::notice::volume $RR_VOLUME is still attached to server $holder, waiting"
+            sleep 15
+          done
+          [ -z "$holder" ] || { echo "::error::volume $RR_VOLUME is still attached to server $holder after 10 minutes"; exit 1; }
           created=""
           for type in $RR_SERVER_TYPES; do
-            if hcloud server create --name "$RR_SERVER" --type "$type" --image ubuntu-24.04 \
-                 --location "$RR_LOCATION" --ssh-key "$RR_SERVER" --label app=rinf-routing --label role=staging \
-                 --volume "$RR_VOLUME" --automount; then
-              created=$type; break
-            fi
-            echo "::warning::server type $type not available in $RR_LOCATION"
+            # a type the location no longer has: the next one; anything else (a locked volume,
+            # a busy API) is retried a few times before giving up on this type
+            for attempt in 1 2 3 4 5; do
+              if out=$(hcloud server create --name "$RR_SERVER" --type "$type" --image ubuntu-24.04 \
+                   --location "$RR_LOCATION" --ssh-key "$RR_SERVER" --label app=rinf-routing --label role=staging \
+                   --volume "$RR_VOLUME" --automount 2>&1); then
+                echo "$out"; created=$type; break 2
+              fi
+              echo "$out"
+              if grep -qiE "unsupported|not available|deprecated|server type|location" <<<"$out"; then break; fi
+              echo "::warning::server create failed (attempt $attempt), retrying in 30 s"
+              hcloud server delete "$RR_SERVER" >/dev/null 2>&1 || true
+              sleep 30
+            done
+            echo "::warning::server type $type not created in $RR_LOCATION"
           done
           [ -n "$created" ] || { echo "::error::none of $RR_SERVER_TYPES is available in $RR_LOCATION"; exit 1; }
           echo "::notice::staging server type $created in $RR_LOCATION"
@@ -118,6 +144,19 @@ jobs:
         run: |
           ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
             "bash /opt/rinf-routing/deploy/staging/wait-for-network.sh 60 '$RR_DATASETS'"
+
+      # Only the planner may raise TripleTrail's timeout (up to 1800 s); nginx refuses a public
+      # `timeout` argument on the map API (#342).
+      - name: Public timeout is refused
+        if: steps.token.outputs.present == 'true'
+        run: |
+          ssh -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} 'set -e
+            for q in "timeout=1800" "f=json&timeout=1800" "time%6Fut=1800"; do
+              code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?$q")
+              echo "?$q -> $code"; [ "$code" = 400 ]
+            done
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?f=json")
+            echo "?f=json -> $code"; [ "$code" = 200 ]'
 
       - uses: actions/setup-python@v7
         if: steps.token.outputs.present == 'true'
@@ -168,8 +207,24 @@ jobs:
           path: acceptance-*.xml
           retention-days: 30
 
+      # A red run carries its evidence: the planner's log and any OOM kill (the SSH key exists only
+      # inside this workflow, so nobody can fetch them once the server is gone).
+      - name: Server logs after a failure
+        if: failure() && steps.token.outputs.present == 'true' && steps.server.outputs.ip != ''
+        run: |
+          ssh -o ConnectTimeout=20 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} '
+            cd /opt/rinf-routing
+            echo "== docker stats"; docker stats --no-stream
+            echo "== free"; free -m
+            echo "== planner (last 300 lines)"
+            docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color --tail 300 planner
+            echo "== tripletrail (last 50 lines)"
+            docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color --tail 50 tripletrail
+            echo "== kernel: OOM kills"; dmesg | grep -i -E "oom|killed" | tail -20 || true
+          ' || true
+
       - name: Keep the server for a look
-        if: always() && steps.token.outputs.present == 'true' && inputs.keep_minutes != '' && inputs.keep_minutes != '0'
+        if: always() && steps.token.outputs.present == 'true' && steps.server.outputs.ip != '' && inputs.keep_minutes != '' && inputs.keep_minutes != '0'
         env:
           KEEP_MINUTES: ${{ inputs.keep_minutes }}
         run: |

@@ -205,6 +205,63 @@ def _input(g: Graph, b, prop, values: Mapping, positive: bool = False) -> list[f
     return [n for n in nums if n > 0] if positive else nums
 
 
+def _declared(g: Graph, b, values: Mapping) -> tuple[float, float] | None:
+    """rr:declaredFrom on a braking distance: the train's declared emergency stopping distance
+    (m) and the maximum speed (km/h, rr:speedFrom) it is declared from, when the train has both
+    (rinf-routing#316). The longest distance counts, from the lowest maximum speed."""
+    dist = _input(g, b, RR.declaredFrom, values, positive=True)
+    top = _input(g, b, RR.speedFrom, values, positive=True)
+    return (max(dist), min(top)) if dist and top else None
+
+
+def _declared_outcome(
+    declared, speed: float, steepest: float, response: float, limit: float, edge, terms, key
+) -> Outcome:
+    """The braking distance from the declared emergency stopping distance D (rinf-routing#316,
+    architect). ERATV declares one point, from the vehicle type's maximum speed V; the train runs
+    at ``speed`` <= V here. At V on the level D decides. From a lower speed D is an upper bound:
+    a pass is safe, a fail is not proven (unknown). On a gradient D says nothing directly: the
+    deceleration that gives D after the response time (D = V·t + V²/2a), less g·i/1000, gives an
+    estimate that can pass; otherwise unknown."""
+    dist, top = declared
+    said = f"Declared emergency stopping distance from {top:g} km/h: {dist:g} m"
+    if not steepest:
+        if speed == top:
+            if dist <= limit:
+                return Outcome(PASS, edge, note=f"{said}: compatible.")
+            return Outcome(FAIL, edge, note=f"{said}, over the track's {limit:g} m.")
+        if dist <= limit:
+            return Outcome(PASS, edge, note=f"{said}, so less from {speed:g} km/h: compatible.")
+        return Outcome(
+            UNKNOWN,
+            edge,
+            note=f"{said}, over the track's {limit:g} m, but the train runs at most {speed:g} km/h here "
+            "and no stopping distance is declared for that speed.",
+        )
+    vt = top / 3.6
+    if dist <= vt * response:
+        raise TrainValueError(
+            f"{key}: the declared stopping distance ({dist:g} m) is shorter than the "
+            f"{vt * response:.0f} m the train runs in its {response:g} s response time"
+        )
+    dec = vt * vt / (2 * (dist - vt * response)) - 9.81 * steepest / 1000
+    v = speed / 3.6
+    need = v * response + v * v / (2 * dec) if dec > 0 else math.inf
+    if need <= limit:
+        return Outcome(
+            PASS,
+            edge,
+            note=f"Estimated braking distance from {speed:g} km/h from the declared emergency stopping "
+            f"distance ({dist:g} m from {top:g} km/h): {need:.0f} m ({terms}): compatible on this estimate.",
+        )
+    return Outcome(
+        UNKNOWN,
+        edge,
+        note=f"{said} on the level; on this track's {steepest:g} mm/m gradient it may exceed the track's "
+        f"{limit:g} m, and no stopping distance is declared for a gradient.",
+    )
+
+
 def _list(v: Any) -> list:
     return [] if v is None or v == "" else list(v) if isinstance(v, list | tuple) else [v]
 
@@ -301,10 +358,18 @@ class Evaluator:
 
     def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
         node = URIRef(rule.iri)
-        if cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
+        excluded = [
+            (k, v) for k, v in rule.not_applicable_when if v in map(str, _list(getattr(values.get(k), "value", None)))
+        ]
+        if excluded:  # rr:notApplicableWhen: a passenger train and the freight length (rinf-atlas#161)
+            out = Outcome(
+                NOT_APPLICABLE, [], _en(self.g, node, RR.notApplicableReason) or "It does not concern the train"
+            )
+        elif cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
             out = Outcome(NOT_APPLICABLE, [])
         else:
             out = self._rule(node, data, focus, values, rule.key)
+        check = self._check(node, data, focus) if out.result is PASS else []
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
@@ -316,24 +381,45 @@ class Evaluator:
                 category, derogable, setters = RuleCategory.TECHNICAL, False, list(prevent.set_by)
             elif not said:
                 note = " Brake isolation not stated: whether the vehicles can switch the brake off decides between operational and technical."
+        if rule.estimate_without and rule.estimate_note and out.result in (PASS, FAIL):
+            other = values.get(rule.estimate_without)
+            if other is None or not _list(other.value):  # axle load without mass per metre (#166)
+                note += f" {rule.estimate_note}"
         return Finding(
             rule=rule.iri,
             key=rule.key,
-            result=out.result,
+            result=UNKNOWN if check else out.result,
             category=category,
             derogable=derogable,
-            mitigation=self._mitigation(rule, out, cv),
-            message=self._message(node, rule, out, train_value, cv) + note,
+            mitigation=[Mitigation.SPECIFIC_CHECK] if check else self._mitigation(rule, out, cv),
+            message=self._check_message(node, check)
+            if check
+            else self._message(node, rule, out, train_value, cv) + note,
             infra_value=_show(out.edge, self._labels) or None,
             train_value=_show(train_value, self._labels) or None,
             set_by=setters
             if setters is not None
             else list(cv.set_by)
-            if cv is not None and out.result is not NOT_CHECKED
+            if cv is not None and out.result is not NOT_CHECKED and not excluded
             else [],
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
+
+    def _check(self, node, data: Graph, focus) -> list:
+        """rr:checkPath: the track values that ask for a specific check, rr:checkIgnore left out.
+        A pass with any of them is unknown: the values match, the infrastructure manager wants a
+        specific check (architect, rinf-atlas#162)."""
+        g = self.g
+        ignore = {_key(_py(v)) for v in g.objects(node, RR.checkIgnore)}
+        found = []
+        for p in g.objects(node, RR.checkPath):
+            found += [v for v in (_py(t) for t in data.objects(focus, shacl_path(g, p))) if _key(v) not in ignore]
+        return list(dict.fromkeys(found))
+
+    def _check_message(self, node, check: list) -> str:
+        text = _en(self.g, node, RR.checkMessage) or "Specific check needed: {check}."
+        return text.replace("{check}", _show(check, self._labels))
 
     def _mitigation(self, rule: Rule, out: Outcome, cv: CombinedValue | None) -> list[Mitigation]:
         """The rule's mitigations; on a fail set only by traction groups a traction change comes
@@ -393,6 +479,8 @@ class Evaluator:
             )
             return f"{rule.label}: {who} also runs without it, so the rule does not apply."
         if out.result is UNKNOWN:
+            if out.note:  # the train's declared value cannot decide (rinf-routing#316)
+                return f"{rule.label}: {out.note}"
             text = _en(self.g, node, RR.messageWhenMissing)
             return text or f"RINF has no value for {rule.label.lower()} on this track."
         if out.result is PASS:
@@ -425,12 +513,15 @@ class Evaluator:
             return self._records(node, data, focus, path, kind, fail_missing, fields, values, key)
         cv = values.get(key) if key else None
         train = _list(cv.value) if cv is not None else []
+        braking = g.value(node, RR.brakingDistance)
+        if braking is not None and _declared(g, braking, values):
+            return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if not train:
             return Outcome(NOT_CHECKED, [])
         # rr:valueAlias: a vehicle value that stands for a track value (axle counters, wheel detector)
         have = {str(v) for v in train}
         train += [s for a, s in rule_data.value_aliases(g, node) if a in have and s not in have]
-        if (braking := g.value(node, RR.brakingDistance)) is not None:
+        if braking is not None:
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
             return Outcome(PASS, [])  # nothing linked to compare with (a track without a tunnel)
@@ -501,8 +592,11 @@ class Evaluator:
         """A track without a value: with rr:noneFrom, a track that states the system is absent (the
         other rule's noneValue, "not electrified") makes the rule not applicable, for the reason
         rr:missingReason ("No contact line"; architect, #142). A track that says nothing there
-        stays unknown, as missing data does."""
+        stays unknown, as missing data does, unless the rule says rr:whenMissing rr:NotApplicable:
+        RINF requires its value on part of the network only (freight train length, rinf-atlas#161)."""
         g = self.g
+        if g.value(node, RR.whenMissing) == RR.NotApplicable:
+            return Outcome(NOT_APPLICABLE, [], _en(g, node, RR.missingReason) or "RINF publishes no value here")
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
             # the other rule's track values, its rr:impliedValue too (contact line type /40)
@@ -589,16 +683,14 @@ class Evaluator:
         exceed the track's maximum braking distance. t is the brake response time, a' the
         deceleration less g·i/1000 on the track's steepest gradient i (rinf-atlas#164)."""
         g = self.g
+        declared = _declared(g, b, values)
         decs = [n for n in map(_num, train) if n is not None]
-        if not decs or min(decs) <= 0:
+        if not declared and (not decs or min(decs) <= 0):
             raise TrainValueError(f"{key}: the deceleration must be a number above 0")
         edge = [_py(t) for t in data.objects(focus, path)]
         dists = [n for n in map(_num, edge) if n is not None]
         if not dists:
             return Outcome(FAIL if fail_missing else UNKNOWN, edge)
-        caveat = g.value(b, RR.caveatPath)
-        if caveat is not None and any(_py(t) is True for t in data.objects(focus, shacl_path(g, caveat))):
-            return Outcome(UNKNOWN, edge)
         speed_path = shacl_path(g, g.value(b, RR.speedPath))
         # a line speed of 0 (or none) says nothing about the speed trains run at: left out
         line = [n for n in (_num(_py(t)) for t in data.objects(focus, speed_path)) if n]
@@ -612,16 +704,18 @@ class Evaluator:
         grad_node = g.value(b, RR.gradientPath)
         grads = [] if grad_node is None else _gradients(data.objects(focus, shacl_path(g, grad_node)))
         steepest = max(grads, default=0.0)
-        dec = min(decs) - 9.81 * steepest / 1000
         limit = min(dists)
         terms = f"{response:g} s response time" + (f", {steepest:g} mm/m gradient" if steepest else "")
+        if declared:
+            return _declared_outcome(declared, speed, steepest, response, limit, edge, terms, key)
+        dec = min(decs) - 9.81 * steepest / 1000
         if dec <= 0:
             return Outcome(
                 FAIL, edge, note=f"On a {steepest:g} mm/m gradient the train's deceleration does not stop it."
             )
         v = speed / 3.6
         need = v * response + v * v / (2 * dec)
-        est = f"Estimated braking distance from {speed:g} km/h: {need:.0f} m ({terms})"
+        est = f"Estimated braking distance from {speed:g} km/h at a mean deceleration of {min(decs):g} m/s²: {need:.0f} m ({terms})"
         if need <= limit:
             return Outcome(PASS, edge, note=f"{est}: compatible on this estimate.")
         meets = math.floor(3.6 * dec * (math.sqrt(response * response + 2 * limit / dec) - response))

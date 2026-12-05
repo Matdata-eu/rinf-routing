@@ -10,6 +10,8 @@ import { linkTrainCached, readLinkTrain } from './state/train-link';
 import { JOURNEY_KEYS, type LinkStore, type Screen } from './state/url';
 import { h } from './ui/dom';
 import { guideOnFirstVisit } from './ui/guide';
+import { disclaimerOnFirstVisit } from './ui/disclaimer';
+import { hasNews } from './state/whats-new';
 import { problemOf } from './ui/problem';
 import { helpTitle, languagePicker } from './screens/help';
 import { rich, t, translated } from './i18n';
@@ -50,6 +52,11 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   const nav = h('nav', { class: 'screens', 'aria-label': t('app.screens') });
   const links = SCREEN_DEFS.filter((s) => !s.navAs).map((s) => {
     const a = h('a', { href: `#screen=${s.id}`, 'data-screen': s.id }, t(`screen.${s.id}`));
+    // What's new (#338): a dot on About after an update, until About is opened.
+    if (s.id === 'about' && store.get().screen !== 'about' && hasNews()) {
+      a.classList.add('has-news');
+      a.append(h('span', { class: 'news-dot', 'aria-hidden': 'true' }), h('span', { class: 'sr-only news-sr' }, t('about.newsDot')));
+    }
     a.addEventListener('click', (ev) => {
       ev.preventDefault();
       store.set({ screen: s.id });
@@ -66,6 +73,14 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   envVersion.addEventListener('click', () => openDatasets(envs.find((e) => e.id === store.get().env)));
   const envBox = h('div', { class: 'env' }, envGroup, envVersion);
   const uatNotice = h('div', { class: 'uat-notice', role: 'status', hidden: true });
+  // A link to the test environment says so from the first paint, not when /api/meta answers, so the
+  // page does not jump down then (#279). Only for uat, the one test environment the planner has:
+  // any other name waits for /api/meta, which says whether it exists. The data version is in the top bar.
+  const linked = store.get().env;
+  if (linked === 'uat') {
+    uatNotice.hidden = false;
+    uatNotice.replaceChildren(...rich('app.testEnv', { env: linked.toUpperCase() }));
+  }
 
   const banner = h('div', { id: 'banner', role: 'alert', hidden: true });
   // "?": help about the screen in view (#257).
@@ -135,7 +150,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const test = e && e.id !== 'prod';
     uatNotice.hidden = !test;
     if (test) {
-      uatNotice.replaceChildren(...rich('app.testEnv', { env: e.label, version: envVersion.textContent ?? '' }));
+      uatNotice.replaceChildren(...rich('app.testEnv', { env: e.label }));
     }
   }
 
@@ -183,7 +198,8 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const wanted = store.get().env;
     store.set({ env: envs.some((e) => e.id === wanted) ? wanted : envs[0].id }, { replace: true });
     applyEnv();
-    guideOnFirstVisit(store);
+    // First visit: the disclaimer to acknowledge, then the guide (#338).
+    disclaimerOnFirstVisit(() => guideOnFirstVisit(store));
   }
 
   store.subscribe((s, prev) => {

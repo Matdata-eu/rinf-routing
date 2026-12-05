@@ -6,6 +6,7 @@ client. Keep it thin: SPARQL query/update and the Graph Store protocol, nothing 
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any
 
@@ -39,6 +40,13 @@ class TripleTrail:
     async def _send(self, operation: str, method: str, url: str, ok: tuple[int, ...], **kw: Any) -> httpx.Response:
         """One request, timed for the rr_tripletrail_request_seconds metric (#288); raises
         TripleTrailError unless the status is in ``ok``."""
+        # TripleTrail stops a query or update after its default timeout (compose: 120 s, in
+        # deploy/tripletrail-limits.json) unless the request asks for another, up to maxTimeout
+        # (1800 s). Ask for what this call waits: a network build's MOVE of ~7M triples takes
+        # minutes and was cut at 120 s on staging, so the build never finished; an API query
+        # TripleTrail keeps running after the planner gave up stops at the planner's timeout.
+        wait = kw.get("timeout") or self._s.request_timeout_s
+        kw["params"] = {**kw.get("params", {}), "timeout": str(math.ceil(wait))}
         t0 = time.perf_counter()
         outcome = "unreachable"
         try:
