@@ -6,8 +6,8 @@ the web app shows. Levels come from ``levels.py`` only.
 - A section-of-line element takes the track with the best level (the route picks no track), and
   its findings say "at least one track of this section".
 - A segment is a run of consecutive edges with the same network level, country, infrastructure
-  manager and non-pass findings ``(rule, result, infra_value)``; it holds only those findings
-  (fail, unknown, not checked). Every result with both values is for /api/journeys/explain.
+  manager and findings ``(rule, result, infra_value)`` that are fail, unknown or not checked; it
+  holds only those (a pass or not applicable is no issue, #172). Every result with both values is for /api/journeys/explain.
 - Each segment suggests, per finding, the change that would resolve it and the level it would
   then reach (#138).
 """
@@ -39,12 +39,16 @@ def element_findings(element: str, level: NetworkLevel, per_track: Mapping[str, 
     ]
 
 
+# results a segment shows (docs/api.md): a pass or a rule that does not apply to the train is not an issue
+_SHOWN = (RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED)
+
+
 def _order(f: Finding) -> tuple:
     return (f.rule, f.result.value, f.infra_value or "")
 
 
 def _key(edge: RouteEdge, findings: list[Finding]) -> tuple:
-    issues = sorted(_order(f) for f in findings if f.result is not RuleResult.PASS)
+    issues = sorted(_order(f) for f in findings if f.result in _SHOWN)
     return (edge.network_level, edge.country, edge.infrastructure_manager, tuple(issues))
 
 
@@ -55,7 +59,7 @@ def segments(route: Route, findings: Findings) -> list[Segment]:
     for edge in route.edges:
         fs = element_findings(edge.element, edge.network_level, findings.get(edge.element, {}))
         key = _key(edge, fs)
-        issues = sorted((f for f in fs if f.result is not RuleResult.PASS), key=_order)
+        issues = sorted((f for f in fs if f.result in _SHOWN), key=_order)
         if out and key == last:
             seg = out[-1]
             seg.to_km = edge.to_km

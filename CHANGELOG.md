@@ -63,6 +63,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
+  Plans card never shows "does not apply" as a plan's reason (#172).
 - Journeys: segments name their operational points and infrastructure manager
   (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
   name the vehicles by label; `set_by` keeps the ids (#153).
