@@ -47,9 +47,10 @@ services:
       start_interval: 3s
 
   # RINF Atlas's worker image, unchanged (ADR 0002): polls ERA, loads changed graphs,
-  # validates them, runs ERATV lookups.
+  # validates them, runs ERATV lookups. Pinned to a release: a `latest` pulled before Atlas 2.0
+  # stays in the local image cache and waits forever for Atlas 1.x's Postgres host "db".
   worker:
-    image: ghcr.io/matdata-eu/rinf-atlas-worker:${RR_ATLAS_VERSION:-latest}
+    image: ghcr.io/matdata-eu/rinf-atlas-worker:${RR_ATLAS_VERSION:-2.1.0}
     restart: unless-stopped
     hostname: routing-worker
     environment:
@@ -61,6 +62,9 @@ services:
       ATLAS_ERATV_LOOKUP: ${RR_ERATV_LOOKUP:-1}
       ATLAS_ERATV_CONTACT: ${RR_ERATV_CONTACT:-}
       ATLAS_TMP: /data/tmp
+      # RINF Atlas's data quality pass (SHACL against ERA's shapes) feeds only Atlas's own quality
+      # pages; nothing in rinf-routing reads it, and it costs CPU and memory after every sync.
+      ATLAS_QUALITY: ${RR_ATLAS_QUALITY:-0}
     volumes:
       - worker:/data
     # The worker serves nothing; its health is whether it reaches the store it fills.

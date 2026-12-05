@@ -15,7 +15,7 @@ class Settings:
     tripletrail_url: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_URL", "http://tripletrail:7878"))
     tripletrail_token: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_TOKEN", ""))
     environments: tuple[str, ...] = field(
-        default_factory=lambda: tuple(e for e in _env("RR_ENVS", "prod,uat").split(",") if e)
+        default_factory=lambda: tuple(e.strip().lower() for e in _env("RR_ENVS", "prod,uat").split(",") if e.strip())
     )
     app_dataset: str = field(default_factory=lambda: _env("RR_APP_DATASET", "routing"))
     atlas_dataset: str = field(default_factory=lambda: _env("RR_ATLAS_DATASET", "atlas"))

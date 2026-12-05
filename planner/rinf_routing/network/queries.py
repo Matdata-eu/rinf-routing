@@ -23,6 +23,8 @@ import re
 from functools import cache
 from pathlib import Path
 
+from .. import tt_compat
+
 Q = Path(__file__).parent / "queries"
 
 RR = "http://w3id.org/rinf-routing/ns#"
@@ -60,6 +62,11 @@ def network_graph(env: str) -> str:
     return f"urn:rr:network:{env}"
 
 
+def rejected_graph(env: str) -> str:
+    """The report of the last build the build guard rejected (#431)."""
+    return f"urn:rr:network-rejected:{env}"
+
+
 # The named graph of net-{env} a build is written to before it is moved to the default graph.
 BUILD_GRAPH = "urn:rr:build"
 # Curated data RINF lacks (#225), in net-{env} next to the default graph (network/curated.py).
@@ -90,7 +97,11 @@ def _read(name: str) -> str:
 
 def render(name: str, **params: str) -> str:
     """A block with its placeholders filled; {{op_elements}} is a block too."""
-    out = _read(name).replace("{{op_elements}}", _read("micro-op-elements"))
+    # tripletrail#970: one GRAPH block per branch, unless RR_TT_SPLIT_GRAPH_UNION=0 (tt_compat.py)
+    split = tt_compat.split_graph_union()
+    out = _read(name).replace("{{op_elements}}", _read("micro-op-elements" if split else "micro-op-elements-plain"))
+    if "{{micro_graph_list}}" in out and "micro_graphs" in params:
+        params = params | {"micro_graph_list": ", ".join(params["micro_graphs"].split())}
     for k, v in params.items():
         out = out.replace("{{" + k + "}}", v)
     if "{{" in out:
