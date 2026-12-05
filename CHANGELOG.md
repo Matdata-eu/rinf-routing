@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
+  taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
+  id together with their values (#403).
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
