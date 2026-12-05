@@ -15,7 +15,7 @@ import re
 import time
 
 import pytest
-from adapter import FX, Answer, from_response, to_request
+from adapter import FX, Answer, endpoint, from_response, to_request
 from loader import load_scenarios, load_trains
 
 URL = os.environ.get("RR_URL", "").rstrip("/")
@@ -83,7 +83,7 @@ def test_scenario(client, req, exp, record_property):
         record_property("cold_seconds", f"{cold:.2f}")
         print(f"cold first request: {cold:.2f} s")
     t0 = time.perf_counter()
-    r = client.post("/api/journeys", json=body)
+    r = client.post(endpoint(req), json=body)
     elapsed = time.perf_counter() - t0
     assert r.status_code == 200, f"{r.status_code}: {r.text[:500]}"
     diagnosis = None
@@ -288,10 +288,22 @@ def _matrix(ans, want, _):
 
 def _changes(ans, want, _):
     """#294: the best plan lists these differences from today ({kind, element}, the element as a
-    Fixtureland local name such as sol-C-X)."""
-    got = {(c["kind"], c["element"]) for c in (ans.raw.get("plans") or [{}])[0].get("changes", [])}
+    Fixtureland local name such as sol-C-X). A changed entry may also name today_element (local
+    name), key, result and today_result, and value and today_value (numbers compare as numbers)."""
+    changes = (ans.raw.get("plans") or [{}])[0].get("changes", [])
+    got = sorted((c["kind"], c["element"]) for c in changes)
     for w in want:
-        assert (w["kind"], FX + w["element"]) in got, f"no {w} among the changes {sorted(got)}"
+        hits = [c for c in changes if c["kind"] == w["kind"] and c["element"] == FX + w["element"]]
+        assert hits, f"no {w} among the changes {got}"
+        if "today_element" in w:
+            hits = [c for c in hits if c.get("today_element") == FX + w["today_element"]]
+        for k in ("key", "result", "today_result"):
+            if k in w:
+                hits = [c for c in hits if c.get(k) == w[k]]
+        for k in ("value", "today_value"):
+            if k in w:
+                hits = [c for c in hits if _same_value(c.get(k), w[k])]
+        assert hits, f"no change matches {w}; got {[c for c in changes if c['element'] == FX + w['element']]}"
 
 
 CHECKS = {

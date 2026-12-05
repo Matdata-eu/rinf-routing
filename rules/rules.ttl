@@ -88,7 +88,9 @@ rule:minWheelDiameter a compat:Rule ;
     rr:unit "mm" ;
     rr:datatype xsd:integer ;
     rr:group "gauge" ;
-    compat:vehiclePath era:minWheelDiameter ;
+    # ERATV 4.8.2, the value TSI OPE Appendix D1 compares with fixed obtuse crossings; not
+    # era:minWheelDiameter (4.14.2.6, a train detection parameter) (rinf-atlas#157).
+    compat:vehiclePath era:minInServiceWheelDiameter ;
     compat:edgePath era:minimumWheelDiameter ;
     compat:constraint sh:maxInclusive ;
     rr:category rr:Technical ; rr:derogable false ;
@@ -584,7 +586,10 @@ rule:brakingDeceleration a compat:Rule ;
     rr:unit "m/s²" ;
     rr:paramGroup "Speed and braking"@en ;
     rr:group "speed" ;
-    compat:vehiclePath era:maximumAverageDeceleration ;
+    # A mean service braking deceleration: ERA has no vehicle type property for it. ERATV 4.7.1
+    # era:maximumAverageDeceleration is the peak deceleration (rule maxDeceleration) and would make
+    # the braking distance optimistic (rinf-atlas#157).
+    compat:vehiclePath rr:meanBrakingDeceleration ;
     compat:edgePath era:maximumBrakingDistance ;
     compat:constraint sh:minInclusive ;
     rr:brakingDistance [
@@ -601,13 +606,13 @@ rule:brakingDeceleration a compat:Rule ;
 
 rule:maxDeceleration a compat:Rule ;
     rdfs:label "Maximum deceleration"@en ;
-    rdfs:comment "The track's maximum train deceleration is not below the train's highest deceleration when braking (m/s²), entered for the whole train (ERA has no vehicle type property for it)."@en ;
+    rdfs:comment "The track's maximum train deceleration is not below the train's highest deceleration when braking (m/s², ERATV 4.7.1 maximum average deceleration), entered for the whole train."@en ;
     rr:key "maxDeceleration" ;
     rr:order 220 ;
     rr:paramGroup "Speed and braking"@en ;
     rr:unit "m/s²" ;
     rr:group "speed" ;
-    compat:vehiclePath rr:maximumDeceleration ;
+    compat:vehiclePath era:maximumAverageDeceleration ;  # ERATV 4.7.1 (rinf-atlas#157)
     compat:edgePath era:maximumTrainDeceleration ;
     compat:constraint sh:minInclusive ;
     rr:category rr:Operational ;
@@ -649,7 +654,7 @@ rule:currentLimitation a compat:Rule ;
     rr:order 320 ;
     rr:group "equipment" ;
     rr:paramGroup "Equipment the track may require"@en ;
-    compat:vehiclePath rr:currentLimitation ;
+    compat:vehiclePath era:hasCurrentLimitation ;  # ERATV 4.10.14 (rinf-atlas#157)
     compat:edgePath ( era:contactLineSystem era:currentLimitationRequired ) ;
     compat:constraint sh:in ;
     rr:requires true ;
