@@ -57,9 +57,6 @@ ROUTING_DATASET = "routing"
 # 2: #174 rr:unknownValue left out of the rule data; 3: #170 edge geometries;
 # 4: #175 ETCS and radio rule data; 5: #205 facilities
 SCHEMA_VERSION = 5
-SCHEMA_VERSION = (
-    5  # 2: rr:unknownValue left out (#174), 3: edge geometries (#170), 4: ETCS and radio (#183), 5: facilities (#205)
-)
 
 
 @dataclass
