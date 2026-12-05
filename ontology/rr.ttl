@@ -146,6 +146,10 @@ rr:massPerMetre a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "mass per metre" ;
     rdfs:comment "Mass per metre of length of the vehicle, loaded (t/m), compared with the EN 15528 line categories (rule massPerMetre; ERA has no vehicle type property for it)." .
 
+rr:contactLineSystemType a owl:ObjectProperty ;
+    rdfs:label "contact line type" ;
+    rdfs:comment "The contact line types the vehicle collects current from, as ERA's contact line system concepts (overhead line, third rail, fourth rail; not electrified for own traction). Rule contactLineSystemType (rinf-atlas#155); ERA defines era:contactLineSystemType only for the track's contact line, not for vehicle types." .
+
 # ---- the vehicle editor (RuleInfo.vehicle in /api/meta, issue #90) ----
 
 rr:paramGroup a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
