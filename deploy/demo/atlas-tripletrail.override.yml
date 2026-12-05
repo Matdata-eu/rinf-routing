@@ -1,7 +1,7 @@
 # What RINF Atlas's TripleTrail needs to also serve RINF Routing's demo (#361). Copy this file
-# into RINF Atlas's folder on the NUC as docker-compose.override.yml (compose reads it with
+# into RINF Atlas's folder on the demo host as docker-compose.override.yml (compose reads it with
 # Atlas's docker-compose.yml), together with deploy/tripletrail-limits.json, then
-# `docker compose up -d tripletrail` there. deploy/nuc/README.md has the steps.
+# `docker compose up -d tripletrail` there. deploy/demo/README.md has the steps.
 #
 # Compared with Atlas's own command, this adds only:
 # - the datasets net-prod and routing. RINF Routing's planner writes them; Atlas never reads

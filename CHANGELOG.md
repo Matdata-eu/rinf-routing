@@ -35,7 +35,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
-- Deploy files for the public demo on the NUC (#361, deploy/nuc): planner and web from published
+- Deploy files for the public demo (#361, deploy/demo): planner and web from published
   images next to RINF Atlas, on Atlas's TripleTrail with two more datasets (`net-prod`, `routing`)
   and the timeout limits. The web image takes the client's address from a trusted reverse proxy
   (`RR_NGINX_TRUSTED_PROXY`).
