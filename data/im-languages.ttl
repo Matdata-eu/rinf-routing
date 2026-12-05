@@ -8,9 +8,12 @@
 # rr:language holds ISO 639-1 codes; any one of them is enough. Where a country designates the
 # language by region, the entry lists them all and says so: the cover then accepts any of them.
 #
-# Status: the languages are each country's official railway operating languages. Every entry
-# should still be checked against the IM's current Network Statement (rr:checked false until
-# then); correct an entry and set rr:checked true with the Network Statement as dct:source.
+# Status (#242): entries with rr:checked true were read against the IM's Network Statement, which is
+# their dct:source, with the section in dct:bibliographicCitation and border or regional exceptions
+# in rdfs:comment. The others are each country's official railway operating languages and still
+# need that check (rr:checked false); correct an entry and set rr:checked true the same way.
+# Regional designations (BE, CH, FI) and border exceptions are not modelled per line yet: any
+# language of the entry passes the cover.
 
 @prefix rr:   <http://w3id.org/rinf-routing/ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -23,16 +26,18 @@ lang:aut a rr:OperatingLanguages ;
     rr:forCountry country:AUT ;
     rr:language "de" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    dct:bibliographicCitation "ÖBB-Infrastruktur SNNB 2026, 6.2: the operating language on the network is German. (The 2027 edition is only offered as a script-driven download.)"@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://infrastruktur.oebb.at/de/geschaeftspartner/schienennetz/snnb/snnb-2026/schienennetz-nutzungsbedingungen-2026.pdf> .
 
 lang:bel a rr:OperatingLanguages ;
     rr:forCountry country:BEL ;
     rr:language "fr", "nl" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    rdfs:comment "Infrabel designates the language of the region the line runs in: French in Wallonia, Dutch in Flanders, both in Brussels."@en ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    rdfs:comment "Infrabel designates the language of the region: French in Wallonia, Dutch in Flanders, either in Brussels-Capital; the driver needs B1 in the language of the region they drive in, with derogations near the borders. Not modelled per line yet: a driver with either language passes the cover."@en ;
+    dct:bibliographicCitation "Infrabel Network Statement 2027, 6.2.2 and appendix C.7 (unilingual and bilingual signal boxes)."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://infrabel.be/sites/default/files/generated/files/paragraph/NS%202027_20251212.pdf> .
 
 lang:bgr a rr:OperatingLanguages ;
     rr:forCountry country:BGR ;
@@ -60,15 +65,18 @@ lang:deu a rr:OperatingLanguages ;
     rr:forCountry country:DEU ;
     rr:language "de" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    dct:bibliographicCitation "DB InfraGO INB 2027, Ziffer 3.4.2 (Anforderungen an das Personal): operating staff must master German in speech and writing; border lines can differ under the operating rules."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.dbinfrago.com/resource/blob/13700020/4f18756cb0c0dd4cf411cb3eb42a42df/INB-2027-Hauptdokument-data.pdf> .
 
 lang:dnk a rr:OperatingLanguages ;
     rr:forCountry country:DNK ;
     rr:language "da" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    rdfs:comment "Danish on the whole network. From Padborg and Tønder borders up to and including those stations Danish and English apply once ERTMS is in service at Padborg; German is no longer used."@en ;
+    dct:bibliographicCitation "Banedanmark Network Statement 2027, 6.2."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://uk.bane.dk/-/media/EB5DFD467B804BCBAF7CFF89ED169669.ashx> .
 
 lang:esp a rr:OperatingLanguages ;
     rr:forCountry country:ESP ;
@@ -131,15 +139,18 @@ lang:ita a rr:OperatingLanguages ;
     rr:forCountry country:ITA ;
     rr:language "it" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    dct:bibliographicCitation "RFI Network Statement 2027 (June 2026), 3.4.2 (Staff acceptance process): RU staff communicate with the IM in Italian."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.rfi.it/content/dam/rfi/rfi_en/railway-infrastracture/ns_2027_june26/Network%20Statement%202027_June%202026.pdf> .
 
 lang:ltu a rr:OperatingLanguages ;
     rr:forCountry country:LTU ;
     rr:language "lt" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    rdfs:comment "Radio conversations are in Lithuanian. Russian may be used on eight listed border lines (towards Belarus and Latvia) and Polish on the border section to Mockava."@en ;
+    dct:bibliographicCitation "LTG Infra Network Statement 2026-2027, 6.2 (Language, items 3 to 6)."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://doc.ltginfra.lt/en/infrastructure/MAP/Network_Statement/26-27_Network_statement_and_annexes_v2.pdf> .
 
 lang:lux a rr:OperatingLanguages ;
     rr:forCountry country:LUX ;
@@ -159,8 +170,10 @@ lang:nld a rr:OperatingLanguages ;
     rr:forCountry country:NLD ;
     rr:language "nl" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    rdfs:comment "Dutch is the working language. Enschede to Enschede Grens is controlled by DB InfraGO in German. Drivers can be exempted from B1 on listed cross-border sections (ProRail exemption procedure)."@en ;
+    dct:bibliographicCitation "ProRail Network Statement 2027, 6.2.1.1 (Language)."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.prorail.nl/siteassets/homepage/samenwerken/vervoerders/documenten/2027-netverklaring/network-statement-2027---initial-issue-d.d.-12-december-2025.pdf> .
 
 lang:nor a rr:OperatingLanguages ;
     rr:forCountry country:NOR ;
@@ -208,5 +221,6 @@ lang:swe a rr:OperatingLanguages ;
     rr:forCountry country:SWE ;
     rr:language "sv" ;
     rr:requiredLevel "B1" ;
-    rr:checked false ;
-    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+    rr:checked true ;
+    dct:bibliographicCitation "Trafikverket Network Statement 2027 (version 2026-11-19), chapter 6.2, Operative language: Swedish for all safety-related communication."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://bransch.trafikverket.se/contentassets/659d4c63c1e1481e87044ef957ec3812/ns-2027-version-2026-11-19.pdf> .

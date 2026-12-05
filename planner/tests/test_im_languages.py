@@ -47,3 +47,19 @@ def test_a_missing_or_broken_file_gives_no_entries(tmp_path):
     bad = tmp_path / "bad.ttl"
     bad.write_text("not turtle")
     assert im_languages.read(bad) == ({}, {})
+
+
+def test_a_checked_entry_cites_its_network_statement():
+    from rdflib import Graph, Literal, URIRef
+    from rdflib.namespace import DCTERMS, RDF
+
+    from rinf_routing.network.rule_data import RR
+
+    g = Graph().parse(FILE, format="turtle")
+    eur_lex = URIRef("https://eur-lex.europa.eu/eli/dir/2016/882/oj")
+    checked = [e for e in g.subjects(RDF.type, RR.OperatingLanguages) if g.value(e, RR.checked) == Literal(True)]
+    assert len(checked) >= 8
+    for e in checked:
+        sources = set(g.objects(e, DCTERMS.source)) - {eur_lex}
+        assert sources and not any("era.europa.eu" in str(s) for s in sources), e
+        assert g.value(e, DCTERMS.bibliographicCitation), e
