@@ -465,6 +465,8 @@ def test_a_value_alias_writes_the_track_value_it_stands_for():
     wheel = "http://data.europa.eu/949/concepts/train-detection/20"
     assert vp.with_aliases([axle]) == [axle, wheel]
     assert vp.with_aliases([wheel]) == [wheel]
+
+
 def test_unknown_values_are_left_out_of_the_copy():
     """rr:unknownValue (#174): a curve radius of 0 says nothing, so the build does not copy it and
     TripleTrail never excludes a siding for it."""
