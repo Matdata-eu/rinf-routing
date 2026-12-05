@@ -172,6 +172,8 @@ jobs:
         run: |
           pip install -r tests/acceptance/requirements.txt
           ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8090:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          # the time budget gates on the time measured on the server, not through this tunnel (#371)
+          export RR_SERVER_TIME_CMD="ssh -o BatchMode=yes -i $HOME/.ssh/staging root@${{ steps.server.outputs.ip }}"
           status=0
           for env in $RR_DATASETS; do
             data=rinf-$env
