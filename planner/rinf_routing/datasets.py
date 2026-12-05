@@ -16,6 +16,7 @@ One row per provider graph (one infrastructure manager's RINF data):
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from collections import defaultdict
@@ -33,6 +34,8 @@ ERA = "http://data.europa.eu/949/"
 DCT = "http://purl.org/dc/terms/"
 CACHE_S = 60.0
 CHANGES_TIMEOUT_S = 300.0
+
+log = logging.getLogger(__name__)
 
 _cache: dict[tuple, tuple[float, DatasetList]] = {}
 
@@ -200,10 +203,14 @@ async def used(tt: TripleTrail, env: str, atlas_dataset: str, places: list[str])
     if not iris:
         return []
     values = " ".join(f"<{p}>" for p in iris)
-    rows = await tt.select(
-        env,
-        f"SELECT DISTINCT ?g WHERE {{ VALUES ?op {{ {values} }} GRAPH ?g {{ ?op a <http://data.europa.eu/949/OperationalPoint> }} }}",
-    )
+    try:
+        rows = await tt.select(
+            env,
+            f"SELECT DISTINCT ?g WHERE {{ VALUES ?op {{ {values} }} GRAPH ?g {{ ?op a <http://data.europa.eu/949/OperationalPoint> }} }}",
+        )
+    except TripleTrailError as e:  # the plans stand without the list of datasets (PR 163 review)
+        log.warning("datasets used not read: %s", e)
+        return []
     graphs = sorted(g for g in {r["g"] for r in rows} if PROVIDER.match(g))
     if not graphs:
         return []

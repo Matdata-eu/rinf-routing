@@ -65,6 +65,15 @@ characteristic). Without it the most demanding vehicle counts: the highest value
 pantograph per unit), also when it is the only one (#154). A characteristic
 is not checked when a vehicle that counts has no value.
 
+`rr:alsoFits [ rr:value v ; rr:fits w ]` says that a vehicle with value `v` also has `w`, and
+whatever `w` fits in turn: a vehicle built to gauging profile GA also fits GB and GC (#229).
+The planner adds these values to each vehicle's own before combining, so a GC locomotive with
+GA wagons makes a GC train instead of one with no common profile. The train profile TripleTrail
+filters on is written from the combined values, so the filter sees the same values. The
+gauging rule nests G1 ⊂ GA ⊂ GB ⊂ GC (UIC 506, EN 15273; ERA's `gaugings` scheme states no
+containment); G2, GB1, GB2 and the national profiles match only themselves until an entry cites
+a source.
+
 ### Mitigations
 
 Shown in this order (`rr:rank` in the vocabulary), whatever order a rule lists them in:

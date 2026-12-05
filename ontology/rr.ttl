@@ -180,7 +180,12 @@ rr:impliedValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:comment "A track value said another way: a track without a value on the edge path that has rr:when on rr:path (era:notApplicable era:redLightsRequired) has rr:value. Read by the planner's evaluator only; TripleTrail lets the track pass as if it had no value." .
 rr:path a owl:ObjectProperty ; rdfs:label "path" ; rdfs:comment "A SHACL path from the track, for rr:impliedValue." .
 rr:when a owl:ObjectProperty ; rdfs:label "when" ; rdfs:comment "The value rr:path must reach, for rr:impliedValue." .
-rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue; the vehicle value, for rr:valueAlias." .
+rr:alsoFits a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "also fits" ;
+    rdfs:comment "[ rr:value v ; rr:fits w, ... ]: a vehicle with the value v also has the values w, and what those fit in turn (a vehicle built to gauging profile GA also fits GB and GC, #229). The planner adds them to each vehicle's values before combining the train; the TripleTrail train profile is written from the combined values." .
+rr:fits a owl:ObjectProperty ; rdfs:label "fits" ; rdfs:comment "A value a vehicle with the rr:value also has, for rr:alsoFits." .
+
+rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue; the vehicle value, for rr:valueAlias; the vehicle value that fits others, for rr:alsoFits." .
 
 rr:currentLimitation a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
     rdfs:label "current limitation on board" ;

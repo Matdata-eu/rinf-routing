@@ -33,13 +33,15 @@ from .models import (
     JourneyRequest,
     JourneyResponse,
     Meta,
+    NetworkLevels,
+    NetworkLevelsRequest,
     Place,
     Train,
 )
-from .network import places, rule_data, sync, validity
+from .network import places, rule_data, sync, validity, view
 from .rules import load_rules
 from .train import TrainError, combine
-from .tripletrail import TripleTrail
+from .tripletrail import TripleTrail, TripleTrailError
 
 
 @asynccontextmanager
@@ -211,6 +213,28 @@ async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+@app.post("/api/network/levels", response_model=NetworkLevels)
+async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
+    """The Network view (#158): the routed edges in a bbox on a date, each with the train's level
+    on its track (docs/api.md)."""
+    try:
+        view.bbox_polygon(req.bbox)  # refuses a bbox that is not [west, south, east, north]
+    except view.BadBox as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    try:
+        # The profile is the same for every tier (only the rules graph differs); tier 2 is any
+        # tier below 5, for which vehicle() writes it and returns its IRI.
+        profile = await _engine()[1].vehicle(req.env, req.train, 2) if req.train else None
+        out = await view.levels(app.state.tt, req.env, profile, req.bbox, req.date or validity.today(), req.limit)
+        return NetworkLevels.model_validate(out)
+    except (TrainError, TrainValueError) as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+    except TripleTrailError as e:  # a query or the SHACL validation failed upstream
+        raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
 
 def _env(env: str) -> str:

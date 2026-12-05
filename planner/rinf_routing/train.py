@@ -56,7 +56,13 @@ def _terms(v: Any, key: str, kind: str) -> list:
 
 
 def _norm(rule: Rule, v: Any) -> Any:
-    return _number(v, rule.key) if rule.kind == "number" else _terms(v, rule.key, rule.kind)
+    if rule.kind == "number":
+        return _number(v, rule.key)
+    out = _terms(v, rule.key, rule.kind)
+    fits = dict(rule.also_fits)
+    for x in list(out):  # rr:alsoFits: a GA vehicle also fits GB and GC
+        out += [w for w in fits.get(x, ()) if w not in out]
+    return out
 
 
 def combine_by(rule: Rule) -> str:
