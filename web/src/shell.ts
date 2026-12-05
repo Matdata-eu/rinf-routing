@@ -5,7 +5,9 @@ import type { RRMap } from './map';
 import { SCREEN_DEFS } from './screens';
 import { openDatasets } from './ui/datasets';
 import { setTheme, themePref, type ThemePref } from './state/theme';
-import type { LinkStore } from './state/url';
+import { SHARED_TRAIN } from './state/journey-link';
+import { linkTrainCached, readLinkTrain } from './state/train-link';
+import { JOURNEY_KEYS, type LinkStore } from './state/url';
 import { h } from './ui/dom';
 
 export function envLabel(e: Environment): string {
@@ -80,8 +82,16 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   );
 
   let cleanup: void | (() => void);
+  let showing = 0;
   function showScreen() {
-    const { screen } = store.get();
+    const { screen, train, trn } = store.get();
+    // A train in the link is read (decompressed) once, before a screen needs it.
+    if (train && linkTrainCached(train, trn) === undefined) {
+      const mine = ++showing;
+      readLinkTrain(train, trn, SHARED_TRAIN).then(() => { if (mine === showing) showScreen(); });
+      return;
+    }
+    showing++;
     const def = SCREEN_DEFS.find((s) => s.id === screen)!;
     for (const a of links) {
       if (a.dataset.screen === (def.navAs ?? screen)) a.setAttribute('aria-current', 'page');
@@ -156,7 +166,9 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   }
 
   store.subscribe((s, prev) => {
-    if (s.screen !== prev.screen || (s.screen === 'detail' && s.plan !== prev.plan)) showScreen();
+    // A link with another journey (pasted, or Back) shows that journey.
+    const journey = JOURNEY_KEYS.some((k) => s[k] !== prev[k]) && ['plan', 'plans', 'detail'].includes(s.screen);
+    if (s.screen !== prev.screen || (s.screen === 'detail' && s.plan !== prev.plan) || journey) showScreen();
     if (s.env !== prev.env) applyEnv();
   });
   let map: RRMap | undefined;

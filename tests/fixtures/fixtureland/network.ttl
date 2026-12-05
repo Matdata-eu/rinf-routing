@@ -15,7 +15,7 @@
 <http://data.europa.eu/949/concepts/gaugings/10> skos:prefLabel "GA"@en .
 <http://data.europa.eu/949/concepts/gaugings/20> skos:prefLabel "GB"@en .
 <http://data.europa.eu/949/concepts/gaugings/30> skos:prefLabel "GC"@en .
-<http://data.europa.eu/949/concepts/energy-supply-systems/AC25> skos:prefLabel "AC 25 kV-50 Hz"@en .
+<http://data.europa.eu/949/concepts/energy-supply-systems/AC10> skos:prefLabel "AC 25 kV-50 Hz"@en .
 <http://data.europa.eu/949/concepts/contact-line-systems/40> skos:prefLabel "Not electrified"@en .
 
 fx:op-A a era:OperationalPoint ; rdfs:label "Alpha"@en ; era:opName "Alpha"@en ;
@@ -93,7 +93,7 @@ fx:lc-A-B era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-A-B era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-A-B era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-A-B era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-A-B a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-A-B a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -130,7 +130,7 @@ fx:lc-B-C era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-C era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-C era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-C era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-C a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-C a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -169,7 +169,7 @@ fx:lc-B-D era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-D era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-D era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-D era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-D a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-D a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -206,7 +206,7 @@ fx:lc-B-E era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-E era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-E era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-E era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-E a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-E a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -245,7 +245,7 @@ fx:lc-B-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -284,7 +284,7 @@ fx:lc-A-G era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-A-G era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-A-G era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-A-G era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-A-G a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-A-G a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -323,7 +323,7 @@ fx:lc-G-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-G-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-G-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-G-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-G-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-G-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -567,7 +567,7 @@ fx:etcs-C-X era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20
 fx:tds-C-X era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-C-X era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:validity-C-X a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
-fx:cls-C-X a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-C-X a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;

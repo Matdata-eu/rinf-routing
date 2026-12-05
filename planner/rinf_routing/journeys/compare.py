@@ -2,7 +2,8 @@
 
 Each train gets the tiered search of ``search.py`` and keeps its best plan. Shared work runs
 once: the places are snapped once, and tier 5, which has no rule filter, is routed once for
-all trains (its routes are still reported per train). The answer lists, per train, the best
+all trains (its routes are still reported per train). Via and avoided places apply to every train,
+as in ``/api/journeys``. The answer lists, per train, the best
 plan's level, and the rules whose result differs between the trains on their best plans.
 """
 
@@ -58,18 +59,18 @@ async def compare(
     """Raises places.NotSnappable when a place is not on the routing network."""
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
-    snapped = await _snap(req, snapper)
+    snapped, avoid = await _snap(req, snapper)
     timings["snap"] = _ms(t0)
     origin, destination, via = snapped[0], snapped[1], snapped[2:]
 
     t1 = time.perf_counter()
-    shared = {5: await router.routes(req.env, origin, destination, via, req.trains[0], 5, k, req.date)}
+    shared = {5: await router.routes(req.env, origin, destination, via, req.trains[0], 5, k, req.date, avoid)}
     timings["tier_5"] = _ms(t1)
 
     per_train: list[dict[str, float]] = [{} for _ in req.trains]
     t1 = time.perf_counter()
     found = await asyncio.gather(
-        *(_plans(req, t, snapped, router, reporter, k, per_train[i], shared) for i, t in enumerate(req.trains))
+        *(_plans(req, t, snapped, avoid, router, reporter, k, per_train[i], shared) for i, t in enumerate(req.trains))
     )
     timings["trains"] = _ms(t1)
     for t, tm in zip(req.trains, per_train, strict=True):

@@ -32,3 +32,6 @@ class NetworkSnapper:
             network_level=s.network_level,
             place_iri=s.place.iri,
         )
+
+    async def tracks_of(self, env: str, iri: str) -> list[str]:
+        return await places.tracks_of(self._tt, env, iri)

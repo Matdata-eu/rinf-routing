@@ -45,9 +45,13 @@ class Router:
 
     def __init__(self):
         self.calls = []
+        self.avoids = []
 
-    async def routes(self, env, origin, destination, via, t, tier, k, date):
+    async def routes(self, env, origin, destination, via, t, tier, k, date, avoid=None):
         self.calls.append((tier, t.id))
+        self.avoids.append(avoid)
+        if avoid and OP + "B" in avoid.places:
+            return [route("A", "G", "F", km=20, tier=tier)]
         if tier == 5 or t.id != "narrow":
             return [route("A", "B", "F", tier=tier)]
         return []
@@ -94,13 +98,26 @@ async def test_tier_5_is_routed_once_for_all_trains():
 
 async def test_a_train_without_a_route_has_no_level_and_no_column():
     class Nowhere(Router):
-        async def routes(self, env, origin, destination, via, t, tier, k, date):
+        async def routes(self, env, origin, destination, via, t, tier, k, date, avoid=None):
             return [] if tier == 5 or t.id == "lost" else [route("A", "B", "F", tier=tier)]
 
     res = await compare.compare(request("narrow", "lost"), FakeSnapper(), Nowhere(), Reporter())
     assert [(c.train, c.level, c.plan) for c in res.trains][1] == ("lost", None, None)
     assert res.trains[1].diagnosis_available
     assert all(set(r.results) == {"narrow"} for r in res.rules) and res.rules == []
+
+
+async def test_avoided_places_apply_to_every_train_and_the_shared_tier():
+    """Avoid is resolved once and passed to tier 5 and to each train's tiers (as /api/journeys);
+    each train's constraint cost compares with its best route without them."""
+    router = Router()
+    req = request("narrow", "broad").model_copy(update={"avoid": [PlaceRef(iri=OP + "B")]})
+    res = await compare.compare(req, FakeSnapper(), router, Reporter())
+    with_avoid = [a for a in router.avoids if a is not None]
+    assert len(with_avoid) == 1 + 4 * 2 and all(a.places == (OP + "B",) for a in with_avoid)  # tier 5 once, 1-4 each
+    assert len(router.avoids) - len(with_avoid) == 5 * 2  # each train's best route without via and avoid
+    assert all(c.plan.legs[0].places == [OP + x for x in "AGF"] for c in res.trains)
+    assert res.rules == []  # the detour avoids the 1520 mm section: both trains reach the same level
 
 
 def test_endpoint_takes_at_most_five_trains_with_distinct_ids(monkeypatch):
