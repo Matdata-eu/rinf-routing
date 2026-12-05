@@ -444,6 +444,8 @@ export interface Leg {
   segments: Segment[];
   /** IRIs of the operational points the leg passes, in order, first to last */
   places?: string[];
+  /** era:uopid of each of places, in the same order (null where RINF gives none). An operational point's IRI does not contain its UOPID in most countries. */
+  place_uopids?: (string | null)[];
   /** GeoJSON LineString or MultiLineString */
   geometry?: Record<string, unknown> | null;
 }
@@ -654,6 +656,10 @@ export interface Segment {
   to_place?: string | null;
   /** The operational point's name (era:opName) */
   to_place_label?: string | null;
+  /** The operational point's era:uopid, as published */
+  from_place_uopid?: string | null;
+  /** The operational point's era:uopid, as published */
+  to_place_uopid?: string | null;
   country?: string | null;
   infrastructure_manager?: string | null;
   /** The infrastructure manager's name */

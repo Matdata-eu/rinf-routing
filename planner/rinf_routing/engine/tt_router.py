@@ -128,6 +128,7 @@ class TripleTrailRouter:
         self._vehicle_paths = rule_data.vehicle_paths(ttl)
         self._rules = tuple(parse_rules(Graph().parse(data=ttl, format="turtle")))
         self._names: dict[str, str | None] = {}  # IRI to name (None: has none), kept between requests
+        self._uopids: dict[str, str | None] = {}  # IRI to era:uopid (None: has none)
 
     async def names(self, env: str, iris: set[str]) -> dict[str, str]:
         """Names (English or untagged) of operational points and infrastructure managers, read from
@@ -149,6 +150,27 @@ class TripleTrailRouter:
         except Exception as e:  # TripleTrail down: places and IMs by IRI
             log.warning("place names not read: %s", e)
         return {i: v for i in iris if (v := self._names.get(i))}
+
+    async def uopids(self, env: str, iris: set[str]) -> dict[str, str]:
+        """era:uopid of operational points, read from the environment's dataset (rinf-routebook#55:
+        the IRI holds the UOPID in few countries). A failed read leaves them out."""
+        todo = sorted(i for i in iris if i not in self._uopids and is_iri(i))
+        try:
+            for n in range(0, len(todo), LABEL_BATCH):
+                chunk = todo[n : n + LABEL_BATCH]
+                rows = await self._tt.select(
+                    env,
+                    f"""SELECT ?x ?u WHERE {{ VALUES ?x {{ {" ".join(f"<{x}>" for x in chunk)} }}
+  ?x <http://data.europa.eu/949/uopid> ?u }}""",
+                    timeout=ROUTE_TIMEOUT_S,
+                )
+                got: dict[str, str] = {}
+                for r in rows:
+                    got.setdefault(r["x"], r["u"])
+                self._uopids |= {x: got.get(x) for x in chunk}
+        except Exception as e:  # TripleTrail down: places without codes
+            log.warning("place codes not read: %s", e)
+        return {i: v for i in iris if (v := self._uopids.get(i))}
 
     async def vehicle(self, env: str, train: Train, tier: int) -> str | None:
         """The profile node routing filters with, written into net-{env} when absent; None for
@@ -264,6 +286,8 @@ SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?count
         routes = [self._route(p, end, info, tier, meta) for p in found]
         iris = {x for r in routes for e in r.edges for x in [*e.places, e.infrastructure_manager] if x}
         names = await self.names(env, iris)
+        codes = await self.uopids(env, {x for r in routes for e in r.edges for x in e.places if x})
         for r in routes:
             r.labels = names
+            r.uopids = codes
         return routes
