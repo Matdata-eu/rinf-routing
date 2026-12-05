@@ -128,7 +128,7 @@ review with Mathias:
 
 | Class | Rules |
 |---|---|
-| Technical, not derogable | Track gauge, energy supply system, pantograph head, contact wire heights, minimum wheel diameter, train detection system, ETCS level, class B system |
+| Technical, not derogable | Track gauge, energy supply system, pantograph head, contact strip material, contact wire heights, minimum wheel diameter, train detection system, ETCS level, class B system |
 | Technical, derogable | Gauging profile, line category, axle load, mass per metre, tunnel fire category |
 | Operational | Train length, maximum speed, braking distance, maximum deceleration, raised pantographs and their spacing, maximum train current and current limitation, magnetic, eddy current and regenerative brakes, train integrity, safe consist length, red tail lights, quiet route |
 
@@ -152,6 +152,7 @@ alternatives (#76).
 | energy | `maximumContactWireHeight` | Maximum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `minimumContactWireHeight` | Minimum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `pantographHead` | Pantograph head | Technical | RaisedPantographs | default |
+| energy | `contactStripMaterial` | Contact strip material | Technical | RaisedPantographs | default |
 | energy | `raisedPantographs` | Raised pantographs | Operational | RaisedPantographs | Sum (1 per unit) |
 | signalling | `etcsLevel` | ETCS level on board | Technical | LeadingCab | default |
 | signalling | `protectionLegacySystem` | Class B train protection | Technical | LeadingCab | default |
