@@ -16,6 +16,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - Plans: segments carry their sections of line and national line numbers; a staged plan
   reports each leg with its own train and takes the worst leg's level (#211).
+- Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
+  transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
+  `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
+  the LHS, and the ports of Koper, Rijeka, Bakar and Trieste). Each network build matches them by
+  UOPID into `net-{env}` (`RR_FACILITIES_PATH`); all seven match on PROD.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by
