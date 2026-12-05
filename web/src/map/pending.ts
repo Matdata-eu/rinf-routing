@@ -26,10 +26,12 @@ export const isPending = (map: unknown): boolean => {
 };
 
 /** Runs fn with the real map: now if there is one, else once it is there. Not on a map without WebGL. */
+const isNoMapReal = (m: unknown) => !!(m as { noMap?: boolean }).noMap;
+
 export function afterMap(map: unknown, fn: (m: RRMap) => void): void {
   const s = map ? state.get(map as object) : undefined;
   if (!s) { if (!(map as { noMap?: boolean })?.noMap) fn(map as RRMap); return; }
-  if (s.real) fn(s.real); else s.after.push(fn);
+  if (s.real) { if (!isNoMapReal(s.real)) fn(s.real); } else s.after.push(fn);
 }
 
 /** A stand-in for the map, drawn into `container` once `attach` hands it the real one. */
@@ -77,7 +79,9 @@ export function pendingMap(container: HTMLElement): { map: RRMap; attach(real: R
       for (const { key, args } of s.queue.splice(0)) {
         (real as unknown as Record<PropertyKey, (...a: unknown[]) => unknown>)[key as string](...args);
       }
-      for (const fn of s.after.splice(0)) fn(real);
+      // MapLibre failed to load and the no-WebGL map stands in: nothing to draw on (#400 review).
+      const after = s.after.splice(0);
+      if (!isNoMapReal(real)) for (const fn of after) fn(real);
     },
   };
 }

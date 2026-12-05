@@ -1,20 +1,25 @@
 id: FX-13
 title: Driver cover for a chosen plan, with a change where route knowledge ends
 milestone: M4
+# ADR 0016, #233, #237. The drivers go with one analysis and are never stored or logged; an
+# error never echoes a driver's data. The share link carries no driver data either: FX-12
+# (browser) checks that.
+x-etcs1: &etcs1 http://data.europa.eu/949/concepts/etcs-levels/20   # ETCS level 1, as the locomotive
 request:
   origin: FXA
   destination: FXF
   train: e-freight-600
-  drivers:                        # sent with the request, never stored or logged
-    - {code: D-ANN, vehicles: [loco-e25], routes: [[FXA, FXG]], languages: [en]}
-    - {code: D-BO, vehicles: [loco-e25], routes: [[FXG, FXF]], languages: [en]}
-    - {code: D-CY, vehicles: [loco-diesel-1435], routes: [[FXA, FXG], [FXG, FXF]], languages: [en]}
+  drivers:
+    - {code: D-ANN, name: Ann Example, vehicles: [loco-e25], routes: [[FXA, FXG]], systems: [*etcs1], languages: [en]}
+    - {code: D-BO, name: Bo Example, vehicles: [loco-e25], routes: [[FXG, FXF]], systems: [*etcs1], languages: [en]}
+    - {code: D-CY, name: Cy Example, vehicles: [loco-diesel-1435], routes: [[FXA, FXG], [FXG, FXF]], systems: [*etcs1], languages: [en]}
 expect:
+  best: {route: [FXA, FXG, FXF]}
   cover:
     - {driver: D-ANN, from: FXA, to: FXG}
     - {driver: D-BO, from: FXG, to: FXF}
   not_qualified:
-    - {driver: D-CY, reason: "(?i)certif.*Electric locomotive 25 kV|vehicle"}
+    - {driver: D-CY, reason: vehicle}
   privacy:
-    absent_from_server_logs: [D-ANN, D-BO, D-CY]
-    absent_from_share_link: true
+    absent_from_server_logs: [D-ANN, D-BO, D-CY, Ann Example, Bo Example, Cy Example]
+    absent_from_errors: true

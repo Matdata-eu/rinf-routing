@@ -1,5 +1,6 @@
 [
-  { "label": "Antwerpen-Noord to Milano Smistamento, container train", "origin": "BE00ANR", "destination": "IT00MIS", "train": "example-container" },
-  { "label": "Hrubieszów LHS to Koper, grain on 1520 mm wagons", "origin": "PL00HRU", "destination": "SI00KOP", "train": "example-container" },
-  { "label": "Oslo S to Bergen, passenger EMU", "origin": "NO00OSL", "destination": "NO00BRG", "train": "example-emu" }
+  {"label": "Oslo S to Bergen, diesel multiple unit", "origin": "NO00OSL", "destination": "NO00BRG", "train": "example-dmu"},
+  {"label": "Antwerpen-Noord to Milano Smistamento, container train", "origin": "BE00ANR", "destination": "IT00MIS", "train": "example-container"},
+  {"label": "Hrubieszów LHS to Koper, grain on 1520 mm wagons", "origin": "PL00HRU", "destination": "SI00KOP", "train": "example-container"},
+  {"label": "Oslo S to Bergen, passenger EMU: why a route can fail", "origin": "NO00OSL", "destination": "NO00BRG", "train": "example-emu"}
 ]
