@@ -583,6 +583,8 @@ class ChangeDates(_Model):
     from_date: str = Field(alias="from", description="First date covered (default today, UTC)")
     until: str = Field(description="Last date covered")
     dates: list[ChangeDate]
+
+
 class NetworkEdgeRequest(_Model):
     """One edge of the Network view, explained for a train (#222)."""
 
