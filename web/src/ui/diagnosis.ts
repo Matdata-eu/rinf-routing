@@ -2,6 +2,7 @@
 // either the networks of the two places don't touch, or rules leave out every way. One card per
 // cut with its sentence and places; the places are marked on the map. The diagnosis has no
 // geometry of the reached area or of the cut tracks yet, so the map marks the cut places only.
+import { addMarker } from '../map/no-map';
 import * as maplibregl from 'maplibre-gl';
 import { lastMeta, type Cut, type Diagnosis, type Level, type Place } from '../api/client';
 import { h } from './dom';
@@ -72,7 +73,7 @@ export function showCuts(map: maplibregl.Map, d: Diagnosis) {
     for (const p of c.places) {
       if (p.lon == null || p.lat == null) continue;
       const el = h('div', { class: `cut-marker lv-${lv}`, 'aria-hidden': 'true', title: t('diag.ruleAt', { rule: ruleLabel(c), place: p.label }) }, h('span', { class: 'cut-dot', style: `--cut:${LEVELS[lv].colour};--cut-edge:${LEVELS[lv].edge}` }), h('span', { class: 'cut-name' }, p.label));
-      markers.push(new maplibregl.Marker({ element: el, anchor: 'left', offset: [-8, 0] }).setLngLat([p.lon, p.lat]).addTo(map));
+      markers.push(addMarker(map, new maplibregl.Marker({ element: el, anchor: 'left', offset: [-8, 0] }).setLngLat([p.lon, p.lat])));
     }
   }
   const fit = (ps: Place[]) => {
