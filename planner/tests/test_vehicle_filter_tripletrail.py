@@ -29,7 +29,7 @@ OTHER_TEST_GRAPHS = ["9001", "9002", "9003"]  # test_network_tripletrail.py's mi
 FX = "http://example.org/fixtureland/"
 ERA = "http://data.europa.eu/949/"
 G1435 = ERA + "concepts/nominal-track-gauges/30"
-AC25 = ERA + "concepts/energy-supply-systems/AC25"
+AC25 = ERA + "concepts/energy-supply-systems/AC10"  # 25 kV 50 Hz, as Fixtureland states it (#182)
 NONE = ERA + "concepts/contact-line-systems/40"  # not electrified: the energy rule's none value
 
 pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
