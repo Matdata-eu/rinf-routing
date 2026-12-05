@@ -140,6 +140,22 @@ jobs:
           path: acceptance-*.xml
           retention-days: 30
 
+      # A red run carries its evidence: the planner's log and any OOM kill (the SSH key exists only
+      # inside this workflow, so nobody can fetch them once the server is gone).
+      - name: Server logs after a failure
+        if: failure() && steps.token.outputs.present == 'true' && steps.server.outputs.ip != ''
+        run: |
+          ssh -o ConnectTimeout=20 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} '
+            cd /opt/rinf-routing
+            echo "== docker stats"; docker stats --no-stream
+            echo "== free"; free -m
+            echo "== planner (last 300 lines)"
+            docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color --tail 300 planner
+            echo "== tripletrail (last 50 lines)"
+            docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color --tail 50 tripletrail
+            echo "== kernel: OOM kills"; dmesg | grep -i -E "oom|killed" | tail -20 || true
+          ' || true
+
       - name: Keep the server for a look
         if: always() && steps.token.outputs.present == 'true' && inputs.keep_minutes != '' && inputs.keep_minutes != '0'
         env:
