@@ -123,3 +123,11 @@ def test_unknown_environment_is_404():
         assert c.get("/api/datasets", params={"env": "nope"}).status_code == 404
         spec = c.get("/api/openapi.json").json()
         assert "/api/datasets" in spec["paths"] and "DatasetList" in spec["components"]["schemas"]
+
+
+async def test_a_tripletrail_error_leaves_the_datasets_used_empty():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, text="query failed")
+
+    tt = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    assert await datasets.used(tt, "prod", "atlas", ["http://data.europa.eu/949/functionalInfrastructure/x"]) == []
