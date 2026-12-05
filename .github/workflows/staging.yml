@@ -24,6 +24,10 @@ on:
       datasets:
         description: "Environments to wait for and test, space separated (the worker syncs prod first)"
         default: "prod"
+      web_smoke:
+        description: "Also run the web smoke tests in a browser against PROD (#410, a few minutes)"
+        type: boolean
+        default: true
       load_test:
         description: "Also load test the planner on PROD at 1, 5, 10 and 25 users (#323, about 15 minutes)"
         type: boolean
@@ -187,6 +191,47 @@ jobs:
             RR_DATA=$data pytest -q -rxX --tb=short tests/acceptance/test_scenarios.py --junitxml=acceptance-$data.xml || status=1
           done
           exit $status
+
+      # The web app as a visitor sees it, on the real planner with PROD data (#410,
+      # web/e2e/staging/). Runs after the scenarios, also when they failed, so both report. Its
+      # timings are through the tunnel, so the scenarios keep the time budget.
+      - uses: actions/setup-node@v7
+        if: always() && steps.token.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.web_smoke) && steps.server.outputs.ip != ''
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web smoke tests
+        if: always() && steps.token.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.web_smoke) && steps.server.outputs.ip != ''
+        working-directory: web
+        env:
+          RR_WEB_URL: http://127.0.0.1:8092
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8092:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          start=$(date +%s)
+          status=0
+          npx playwright test -c e2e/staging/playwright.config.ts 2>&1 | tee web-smoke.log || status=1
+          took=$(( $(date +%s) - start ))
+          {
+            echo "### Web smoke tests (#410)"
+            echo
+            echo "| What | Time through the tunnel |"
+            echo "| --- | ---: |"
+            grep -o '\[smoke\] .*' web-smoke.log | sed -E 's/^\[smoke\] (.*): ([0-9.]+ s)$/| \1 | \2 |/' || true
+            echo "| **Whole step (server time added)** | **${took} s** |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.token.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.web_smoke) && steps.server.outputs.ip != ''
+        with:
+          name: staging-web-smoke
+          path: web/test-results/staging/
+          retention-days: 30
+          if-no-files-found: ignore
 
       # On request only: it adds about 15 minutes of server time (#323, docs/operations.md). Locust
       # runs on the runner through an SSH tunnel, so every time includes the runner's round trip
