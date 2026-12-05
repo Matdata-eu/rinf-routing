@@ -172,7 +172,8 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     )
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
     assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"]
-    assert asked == ["/net-prod/query", "/prod/query"]  # the rule data, then the concepts' labels
+    data_q = [a for a in asked if a == "/net-prod/query"]
+    assert len(data_q) == len(reporter.chains) and asked[-1] == "/prod/query"  # one query per chain, then labels
     assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {}
     out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
     assert all(list(per) == [e] for e, per in out.items())  # micro: the element's own track
@@ -244,6 +245,14 @@ async def test_reporter_without_any_track_asks_nothing():
     train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
     route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
     assert await reporter.report("prod", route, train) == {"op A#dep": {}}
+
+
+def test_a_deceleration_of_zero_is_the_trains_fault():
+    """#75 review: the request's value, a 422 in /api/journeys, not a broken rule."""
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    with pytest.raises(TrainValueError):
+        _run("brakingDeceleration", "<urn:track> era:maximumBrakingDistance 1000 .", {"brakingDeceleration": 0})
 
 
 def test_tracks_with_the_same_rule_data_share_a_signature():
