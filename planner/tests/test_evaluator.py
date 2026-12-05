@@ -170,7 +170,8 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     )
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
     assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"]
-    assert asked == ["/net-prod/query", "/prod/query"]  # the rule data, then the concepts' labels
+    data_q = [a for a in asked if a == "/net-prod/query"]
+    assert len(data_q) == len(reporter.chains) and asked[-1] == "/prod/query"  # one query per chain, then labels
     assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {}
     out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
     assert all(list(per) == [e] for e, per in out.items())  # micro: the element's own track

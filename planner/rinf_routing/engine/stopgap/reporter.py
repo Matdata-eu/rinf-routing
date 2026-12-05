@@ -555,6 +555,10 @@ def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) ->
 
 
 BATCH = 500  # elements per CONSTRUCT
+# Queries in flight per report. TripleTrail 0.3.4 does not push the VALUES of the focus into a
+# UNION of the chains: one CONSTRUCT with every chain took 1.7 s on PROD whatever the number of
+# tracks (even none), one CONSTRUCT per chain about 5 ms, so the chains go one per query.
+PARALLEL = 16
 
 
 class StopgapReporter:
@@ -580,10 +584,17 @@ class StopgapReporter:
         combined = combine(self.rules, train)
         focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
         data = Graph()
-        parts = await asyncio.gather(  # long routes: a few thousand tracks, in batches side by side
+        gate = asyncio.Semaphore(PARALLEL)
+
+        async def one(query: str) -> str:
+            async with gate:
+                return await self.tt.construct(net_dataset(env), query)
+
+        parts = await asyncio.gather(  # one query per rule chain and batch of tracks, side by side
             *(
-                self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
+                one(data_query(focus[i : i + BATCH], [chain]))
                 for i in range(0, len(focus), BATCH)
+                for chain in self.chains
             )
         )
         for nt in parts:
