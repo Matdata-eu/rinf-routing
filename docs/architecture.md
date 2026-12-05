@@ -138,8 +138,28 @@ off) the worker's records in the `atlas` dataset (`RR_ATLAS_DATASET`): the data 
 hash of the (graph, fingerprint) pairs loaded for the environment. When it differs from the
 network's `rr:dataVersion`, the network is rebuilt and the report logged. Without worker records
 (data loaded by hand, the test fixtures) the version is a hash of each data graph's triple count,
-so a load by hand also triggers a rebuild; an environment without data is not built. Errors
+so a load by hand also triggers a rebuild; an environment without data is not built. The network also records the
+build's `SCHEMA_VERSION` (`network/build.py`, `rr:schemaVersion`): a network built by code with
+another one is rebuilt by the next refresh, so a deploy that changes what the build writes
+reaches a running server without new data (#171). **Bump `SCHEMA_VERSION` in every PR that
+changes what the build materialises** (edges and their attributes, the rule data, derived facts,
+the networks, `data/facilities.ttl`). Errors
 reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
+
+**Facilities (ADR 0015, #205).** The build reads the curated facilities from `RR_FACILITIES_PATH`
+(the image's `/app/data/facilities.ttl`, else the checkout's `data/facilities.ttl`), finds the
+operational points of the environment with each facility's `rr:uopid`, and writes the
+facilities with `rr:atOperationalPoint` (every version of the point) into the graph
+`http://w3id.org/rinf-routing/graph/facilities` of `net-{env}` (`network/facilities.py`). A
+missing or broken file and an unmatched UOPID are warnings in the log and in the build report
+(`facilities.unmatched`), never a failed build. The acceptance stack points the variable at
+Fixtureland's own file.
+**IM operating languages (ADR 0016, #234).** `data/im-languages.ttl` (`RR_IM_LANGUAGES_PATH`)
+lists per country, or per IM where one differs, the languages a driver needs for safety
+communication: any one of them at CEFR B1 unless the entry says otherwise (Directive
+2007/59/EC Annex VI as amended by (EU) 2016/882). `rinf_routing.im_languages.required(im,
+country)` reads it for the driver cover. Each entry carries `rr:checked`, false until it was
+checked against the IM's Network Statement.
 
 **Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
 `pgr:rules <http://w3id.org/rinf-routing/graph/rules>` and `pgr:focus "c_track"`. The profile is
@@ -227,6 +247,27 @@ a routed track never shows a failure the router did not see. Each rule's four ca
 `rules/tests/` run against it (`planner/tests/test_evaluator.py`). The Atlas constructs beyond
 `compat:` (#58) are added to it, and to TripleTrail, together. When TripleTrail's report ships,
 a `tt_reporter.py` asks for it and the stopgap module is deleted; the cases stay as the test.
+
+### Staged journeys until TripleTrail searches layers
+
+TripleTrail has no layered search yet (tripletrail#947). Until it does,
+`engine/stopgap/staged.py` is the StagedSearch (ADR 0015). It makes one
+`pgr_dijkstraCostMatrix` call per train, under that train's vehicle profile and the tier's
+rules, between the origin, the destination and the handover places. Spike #201 measured about
+3 ms warm on PROD for 40 places. A label-setting Dijkstra then runs in memory over
+(place, train, handovers used). The handover kind comes from the trains' groups, and its fixed
+cost from `RR_COST_*_KM`. The search keeps the cheapest sequence for each handover count and
+each set of handover places. A sequence alternates one matrix hop and one handover, because a
+matrix entry is already a shortest path. The Router then fetches each leg in full.
+
+The handover places come from `journeys/candidates.py` (#204):
+
+- the curated facilities that the build matched into `net-{env}` (#205);
+- with `handover_at_stations` on, stations, freight terminals, shunting yards, technical change points and border points, for a traction change;
+- stations, for a change of trains;
+- the frontier places of the no-route diagnosis.
+
+They must lie within `RR_HANDOVER_CORRIDOR_KM` (200) of the tier-5 route, after that route is simplified to about 5 km. The list is capped at 40, ranked frontier first, then facilities, border points, freight terminals and stations, and nearest first within each group.
 
 ## Workstreams for parallel builders
 

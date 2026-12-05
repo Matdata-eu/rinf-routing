@@ -1,7 +1,7 @@
 // Link state: everything that shapes the view lives in the address after `#` (docs/urls.md).
 // Keys are added, never renamed, so old links keep working.
 
-export const SCREENS = ['plan', 'plans', 'detail', 'network', 'trains', 'drivers'] as const;
+export const SCREENS = ['plan', 'plans', 'detail', 'compare', 'network', 'trains', 'drivers'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export interface LinkState {
@@ -24,11 +24,18 @@ export interface LinkState {
   /** The train's name, and the train itself, compressed (state/train-link.ts). */
   trn: string;
   train: string;
+  /** Alternative trains for a staged journey, by name, `,` separated (#214). */
+  alt: string;
+  /** Handover options (#214): `tc` traction change, `tl` transloading, `ns` not at any station,
+   *  `m0`…`m4` most handovers; empty: none allowed, at stations, at most 2. */
+  hnd: string;
+  /** The trains compared on the journey (#181), compressed together (state/train-link.ts). */
+  cmp: string;
 }
 
-export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', train: '' };
-export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'train'] as const;
-const KEYS = ['screen', 'env', 'plan', ...JOURNEY_KEYS] as const;
+export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', train: '', alt: '', hnd: '', cmp: '' };
+export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'train', 'alt', 'hnd'] as const;
+const KEYS = ['screen', 'env', 'plan', ...JOURNEY_KEYS, 'cmp'] as const;
 const same = (a: LinkState, b: LinkState) => KEYS.every((k) => a[k] === b[k]);
 
 export function parseHash(hash: string): LinkState {
@@ -38,6 +45,7 @@ export function parseHash(hash: string): LinkState {
     screen: (SCREENS as readonly string[]).includes(screen ?? '') ? (screen as Screen) : DEFAULTS.screen,
     env: p.get('env') ?? DEFAULTS.env,
     plan: p.get('plan') ?? DEFAULTS.plan,
+    cmp: p.get('cmp') ?? DEFAULTS.cmp,
     ...Object.fromEntries(JOURNEY_KEYS.map((k) => [k, p.get(k) ?? DEFAULTS[k]])) as Pick<LinkState, (typeof JOURNEY_KEYS)[number]>,
   };
 }

@@ -15,25 +15,36 @@ from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
 from .engine.stopgap.reporter import StopgapReporter, TrainValueError
+from .engine.stopgap.staged import StopgapStagedSearch
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
-from .journeys import search
+from .journeys import candidates, compare, search
 from .meta import MetaBuilder, etag
 from .models import (
+    ChangeDates,
     CombinedTrain,
+    CompareRequest,
+    CompareResponse,
+    CoverRequest,
+    CoverResponse,
     DatasetList,
     Diagnosis,
     Environment,
+    Facility,
     Health,
     JourneyRequest,
     JourneyResponse,
     Meta,
+    NetworkEdge,
+    NetworkEdgeRequest,
+    NetworkLevels,
+    NetworkLevelsRequest,
     Place,
     Train,
 )
-from .network import places, rule_data, sync, validity
+from .network import facilities, places, rule_data, sync, validity, view
 from .rules import load_rules
 from .train import TrainError, combine
-from .tripletrail import TripleTrail
+from .tripletrail import TripleTrail, TripleTrailError
 
 
 @asynccontextmanager
@@ -116,6 +127,21 @@ async def list_datasets(env: str = Query(description="Environment: prod or uat")
     return await datasets.datasets(app.state.tt, env, s.atlas_dataset, s.app_dataset)
 
 
+@app.get("/api/datasets/{env}/change-dates", response_model=ChangeDates, response_model_by_alias=True)
+async def change_dates(
+    env: str,
+    from_date: str | None = Query(None, alias="from", description="YYYY-MM-DD, default today (UTC)"),
+    until: str = Query(validity.CHANGE_DATES_UNTIL, description="YYYY-MM-DD, last date covered"),
+) -> ChangeDates:
+    """The dates on which the network changes (an element, point or track becomes or stops being
+    valid), each with how many entities start and end: a date picker marks them (docs/api.md, #94)."""
+    s = app.state.settings
+    if env not in s.environments:
+        raise HTTPException(status_code=404, detail=f"Unknown environment {env!r}")
+    frm, last = _day(from_date) or validity.today(), _day(until)
+    return await datasets.change_dates(app.state.tt, env, s.app_dataset, frm, last)
+
+
 @app.post("/api/trains/combine", response_model=CombinedTrain)
 async def trains_combine(train: Train) -> CombinedTrain:
     """A train's vehicles combined into one profile, with the vehicles that set each value
@@ -141,7 +167,7 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
     try:
-        resp = await search.search(req, *_engine())
+        resp = await search.search(req, *_engine(), staging=_staging())
         stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
         resp.datasets = await datasets.used(app.state.tt, req.env, app.state.settings.atlas_dataset, stops)
         return resp
@@ -153,6 +179,44 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+@app.post("/api/journeys/compare", response_model=CompareResponse)
+async def journeys_compare(req: CompareRequest) -> CompareResponse:
+    """One journey for up to five trains: each train's best plan and level, and the rules whose
+    result differs between them (docs/api.md, #160)."""
+    try:
+        return await compare.compare(req, *_engine())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+def _staging() -> search.Staging:
+    """The staged search (ADR 0015): one cost matrix per train, handover places near the route."""
+    snapper, router, _ = _engine()
+    tt, settings = app.state.tt, app.state.settings
+
+    async def handover_places(env, origin, destination, line, req):
+        return await candidates.candidates(
+            tt,
+            snapper,
+            env,
+            origin,
+            destination,
+            line,
+            req.options,
+            settings.handover_corridor_km,
+            day=req.date,
+            user=req.facilities,
+        )
+
+    return search.Staging(StopgapStagedSearch(tt, router, settings), handover_places)
 
 
 def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:
@@ -174,6 +238,46 @@ async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+@app.post("/api/network/levels", response_model=NetworkLevels)
+async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
+    """The Network view (#158): the routed edges in a bbox on a date, each with the train's level
+    on its track (docs/api.md)."""
+    try:
+        view.bbox_polygon(req.bbox)  # refuses a bbox that is not [west, south, east, north]
+    except view.BadBox as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    try:
+        # The profile is the same for every tier (only the rules graph differs); tier 2 is any
+        # tier below 5, for which vehicle() writes it and returns its IRI.
+        profile = await _engine()[1].vehicle(req.env, req.train, 2) if req.train else None
+        out = await view.levels(app.state.tt, req.env, profile, req.bbox, req.date or validity.today(), req.limit)
+        return NetworkLevels.model_validate(out)
+    except (TrainError, TrainValueError) as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+    except TripleTrailError as e:  # a query or the SHACL validation failed upstream
+        raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
+
+
+@app.post("/api/network/edge", response_model=NetworkEdge)
+async def network_edge(req: NetworkEdgeRequest) -> NetworkEdge:
+    """One edge of the Network view explained for a train (#222): its level and findings, as a
+    plan's segment over that edge shows them (docs/api.md)."""
+    _, _, reporter = _engine()
+    try:
+        out = await view.edge(app.state.tt, reporter, req.env, req.id, req.train, req.date or validity.today())
+        return NetworkEdge.model_validate(out)
+    except view.NoSuchEdge as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+    except TripleTrailError as e:
+        raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
 
 def _env(env: str) -> str:
@@ -220,3 +324,22 @@ async def nearest_place(
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     return snap.place
+
+
+@app.get("/api/facilities", response_model=list[Facility])
+async def list_facilities(env: str = "prod") -> list[Facility]:
+    """Curated facilities matched to the environment's operational points by the last network
+    build (ADR 0015, docs/api.md)."""
+    _env(env)
+    try:
+        return [Facility.model_validate(f) for f in await facilities.listed(app.state.tt, env)]
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+    except TripleTrailError as e:
+        raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
+
+
+@app.post("/api/drivers/cover", response_model=CoverResponse)
+async def drivers_cover(req: CoverRequest) -> CoverResponse:
+    """Which drivers can take which part of a plan (ADR 0016). Never log or store the body. Not built yet."""
+    raise HTTPException(status_code=501, detail="Driver cover is not available yet (ADR 0016)")

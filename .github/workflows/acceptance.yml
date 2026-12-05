@@ -47,6 +47,8 @@ jobs:
       RR_TRIPLETRAIL_TOKEN: ci-only-token
       RR_IMAGE: local/rinf-routing
       RR_ENVS: prod
+      # Fixtureland's facilities replace the curated list (tests/acceptance/compose.fixture.yml).
+      COMPOSE_FILE: docker-compose.yml:tests/acceptance/compose.fixture.yml
     steps:
       - uses: actions/checkout@v7
       - id: stack

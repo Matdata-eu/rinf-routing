@@ -60,6 +60,19 @@ class TripleTrail:
             raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
         return r.text
 
+    async def shacl(self, dataset: str, shapes: str, timeout: float | None = None) -> str:
+        """Validate the dataset against ``shapes`` (N-Triples, with their targets) and return the
+        validation report as N-Triples."""
+        r = await self._client.post(
+            self._url(dataset, "shacl"),
+            content=shapes.encode(),
+            headers={"Content-Type": "application/n-triples", "Accept": "application/n-triples", **self._auth()},
+            **({"timeout": timeout} if timeout else {}),
+        )
+        if r.status_code != 200:
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
+        return r.text
+
     async def update(self, dataset: str, update: str, timeout: float | None = None) -> None:
         r = await self._client.post(
             self._url(dataset, "update"),

@@ -62,6 +62,10 @@ test('train builder: reorder with the keyboard and the buttons, reverse, and one
   await page.keyboard.press('Alt+ArrowUp');
   await expect(items.first()).toContainText('Container wagon');
   await expect(page.locator('li[data-group="0"]')).toBeFocused();
+  // The combined values come back later and redraw the builder: the focus stays on the row.
+  await page.waitForTimeout(600);
+  await expect(page.getByText('Combining the vehicles…')).toHaveCount(0);
+  await expect(page.locator('li[data-group="0"]')).toBeFocused();
   await expect(page.getByText('The leading cab is not at the front of the train.')).toBeVisible();
 
   await page.getByRole('button', { name: /Move Electric locomotive.* towards the front/ }).click();
@@ -97,4 +101,41 @@ test('train builder: a planner error is said, and the train still saves', async 
   await expect(page.getByRole('combobox', { name: 'Open a train' })).toHaveValue(/^own:/);
   await page.getByRole('button', { name: 'Delete this train' }).click();
   await expect(page.getByRole('heading', { name: 'Your trains (0)' })).toBeVisible();
+});
+
+test('train builder: derive the same load with each of my other locomotives', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('rr.vehicles', JSON.stringify([
+    { id: 'my-vectron', label: 'Vectron AC loco', values: { length: 19 } },
+    { id: 'my-66', label: 'Class 66 diesel loco', values: { length: 21 } },
+    { id: 'my-wagon', label: 'Tank wagon', values: { length: 15 } },
+  ])));
+  await planner(page);
+  await page.getByRole('button', { name: 'New train' }).click();
+  await page.getByLabel('Name').fill('Container shuttle');
+  const add = page.getByLabel('Add a vehicle');
+  await add.selectOption({ label: 'Electric locomotive, 4 axles' });
+  await add.selectOption({ label: "Container wagon Sgns 60'" });
+  await page.locator('#g1-count').fill('20');
+  await page.locator('#g1-count').press('Enter');
+  await expect(page.getByRole('listitem', { name: /Electric locomotive.*traction/ })).toBeVisible();
+
+  await page.getByText('Derive trains: this load with my other locomotives').click();
+  const locos = page.getByRole('group', { name: 'Locomotives' });
+  await expect(locos.getByRole('checkbox')).toHaveCount(2); // not the wagon, not this train's own loco
+  await locos.getByLabel('Class 66 diesel loco').uncheck();
+  await page.getByRole('button', { name: 'Create the trains' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Created' })).toHaveText('Created 1 train: Container shuttle with Vectron AC loco. They are offered on the Plan screen.');
+  await expect(page.getByRole('button', { name: 'Create the trains' })).toBeFocused();
+
+  const trains = await page.evaluate(() => JSON.parse(localStorage.getItem('rr.trains') ?? '[]'));
+  expect(trains).toHaveLength(1);
+  expect(trains[0]).toMatchObject({
+    label: 'Container shuttle with Vectron AC loco',
+    groups: [{ vehicle: 'my-vectron', count: 1, kind: 'traction', roles: ['leading_cab'] }, { count: 20, kind: 'load' }],
+  });
+  expect(trains[0].vehicles.map((v: { id: string }) => v.id).sort()).toEqual(['my-vectron', trains[0].groups[1].vehicle].sort());
+
+  // Again: nothing doubled.
+  await page.getByRole('button', { name: 'Create the trains' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'No new trains' })).toHaveText('No new trains. Already there: Container shuttle with Vectron AC loco.');
 });

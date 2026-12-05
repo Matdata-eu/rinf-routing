@@ -2,6 +2,7 @@
 // anywhere but in a journey request). The Trains screen writes trains; the Plan screen reads them.
 import EXAMPLE_TRAINS from '../api/fixtures/example-trains.json';
 import type { JourneyRequest, Place, Train, Vehicle } from '../api/types';
+import { migrateTrain, migrateVehicle } from './migrate';
 
 const TRAINS = 'rr.trains';
 const VEHICLES = 'rr.vehicles';
@@ -20,7 +21,7 @@ function read<T>(key: string, fallback: T): T {
 export const exampleTrains = EXAMPLE_TRAINS as Train[];
 
 export function savedTrains(): Train[] {
-  return read<Train[]>(TRAINS, []);
+  return read<Train[]>(TRAINS, []).map(migrateTrain);
 }
 
 /** False when the browser refused to store them (full or blocked). */
@@ -36,10 +37,15 @@ export function saveTrains(list: Train[]): boolean {
 /** A vehicle the user keeps, with where it came from. */
 export interface SavedVehicle extends Vehicle {
   note?: string;
+  /** Keys whose value came from the ERATV type and was not changed since. */
+  fromEratv?: string[];
 }
 
+/** The part of a saved vehicle the planner takes (its Vehicle model forbids other fields). */
+export const asVehicle = ({ id, label, eratv, values }: Vehicle): Vehicle => ({ id, label, ...(eratv ? { eratv } : {}), values: values ?? {} });
+
 export function savedVehicles(): SavedVehicle[] {
-  return read<SavedVehicle[]>(VEHICLES, []);
+  return read<SavedVehicle[]>(VEHICLES, []).map(migrateVehicle);
 }
 
 /** False when the browser refused to store them (full or blocked). */
@@ -56,12 +62,12 @@ export function saveVehicles(list: SavedVehicle[]): boolean {
 export interface RecentJourney {
   label: string;
   request: JourneyRequest;
-  places: { origin: Place | null; destination: Place | null; via: (Place | null)[] };
+  places: { origin: Place | null; destination: Place | null; via: (Place | null)[]; avoid?: (Place | null)[] };
   at: string;
 }
 
 export function recentJourneys(): RecentJourney[] {
-  return read<RecentJourney[]>(RECENT, []);
+  return read<RecentJourney[]>(RECENT, []).map((j) => (j?.request?.trains ? { ...j, request: { ...j.request, trains: j.request.trains.map(migrateTrain) } } : j));
 }
 
 export function addRecentJourney(j: RecentJourney): void {

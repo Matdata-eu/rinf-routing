@@ -1,0 +1,172 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, isPlanner, mockPlanner, test } from './fixtures';
+import DATASETS from '../src/api/fixtures/datasets-prod.json' with { type: 'json' };
+import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const COMPARE = JSON.parse(readFileSync(new URL('./data/fx-compare.json', import.meta.url), 'utf8'));
+const CHANGE_DATES = { dates: ['2027-01-01', '2027-06-13', '2027-12-12'].map((date, i) => ({ date, starts: i + 1, ends: i })) };
+const DRIVER = { id: 'd1', code: 'D-017', pool: 'Antwerp', vehicles: [{ series: 'Vectron', valid_until: '2027-06-30' }], routes: [], languages: [{ language: 'nl', level: 'B1' }], systems: [] };
+const saved = (label: string, n: number) => ({ id: `s${n}`, label, vehicles: [{ id: 'v1', label: 'Wagon', values: {} }], groups: [{ vehicle: 'v1', count: n }] });
+
+/** The compare screen with three trains compared, ids remapped to the trains sent. */
+async function compare(page: Page) {
+  await page.route((u) => u.pathname === '/api/journeys/compare', (r) => {
+    const ids: string[] = r.request().postDataJSON().trains.map((t: { id: string }) => t.id);
+    const old: string[] = COMPARE.trains.map((t: { train: string }) => t.train);
+    const remap = (id: string) => ids[old.indexOf(id)] ?? id;
+    return r.fulfill({ json: { ...COMPARE, trains: COMPARE.trains.map((t: { train: string }) => ({ ...t, train: remap(t.train) })), rules: COMPARE.rules.map((x: { results: Record<string, string> }) => ({ ...x, results: Object.fromEntries(Object.entries(x.results).map(([k, v]) => [remap(k), v])) })) } });
+  });
+  await page.addInitScript((t) => localStorage.setItem('rr.trains', JSON.stringify(t)), [saved('Short freight', 5)]);
+  await journey(page);
+  await page.goto(page.url().replace('screen=plans', 'screen=compare'));
+  await expect(page.getByRole('heading', { name: 'Compare trains' })).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Passenger EMU/ }).check();
+  await page.getByRole('checkbox', { name: /^Short freight/ }).check();
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await expect(page.getByRole('table')).toBeVisible();
+}
+const NET_LEVELS = JSON.parse(readFileSync(new URL('./data/network-levels.json', import.meta.url), 'utf8'));
+const NET_EDGE = JSON.parse(readFileSync(new URL('./data/network-edge.json', import.meta.url), 'utf8'));
+
+// WCAG 2.1 AA on every screen and dialog, light and dark (#195): axe through Playwright. Each
+// state is reached the way a user would, then checked whole, map controls included.
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+async function check(page: Page, what: string) {
+  // Let transitions and the theme settle before reading colours.
+  await page.waitForTimeout(250);
+  const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const found = res.violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n${v.nodes.slice(0, 5).map((n) => `    ${n.target.join(' ')}  ${n.failureSummary?.split('\n')[1]?.trim() ?? ''}`).join('\n')}`);
+  expect(found, `${what}:\n${found.join('\n')}`).toEqual([]);
+}
+
+async function journey(page: Page) {
+  await page.goto('/#env=uat');
+  for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
+    await page.getByRole('combobox', { name }).fill(text);
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.getByRole('combobox', { name }).press('Enter');
+  }
+  await page.getByLabel('With', { exact: true }).selectOption('example-container');
+  await page.getByRole('button', { name: 'Find routes' }).click();
+  await expect(page).toHaveURL(/screen=plans/);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`a11y ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('rr.theme', t), theme);
+      await mockPlanner(page);
+      await page.route((u) => isPlanner(u) && u.pathname === '/api/datasets', (r) => r.fulfill({ json: DATASETS }));
+      await page.route((u) => isPlanner(u) && u.pathname === '/api/eratv', (r) => r.fulfill({ json: { lookup: true, stored: 0, ready: true, source: 'eratv' } }));
+    });
+
+    test('plan screen, empty and filled', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByRole('combobox', { name: 'From' })).toBeVisible();
+      await check(page, 'plan, empty');
+      await page.getByRole('button', { name: 'Find routes' }).click();
+      await expect(page.locator('.err-summary')).toBeVisible();
+      await check(page, 'plan, with errors');
+      await page.getByRole('combobox', { name: 'From' }).fill('Antw');
+      await expect(page.getByRole('option').first()).toBeVisible();
+      await check(page, 'plan, place suggestions open');
+    });
+
+    test('plans and plan detail', async ({ page }) => {
+      await journey(page);
+      await expect(page.locator('.plan-card').first()).toBeVisible();
+      await check(page, 'plans');
+      await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
+      await expect(page.getByRole('tab', { name: /Findings/ })).toBeVisible();
+      await check(page, 'plan detail, findings');
+      await page.getByRole('tab', { name: /Data/ }).click();
+      await check(page, 'plan detail, data');
+    });
+
+    test('trains: list, train builder and vehicle editor', async ({ page }) => {
+      await page.goto('/#screen=trains');
+      await expect(page.getByRole('button', { name: 'New train' })).toBeVisible();
+      await check(page, 'trains');
+      await page.getByRole('button', { name: 'New train' }).click();
+      await page.getByLabel('Name').fill('Container shuttle');
+      await page.getByLabel('Add a vehicle').selectOption({ label: 'Electric locomotive, 4 axles' });
+      await check(page, 'train builder');
+      await page.goto('/#screen=trains');
+      await page.getByRole('button', { name: 'New vehicle' }).click();
+      await expect(page.locator('#veh-name')).toBeFocused();
+      await check(page, 'vehicle editor');
+    });
+
+    test('date choices on the plan screen', async ({ page }) => {
+      await page.route((u) => u.pathname === '/api/datasets/uat/change-dates', (r) => r.fulfill({ json: CHANGE_DATES }));
+      await page.goto('/#env=uat');
+      await expect(page.getByRole('list', { name: 'The data changes on' })).toBeVisible();
+      await page.getByRole('list', { name: 'The data changes on' }).getByRole('button').first().click();
+      await check(page, 'plan, date chosen');
+    });
+
+    test('compare trains', async ({ page }) => {
+      await compare(page);
+      await check(page, 'compare');
+    });
+
+    test('drivers: list and editor', async ({ page }) => {
+      await page.addInitScript((d) => localStorage.setItem('rr.drivers', JSON.stringify(d)), [DRIVER]);
+      await page.goto('/#screen=drivers');
+      await expect(page.getByRole('heading', { name: 'Drivers', level: 2 })).toBeVisible();
+      await check(page, 'drivers');
+      await page.getByRole('button', { name: 'New driver' }).click();
+      await page.getByRole('button', { name: '+ Add a vehicle' }).click();
+      await page.getByRole('button', { name: '+ Add route knowledge' }).click();
+      await check(page, 'driver editor');
+    });
+
+    test('network view and a section\'s findings', async ({ page }) => {
+      await page.route((u) => u.pathname.startsWith('/api/network/'), (r) => r.fulfill({ json: new URL(r.request().url()).pathname === '/api/network/edge' ? NET_EDGE : NET_LEVELS }));
+      await page.goto('/#screen=network&env=uat');
+      await expect(page.locator('.net-status[data-drawn="true"]')).toBeAttached();
+      await check(page, 'network');
+      await page.locator('.maplibregl-canvas').click();
+      await expect(page.locator('.net-edge')).toBeVisible();
+      await check(page, 'network, section findings');
+    });
+
+    test('datasets dialog', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: 'data 2026-11-28' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check(page, 'datasets dialog');
+    });
+  });
+}
+
+
+// Reflow (WCAG 1.4.10): at 400 % zoom (320 px wide) and 200 % (720 × 450) no screen scrolls
+// sideways; the screen list scrolls within its own bar.
+for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
+  test(`a11y reflow at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockPlanner(page);
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    for (const s of ['plan', 'trains', 'drivers', 'network']) {
+      await page.goto(`/#screen=${s}`);
+      await expect(page.locator('#screen-title')).toBeAttached();
+      expect(await wide(), s).toBeLessThanOrEqual(0);
+    }
+    await journey(page);
+    await expect(page.locator('.plan-card').first()).toBeVisible();
+    expect(await wide(), 'plans').toBeLessThanOrEqual(0);
+    await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
+    await expect(page.getByRole('tab', { name: /Findings/ })).toBeVisible();
+    expect(await wide(), 'detail').toBeLessThanOrEqual(0);
+  });
+
+  test(`a11y reflow at ${size.width} px: compare`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockPlanner(page);
+    await compare(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'compare').toBeLessThanOrEqual(0);
+  });
+}
