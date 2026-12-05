@@ -6,10 +6,10 @@
     "mapWorker": 155
   },
   "lighthouse": {
-    "minScore": 40,
-    "maxLcpMs": 6500,
-    "maxTbtMs": 2500,
-    "maxCls": 0.05
+    "minScore": 45,
+    "maxLcpMs": 7000,
+    "maxTbtMs": 1600,
+    "maxCls": 0.1
   },
   "screens": {
     "Plan": "/#env=uat",

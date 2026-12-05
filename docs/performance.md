@@ -23,6 +23,34 @@ environments, place search and the Fixtureland network levels. Journeys answer 5
 Plan detail show the example plans. Base map tiles from the internet are blocked, so the numbers
 measure the app, not OpenStreetMap.
 
+A run only counts when the app ran: Lighthouse reports no error and the page asked for
+`/api/meta`, which the app does first. Otherwise the step fails with "Lighthouse did not
+measure the app", because the numbers would time an empty page.
+
+## Numbers in CI
+
+The GitHub runner (HeadlessChrome 159, benchmark index about 2000), median of three runs, when
+the budget was set:
+
+| Screen | Score | LCP | TBT | CLS |
+| --- | ---: | ---: | ---: | ---: |
+| Plan | 86 | 0.9 s | 437 ms | 0.030 |
+| Plans | 77 | 0.9 s | 1053 ms | 0.028 |
+| Plan detail | 58 | 5.5 s | 908 ms | 0.045 |
+| Network | 80 | 2.6 s | 532 ms | 0.027 |
+
+The budget allows score ≥ 45, LCP ≤ 7 s, TBT ≤ 1600 ms and CLS ≤ 0.1 (Google's "good"
+threshold): about 1.5 times the worst screen, since single runs vary by a few hundred
+milliseconds. LCP depends on which element Lighthouse picks: on Plan and Plans in CI it is the
+panel text, on Plan detail the map. Locally (Chrome 158) the LCP is 5.2 to 5.5 s on every screen.
+CLS is higher in CI than locally (0.001) because the IBM Plex fonts arrive after the first
+paint there.
+
+The map needs WebGL. Without a GPU, Chrome 159 only falls back to SwiftShader with
+`--enable-unsafe-swiftshader`, which the script passes (Playwright does the same for the e2e
+tests). Without it MapLibre fails, the app never asks for `/api/meta`, and Lighthouse scores an
+empty page 100.
+
 ## Running it
 
 ```sh
