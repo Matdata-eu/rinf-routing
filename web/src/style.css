@@ -479,6 +479,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ps-foot { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 4px; font-size: 8pt; color: var(--muted); }
 .ps-link { word-break: break-all; font-family: var(--mono); }
 .eratv-tag { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+
+/* Drivers (#196). */
+.drivers { display: grid; gap: 12px; margin-top: 12px; }
+.drv-actions { flex-wrap: wrap; }
+.drv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.drv-card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.drv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.drv-head h3 { margin: 0; font-size: 15px; }
+.drv-card p { margin: 2px 0 0; }
+.drv-files { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.drv-files h3 { margin: 0; font-size: 15px; }
+.drv-form { display: grid; gap: 14px; }
+.drv-form > h3 { margin: 4px 0 0; font-size: 17px; }
+.drv-form > h3:focus { outline: none; }
+.drv-fs { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.drv-fs .help { margin: 0; }
+.drv-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.drv-row { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; background: var(--bg); }
+.drv-row > .btn.small { justify-self: start; }
+.drv-row .field.small .fld { max-width: 12rem; }
+.drv-status:empty { display: none; }
+.drv-status { margin-top: 8px; font-size: 13px; }
+
 /* Compare trains on one journey (#181). */
 .cmp-pick { display: grid; gap: 8px; margin-bottom: 12px; }
 .cmp-pick fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
