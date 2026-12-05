@@ -191,7 +191,7 @@ every train. A request carries at most 8 trains (`MAX_TRAINS`); more is refused 
 by validation.
 
 **Place codes** (rinf-routebook#55). A leg's `places` are operational point IRIs; in most
-countries the IRI does not contain the UOPID (checked on rinf-plus 2026-12-05: no graph matches).
+countries the IRI does not contain the UOPID (checked on rinf-plus 2026-12-05: most graphs use hashes).
 `place_uopids` gives each place's `era:uopid` as published, in the same order (null where RINF
 gives none), and each segment has `from_place_uopid` and `to_place_uopid`.
 
