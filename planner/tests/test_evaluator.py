@@ -136,6 +136,24 @@ def test_a_finding_names_only_the_records_at_the_train_speed():
     # none at the train's speed: the finding still names the records it found
     slow = _run("axleLoad", track.replace("Speed 160 ;", "Speed 200 ;"), {"axleLoad": 22, "maxSpeed": 200})
     assert slow.result is RuleResult.FAIL and "40" in (slow.infra_value or "")
+    # no record at 200, but D4 at 160 allows 22 t: a speed restriction (see the next test)
+    assert slow.category is RuleCategory.OPERATIONAL and slow.passes_with.values == ["160"]
+
+
+def test_a_load_allowed_only_at_a_lower_speed_is_a_speed_restriction():
+    # architect on #383: no record at 140; D4 at 100 allows 22 t, C2 at 120 does not: run at
+    # 100 km/h or less. A record at the train's speed that fails stays a technical fail.
+    track = """<urn:track> era:trackLoadCapability
+        [ era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 ],
+        [ era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 ] ."""
+    finding = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 140})
+    assert finding.result is RuleResult.FAIL and finding.category is RuleCategory.OPERATIONAL
+    assert finding.passes_with is not None and finding.passes_with.constraint == "speed_at_most"
+    assert finding.passes_with.values == ["100"] and "Compatible up to 100 km/h." in finding.message
+    assert finding.mitigation == [Mitigation.REPLAN_TRAIN]
+    assert level_of([finding]) is Level.C
+    at_speed = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 120})
+    assert at_speed.category is RuleCategory.TECHNICAL and at_speed.passes_with is None
 
 
 def test_constructs_beyond_compat_are_refused():

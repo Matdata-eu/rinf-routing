@@ -19,6 +19,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
   (rinf-atlas#166).
 
+### Changed
+- Load rules: when no load capability applies at the train's speed but a slower one allows the
+  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
+  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
+
 ## [0.4.0] - 2026-12-05
 
 The first release: journeys from A to B with explanations and comparisons, staged journeys,
