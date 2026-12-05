@@ -663,6 +663,7 @@ class RuleInfo(_Model):
     scope: str | None = None
     mitigation: list[Mitigation] = Field(default_factory=list)
     help: str | None = None
+    order: int | None = Field(default=None, description="rr:order: position in the vehicle editor, lowest first")
     vehicle: list[VehicleParam] = Field(
         default_factory=list, description="The vehicle values the rule reads; empty: no vehicle input"
     )
