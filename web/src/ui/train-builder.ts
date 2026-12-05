@@ -47,6 +47,14 @@ function valueText(v: CombinedValue['value']): string {
   return typeof v === 'number' ? num(v, 2) : String(v);
 }
 
+// Passenger or freight, entered for the whole train (rule service, #320): a rule for one
+// service only, such as the freight length limit, does not concern the other.
+const RR = 'http://w3id.org/rinf-routing/ns#';
+export const SERVICE = { key: 'service', passenger: `${RR}PassengerService`, freight: `${RR}FreightService` } as const;
+const serviceOf = (tr: Train): string => { const v = tr.values?.[SERVICE.key]; return (Array.isArray(v) ? v[0] : v) as string ?? ''; };
+/** A locomotive with load behind it: the service is most likely freight. */
+const looksFreight = (tr: Train) => tr.groups.length > 1 && tr.groups.some((g) => g.kind === 'load');
+
 export function trainBuilder(): HTMLElement {
   const root = h('section', { class: 'train-builder', 'aria-labelledby': 'trains-title' });
   let trains = savedTrains();
@@ -57,11 +65,27 @@ export function trainBuilder(): HTMLElement {
   let combineTimer: ReturnType<typeof setTimeout> | undefined;
   let dragFrom = -1;
   let note = '';
+  /** The service was filled in here from the load groups, not by the user. */
+  let serviceGuessed = false;
+  /** The user picked a service (or none) for this train: no more guessing. */
+  let serviceTouched = false;
+
+  function setService(v: string) {
+    if (!current) return;
+    const values = { ...(current.values ?? {}) };
+    if (v) values[SERVICE.key] = v; else delete values[SERVICE.key];
+    current.values = values;
+  }
+  /** Freight for a train with load groups and no service yet, said so beside the field. */
+  function guessService() {
+    if (current && !serviceOf(current) && !serviceGuessed && !serviceTouched && looksFreight(current)) { setService(SERVICE.freight); serviceGuessed = true; }
+  }
 
   const vehicleOf = (id: string) => current?.vehicles.find((v) => v.id === id);
   const groupName = (g: VehicleGroup) => vehicleOf(g.vehicle)?.label ?? t('builder.missingVehicle');
 
   function changed() {
+    guessService();
     dirty = true;
     note = '';
     clearTimeout(combineTimer);
@@ -84,6 +108,9 @@ export function trainBuilder(): HTMLElement {
 
   function open(t: Train | null) {
     current = t ? structuredClone(t) : null;
+    serviceGuessed = false;
+    serviceTouched = false;
+    guessService();
     derivePicked = null;
     dirty = false;
     combined = null;
@@ -288,6 +315,20 @@ export function trainBuilder(): HTMLElement {
     root.querySelector<HTMLElement>('#derive-go')?.focus();
   }
 
+  // ---------- whole-train values ----------
+  function serviceField(): HTMLElement {
+    const sel = h('select', { id: 'train-service', class: 'fld', 'aria-describedby': 'train-service-help' },
+      h('option', { value: '' }, t('builder.serviceUnset')),
+      h('option', { value: SERVICE.passenger }, t('builder.servicePassenger')),
+      h('option', { value: SERVICE.freight }, t('builder.serviceFreight'))) as HTMLSelectElement;
+    sel.value = serviceOf(current!);
+    sel.addEventListener('change', () => { setService(sel.value); serviceGuessed = false; serviceTouched = true; changed(); });
+    const guessed = serviceGuessed && serviceOf(current!) === SERVICE.freight;
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: 'train-service' }, t('builder.service')), sel,
+      h('div', { class: 'help', id: 'train-service-help' }, guessed ? t('builder.serviceGuessed') : t('builder.serviceHelp')));
+  }
+
   // ---------- combined values ----------
   function combinedTable(): HTMLElement | null {
     if (!current?.groups.length) return null;
@@ -346,6 +387,7 @@ export function trainBuilder(): HTMLElement {
       parts.push(
         h('div', { class: 'train-edit' },
           h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, t('builder.name')), nameField),
+          serviceField(),
           current.groups.length ? drawing() : h('p', { class: 'muted small' }, t('builder.empty')),
           lead > 0 ? h('p', { class: 'err' }, t('builder.cabNotFront')) : null,
           current.groups.length && lead < 0 ? h('p', { class: 'help' }, t('builder.noCab')) : null,

@@ -102,6 +102,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the train editor has a Service field, passenger or freight, for the whole train. It
+  starts as freight for a train with load groups and says so; trains stored without it keep
+  working, and every rule then applies (#320).
 - Web: a plan for another date lists what differs from today along it (new elements, and values
   that change with today's and the date's value and result), each with Show on the map, and the
   sections of today's shortest route that are gone on that date, dashed red on the map (#297).
