@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
+  answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
+  Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
   `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
