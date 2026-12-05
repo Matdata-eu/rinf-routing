@@ -34,6 +34,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   defines the property only for the track's contact line. Network schema 19.
 
 ### Changed
+- Web: phone layout (#339). On a touch screen every control is at least 44 × 44 px; at 720 px
+  and less the top bar is tighter, the map's layer list starts folded, the attribution stays its
+  "i" button and there is no compass. The whole e2e suite also runs on a 360 × 740 phone, and
+  e2e/phone.spec.ts checks every screen for sideways scrolling and small touch targets.
 
 - Web: the performance budget counts the best of up to three Lighthouse runs per screen
   instead of the median, and stops once a run is within budget, so runner noise no longer fails

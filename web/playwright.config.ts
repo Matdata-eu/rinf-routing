@@ -22,6 +22,7 @@ export default defineConfig({
     : { command: `npx vite --port ${port} --strictPort`, port, reuseExistingServer: !process.env.CI },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: /phone/ },
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /phone/ },
+    // The whole suite on a phone as well (#339): 360 × 740, touch, the smallest size the app supports.
+    { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 740 } } },
   ],
 });

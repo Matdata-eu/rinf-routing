@@ -55,3 +55,14 @@ export async function mockPlanner(page: Page, meta: Meta | 'down' = META, journe
 
 export const test = base;
 export { expect } from '@playwright/test';
+
+/** Opens a <details> that starts folded on a phone (the map's layer list and legend, #339). */
+export async function unfold(details: import('@playwright/test').Locator) {
+  if (!(await details.evaluate((d) => (d as HTMLDetailsElement).open))) await details.locator('summary').first().click();
+}
+
+/** A point on the map at a share of its width and height, so a click lands on it at any size. */
+export async function mapAt(page: import('@playwright/test').Page, fx: number, fy: number) {
+  const box = (await page.locator('#map canvas').boundingBox())!;
+  return { x: Math.round(box.width * fx), y: Math.round(box.height * fy) };
+}
