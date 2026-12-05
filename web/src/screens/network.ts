@@ -119,15 +119,20 @@ export const networkScreen: ScreenDef = {
       const head = h('div', { class: 'net-edge-head' }, h('h3', {}, title), close);
       edgeBox.hidden = false;
       edgeBox.replaceChildren(head, props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, 'Checking this section…'));
-      networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) edgeBox.replaceChildren(head, ...edgeDetails(res)); }, (e: unknown) => {
+      networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) edgeBox.replaceChildren(head, ...edgeDetails(res, props?.level)); }, (e: unknown) => {
         if (!alive || run !== edgeRun) return;
         const st = e instanceof PlannerError ? e.status : 0;
         edgeBox.replaceChildren(head, h('p', { class: 'note err-box', role: 'alert' }, st === 404 || st === 501 ? 'The planner cannot explain a section yet.' : `The section could not be checked (${st ? `error ${st}` : 'the planner cannot be reached'}).`));
       });
     }
 
-    function edgeDetails(res: EdgeResponse): Node[] {
+    function edgeDetails(res: EdgeResponse, mapLevel: Level | null | undefined): Node[] {
       const out: Node[] = [res.level ? levelBadge(res.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short)];
+      // The map's level comes from the search tiers, which skip rules the train has no value
+      // for; the section's findings list those as not checked, so its level can be lower.
+      if (res.level && mapLevel && res.level !== mapLevel) {
+        out.push(h('p', { class: 'muted small' }, `The map shows ${mapLevel} here: it leaves out rules the train has no value for, which this list counts as not checked.`));
+      }
       const lowering = res.findings.filter((f) => findingLevel(f)).sort((a, b) => RANK[findingLevel(a)!] - RANK[findingLevel(b)!]);
       const passing = res.findings.length - lowering.length;
       if (!res.track) out.push(h('p', {}, UNKNOWN_TEXT.help));

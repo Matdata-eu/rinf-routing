@@ -55,6 +55,7 @@ test('network: a section shows why it has its level', async ({ page }) => {
   await expect(box.getByText('The track gauge is 1668 mm; the train needs 1435 mm.')).toBeVisible();
   await expect(box.getByText('RINF: 1668 mm · Train: 1435 mm')).toBeVisible();
   await expect(box.getByText('1 other rule passes.')).toBeVisible();
+  await expect(box.getByText(/The map shows/)).toHaveCount(0); // same level as the map
   // Worst first: the gauge (E) before the train length (C).
   await expect(box.locator('li').first()).toContainText('track gauge');
   const edge = asked.find((a) => a.path === '/api/network/edge')!.body;
