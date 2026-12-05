@@ -17,6 +17,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: driver cover on Plan detail (#236). A Drivers tab sends my drivers (or one pool), without
+  their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
+  with its driver changes, the stretches no driver can take with the reasons, and a table of
+  who can drive each stretch, to scale. Light and dark.
 - `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
   their kinds, gauges and operational point, for the map layer and the journey form.
 - Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
