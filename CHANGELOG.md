@@ -18,6 +18,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
+  tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
+  batches of tracks side by side (#25's under-2 s target).
+- Rules: the power supply cases name the systems as RINF tracks and ERATV vehicle types both
+  publish them (`energy-supply-systems/AC10`, `DC30`), not an invented `rinf/AC25000` form (#125).
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.
