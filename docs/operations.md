@@ -81,6 +81,7 @@ effective rate limit and heavy-request cap are double what is set.
 | Heavy requests at once: journeys, compare, diagnose, network levels and edge, driver cover (`RR_MAX_HEAVY_REQUESTS`) | 4 | A request waits up to `RR_HEAVY_WAIT_S` (10 s) for a slot, then gets 503 with `Retry-After`. |
 | TripleTrail calls: timeout (`RR_TIMEOUT_S`) and connect timeout (`RR_TRIPLETRAIL_CONNECT_TIMEOUT_S`) | 30 s, 5 s | 503 or 500 on the request. A network build uses its own, longer timeouts. |
 | TripleTrail connections open at once (`RR_TRIPLETRAIL_MAX_CONNECTIONS`) | 32 | Further calls wait for a free connection. |
+| TripleTrail's own timeout (`deploy/tripletrail-limits.json`) | 120 s for a request that asks for none, at most 1800 s | Every planner call asks for its own timeout (`?timeout=`): `RR_TIMEOUT_S` for API requests, 900 s for a network build, whose final MOVE takes minutes on PROD. |
 
 Field bounds (`models.py`):
 - ids, labels, keys and codes: 200 characters. IRIs and text values: 2,000.
