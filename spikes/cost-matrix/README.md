@@ -11,7 +11,7 @@ On a built `net-{env}` (the planner's network build):
 
 ```sh
 python spikes/cost-matrix/spike.py --url http://127.0.0.1:7878 --token "$TOKEN" --env prod -n 40
-# options: --tier 2 --energy AC25 --country <IRI> --seed 201 --repeat 3 --date 2026-12-05
+# options: --tier 2 --energy AC10 (25 kV 50 Hz; AC20 is 15 kV 16.7 Hz) --country <IRI> --seed 201 --repeat 3 --date 2026-12-05
 ```
 
 It prints JSON:
@@ -39,7 +39,7 @@ The points are sampled from the vertices of the dated network. A section-of-line
 
 ## Results
 
-Fixtureland (14 points, local TripleTrail 0.3.4, tier 2, 1435 mm AC 25 kV train):
+Fixtureland (14 points, local TripleTrail 0.3.4, tier 2, 1435 mm AC 25 kV train, `AC10`):
 
 | | s |
 |---|---|
@@ -49,4 +49,21 @@ Fixtureland (14 points, local TripleTrail 0.3.4, tier 2, 1435 mm AC 25 kV train)
 
 The matrix and the fallback agree.
 
-PROD (40 points): to be measured on the PROD instance.
+PROD (40 points, local TripleTrail 0.3.4, tier 2, measured by Builder 4; JSON in `out/`):
+
+| Points | Train | Unfiltered matrix | Profile | Filtered cold / warm | Pairs with a route | One-to-many seq. / par. |
+|---|---|---|---|---|---|---|
+| Europe (60,278 candidates) | AC25 (no track has it) | 0.064 s, 652 pairs | 0.19 s | 2.85 / 0.003 s | 0 of 1,560 | 0.104 / 0.065 s |
+| Germany (19,213 candidates) | AC20, 15 kV 16.7 Hz | 0.038 s, 156 pairs | 0.10 s | 2.82 / 0.002 s | 72 of 1,560 | 0.089 / 0.067 s |
+
+In both runs the fallback agrees with the matrix.
+
+`AC25` is not an ERA code: 25 kV 50 Hz is `AC10` (#182). That is why the first run has no filtered pairs. The script now defaults to `AC10`. Random points often sit on isolated stubs, so only 156 of the 1,560 German pairs connect even without a filter. Real handover candidates (ADR 0015) are stations on the main network.
+
+## Conclusion
+
+- **One call:** `pgr_dijkstraCostMatrix` under a vehicle profile works in TripleTrail 0.3.4 as a single call.
+- **Cold call:** about 2.8 s. That is the one-time cost of building the profile's filtered graph, and `pgr_KSP` pays the same cost on the profile's first route.
+- **Warm call:** 2 to 3 ms for 40 × 40 points on PROD. A staged search (#202) can call it per train without worry.
+- **Fallback:** one one-to-many query per point is not needed. It is slower (65 to 105 ms) and gives the same costs.
+- **No TripleTrail gap found.**

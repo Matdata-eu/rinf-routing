@@ -103,7 +103,7 @@ async def main() -> None:
     ap.add_argument("--tier", type=int, default=2)
     ap.add_argument("--country", default=None, help="IRI of a country: sample points from its edges only")
     ap.add_argument(
-        "--energy", default="AC25", help="energy supply code of the train (concepts/energy-supply-systems/…)"
+        "--energy", default="AC10", help="energy supply code (concepts/energy-supply-systems/…): AC10 is 25 kV 50 Hz"
     )
     ap.add_argument("--repeat", type=int, default=3, help="warm runs")
     ap.add_argument("--timeout", type=float, default=600.0)
