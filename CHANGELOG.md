@@ -31,6 +31,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: Help (#257): the five outcome levels, how routes are found, staged journeys, drivers,
+  where the data comes from and what stays in this browser; a "?" at the top opens the part about
+  the screen in view (`#screen=help&topic=…`). A three-step guide shows on the first visit and
+  can be opened again from Help.
 - Web: error, empty and loading states (#258, `docs/states.md`). Every screen words planner
   problems the same way: offline, not reachable, rate limited (429, with the wait the planner
   asks), busy (503), not built yet (501), too slow, failed, or refused, with "Try again" where it

@@ -9,6 +9,7 @@ import { detailScreen } from './detail';
 import { driversScreen } from './drivers';
 import { compareScreen } from './compare';
 import { networkScreen } from './network';
+import { helpScreen } from './help';
 
 export interface ScreenContext {
   store: LinkStore;
@@ -33,4 +34,5 @@ export const SCREEN_DEFS: ScreenDef[] = [
   networkScreen,
   trainsScreen,
   driversScreen,
+  helpScreen,
 ];

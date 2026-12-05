@@ -29,6 +29,8 @@ export type JourneyAnswer = { status: number; json?: unknown; delayMs?: number; 
 
 export async function mockPlanner(page: Page, meta: Meta | 'down' = META, journeys: () => JourneyAnswer = () => ({ status: 501, json: { detail: 'not implemented' } })) {
   const requests: { method: string; url: URL; body: unknown }[] = [];
+  // The first-run guide (#257) has its own test: elsewhere it is seen already.
+  await page.addInitScript(() => { if (!sessionStorage.getItem('rr.guideTest')) localStorage.setItem('rr.guideSeen', '1'); });
   await page.route(/tile\.openstreetmap\.org|tiles\.openrailwaymap\.org/, (r) => r.fulfill({ body: PNG, contentType: 'image/png' }));
   // TripleTrail's vector tiles: an empty tile is a valid one.
   await page.route((u) => u.pathname.startsWith('/tt/'), (r) => r.fulfill({ body: Buffer.alloc(0), contentType: 'application/vnd.mapbox-vector-tile' }));
