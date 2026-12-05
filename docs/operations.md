@@ -29,6 +29,7 @@ TripleTrail at most once a minute, on a scrape.
 | `rr_tripletrail_request_seconds` | histogram | `operation`, `outcome` | TripleTrail requests: `query`, `update`, `shacl`, `data` (Graph Store). Outcome is `ok`, `error` (an HTTP error status) or `unreachable`. |
 | `rr_network_build_seconds` | gauge | `env` | How long the last network build took. |
 | `rr_network_built_timestamp_seconds` | gauge | `env` | When the network in use was built. Its age is `time() - rr_network_built_timestamp_seconds`. |
+| `rr_network_build_rejected` | gauge | `env` | 1 when the last build was rejected as clearly worse than the network in use (see [Build guard](#build-guard)), 0 once a build is accepted. |
 
 Process metrics (`process_*`, `python_*`) come with the client library when there is one worker.
 
@@ -43,6 +44,7 @@ Journey errors and journey time are watched against their service levels by burn
 | TripleTrail failing | `sum(rate(rr_tripletrail_request_seconds_count{outcome!="ok"}[5m])) > 0.1` | 10 min |
 | Network stale | `time() - max by (env) (rr_network_built_timestamp_seconds) > 9 * 86400` | 1 h |
 | Build slower than usual | `rr_network_build_seconds > 1800` | — |
+| Network build rejected | `max by (env) (rr_network_build_rejected) == 1` | — |
 
 ERA publishes RINF updates weekly, so a network older than nine days means the watcher or the
 sync has stopped. Tune the thresholds to what you measure.
@@ -177,6 +179,54 @@ Because the cache belongs to each worker, a journey is fast only on a worker tha
 reported it. Without a warm-up, the first long journey on each worker after a restart or a
 rebuild costs what it did without the cache (Antwerp to Milan: about 4 s of server time on
 staging, #371). The warm-up below takes that cost before users do.
+
+## Build guard
+
+A RINF reload can lose a country, a graph's micro topology or the links between infrastructure
+managers. The build guard (#431, `network/guard.py`) keeps such a build from replacing a good
+network. Before a build writes anything to `routing` or moves its graph into `net-{env}`, it
+compares what it made with the last accepted build and rejects it when:
+
+| Check | Rejected when | Setting (default) |
+|---|---|---|
+| Edges | more than 5 % fewer edges | `RR_BUILD_MAX_DROP_PCT` (5) |
+| Links between infrastructure managers | more than 5 % fewer links | `RR_BUILD_MAX_DROP_PCT` (5) |
+| RINF graphs | a graph that published operational points is gone | — |
+| Micro topology | a graph's micro topology no longer passes the quality gate | — |
+| Sample | the share of the sample pairs the network connects falls by more than 2 points | `RR_BUILD_MAX_SHARE_DROP` (2) |
+
+The sample is `data/build-sample.json` (`RR_BUILD_SAMPLE_PATH`): 52 pairs of operational points
+by UOPID, among them Oslo S to Bergen and Antwerpen-Noord to Milano, one pair in each country and
+pairs across borders. A pair counts when the new edges join its two points, whatever the
+direction, date or train, so the check is cheap and needs no routing. The PROD network of
+2026-12-05 connects all 52. With 52 pairs, one lost pair (1.9 points) passes and two fail. A
+changed sample file starts a new baseline: the sample is only compared with a build that used
+the same pairs.
+
+The first build of an environment has nothing to compare with and is accepted. A report from
+before the guard is compared on its edges, links and micro graphs.
+
+**A rejected build** changes nothing in use: the network, its links and tracks, the Reporter
+cache and the warm-up stay as they were, and routes keep working on the last accepted network.
+Its report goes to the graph `urn:rr:network-rejected:{env}` in `routing`, with the reasons.
+The planner logs them at `ERROR`, sets `rr_network_build_rejected{env}` to 1, and shows them
+in `GET /readyz` under `networks[].last_rejected` (`latest: true` while no later build was
+accepted). `/readyz` stays ready, but `?fresh=true` reports `up_to_date: false`, because the
+network is older than the data. The watcher does not try the same data version again. A new
+RINF version, or a new SCHEMA_VERSION, builds again.
+
+**When the alert fires**, read the reasons in `/readyz` or the log, then check the RINF data
+(the Atlas worker's last sync, the graph in question on the ERA endpoint). If the data is wrong,
+wait for the next RINF version: nothing else needs doing. If the change is real (a graph
+removed on purpose, a code change that drops many edges), accept the build anyway:
+
+```sh
+# staging or production: one forced rebuild, then back to normal
+docker compose run --rm -e RR_BUILD_FORCE=1 planner python -m rinf_routing.network build --env prod
+```
+
+or set `RR_BUILD_FORCE=1` on the planner and restart it, and remove it again once the build is
+accepted. A forced build is logged at `WARNING` and its report has `"forced": true`.
 
 ## Warm-up
 

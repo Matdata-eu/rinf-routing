@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Build guard: a network build with clearly fewer edges or links, a lost RINF graph or micro
+  topology, or fewer connected sample pairs than the last accepted build is rejected before it
+  changes anything; the network in use stays. `/readyz` shows the last rejected build, the
+  metric `rr_network_build_rejected` drives an alert, and `RR_BUILD_FORCE=1` accepts a build
+  anyway (#431).
 - Service levels for the public demo (available 99 %, journeys without a server error 98 %,
   journeys within 5 s 95 %), with Prometheus recording rules and multi-window burn-rate alerts
   in `deploy/monitoring/` (checked and unit-tested in CI), and an outside probe of health, place
