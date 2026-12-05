@@ -7,7 +7,7 @@ describes behaviour. ADR 0008 governs changes.
 | Method and path | Status | Purpose |
 |---|---|---|
 | `GET /api/health` | done | `ok` when TripleTrail answers |
-| `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
+| `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>` and RINF Routebook's from `RR_ROUTEBOOK_URL`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
 | `GET /api/facilities?env=` | done | Curated facilities matched to the environment's operational points |
@@ -190,6 +190,11 @@ ids of those trains, empty when the cap did not apply. The staged search (above)
 every train. A request carries at most 8 trains (`MAX_TRAINS`); more is refused with a 422
 by validation.
 
+**Place codes** (rinf-routebook#55). A leg's `places` are operational point IRIs; in most
+countries the IRI does not contain the UOPID (checked on rinf-plus 2026-12-05: most graphs use hashes).
+`place_uopids` gives each place's `era:uopid` as published, in the same order (null where RINF
+gives none), and each segment has `from_place_uopid` and `to_place_uopid`.
+
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
 IRI or position) leaves out every edge that passes it; any other IRI, such as a section of line,
@@ -337,9 +342,12 @@ Body `CoverRequest` (ADR 0016): a plan the user chose, its trains and a pool of 
 records are personal data. The planner reads them for this one answer and never logs, stores or
 caches them, and no error names a driver. The answer has one `LegCover` per leg:
 
-- `stretches`: the leg's segments, with consecutive ones merged where nothing a driver needs
-  changes (sections of line, national lines, infrastructure manager, operating language). A
-  driver changes only at the operational point between two stretches.
+- `stretches`: the runs between the operational points the leg passes (`Leg.stops`, each with
+  its km and the sections of line since the previous stop), with consecutive ones merged where
+  nothing a driver needs changes (sections of line, national lines, infrastructure manager,
+  operating language). A driver changes only at the operational point between two stretches,
+  so at least wherever a section of line ends, also inside one segment (#385). A plan stored
+  before `stops` existed gives its segments instead.
 - `coverage`: per driver and stretch, `ok` or the `reasons`. `category` means category B is
   needed to drive a train. `vehicle` means no competence for the leading traction unit (its
   vehicle id, ERATV type, or a series that its label contains). `route_knowledge` means not every

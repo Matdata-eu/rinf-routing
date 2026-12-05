@@ -1,8 +1,10 @@
 # Compose override for the fixture scenarios (acceptance.yml sets COMPOSE_FILE): the planner
-# reads Fixtureland's facilities instead of the curated data/facilities.ttl (ADR 0015, #205).
+# reads Fixtureland's facilities instead of the curated data/facilities.ttl (ADR 0015, #205),
+# and has no per-client rate limit: the runner sends every scenario plus its warm-ups (#289).
 services:
   planner:
     environment:
       RR_FACILITIES_PATH: /fixtureland/facilities.ttl
+      RR_RATE_LIMIT_PER_MIN: "0"
     volumes:
       - ./tests/fixtures/fixtureland/facilities.ttl:/fixtureland/facilities.ttl:ro
