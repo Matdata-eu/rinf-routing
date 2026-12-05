@@ -10,6 +10,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: shareable journeys. A planned journey goes into the link (places, options, date and the
+  whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
+  plans in another browser, with a shared train that can be saved. **Copy link** on the Plans
+  screen.
+- Web: trains and vehicles as files on the Trains screen. Export and import JSON (also RINF
+  Atlas's vehicles), and vehicles as Turtle (`era:VehicleType`); docs/files.md.
 - `GET /api/meta`: the braking distance rule lists the maximum speed as a vehicle parameter too,
   since it takes the train's own maximum speed when lower than the line speed (#124).
 - API: a journey's plans state the date they were computed for and the RINF datasets they pass,
