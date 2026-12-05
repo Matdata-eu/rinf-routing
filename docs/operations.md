@@ -118,7 +118,65 @@ and CPU of the planner and TripleTrail. The staging workflow runs it when starte
 `load_test` on. Locust then runs on the GitHub runner and reaches the planner through an SSH
 tunnel, so every time includes that round trip.
 
-The results and the defaults they lead to follow here once the first staging run is in.
+### Results on staging (cpx42, 2026-12-05)
+
+Run 47533847933 on a Hetzner cpx42: 8 shared vCPU (AMD EPYC Genoa), 16 GB, PROD loaded. The
+planner runs its two workers, TripleTrail holds 5.4 GiB. Steal time was 0 when sampled.
+
+One user, warm, by stage (median of 5, ms). Wall time is measured on the GitHub runner, so it
+includes the SSH tunnel and the transfer of the answer. Total is the planner's own time.
+
+| Journey | Wall | Snap | Route | Report | Total | Local total |
+|---|--:|--:|--:|--:|--:|--:|
+| Oslo to Bergen, electric | 852 | 30 | 139 | 257 | 480 | 400 to 900 |
+| Antwerp to Milan | 4,376 | 15 | 80 | 3,099 | 3,497 | 2,690 |
+
+- Oslo to Bergen costs on staging what it costs locally. A cold TripleTrail adds 1.6 s to the
+  route stage of the first request (route 1,753 ms, wall 3.3 s).
+- Antwerp to Milan spends 89 % of its time in the Reporter, which is Python on one core. That
+  stage runs about 30 % slower than on a laptop, because the vCPU is shared. The route itself
+  (80 ms over 5 tiers) is not the problem.
+- The tunnel and the answer add 0.4 s to Oslo to Bergen and 0.9 s to Antwerp to Milan.
+
+Under load (p95 in ms, no failures up to 10 users):
+
+| Users | Requests/s | Oslo to Bergen electric | Antwerp to Milan | Compare 3 | Network levels | Failed |
+|--:|--:|--:|--:|--:|--:|--:|
+| 1 | 0.3 | 1,373 | 4,600 | 3,200 | 1,100 | 0 |
+| 5 | 1.5 | 1,400 | 6,600 | 5,600 | 1,300 | 0 |
+| 10 | 2.6 | 7,600 | 14,000 | 9,800 | 2,900 | 0 |
+| 25 | 3.2 | 18,000 | 20,000 | 19,000 | 11,000 | 44 (503) |
+
+The planner is the bottleneck. From 5 users on it sits at 200 % CPU, which is its two workers
+each on one core. TripleTrail stays below one core and 5.4 GiB the whole time, so six of the
+eight vCPU are idle. At 25 users heavy requests wait more than `RR_HEAVY_WAIT_S` for a slot and
+get 503. Throughput stops at about 3 requests a second.
+
+### What follows from it
+
+- **Heavy requests: `RR_MAX_HEAVY_REQUESTS=2`** per worker. A worker has one core, so four
+  heavy requests at once only share it and all finish late. With two, the others wait their turn
+  and the ones that run finish in their single-user time.
+- **Rate limit: `RR_RATE_LIMIT_PER_MIN=30`, burst 20,** for a public demo. A simulated user here
+  sends about 30 requests a minute, which is more than a person clicking. Each worker keeps its
+  own buckets, so a client can get up to twice that.
+- **Planner workers.** Two workers use two of eight vCPU. A third and fourth worker would add
+  about 0.5 GiB each and should double the capacity at 10 users, since TripleTrail has room. The
+  image now fixes two (`--workers 2`). Making that a setting is a small follow-up.
+- **Code.** Long journeys are slow because of the Reporter. Antwerp to Milan evaluates every rule
+  for each of 1,848 tracks: about 1.1 s goes to the parse and 0.8 s to the evaluation (#285).
+  The next step is to evaluate each track once per train profile and reuse the result across
+  tiers and trains, which also speeds up compare.
+
+Budget per server class, for one user with a warm TripleTrail, measured from outside the server:
+
+| Server | Single-train journey (Oslo to Bergen) | Long journey (Antwerp to Milan) | Users before Oslo to Bergen's p95 passes 5 s |
+|---|--:|--:|--:|
+| cpx42, 8 shared vCPU (staging) | 2 s | 5 s | between 5 and 10 |
+| Dedicated vCPU (CCX line) or a laptop | 1 s | 3.5 s | not measured |
+
+The first request after TripleTrail starts is not in the budget: the acceptance scenarios send
+an untimed warm-up first.
 
 ## Threat model
 
