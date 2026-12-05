@@ -37,6 +37,64 @@ AC25 = (ERA + "concepts/energy-supply-systems/AC25", "AC 25 kV-50 Hz")
 # makes the energy rule not_applicable instead of not_checked (ADR 0004).
 NOT_ELECTRIFIED = (ERA + "concepts/contact-line-systems/40", "Not electrified")
 
+# Every other rule of rules/rules.ttl gets a passing value on both sides, so that a plain track
+# and a complete train reach level A (values from the pass cases in rules/tests/). A rule that
+# should fail or be unknown is set in SOLS below, never here.
+LCLC = ERA + "concepts/load-capability-line-categories/"
+ETCS_L1 = ERA + "concepts/etcs-levels/20"
+TBL1 = ERA + "concepts/protection-legacy-systems/rinf/TBL1"
+PANTO_1600 = ERA + "concepts/pantograph-heads/rinf/1600"
+TD = ERA + "concepts/train-detection/"
+RR = "http://w3id.org/rinf-routing/ns#"
+TRACK_FULL = {  # on every track: (property, value) pairs
+    "minimumWheelDiameter": 330,
+    "maximumTrainDeceleration": 1.2,
+    "protectionLegacySystem": f"<{TBL1}>",
+    "tsiPantographHead": f"<{PANTO_1600}>",
+    "redLightsRequired": False,
+    "isQuietRoute": False,
+    "eddyCurrentBraking": f"<{ERA}concepts/eddy-current-braking/10>",
+    "magneticBraking": f"<{ERA}concepts/magnetic-braking/10>",
+    "safeConsistLengthInformationNecessary": f"<{ERA}concepts/safe-consist-length/00>",
+    "maximumPermittedSpeed": 100,  # km/h; at 0.8 m/s² a train needs 482 m to stop
+    "maximumBrakingDistance": 1200,
+}
+CONTACT_LINE_FULL = {  # on every contact line with an energy supply
+    "maxTrainCurrent": 1000,
+    "maximumContactWireHeight": 6.2,
+    "minimumContactWireHeight": 5.0,
+    "currentLimitationRequired": False,
+    "conditionalRegenerativeBrake": f"<{ERA}concepts/regenerative-braking/10>",
+}
+ALL_VEHICLES_FULL = {  # rr:scope AllVehicles, TailVehicle and WholeTrain: every vehicle has them
+    "minWheelDiameter": 840,
+    "trainDetectionSystemType": [TD + "track-circuit", TD + "wheeldetector", TD + "loop"],
+    "lineCategory": [LCLC + "40"],
+    "axleLoad": 20,
+    "redTailLights": True,
+    "quiet": True,
+    "eddyCurrentBrake": [RR + "BrakeNotFitted"],
+    "magneticBrake": [RR + "BrakeNotFitted"],
+    "massPerMetre": 5.0,
+    "fireCategory": [RR + "FireCategoryB"],
+}
+CAB_FULL = {  # rr:scope LeadingCab: the locomotives
+    "etcsLevel": [ETCS_L1],
+    "protectionLegacySystem": [TBL1],
+    "trainIntegrity": True,
+    "safeConsistLength": [RR + "SafeConsistLengthSil4"],
+}
+PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
+    "pantographHead": [PANTO_1600],
+    "maxTrainCurrent": 800,
+    "maximumContactWireHeight": 6.5,
+    "minimumContactWireHeight": 4.8,
+    "currentLimitation": True,
+    "regenerativeBrake": [RR + "BrakeService"],
+    "raisedPantographs": 1,
+    "pantographSpacing": 40,
+}
+
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that
 # nothing on a real basemap is mistaken for them.
 OPS = {
@@ -100,7 +158,7 @@ VEHICLES = {
                          "length": 20},
     "wagon-1435": {"label": "Flat wagon 1435", "gauge": [1435], "gauging": ["GC"], "length": 20},
     "wagon-1435-incomplete": {"label": "Flat wagon 1435, gauging unknown", "gauge": [1435],
-                              "length": 20},
+                              "length": 20, "incomplete": True},
     "loco-m62-1520": {"label": "Diesel locomotive M62 (1520)", "gauge": [1520], "gauging": ["GA"],
                       "energy": NOT_ELECTRIFIED,
                       "length": 17.6},
@@ -150,9 +208,7 @@ def network() -> str:
             t.append(f"era:wheelSetGauge <{GAUGE[g][0]}>")
         for g in p.get("gauging") or []:
             t.append(f"era:gaugingProfile <{GAUGING[g]}>")
-        if p.get("energy") == NOT_ELECTRIFIED:
-            t.append(f"era:contactLineSystem <{NOT_ELECTRIFIED[0]}>")
-        elif p.get("energy"):
+        if p.get("energy"):
             t.append(f"era:contactLineSystem fx:cls-{start}-{end}")
         if p.get("maxLength") is not None:
             t.append(f"era:maxPermittedTrainLength {lit(p['maxLength'])}")
@@ -160,13 +216,34 @@ def network() -> str:
             t.append(f"era:notYetAvailable era:{prop}")
         if p.get("validFrom"):
             t.append(f"era:validity fx:validity-{start}-{end}")
+        for prop, val in TRACK_FULL.items():
+            t.append(f"era:{prop} {val if isinstance(val, str) else lit(val)}")
+        t.append(f"era:trackLoadCapability fx:lc-{start}-{end}")
+        t.append(f"era:etcs fx:etcs-{start}-{end}")
+        t.append(f"era:trainDetectionSystem fx:tds-{start}-{end}")
+        t.append(f"era:trackRaisedPantographsDistanceAndSpeed fx:rp-{start}-{end}")
         out.append(" ;\n    ".join(t) + " .")
+        out.append(f"fx:lc-{start}-{end} era:loadCapabilityLineCategory <{LCLC}90> ; "
+                   f"era:loadCapabilitySpeed {lit(100)} .")
+        out.append(f"fx:etcs-{start}-{end} era:etcsLevelType <{ETCS_L1}> ; "
+                   f"era:trainIntegrityOnBoardRequired {lit(False)} .")
+        out.append(f"fx:tds-{start}-{end} era:trainDetectionSystemType <{TD}track-circuit> .")
+        out.append(f"fx:rp-{start}-{end} era:raisedPantographsSpeed {lit(160)} ; "
+                   f"era:raisedPantographsNumber {lit(2)} ; era:raisedPantographsDistance {lit(35)} .")
         if p.get("validFrom"):
             out.append(f"fx:validity-{start}-{end} a era:TemporalFeature ; time:hasBeginning "
                        f"[ a time:Instant ; time:inXSDDate {lit(p['validFrom'])}^^xsd:date ] .")
-        if p.get("energy") and p["energy"] != NOT_ELECTRIFIED:
+        if p.get("energy") == NOT_ELECTRIFIED:
+            # As RINF publishes it (rinf-plus, 2026-12-04: 24,870 such nodes): a contact line
+            # node typed "not electrified", with no energy supply system.
             out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
-                       f"era:energySupplySystem <{p['energy'][0]}> .")
+                       f"era:contactLineSystemType <{NOT_ELECTRIFIED[0]}> .")
+        elif p.get("energy"):
+            extra = "".join(
+                f" ;\n    era:{k} {v if isinstance(v, str) else lit(v)}" for k, v in CONTACT_LINE_FULL.items()
+            )
+            out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
+                       f"era:energySupplySystem <{p['energy'][0]}>{extra} .")
         out.append("")
     out.append('fx:im rdfs:label "Fixtureland Infrastructure"@en .')
     return "\n".join(out) + "\n"
@@ -184,8 +261,13 @@ def vehicles_json() -> str:
         if v.get("energy"):
             values["energySupplySystem"] = [v["energy"][0]]
         if "length" in v:
-            # TODO(qa): use the train length rule's rr:key once the rule is ported.
-            values["lengthOfVehicle"] = v["length"]
+            values["trainLength"] = v["length"]  # summed over the train (rr:combineBy)
+        if not v.get("incomplete"):
+            values.update(ALL_VEHICLES_FULL)
+        if key.startswith("loco-"):
+            values.update(CAB_FULL)
+        if v.get("energy") == AC25:
+            values.update(PANTOGRAPH_FULL)
         out[key] = {"id": key, "label": v["label"], "values": values}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 

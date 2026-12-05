@@ -9,9 +9,13 @@ DIR=/opt/rinf-routing
 # The persistent volume (automounted by Hetzner at /mnt/HC_Volume_<id>).
 DATA=$(ls -d /mnt/HC_Volume_* | head -1)
 [ -n "$DATA" ] || { echo "no data volume mounted" >&2; exit 1; }
-mkdir -p "$DATA/tripletrail" "$DATA/worker"
 
+# Docker keeps everything (images, named volumes with TripleTrail's and the worker's data) on
+# the volume, so the next run reuses both and the containers' own users own their data.
+mkdir -p /etc/docker "$DATA/docker"
+echo "{\"data-root\": \"$DATA/docker\"}" > /etc/docker/daemon.json
 command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh >/dev/null
+systemctl restart docker
 
 rm -rf "$DIR"
 git clone -q https://github.com/Matdata-eu/rinf-routing.git "$DIR"
@@ -24,12 +28,15 @@ RR_TRIPLETRAIL_TOKEN=$(openssl rand -hex 32)
 RR_ENVS=prod,uat
 RR_ONLY_GRAPHS=
 RR_IMAGE=local/rinf-routing
-RR_DATA_DIR=$DATA
 ENV
 chmod 600 .env
 
 compose=(docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml)
 "${compose[@]}" pull -q tripletrail worker
-"${compose[@]}" up -d --build --wait tripletrail planner web
+if ! "${compose[@]}" up -d --build --wait --wait-timeout 300 tripletrail planner web; then
+  "${compose[@]}" ps
+  "${compose[@]}" logs --tail 80 tripletrail planner
+  exit 1
+fi
 "${compose[@]}" up -d worker
 echo "stack up at $SHA, data on $DATA"

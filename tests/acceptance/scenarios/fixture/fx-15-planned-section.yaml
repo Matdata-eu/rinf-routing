@@ -1,0 +1,10 @@
+id: FX-15
+title: A section valid only from 2099 connects Xray on that date, and only then
+milestone: M2
+# Charlie-Xray is valid from 2099-01-01 (issue #91). FX-09 asks the same journey for today
+# and expects "not connected"; on a date after the opening the route exists.
+request: {origin: FXA, destination: FXX, train: e-freight-600, date: "2099-06-01"}
+expect:
+  best: {level: B, route: [FXA, FXB, FXC, FXX], length_km: 30}   # B: Bravo-Charlie has no gauging profile
+  findings:
+    - {rule: gaugingProfile, result: unknown, at: [FXB, FXC]}

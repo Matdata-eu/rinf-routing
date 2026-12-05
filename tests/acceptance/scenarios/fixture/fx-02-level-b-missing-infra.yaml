@@ -5,5 +5,5 @@ request: {origin: FXA, destination: FXC, train: e-freight-600}
 expect:
   best: {level: B, route: [FXA, FXB, FXC]}
   findings:
-    - {rule: gaugingProfile, result: unknown, at: [FXB, FXC], message: "(?i)gauging profile.*(not yet available|no value|missing)"}
+    - {rule: gaugingProfile, result: unknown, at: [FXB, FXC], message: "(?i)(no gauging profile|gauging profile.*(not yet available|no value|missing))"}
   max_seconds: 2

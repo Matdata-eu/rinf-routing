@@ -82,6 +82,20 @@ class TripleTrail:
         if r.status_code not in (200, 201, 204):
             raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
 
+    async def post_graph(
+        self, dataset: str, graph: str, data: str, content_type: str = "text/turtle", timeout: float | None = None
+    ) -> None:
+        """Add a document to one named graph (Graph Store Protocol POST)."""
+        r = await self._client.post(
+            self._url(dataset, "data"),
+            params={"graph": graph},
+            content=data.encode(),
+            headers={"Content-Type": content_type, **self._auth()},
+            **({"timeout": timeout} if timeout else {}),
+        )
+        if r.status_code not in (200, 201, 204):
+            raise TripleTrailError(f"{r.status_code}: {r.text[:500]}", r.status_code)
+
     async def healthy(self) -> bool:
         try:
             r = await self._client.get(self._url("$", "ready"))

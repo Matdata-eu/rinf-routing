@@ -1,0 +1,10 @@
+id: FX-17
+title: Gauging profile too small, the report suggests a derogation, which reaches level A
+milestone: M2
+# Same journey as FX-05: a derogable technical fail (ADR 0004) suggests a derogation (#138, #141).
+request: {origin: FXA, destination: FXE, train: e-freight-600}
+expect:
+  best: {level: D, route: [FXA, FXB, FXE]}
+  segment_suggestions:
+    - {rule: gaugingProfile, kind: derogation, at: [FXB, FXE], level: A}
+  max_seconds: 2

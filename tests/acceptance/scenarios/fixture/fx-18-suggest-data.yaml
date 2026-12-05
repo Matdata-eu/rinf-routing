@@ -1,0 +1,10 @@
+id: FX-18
+title: RINF has no gauging profile, the report suggests completing the data, which reaches level A
+milestone: M2
+# Same journey as FX-02: an unknown infrastructure value suggests RINF data (#138, #141).
+request: {origin: FXA, destination: FXC, train: e-freight-600}
+expect:
+  best: {level: B, route: [FXA, FXB, FXC]}
+  segment_suggestions:
+    - {rule: gaugingProfile, kind: data, at: [FXB, FXC], level: A}
+  max_seconds: 2

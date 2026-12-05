@@ -5,14 +5,32 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 
 from . import __version__, datasets, eratv
 from .config import get_settings
+from .engine.snapper import NetworkSnapper
+from .engine.stopgap.diagnoser import StopgapDiagnoser
+from .engine.stopgap.reporter import StopgapReporter, TrainValueError
+from .engine.tt_router import DateOutOfRange, TripleTrailRouter
+from .journeys import search
 from .meta import MetaBuilder, etag
-from .models import CombinedTrain, DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
-from .network import places, rule_data, sync
+from .models import (
+    CombinedTrain,
+    DatasetList,
+    Diagnosis,
+    Environment,
+    Health,
+    JourneyRequest,
+    JourneyResponse,
+    Meta,
+    Place,
+    Train,
+)
+from .network import places, rule_data, sync, validity
 from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail
@@ -23,6 +41,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
     app.state.tt = TripleTrail(settings)
+    app.state.engine = None  # snapper, router and reporter, made on the first journey request
     watcher = lock = None
     if settings.network_watch_s > 0 and (lock := sync.single_watcher(settings.network_lock_path)):
         # Rebuild each environment's routing network after a data sync (network/sync.py); one
@@ -107,10 +126,54 @@ async def trains_combine(train: Train) -> CombinedTrain:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from None
 
 
+def _engine() -> tuple[NetworkSnapper, TripleTrailRouter, StopgapReporter]:
+    """The journey engine, made on first use and kept for the process: the rules file is read
+    once, so a changed rules.ttl takes a restart (as a network rebuild does)."""
+    s = app.state
+    if s.engine is None:
+        rules_ttl = Path(s.settings.rules_path).read_text()
+        s.engine = (NetworkSnapper(s.tt), TripleTrailRouter(s.tt, rules_ttl), StopgapReporter(s.tt, rules_ttl))
+    return s.engine
+
+
 @app.post("/api/journeys", response_model=JourneyResponse)
 async def journeys(req: JourneyRequest) -> JourneyResponse:
-    """Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/."""
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    """Ranked plans from origin to destination, best first, the shortest route always included
+    (docs/api.md, ADR 0014)."""
+    try:
+        resp = await search.search(req, *_engine())
+        stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
+        resp.datasets = await datasets.used(app.state.tt, req.env, app.state.settings.atlas_dataset, stops)
+        return resp
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:
+    snapper, router, reporter = _engine()
+    return snapper, StopgapDiagnoser(app.state.tt, router, reporter)
+
+
+@app.post("/api/journeys/diagnose", response_model=Diagnosis)
+async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
+    """Where and why the network is cut for the main train, at the search tier the options
+    accept (docs/api.md). Stopgap until tripletrail#945."""
+    try:
+        return await search.diagnose(req, *_diagnoser())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 
 
 def _env(env: str) -> str:
@@ -119,23 +182,41 @@ def _env(env: str) -> str:
     return env
 
 
+def _day(date: str | None) -> str | None:
+    if date is None:
+        return None
+    try:
+        return validity.iso_day(date)
+    except validity.InvalidDate as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+DATE_QUERY = Query(
+    None, description="ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)"
+)
+
+
 @app.get("/api/places", response_model=list[Place])
 async def search_places(
     q: str = Query(min_length=1, max_length=100, description="Name or code (UOPID) of an operational point"),
     env: str = "prod",
     limit: int = Query(10, ge=1, le=50),
+    date: str | None = DATE_QUERY,
 ) -> list[Place]:
-    """Operational points by name or code, best first; an exact code ranks first."""
-    return await places.search(app.state.tt, _env(env), q, limit)
+    """Operational points by name or code valid on the date, best first; an exact code ranks first."""
+    return await places.search(app.state.tt, _env(env), q, limit, _day(date))
 
 
 @app.get("/api/places/nearest", response_model=Place)
 async def nearest_place(
-    lon: float = Query(ge=-180, le=180), lat: float = Query(ge=-90, le=90), env: str = "prod"
+    lon: float = Query(ge=-180, le=180),
+    lat: float = Query(ge=-90, le=90),
+    env: str = "prod",
+    date: str | None = DATE_QUERY,
 ) -> Place:
-    """The operational point on the routing network nearest a map position (a map click)."""
+    """The operational point on the routing network nearest a map position (a map click), valid on the date."""
     try:
-        snap = await places.snap_position(app.state.tt, _env(env), lon, lat)
+        snap = await places.snap_position(app.state.tt, _env(env), lon, lat, _day(date))
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     return snap.place
