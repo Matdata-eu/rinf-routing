@@ -8,7 +8,7 @@ import { loadJourney } from '../state/journey';
 import { h } from '../ui/dom';
 import { problemBox, problemOf } from '../ui/problem';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
-import { findingLevel, hm, km, NETWORK, placeOf, segFacts, titles, uniq } from '../ui/plan-text';
+import { checkedOnlyNote, findingLevel, hm, km, NETWORK, placeOf, segFacts, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
 import { driverCoverPanel } from '../ui/driver-cover';
 import { printSheet } from '../ui/print-sheet';
@@ -161,6 +161,7 @@ export const detailScreen: ScreenDef = {
           h('span', {}, t('plans.handovers', { n: plan.handovers?.length ?? 0 })),
           h('span', { class: 'muted', translate: 'no' }, (plan.countries ?? []).join(' · '))),
         ims.length ? h('div', { class: 'muted small' }, t('plans.ims', { names: ims.join(', ') })) : null,
+        checkedOnlyNote(plan, res.trains_not_searched, req.trains),
         h('div', { class: `summary lv-${plan.level}` }, ...said),
         h('div', { class: 'journey' }, h('span', { translate: 'no' }, currentTitle())),
         example ? h('div', { class: 'note', role: 'status' }, ...rich('detail.example')) : null,

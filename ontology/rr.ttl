@@ -193,9 +193,6 @@ rr:fits a owl:ObjectProperty ; rdfs:label "fits" ; rdfs:comment "A value a vehic
 
 rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue; the vehicle value, for rr:valueAlias; the vehicle value that fits others, for rr:alsoFits." .
 
-rr:currentLimitation a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
-    rdfs:label "current limitation on board" ;
-    rdfs:comment "Whether the vehicle limits the current or power it draws (rule currentLimitation; ERA has no vehicle type property for it)." .
 rr:steadyRedTailLights a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
     rdfs:label "steady red tail lights" ;
     rdfs:comment "Whether the end of the train shows steady red lights (rule redTailLights; ERA has no vehicle type property for it)." .
@@ -252,9 +249,9 @@ rr:pathValue a owl:AnnotationProperty ;
     rdfs:label "path value" ;
     rdfs:comment "The value a vehicle type states on the rule's compat:vehiclePath for this rr:option (era:hasMagneticBrake true or false), so that a consumer storing the vehicle path's own value (RINF Atlas) maps it to the option. The train profile still writes the option's rr:matches and rr:maybe (architect, rinf-atlas#176)." .
 
-rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
-    rdfs:label "maximum deceleration" ;
-    rdfs:comment "The train's highest deceleration when braking (m/s²), entered for the whole train (rule maxDeceleration)." .
+rr:meanBrakingDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "mean braking deceleration" ;
+    rdfs:comment "The train's mean service braking deceleration (m/s²), entered for the whole train (rule brakingDeceleration). ERA has no vehicle type property for it: era:maximumAverageDeceleration is the peak value (rule maxDeceleration; rinf-atlas#157)." .
 
 # ---- braking distance (RINF Atlas atlas:brakingDistance) ----
 

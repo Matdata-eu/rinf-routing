@@ -14,7 +14,7 @@ import { h } from '../ui/dom';
 import { LEVEL_TEXT, LEVELS } from '../ui/levels';
 import { dateField, dayText } from '../ui/date-field';
 import { placeField, valueText, type PlaceValue } from '../ui/place-field';
-import { stagedSection, type Staged } from '../ui/staged-options';
+import { MAX_ALTERNATIVES, stagedSection, type Staged } from '../ui/staged-options';
 import { onFacility } from '../map/facilities-layer';
 import { savedFacilities } from '../state/facilities';
 import type { ScreenDef } from './index';
@@ -76,7 +76,7 @@ function linkTrain(s: LinkState): Train | null {
 }
 const lastLinkOf = (s: LinkState): JourneyLink => ({ from: s.from, to: s.to, via: s.via, avoid: s.avoid, date: s.date, acc: s.acc, trn: s.trn, train: s.train, alt: s.alt, hnd: s.hnd });
 /** The alternative trains a link names that this browser has, by name; the others are left out. */
-const linkAlternatives = (s: LinkState): Train[] => splitItems(s.alt).map((l) => allTrains().find((t) => t.label === l)).filter((t): t is Train => !!t);
+const linkAlternatives = (s: LinkState): Train[] => splitItems(s.alt).map((l) => allTrains().find((t) => t.label === l)).filter((t): t is Train => !!t).slice(0, MAX_ALTERNATIVES);
 /** The user's facilities, sent when the options allow a handover (ADR 0015). */
 const facilitiesFor = (o: JourneyOptions, trains: number) => {
   const staged = (o.max_handovers ?? 2) > 0 && (trains > 1 || o.allow_traction_change || o.allow_transloading);
@@ -320,7 +320,7 @@ export const planScreen: ScreenDef = {
         ...(via.length ? { via: via.map(toRef) } : {}),
         ...(avoid.length ? { avoid: avoid.map(toRef) } : {}),
         ...(draft.date ? { date: draft.date } : {}),
-        trains: [train!, ...draft.staged.alternatives.filter((id) => id !== train!.id).map((id) => allTrains().find((t) => t.id === id)).filter((t): t is Train => !!t)],
+        trains: [train!, ...draft.staged.alternatives.filter((id) => id !== train!.id).map((id) => allTrains().find((t) => t.id === id)).filter((t): t is Train => !!t).slice(0, MAX_ALTERNATIVES)],
         options: { ...draft.options, ...stagedOptions(draft.staged) },
       };
       Object.assign(lastRequest, facilitiesFor(lastRequest.options!, lastRequest.trains.length));

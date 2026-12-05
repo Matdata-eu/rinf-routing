@@ -1,6 +1,6 @@
 // Words and numbers about a plan, shared by the Plans and Plan detail screens.
 import type { Finding, Level, Plan, Segment } from '../api/types';
-import { km, list, t } from '../i18n';
+import { km, list, rich, t } from '../i18n';
 import { h } from './dom';
 
 /** The network levels' names, read when shown. */
@@ -56,3 +56,19 @@ export function segFacts(s: Segment, span: string): (Node | string)[] {
 
 /** "Brig – Domodossola", or "Segment 5" when the planner names no places. */
 export const placeOf = (s: Segment) => (s.from_place && s.to_place ? t('plan.between', { from: s.from_place, to: s.to_place }) : t('plan.segment', { n: s.index + 1 }));
+
+/** The train of a one-train plan that the planner only checked along the main train's routes,
+ *  without a search of its own (`trains_not_searched`, #260); null for every other plan. */
+export function checkedOnlyTrain(p: Plan, notSearched: string[] | undefined): string | null {
+  if (!notSearched?.length || p.legs.length !== 1 || p.handovers?.length) return null;
+  const id = p.legs[0].train;
+  return notSearched.includes(id) ? id : null;
+}
+
+/** The note on a plan whose train was only checked along the main train's routes. */
+export function checkedOnlyNote(p: Plan, notSearched: string[] | undefined, trains: { id: string; label: string }[]): HTMLElement | null {
+  const id = checkedOnlyTrain(p, notSearched);
+  if (!id) return null;
+  const name = h('b', { translate: 'no' }, trains.find((x) => x.id === id)?.label ?? id);
+  return h('div', { class: 'not-searched small' }, ...rich('plans.checkedOnly', { train: name }));
+}

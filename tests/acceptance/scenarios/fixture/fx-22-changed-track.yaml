@@ -1,0 +1,13 @@
+id: FX-22
+title: On a future date a new version of a track allows a shorter train, listed as changed
+milestone: M2
+# Quebec-Romeo has two versions sharing era:canonicalURI (issue #298): 750 m until 2098-12-31,
+# 400 m from 2099-01-01. The 600 m train passes today and fails the train length on the date.
+request: {origin: FXQ, destination: FXR, train: e-freight-600, date: "2099-06-01"}
+expect:
+  best: {level: C, route: [FXQ, FXR], length_km: 10}
+  findings:
+    - {rule: trainLength, result: fail, category: operational, at: [FXQ, FXR]}
+  changes:
+    - {kind: changed, element: track-Q-R-2099, today_element: track-Q-R, key: trainLength,
+       value: 400, today_value: 750, result: fail, today_result: pass}
