@@ -10,6 +10,7 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
+| `GET /api/facilities?env=` | done | Curated facilities matched to the environment's operational points |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
@@ -250,6 +251,21 @@ takes 0.6 s cold; Germany at the 20,000 cap 2.6 s cold and 0.8 s warm, most of i
 response. `web/src/api/fixtures/network-levels-fixtureland.json` is the Fixtureland answer for
 that train, one edge at each level and more.
 
+## POST /api/network/edge
+
+One edge of the Network view explained for a train (#222). Request: `NetworkEdgeRequest`
+`{env, date?, id, train}`, where `id` is a feature's `id` from `POST /api/network/levels`.
+Response: `NetworkEdge` `{id, level, track, findings}`: the level and findings that a plan's
+segment over this edge alone shows. They come from the Reporter's findings for the edge's track,
+or on a section of line from the section's best track, with the same fail, unknown and
+not-checked findings, messages and `passes_with`. An edge without a track has `level: null`
+and no findings. 404 when there is no such edge in `env` on `date` (default today), 422 for
+a bad train, 502 when TripleTrail fails.
+
+The level can be lower than the map's (B instead of A): the map's level is the search tiers',
+which skip a rule the train has no value for, while the Reporter reports it as not checked. On
+PROD a click takes about 0.08 s.
+
 ## ERATV
 
 Ported unchanged from RINF Atlas (`api/app2/eratv2.py`), so the web app can pick a vehicle type
@@ -269,6 +285,17 @@ them and queues requests. Field names stay camelCase, as in Atlas.
 Errors: 400 for a malformed Type ID or upload, 404 for an unknown type or request, 413 for an
 upload over 5 MB, 429 when 20 requests are already queued, 503 when lookups are turned off.
 Uploads are untrusted: they are converted by the worker and never answer a lookup.
+
+## GET /api/facilities?env=
+
+Response: a list of `Facility`, the curated facilities (`data/facilities.ttl`, ADR 0015) as
+the last network build matched them to `env`'s operational points by UOPID (graph
+`http://w3id.org/rinf-routing/graph/facilities` of `net-{env}`), sorted by IRI. Each has `iri`,
+`label`, `uopid`, `kinds` (`transloading`, `traction_change`, `gauge_change`), `gauges` (track
+gauge concepts) and `source: "curated"`. `place` is the matched operational point with its
+position, as `/api/places` gives it (null when it has none), or null when the UOPID matched
+nothing. An empty list before the first build; 422 for an unknown `env`. Cached for 60 s. On
+PROD (2026-12-05) all seven facilities match.
 
 ## GET /api/datasets?env=
 

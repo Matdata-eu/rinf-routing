@@ -23,6 +23,8 @@ class Settings:
         default_factory=lambda: _env("RR_ERATV_LOOKUP", "1").strip().lower() not in ("0", "false", "no", "off")
     )
     rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
+    # Curated facilities (ADR 0015, #205), matched by UOPID at each network build.
+    facilities_path: str = field(default_factory=lambda: _env("RR_FACILITIES_PATH", "/app/data/facilities.ttl"))
     # Operating languages of the IMs (ADR 0016, #234), for the driver cover.
     im_languages_path: str = field(default_factory=lambda: _env("RR_IM_LANGUAGES_PATH", "/app/data/im-languages.ttl"))
     # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.
@@ -32,6 +34,8 @@ class Settings:
     cost_traction_change_km: float = field(default_factory=lambda: float(_env("RR_COST_TRACTION_CHANGE_KM", "50")))
     cost_transloading_km: float = field(default_factory=lambda: float(_env("RR_COST_TRANSLOADING_KM", "300")))
     cost_change_of_trains_km: float = field(default_factory=lambda: float(_env("RR_COST_CHANGE_OF_TRAINS_KM", "20")))
+    # Handover candidates for staged journeys lie within this distance of the tier-5 route (ADR 0015).
+    handover_corridor_km: float = field(default_factory=lambda: float(_env("RR_HANDOVER_CORRIDOR_KM", "200")))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
 
     def describe_url(self, env: str) -> str | None:

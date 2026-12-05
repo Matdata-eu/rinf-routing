@@ -21,6 +21,40 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
   with its driver changes, the stretches no driver can take with the reasons, and a table of
   who can drive each stretch, to scale. Light and dark.
+- `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
+  their kinds, gauges and operational point, for the map layer and the journey form.
+- Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
+  card: a bar to scale, then each leg with its train, length, time and level, and each handover
+  between them ("Traction change at Bettembourg (Bettembourg marshalling yard): … takes over").
+  On the map the selected plan's legs get a band in the leg's colour under the level colours,
+  and each handover a marker with its kind's letter (T, L, P). Until the planner computes
+  staged journeys, a request that may hand over gets a staged example plan first.
+- Web: handover places on the map (#216, ADR 0015): the environment's curated facilities
+  (`GET /api/facilities`, none while the planner has no list) as filled squares and the
+  user's own as outlined ones, under "Handover places" in the Layers control. A click names the
+  place and what can happen there. While a handover place is being added on the Plan screen, a
+  map click takes the nearest operational point (`GET /api/places/nearest`). The user's places
+  now keep their position.
+- Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
+  may use, traction change and transloading, handover at any station, and at most 0 to 4
+  handovers. The user's own handover places (name, place, what can happen there) are kept in
+  this browser (`rr.facilities`) and sent with a journey that may hand over. The link carries
+  the choices as `alt` and `hnd`.
+- Web: accessibility checks (#195). axe checks every screen and the datasets dialog against WCAG
+  2.1 AA in light and dark, and two reflow checks cover 200 % and 400 % zoom. They run with the
+  browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
+  whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
+  the screen.
+- Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
+  transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
+  `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
+  the LHS, and the ports of Koper, Rijeka, Bakar and Trieste). Each network build matches them by
+  UOPID into `net-{env}` (`RR_FACILITIES_PATH`); all seven match on PROD.
+- Web: derive trains in the train builder (#213). The same load with each of my other
+  locomotives, each a new saved train that keeps the load and the traction's count and roles,
+  for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
+  group's kind is labelled Kind, and a vehicle used as traction in one of my trains is offered
+  as traction when added.
 - Web: the Drivers screen (#196). It keeps a table of drivers in this browser, in the Driver
   shape of ADR 0016: code, optional name, licence category, pool, the vehicles they may drive
   (own vehicles, ERATV types or series names), route knowledge (sections of line typed or picked
@@ -38,6 +72,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   fits GB and GC); the planner adds them before combining the train. The gauging rule nests
   G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
   profile (#229).
+- `POST /api/network/edge` (#222): one edge of the Network view with its level and findings for
+  a train, as a plan's segment over it shows them.
 - `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
   edge with the train's level (A to E) on its track, for the Network view.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
