@@ -14,6 +14,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
+  level, and the rules whose result differs between them; places are snapped and the unfiltered
+  tier routed once for all (#160).
 - Web: plan exports on Plan detail: a print view for A4 that saves to PDF from the browser (map,
   route by level, findings by segment, train, date and dataset versions, always light), a CSV
   of segments and findings, one row per finding, and the route as GeoJSON with the level per
