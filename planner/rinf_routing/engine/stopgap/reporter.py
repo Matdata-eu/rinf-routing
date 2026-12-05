@@ -412,12 +412,17 @@ class Evaluator:
         """The track values a rule compares: on its compat:edgePath, else its rr:impliedValue; with
         rr:linked, those of each linked feature (rr:valuePath), the implied value per feature."""
         g = self.g
+        void = [_py(t) for t in g.objects(node, RR.unknownValue)]  # values that say nothing
+
+        def said(ts) -> list:
+            return [v for v in map(_py, ts) if not any(v == x and type(v) is type(x) for x in void)]
+
         if (link := g.value(node, RR.linked)) is None:
-            return [_py(t) for t in data.objects(focus, path)] or self._implied(node, data, focus)
+            return said(data.objects(focus, path)) or self._implied(node, data, focus)
         vp = shacl_path(g, g.value(link, RR.valuePath))
         out = []
         for f in self._linked(link, data, focus):
-            out += [_py(t) for t in data.objects(f, vp)] or self._implied(node, data, f)
+            out += said(data.objects(f, vp)) or self._implied(node, data, f)
         return out
 
     def _implied(self, node, data: Graph, focus) -> list:

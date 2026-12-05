@@ -28,6 +28,7 @@ PREFIX rule:   <http://w3id.org/rinf-routing/rules#>
 PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX lclc:   <http://data.europa.eu/949/concepts/load-capability-line-categories/>
 PREFIX scl:    <http://data.europa.eu/949/concepts/safe-consist-length/>
+PREFIX tr:     <http://data.europa.eu/949/concepts/temperature-ranges/>
 PREFIX mb:     <http://data.europa.eu/949/concepts/magnetic-braking/>
 PREFIX ecb:    <http://data.europa.eu/949/concepts/eddy-current-braking/>
 PREFIX etcsl:  <http://data.europa.eu/949/concepts/etcs-levels/>
@@ -82,6 +83,45 @@ rule:minWheelDiameter a compat:Rule ;
     rr:mitigation rr:OtherRoute, rr:Transloading ;
     sh:message "The track needs wheels of at least {edge} mm and the train's smallest are {vehicle} mm, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no minimum wheel diameter for this track."@en .
+
+rule:minimumHorizontalRadius a compat:Rule ;
+    rdfs:label "Minimum horizontal curve radius"@en ;
+    rdfs:comment "The track's minimum radius of horizontal curve is not below the smallest curve the train can negotiate (m), as in RINF Atlas (TSI OPE Appendix D1)."@en ;
+    rr:key "minimumHorizontalRadius" ;
+    rr:paramGroup "Gauge and dimensions"@en ;
+    rr:unit "m" ;
+    rr:datatype xsd:integer ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:minimumHorizontalRadius ;
+    compat:edgePath era:minimumHorizontalRadius ;
+    compat:constraint sh:minInclusive ;
+    # some sidings give a radius of 0, which says nothing
+    rr:unknownValue 0 ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute ;
+    sh:message "The track's curves go down to {edge} m and the train needs at least {vehicle} m, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no minimum horizontal curve radius for this track."@en .
+
+rule:temperatureRange a compat:Rule ;
+    rdfs:label "Temperature range"@en ;
+    rdfs:comment "The EN 50125-1 temperature range the train is designed for covers the track's, as in RINF Atlas (TSI OPE Appendix D1): T1 -25 to +40 °C, T2 -40 to +35 °C, T3 -25 to +45 °C, TRX -40 to +50 °C. A range covers the ranges that lie within it."@en ;
+    rr:key "temperatureRange" ;
+    rr:paramGroup "Climate"@en ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:temperatureRange ;
+    compat:edgePath era:temperatureRange ;
+    compat:constraint sh:in ;
+    rr:option [ rr:choice tr:10 ; rdfs:label "T1 (-25 to +40 °C)"@en ; sh:order 1 ; rr:matches tr:10 ] ,
+        [ rr:choice tr:20 ; rdfs:label "T2 (-40 to +35 °C)"@en ; sh:order 2 ; rr:matches tr:20 ] ,
+        [ rr:choice tr:30 ; rdfs:label "T3 (-25 to +45 °C)"@en ; sh:order 3 ; rr:matches tr:10, tr:30 ] ,
+        [ rr:choice tr:40 ; rdfs:label "TRX (-40 to +50 °C)"@en ; sh:order 4 ; rr:matches tr:10, tr:20, tr:30, tr:40 ] ;
+    rr:combineBy rr:Union ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track's temperature range is {edge} and the train is designed for {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no temperature range for this track."@en .
 
 # ---- energy ----
 
@@ -541,6 +581,22 @@ rule:safeConsistLength a compat:Rule ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
     sh:message "The track needs safe consist length information ({edge}) and the leading cab gives {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF does not say whether this track needs safe consist length information."@en .
+
+rule:automaticDroppingDevice a compat:Rule ;
+    rdfs:label "Automatic dropping device"@en ;
+    rdfs:comment "A track that requires an automatic dropping device is not for a train whose raised pantographs do not all have one (ERATV 4.10.11, TSI OPE Appendix D1), as in RINF Atlas."@en ;
+    rr:key "automaticDroppingDevice" ;
+    rr:group "equipment" ;
+    rr:paramGroup "Equipment the track may require"@en ;
+    compat:vehiclePath ( era:configDependentParameter era:hasAutomaticDroppingDevice ) ;
+    compat:edgePath era:automaticDroppingDeviceRequired ;
+    compat:constraint sh:in ;
+    rr:requires true ;
+    rr:category rr:Operational ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track requires an automatic dropping device and the train's pantographs do not all have one, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF does not say whether this track requires an automatic dropping device."@en .
 
 # ---- brakes (rr:option) ----
 # ERA's magnetic-braking concepts: 10 allowed, 20 allowed under conditions, 30 allowed under
