@@ -26,6 +26,7 @@ export interface SheetInput {
   actions: (f: Finding, s: Segment) => string[];
 }
 
+const onlyChecks = (fs: Finding[]) => { const b = fs.filter((f) => findingLevel(f) === 'B'); return b.length > 0 && b.every(needsCheck); };
 const worse = (a: Finding, b: Finding) => LEVEL_ORDER.indexOf(findingLevel(b)) - LEVEL_ORDER.indexOf(findingLevel(a));
 const lastPart = (iri: string) => decodeURIComponent(iri.replace(/[#/]+$/, '').split(/[#/]/).pop() ?? iri);
 
@@ -71,7 +72,8 @@ export function printSheet(x: SheetInput): HTMLElement {
     h('section', {},
       h('h2', {}, t('print.findings', { n: withFindings.reduce((a, { s }) => a + s.findings!.length, 0) })),
       ...withFindings.map(({ s, leg }) => h('div', { class: 'ps-seg' },
-        h('h3', {}, levelBadge(s.level, { short: true }), ' ', placeOf(s)),
+        // A B segment whose only open findings ask for a specific check says so, as Plan detail does.
+        h('h3', {}, levelBadge(s.level, { short: true, ...(s.level === 'B' && onlyChecks(s.findings!) ? { label: t('level.B.check') } : {}) }), ' ', placeOf(s)),
         h('p', { class: 'ps-muted' }, ...segFacts(s, t('print.span', { from: km(s.from_km), to: km(s.to_km) }))),
         h('table', { class: 'ps-findings ps-rules' },
           h('thead', {}, h('tr', {}, h('th', {}, t('print.level')), h('th', {}, t('print.rule')), h('th', {}, t('print.finding')), h('th', {}, t('detail.infra')), h('th', {}, t('detail.train')))),

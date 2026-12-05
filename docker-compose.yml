@@ -79,6 +79,9 @@ services:
     image: ${RR_IMAGE:-ghcr.io/matdata-eu/rinf-routing}-web:${RR_VERSION:-latest}
     build:
       context: web
+      # What's new on the About page is read from the repository's CHANGELOG.md (#338).
+      additional_contexts:
+        repo: .
     restart: unless-stopped
     ports:
       - "${RR_PORT:-8090}:80"

@@ -133,6 +133,20 @@ test('pseudo-locale: the Network view and a section', async ({ page }) => {
   expect(await untranslated(page.locator('.maplibregl-ctrl-top-right'))).toEqual([]);
 });
 
+test('pseudo-locale: About, the disclaimer and the dot for What\'s new', async ({ page }) => {
+  await page.addInitScript(() => { sessionStorage.setItem('rr.disclaimerTest', '1'); localStorage.setItem('rr.newsSeen', 'an older release'); });
+  await pseudo(page);
+  await page.goto('/');
+  await expect(page.locator('dialog.disclaimer')).toBeVisible();
+  expect(await untranslated(page.locator('dialog.disclaimer'))).toEqual([]);
+  await page.locator('dialog.disclaimer button').click();
+  expect(await untranslated(page.locator('header.top'))).toEqual([]);
+  await page.goto('/#screen=about');
+  await expect(page.locator('#about-news')).toBeVisible();
+  // The changes themselves are CHANGELOG.md's English text.
+  expect(await untranslated(page.locator('#panel'), '.news-release ul')).toEqual([]);
+});
+
 test('pseudo-locale: the datasets dialog', async ({ page }) => {
   await pseudo(page);
   await page.route((u) => u.pathname === '/api/datasets', (r) => r.fulfill({ json: DATASETS }));

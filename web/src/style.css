@@ -618,6 +618,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .guide-head { display: flex; justify-content: space-between; align-items: center; }
 .guide-head p { margin: 0; }
 .guide-nav { justify-content: space-between; margin-top: 12px; }
+
+/* About, the disclaimer and What's new (#338) */
+.disclaimer { max-width: 520px; width: calc(100vw - 32px); box-sizing: border-box; max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--border); border-top: 4px solid var(--warn-border, #b45309); border-radius: 12px; background: var(--surface); color: var(--text); padding: 16px 20px; box-shadow: var(--shadow); }
+.disclaimer::backdrop { background: rgb(0 0 0 / 0.45); }
+.disclaimer h2 { margin: 2px 0 8px; font-size: 19px; }
+.disclaimer h2:focus { outline: none; }
+.disclaimer p { line-height: 1.5; }
+.disclaimer .row { justify-content: flex-end; margin-top: 12px; }
+.about-section { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 14px; }
+.about-section h3 { margin: 0 0 6px; font-size: 16px; }
+.about-section h4 { margin: 10px 0 4px; font-size: 14px; }
+.about-section p, .about-section li { line-height: 1.5; }
+.about-versions { margin: 4px 0 8px; }
+.news-dot { width: 8px; height: 8px; margin-left: 5px; border-radius: 50%; background: var(--signal); }
 /* Long requests and problems (#258). */
 .busy { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.9s linear infinite; flex: none; }
