@@ -28,6 +28,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Routing: an electric-only train is no longer routed over track RINF states as not electrified
+  (contact line type `contact-line-systems/40`), and a track that declares red tail lights or
+  ETCS not applicable is read as such by the route search too. The network build writes these
+  implied values where RINF states none, and keeps a copy in the named graph
+  `http://w3id.org/rinf-routing/graph/derived`.
 - Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
   tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
   batches of tracks side by side (#25's under-2 s target).

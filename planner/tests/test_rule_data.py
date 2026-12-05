@@ -104,6 +104,56 @@ ex:r a compat:Rule ; compat:edgePath ( ex:a ex:b ) ; compat:vehiclePath ex:b ; c
     }
 
 
+def test_an_implied_value_is_written_at_the_edge_path_where_rinf_states_none():
+    ttl = (
+        HEAD
+        + """
+ex:r a compat:Rule ; compat:edgePath ( ex:cls ex:supply ) ; compat:vehiclePath ex:supply ;
+    compat:constraint sh:hasValue ;
+    rr:impliedValue [ rr:path ( ex:cls ex:type ) ; rr:when ex:none ; rr:value ex:none ] .
+ex:s a compat:Rule ; compat:edgePath ex:required ; compat:vehiclePath ex:lights ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ex:na ; rr:when ex:required ; rr:value false ] .
+ex:t a compat:Rule ; compat:edgePath ( ex:a ex:b ) ; compat:vehiclePath ex:b ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ( ex:other ex:c ) ; rr:when ex:x ; rr:value ex:y ] .
+ex:u a compat:Rule ; compat:edgePath ( ex:etcs ex:level ) ; compat:vehiclePath ex:level ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ex:na ; rr:when ex:etcs ; rr:value ex:levelN ] ."""
+    )
+    qs = rule_data.implied_queries(ttl, ("http://example.org/Track",))
+    assert len(qs) == 3  # ex:t's path leaves the edge path elsewhere: left to the evaluator
+    etcs = next(q for q in qs if "levelN" in q)
+    assert etcs.startswith(
+        "CONSTRUCT { ?x0 <http://example.org/etcs> ?d1 . ?d1 <http://example.org/level> <http://example.org/levelN> . }"
+    )
+    assert "FILTER NOT EXISTS { ?x0 <http://example.org/etcs> ?stated }" in etcs
+    assert 'MD5(CONCAT(STR(?x0), "|http://example.org/etcs"))' in etcs
+    cls = next(q for q in qs if "supply" in q)
+    assert cls.startswith("CONSTRUCT { ?x1 <http://example.org/supply> <http://example.org/none> . }")
+    assert (
+        "?x0 <http://example.org/cls> ?x1 ." in cls and "?x1 <http://example.org/type> <http://example.org/none>" in cls
+    )
+    assert "FILTER NOT EXISTS { ?x1 <http://example.org/supply> ?stated }" in cls
+    na = next(q for q in qs if "required" in q)
+    assert na.startswith(
+        'CONSTRUCT { ?x0 <http://example.org/required> "false"^^<http://www.w3.org/2001/XMLSchema#boolean> . }'
+    )
+    assert "?x0 <http://example.org/na> <http://example.org/required>" in na
+
+
+def test_the_shipped_rules_imply_not_electrified_and_red_lights_not_required():
+    qs = rule_data.implied_queries(rule_data.read_rules())
+    era = "http://data.europa.eu/949/"
+    assert any(
+        q.startswith(f"CONSTRUCT {{ ?x1 <{era}energySupplySystem> <{era}concepts/contact-line-systems/40> . }}")
+        for q in qs
+    )
+    assert any(
+        q.startswith(
+            f'CONSTRUCT {{ ?x0 <{era}redLightsRequired> "false"^^<http://www.w3.org/2001/XMLSchema#boolean> . }}'
+        )
+        for q in qs
+    )
+
+
 def test_a_repeated_path_is_refused():
     ttl = HEAD + "ex:r a compat:Rule ; compat:vehiclePath ex:v ; compat:edgePath [ sh:zeroOrMorePath ex:next ] ."
     with pytest.raises(rule_data.UnsupportedPath):
