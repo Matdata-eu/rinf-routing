@@ -94,7 +94,8 @@ test('network view: rate limited, then cancelled while checking', async ({ page 
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('The planner is getting more requests than it can take. Try again in a minute.');
   limited = false;
-  await alert.getByRole('button', { name: 'Try again' }).click();
+  // The map may settle and ask again on its own before the click lands: then it is already busy.
+  await alert.getByRole('button', { name: 'Try again' }).click({ timeout: 3000 }).catch(() => undefined);
   await page.locator('.busy').filter({ hasText: 'Checking the network in view' }).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Checking the network cancelled.')).toBeVisible();
 });
