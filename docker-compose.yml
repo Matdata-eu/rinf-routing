@@ -69,6 +69,9 @@ services:
       RR_TRIPLETRAIL_TOKEN: ${RR_TRIPLETRAIL_TOKEN:?set RR_TRIPLETRAIL_TOKEN in .env}
       RR_ENVS: ${RR_ENVS:-prod,uat}
       RR_NETWORK_WATCH_S: ${RR_NETWORK_WATCH_S:-300}
+      # Per worker; see docs/operations.md, Limits. 0 turns the rate limit off.
+      RR_RATE_LIMIT_PER_MIN: ${RR_RATE_LIMIT_PER_MIN:-30}
+      RR_MAX_HEAVY_REQUESTS: ${RR_MAX_HEAVY_REQUESTS:-2}
       RR_DESCRIBE_URL_PROD: ${RR_DESCRIBE_URL_PROD:-}
       RR_DESCRIBE_URL_UAT: ${RR_DESCRIBE_URL_UAT:-}
     ports:
