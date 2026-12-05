@@ -93,3 +93,21 @@ def test_endpoint_diagnoses_at_the_accepted_tier(monkeypatch):
         r = c.post("/api/journeys/diagnose", json=body)
     assert r.status_code == 200 and r.json()["kind"] == "connected" and "total" in r.json()["timings_ms"]
     assert seen == {"stops": [OP + "A", OP + "F"], "tier": 3, "train": "t"}
+
+
+def test_endpoint_a_train_value_a_rule_cannot_take_is_422(monkeypatch):
+    """#149 review: the diagnoser runs the Reporter, so TrainValueError is the request's fault."""
+    from fastapi.testclient import TestClient
+    from test_search import FakeSnapper, request
+
+    from rinf_routing import main
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    class Fake:
+        async def diagnose(self, env, stops, train, tier, date):
+            raise TrainValueError("a braking deceleration of 0")
+
+    monkeypatch.setattr(main, "_diagnoser", lambda: (FakeSnapper(), Fake()))
+    with TestClient(main.app) as c:
+        r = c.post("/api/journeys/diagnose", json=request().model_dump(mode="json"))
+    assert r.status_code == 422 and "deceleration" in r.json()["detail"]

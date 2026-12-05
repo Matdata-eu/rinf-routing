@@ -18,6 +18,7 @@ nothing.
 from __future__ import annotations
 
 import itertools
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -88,21 +89,49 @@ def _alternatives(g: Graph, node) -> list[Chain]:
 def chains(rules_ttl: str) -> list[Chain]:
     """Every chain of steps a rule (or a sub-rule, after its rule's path) reads from a track, and the
     rr:impliedValue paths, which the evaluator reads from the same node as the rule's own path."""
+    plain, implied = _walk(rules_ttl)
+    return sorted(plain | set(implied))
+
+
+def implied_only(rules_ttl: str) -> dict[Chain, frozenset[str]]:
+    """The chains read only for an rr:impliedValue, with the rr:when values (N3) it looks for.
+    Copying such a chain needs only the triples that end in one of them: a track's
+    era:notApplicable names dozens of parameters (6.5 M triples on PROD), the rules look for a few
+    (issue #136)."""
+    plain, implied = _walk(rules_ttl)
+    every = plain | set(implied)
+    needed = {c[:n] for c in every for n in range(1, len(c))} | plain  # read in full by another chain
+    return {c: frozenset(v) for c, v in implied.items() if c not in needed and None not in v}
+
+
+def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
+    """The chains of the rules' own paths, and those of their implied values with the values."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out: set[Chain] = set()
+    implied: dict[Chain, set[str | None]] = {}
+
+    def imply(chains, imp) -> None:
+        when = g.value(imp, RR.when)
+        for c in chains:
+            if c:
+                implied.setdefault(c, set()).add(when.n3() if when is not None else None)
 
     def walk(rule, prefix: Chain) -> None:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
+        for b in g.objects(rule, RR.brakingDistance):  # speed and caveat, read beside the rule's path
+            for p in (RR.speedPath, RR.caveatPath):
+                if (extra := g.value(b, p)) is not None:
+                    out.update(prefix + c for c in _alternatives(g, extra))
         for imp in g.objects(rule, RR.impliedValue):
-            out.update(prefix + c for c in _alternatives(g, g.value(imp, RR.path)))
+            imply([prefix + c for c in _alternatives(g, g.value(imp, RR.path))], imp)
         for link in g.objects(rule, RR.linked):  # linked features: their type, their implied values
             reach = [prefix + c for c in _alternatives(g, g.value(link, RR.path))]
             out.update(c + (Step(str(RDF.type)),) for c in reach)
             for imp in g.objects(rule, RR.impliedValue):
-                out.update(c + a for c in reach for a in _alternatives(g, g.value(imp, RR.path)))
+                imply([c + a for c in reach for a in _alternatives(g, g.value(imp, RR.path))], imp)
         for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
             for c in here:
                 walk(sub, c)
@@ -111,22 +140,30 @@ def chains(rules_ttl: str) -> list[Chain]:
     for rule in rules:
         if rule not in subs:
             walk(rule, ())
-    return sorted(out)
+    return out, implied
 
 
 def _triple(step: Step, a: str, b: str) -> str:
     return f"?{b} <{step.predicate}> ?{a} ." if step.inverse else f"?{a} <{step.predicate}> ?{b} ."
 
 
-def queries(rule_chains: list[Chain], focus_classes: tuple[str, ...] = TRACK_CLASSES) -> list[str]:
-    """One CONSTRUCT per distinct chain prefix, copying its last step for every focus node."""
+def queries(
+    rule_chains: list[Chain],
+    focus_classes: tuple[str, ...] = TRACK_CLASSES,
+    only: dict[Chain, frozenset[str]] | None = None,
+) -> list[str]:
+    """One CONSTRUCT per distinct chain prefix, copying its last step for every focus node. A
+    chain in ``only`` is copied only where its last node is one of the given values (N3)."""
     prefixes = sorted({c[:n] for c in rule_chains for n in range(1, len(c) + 1)})
     kinds = " ".join(f"<{c}>" for c in focus_classes)
     out = []
     for p in prefixes:
         pattern = [f"VALUES ?kind {{ {kinds} }} ?x0 a ?kind ."]
         pattern += [_triple(s, f"x{i}", f"x{i + 1}") for i, s in enumerate(p)]
-        out.append(f"CONSTRUCT {{ {pattern[-1]} }} WHERE {{ {' '.join(pattern)} }}")
+        last = pattern[-1]
+        if only and p in only:
+            pattern.insert(0, f"VALUES ?x{len(p)} {{ {' '.join(sorted(only[p]))} }}")
+        out.append(f"CONSTRUCT {{ {last} }} WHERE {{ {' '.join(pattern)} }}")
     return out
 
 
@@ -190,6 +227,9 @@ class VehiclePath:
     # track has one of the rr:withoutMatches values (levels N, 0 and NTC), so the profile writes them.
     without: str | None = None
     without_matches: frozenset[str] = frozenset()
+    # rr:anyOf (ETCS or class B): the group's name; the profile writes the values of all the
+    # group's rules at the group's predicate (network/tiers.py), with a withoutValue's matches too.
+    any_of: str | None = None
 
     def with_without(self, values: list) -> list:
         """The train's values plus rr:withoutMatches when they include the rule's withoutValue."""
@@ -267,28 +307,50 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
                 none_values=frozenset(str(v) for v in g.objects(rule, COMPAT.noneValue)),
                 without=str(w) if (w := g.value(rule, RR.withoutValue)) is not None else None,
                 without_matches=frozenset(str(v) for v in g.objects(rule, RR.withoutMatches)),
+                any_of=str(a) if (a := g.value(rule, RR.anyOf)) is not None else None,
             )
     return out
 
 
 @dataclass
 class RuleData:
-    ntriples: str
+    ntriples: str  # empty when the triples went to a sink
     stats: dict
-    derived: str = ""  # implied values (N-Triples), also in ntriples
+    derived: str = ""  # implied values (N-Triples), also in ntriples or the sink
 
 
-async def load(tt: TripleTrail, env: str, rules_ttl: str, timeout: float | None = None) -> RuleData:
-    """The triples the rules read from every track of ``env``, as N-Triples."""
+async def load(
+    tt: TripleTrail,
+    env: str,
+    rules_ttl: str,
+    timeout: float | None = None,
+    sink: Callable[[str], Awaitable[None]] | None = None,
+) -> RuleData:
+    """The triples the rules read from every track of ``env``, as N-Triples. With ``sink``, each
+    query's triples go to it as they come and are not kept: on PROD they are millions (#136)."""
     rule_chains = chains(rules_ttl)
-    parts = [await tt.construct(env, q, timeout=timeout) for q in queries(rule_chains)]
-    implied = [await tt.construct(env, q, timeout=timeout) for q in implied_queries(rules_ttl)]
+    qs = queries(rule_chains, only=implied_only(rules_ttl))
+    seen: set[int] = set()  # hashes, for the count of distinct triples
+    kept: list[str] = []
+    derived: set[str] = set()
 
-    def lines_of(texts: list[str]) -> set[str]:
-        return {line for t in texts for line in t.splitlines() if line.strip()}
+    async def take(text: str, implied: bool) -> None:
+        lines = [line for line in text.splitlines() if line.strip()]
+        seen.update(hash(line) for line in lines)
+        if implied:
+            derived.update(lines)
+        if not lines:
+            return
+        if sink is not None:
+            await sink("\n".join(lines) + "\n")
+        else:
+            kept.extend(lines)
 
-    lines, derived = lines_of(parts), lines_of(implied)
-    stats = {"paths": len(rule_chains), "queries": len(parts), "triples": len(lines), "derived": len(derived)}
-    return RuleData(
-        "\n".join(sorted(lines | derived)) + "\n", stats, "\n".join(sorted(derived)) + "\n" if derived else ""
-    )
+    for q in qs:
+        await take(await tt.construct(env, q, timeout=timeout), False)
+    copied = len(seen)
+    for q in implied_queries(rules_ttl):
+        await take(await tt.construct(env, q, timeout=timeout), True)
+    stats = {"paths": len(rule_chains), "queries": len(qs), "triples": copied, "derived": len(derived)}
+    ntriples = "\n".join(sorted(set(kept))) + "\n" if sink is None else ""
+    return RuleData(ntriples, stats, "\n".join(sorted(derived)) + "\n" if derived else "")

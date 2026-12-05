@@ -48,3 +48,38 @@ cases:
     track: |
       <urn:track> era:notApplicable era:etcs .
     train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"]}
+  - expect: pass
+    why: ETCS or class B (rr:anyOf), a level 2 train with PZB on a level 1 track with PZB runs on PZB
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/11> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
+  - expect: unknown
+    why: ETCS or class B, the track has another level and says nothing about class B
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
+  - expect: fail
+    why: ETCS or class B, the track has neither the train's level nor its class B system
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/43> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
+  - expect: pass
+    why: a train without ETCS runs on its class B system where the track has level 2 and that system (architect, #110)
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/11> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/10"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
+  - expect: fail
+    why: a train without ETCS where the track lists level 2 and no class B system
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/10"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
+  - expect: fail
+    why: a train without ETCS where the track has level 2 and another class B system
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/43> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/10"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
+  - expect: fail
+    why: a train without ETCS where the track has level 2 and states no class B system (/00, None)
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/00> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/10"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}

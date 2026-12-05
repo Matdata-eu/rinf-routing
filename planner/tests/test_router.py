@@ -1,6 +1,7 @@
 """Router pieces that need no TripleTrail: tier rules graphs, the route query, path parsing,
 geometries (issue #19)."""
 
+import pytest
 from rdflib import RDF, Graph, URIRef
 from rdflib.plugins.sparql import prepareQuery
 
@@ -47,6 +48,35 @@ def test_tier_1_fails_missing_values_on_rules_and_record_fields():
     fail = {str(s)[len(R) :] for s in g.subjects(URIRef(COMPAT + "whenMissing"), URIRef(COMPAT + "Fail"))}
     assert fail == {"gauge", "gauging", "length", "load", "loadCat"}
     assert set(tiers.derived_graphs(RULES)) == {tiers.graph(1), tiers.graph(3), tiers.graph(4)}
+
+
+def test_alternatives_get_one_rule_over_their_paths_in_every_tier():
+    """#110: ETCS or class B (rr:anyOf) is one hasValue rule over both paths for TripleTrail."""
+    ttl = (
+        RULES
+        + """
+r:etcs a compat:Rule ; rr:key "etcs" ; compat:vehiclePath r:lv ; compat:edgePath ( r:etcs r:level ) ;
+    compat:constraint sh:hasValue ; rr:category rr:Technical ; rr:derogable false ; rr:anyOf "protection" .
+r:classB a compat:Rule ; rr:key "classB" ; compat:vehiclePath r:b ; compat:edgePath r:b ;
+    compat:constraint sh:hasValue ; rr:category rr:Technical ; rr:derogable false ; rr:anyOf "protection" .
+"""
+    )
+    group = URIRef(tiers.RULE + "anyOf-protection")
+    for tier in (1, 2, 3, 4):
+        g = Graph().parse(data=tiers.rules(ttl, tier), format="turtle")
+        assert (group, RDF.type, URIRef(COMPAT + "Rule")) in g, tier
+    g = Graph().parse(data=tiers.tripletrail_rules(ttl), format="turtle")
+    assert str(g.value(group, URIRef(COMPAT + "vehiclePath"))) == tiers.group_predicate("protection")
+    q = f"""SELECT ?a ?b WHERE {{ <{group}> <{COMPAT}edgePath>/<http://www.w3.org/ns/shacl#alternativePath> ?l .
+        ?l rdf:first ?a ; rdf:rest/rdf:first ?b }}"""
+    ((a, b),) = list(g.query(q))
+    assert {str(b), str(g.value(a, RDF.first))} == {R + "b", R + "etcs"}
+    bad = ttl.replace(
+        "r:b ; compat:edgePath r:b ;\n    compat:constraint sh:hasValue",
+        "r:b ; compat:edgePath r:b ;\n    compat:constraint sh:in",
+    )
+    with pytest.raises(ValueError):
+        tiers.rules(bad, 2)
 
 
 def test_the_route_query_filters_only_with_a_vehicle():

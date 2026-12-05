@@ -18,6 +18,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   load: kg to t), for the vehicle editor's ERATV import (#143).
 - `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
   editor asks for the maximum speed (km/h) of the load capability rules (#124).
+- Rules: ETCS or class B train protection as alternatives (`rr:anyOf`, from RINF Atlas): a train
+  with both runs where the track has either, in the findings and in the route search. A train
+  without ETCS runs on its class B system under an ETCS overlay; class B "None" (`/00`) is no
+  system (#110).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.
@@ -31,6 +35,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network: the PROD network build no longer runs out of memory. It copied every parameter each
+  track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
+  rule data at once; it now copies only those and streams the rest to TripleTrail (#136).
+- Findings name a concept by its English label ("1435 mm", "GC") instead of its code ("40"),
+  read from the environment's ERA vocabulary and kept between requests (#120).
 - Routing: an electric-only train is no longer routed over track RINF states as not electrified
   (contact line type `contact-line-systems/40`), and a track that declares red tail lights or
   ETCS not applicable is read as such by the route search too. The network build writes these
@@ -59,6 +68,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: braking distance, ported from RINF Atlas: the distance at the train's mean braking
+  deceleration from the line speed (or its maximum speed, if lower) against the track's
+  maximum braking distance (`rr:brakingDistance`, evaluated by the planner only).
 - Rules: raised pantographs, ported from RINF Atlas: the track's table of raised pantographs
   and their spacing per speed against the train's number of raised pantographs and the new
   pantograph spacing input, at the train's maximum speed.

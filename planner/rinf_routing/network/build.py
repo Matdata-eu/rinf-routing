@@ -198,16 +198,20 @@ async def build(
         found, {i: links.link_node(env, i) for i in range(len(found))}, dict(enumerate(link_periods))
     )
     rules_ttl = rule_data.read_rules()
-    copied = await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S)
-    report.rule_data = copied.stats
-    await tt.put_graph(net, rule_data.RULES_GRAPH, rules_ttl, timeout=BUILD_TIMEOUT_S)
-    # The record of the implied values the build added (#126); they also go to the default graph.
-    if copied.derived:
-        await tt.put_graph(net, rule_data.DERIVED_GRAPH, copied.derived, timeout=BUILD_TIMEOUT_S)
+    copied: list[rule_data.RuleData] = []
+
+    async def fill(add) -> None:  # the rule data goes straight into the build graph (#136)
+        copied.append(await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S, sink=add))
+
+    await tt.put_graph(net, rule_data.RULES_GRAPH, tiers.tripletrail_rules(rules_ttl), timeout=BUILD_TIMEOUT_S)
     for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
         await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
     nets = network_turtle(report) + windows_turtle(windows)
-    await materialise.publish(tt, net, materialise.subgraph(edges, nets, copied.ntriples), timeout=BUILD_TIMEOUT_S)
+    await materialise.publish(tt, net, materialise.subgraph(edges, nets), timeout=BUILD_TIMEOUT_S, fill=fill)
+    report.rule_data = copied[0].stats
+    # The record of the implied values the build added (#126); they also go to the default graph.
+    if copied[0].derived:
+        await tt.put_graph(net, rule_data.DERIVED_GRAPH, copied[0].derived, timeout=BUILD_TIMEOUT_S)
     info = await tt.select(net, NETWORK_INFO, timeout=BUILD_TIMEOUT_S)
     report.network = {"materialised_edges": len(edges)} | {k: _number(v) for k, v in (info[0] if info else {}).items()}
 

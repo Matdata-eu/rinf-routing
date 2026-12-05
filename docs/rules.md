@@ -142,6 +142,7 @@ alternatives (#76).
 | load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
 | load | `massPerMetre` | Mass per metre | Technical, derogable | AllVehicles | default |
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
+| speed | `brakingDeceleration` | Braking distance | Operational | WholeTrain | Min |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
 | equipment | `currentLimitation` | Current or power limitation on board | Operational | RaisedPantographs | default (all) |
 | equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
@@ -207,6 +208,26 @@ makes a track that declares ETCS not applicable a level N track. The evaluator t
 level 2 only train there; TripleTrail still routes it, as a track without a value, until the
 network build writes implied values.
 
+`rr:anyOf "trainProtection"` on the ETCS level and the class B rule makes them alternatives:
+a train is compatible where the track has one of the systems it carries. The evaluator takes the
+best result of the group's rules that the train has a value for (pass, then unknown, then fail)
+for each of them, and says which rule gave it ("Not needed: compatible through class B train
+protection"). A rule whose `rr:withoutValue` the train picked ("No ETCS installed") carries no
+system (architect, #110): it is no alternative for the class B rule, and it passes only when the
+class B rule passes. A train without ETCS therefore runs on its class B system under an ETCS
+level 2 overlay, and fails where the track lists only ETCS, another class B system, or
+`train-protection-legacy-systems/00` ("None", the class B rule's `compat:noneValue`).
+
+TripleTrail cannot take the best of two rules, so the network build adds one rule per group to
+every rules graph (`network/tiers.py`), with `sh:hasValue` over `sh:alternativePath` of the
+group's paths, and the train profile writes the values of all the group's rules at
+`rr:<group>`, a train without ETCS its levels N, 0 and NTC too. Two cases differ from the
+evaluator:
+- A track with another ETCS level and no class B value is unknown to the evaluator but left out
+  by TripleTrail (no value of the train on either path).
+- A track with level 0 and another class B system fails a train without ETCS in the evaluator,
+  but TripleTrail routes it (level 0 is among the train's values).
+
 `rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value passes when the train has
 that none value (it also runs without a contact line) and the track states that value on that
@@ -242,6 +263,22 @@ the train's), for the rows at the train's speed or above (`era:raisedPantographs
 must allow the train. Without the train's speed every row applies, as TripleTrail does; RINF
 Atlas then needs every row to allow it. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
 vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
+
+### Braking distance
+
+`rule:brakingDeceleration` takes the train's mean braking deceleration *a* (m/s², entered for
+the whole train) and computes its braking distance (v/3.6)²/2a. *v* is the lower of the track's
+line speed (`rr:speedPath era:maximumPermittedSpeed`, its highest value) and the train's
+maximum speed (`rr:speedFrom rule:maxSpeed`), or whichever of the two is known. The distance
+must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the track
+has no maximum braking distance, when neither speed is known, or when the infrastructure
+manager publishes more braking requirements (`rr:caveatPath era:hasAdditionalBrakingInformation`
+is true).
+
+`compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
+the train profile writes nothing for the rule and TripleTrail does not filter on it. A route
+can therefore run over a track whose braking distance is too short; the plan then shows the
+failure as a finding.
 
 ### Test cases
 

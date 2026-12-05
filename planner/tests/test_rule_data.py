@@ -22,6 +22,8 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     assert (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")) in chains
     assert (Step(ERA + "wheelSetGauge"),) in chains
     assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
+    assert (Step(ERA + "maximumPermittedSpeed"),) in chains  # rr:brakingDistance's speed
+    assert (Step(ERA + "hasAdditionalBrakingInformation"),) in chains
     assert (Step(ERA + "notApplicable"),) in chains  # rr:impliedValue of the tail light rule
     tunnel = Step(ERA + "isPartOf", inverse=True)
     assert (tunnel, Step("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")) in chains  # rr:linked
@@ -349,6 +351,27 @@ ex:etcs a compat:Rule ; rr:key "etcs" ; compat:vehiclePath ex:level ; compat:edg
     assert f"<{ex}level> <{ex}L2> ." in l2 and f"<{ex}L0>" not in l2
 
 
+def test_alternatives_write_to_their_group_also_with_the_without_value():
+    """#110: ETCS or class B is one TripleTrail rule, "No ETCS installed" too (levels N, 0, NTC)."""
+    ttl = (
+        HEAD
+        + """
+ex:etcs a compat:Rule ; rr:key "etcs" ; compat:vehiclePath ex:level ; compat:edgePath ex:level ;
+    compat:constraint sh:hasValue ; rr:anyOf "protection" ; rr:withoutValue ex:N ; rr:withoutMatches ex:N, ex:L0 .
+ex:classB a compat:Rule ; rr:key "classB" ; compat:vehiclePath ex:b ; compat:edgePath ex:b ;
+    compat:constraint sh:hasValue ; rr:anyOf "protection" .
+"""
+    )
+    ex, rr = "http://example.org/", "http://w3id.org/rinf-routing/ns#"
+    paths = rule_data.vehicle_paths(ttl)
+    both = profiles.profile({"etcs": [ex + "L2"], "classB": [ex + "PZB"]}, paths).ntriples
+    assert f"<{rr}protection> <{ex}L2> ." in both and f"<{rr}protection> <{ex}PZB> ." in both
+    assert f"<{ex}level>" not in both and f"<{ex}b>" not in both
+    without = profiles.profile({"etcs": [ex + "N"], "classB": [ex + "PZB"]}, paths).ntriples
+    assert f"<{rr}protection> <{ex}L0> ." in without and f"<{rr}protection> <{ex}PZB> ." in without
+    assert f"<{ex}level>" not in without and f"<{ex}b>" not in without
+
+
 def test_a_rule_reads_its_own_field_and_an_input_field_reads_the_input():
     ttl = (
         HEAD
@@ -364,3 +387,70 @@ ex:raised a compat:Rule ; rr:key "raisedPantographs" ; compat:edgePath ex:rule ;
         "pantographSpacing": VehiclePath((ex + "spacing",)),
         "raisedPantographs": VehiclePath((ex + "config", ex + "raised")),
     }
+
+
+IMPLIED = (
+    HEAD
+    + """
+ex:r a compat:Rule ; compat:edgePath ex:required ; compat:vehiclePath ex:lights ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ex:na ; rr:when ex:required ; rr:value false ] .
+ex:s a compat:Rule ; compat:edgePath ex:gauge ; compat:vehiclePath ex:gauge ; compat:constraint sh:in ;
+    rr:impliedValue [ rr:path ex:na ; rr:when ex:gauge ; rr:value ex:none ] ."""
+)
+
+
+def test_an_implied_value_path_is_copied_only_where_it_names_what_the_rules_look_for():
+    # A track's era:notApplicable names dozens of parameters (6.5 M triples on PROD); the rules
+    # look for two of them here (#136).
+    only = rule_data.implied_only(IMPLIED)
+    na = (Step("http://example.org/na"),)
+    assert only == {na: frozenset({"<http://example.org/required>", "<http://example.org/gauge>"})}
+    q = next(q for q in rule_data.queries(rule_data.chains(IMPLIED), only=only) if "/na>" in q)
+    assert "VALUES ?x1 { <http://example.org/gauge> <http://example.org/required> }" in q
+    plain = [q for q in rule_data.queries(rule_data.chains(IMPLIED), only=only) if "/gauge>" in q and "/na>" not in q]
+    assert plain and all("VALUES ?x1" not in q for q in plain)
+
+
+def test_a_path_that_a_rule_reads_in_full_is_not_restricted():
+    ttl = (
+        IMPLIED + "\nex:t a compat:Rule ; compat:edgePath ex:na ; compat:vehiclePath ex:na ; compat:constraint sh:in ."
+    )
+    assert rule_data.implied_only(ttl) == {}
+
+
+def test_the_shipped_rules_copy_only_the_not_applicable_values_they_look_for():
+    only = rule_data.implied_only(rule_data.read_rules())
+    assert only[(Step(ERA + "notApplicable"),)] >= {f"<{ERA}redLightsRequired>"}
+
+
+class _Constructs:
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    async def construct(self, dataset, query, timeout=None):
+        self.asked.append(query)
+        return next((a for k, a in self.answers.items() if k in query), "")
+
+
+async def test_load_streams_each_query_to_the_sink_and_counts_distinct_triples():
+    t1 = "<http://example.org/t1>"
+    tt = _Constructs(
+        {
+            "ex.org": "",
+            "/required> ?x1": f"{t1} <http://example.org/required> true .\n",
+            "/gauge> ?x1": f"{t1} <http://example.org/gauge> <http://example.org/g> .\n",
+            "/na> ?x1": f"{t1} <http://example.org/na> <http://example.org/gauge> .\n",
+        }
+    )
+    sent: list[str] = []
+
+    async def sink(nt: str) -> None:
+        sent.append(nt)
+
+    data = await rule_data.load(tt, "prod", IMPLIED, sink=sink)
+    assert data.ntriples == "" and len(sent) == 3
+    assert data.stats["triples"] == 3 and data.stats["queries"] == len(tt.asked) - len(
+        rule_data.implied_queries(IMPLIED)
+    )
+    kept = await rule_data.load(_Constructs(tt.answers), "prod", IMPLIED)
+    assert kept.ntriples.count("\n") == 3 and kept.stats == data.stats

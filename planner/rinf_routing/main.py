@@ -14,7 +14,7 @@ from . import __version__, datasets, eratv
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
-from .engine.stopgap.reporter import StopgapReporter
+from .engine.stopgap.reporter import StopgapReporter, TrainValueError
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
 from .journeys import search
 from .meta import MetaBuilder, etag
@@ -146,6 +146,8 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 
@@ -165,6 +167,8 @@ async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 

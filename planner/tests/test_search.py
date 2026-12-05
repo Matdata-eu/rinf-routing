@@ -247,3 +247,20 @@ def test_endpoint_answers_422_for_a_date_before_the_first_network(monkeypatch):
     with TestClient(main.app) as c:
         r = c.post("/api/journeys", json=body)
     assert r.status_code == 422 and "before its first validity window" in r.json()["detail"]
+
+
+def test_endpoint_answers_422_for_a_train_value_a_rule_cannot_take(monkeypatch):
+    """A deceleration of 0 m/s² (rule brakingDeceleration) is the request's fault, not a 500."""
+    from fastapi.testclient import TestClient
+
+    from rinf_routing import main
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    class Strict(FakeReporter):
+        async def report(self, env, r, train):
+            raise TrainValueError("brakingDeceleration: the deceleration must be a number above 0")
+
+    monkeypatch.setattr(main, "_engine", lambda: (FakeSnapper(), FakeRouter(), Strict()))
+    with TestClient(main.app) as c:
+        r = c.post("/api/journeys", json=request().model_dump(mode="json"))
+    assert r.status_code == 422 and "deceleration" in r.json()["detail"]

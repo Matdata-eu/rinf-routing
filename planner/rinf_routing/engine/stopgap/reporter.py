@@ -28,6 +28,7 @@ the number of pantographs, beside the field that reads the spacing input).
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -67,8 +68,12 @@ class _Terms:
 
 COMPAT = _Terms("http://w3id.org/tripletrail/compat#")
 RR = _Terms("http://w3id.org/rinf-routing/ns#")
+SKOS_PREF = "http://www.w3.org/2004/02/skos/core#prefLabel"
+RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
+log = logging.getLogger(__name__)
 PASS, FAIL, UNKNOWN, NOT_CHECKED = RuleResult.PASS, RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED
 NOT_APPLICABLE = RuleResult.NOT_APPLICABLE
+_RANK = {RuleResult.PASS: 0, RuleResult.UNKNOWN: 1, RuleResult.FAIL: 2}  # alternatives: the best counts
 _WORST = (PASS, UNKNOWN, FAIL)  # a record is its worst field, a train its worst rule
 _ADMITS = {
     "minInclusive": lambda e, v: e >= v,
@@ -81,6 +86,11 @@ _HIGHEST = {"minInclusive", "minExclusive"}  # compared with the train's highest
 
 class EvaluatorError(ValueError):
     """A rule the evaluator cannot run (a construct beyond compat:, or a malformed value)."""
+
+
+class TrainValueError(EvaluatorError):
+    """The train's value for a rule is not one it can take (a deceleration of 0, a choice the
+    rule does not have): the request's fault, a 422, not the rules file's."""
 
 
 class _RulesGraph(Graph):
@@ -158,6 +168,7 @@ class Evaluator:
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
         self.g = rules_graph if isinstance(rules_graph, _RulesGraph) else _RulesGraph(rules_graph)
         self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
+        self._labels: Mapping[str, str] = {}
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -165,11 +176,53 @@ class Evaluator:
             if (opts := list(rules_graph.objects(URIRef(r.iri), RR.option)))
         }
 
-    def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
-        """Every rule's finding for one track (or section) ``element`` of ``data``."""
+    def evaluate(
+        self, data: Graph, element: str, train: CombinedTrain, labels: Mapping[str, str] | None = None
+    ) -> list[Finding]:
+        """Every rule's finding for one track (or section) ``element`` of ``data``; ``labels``
+        names the concepts in the sentences and values (IRI to English label)."""
+        self._labels = labels or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
-        return [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules]
+        return self._alternatives(
+            [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules], values
+        )
+
+    def _alternatives(self, findings: list[Finding], values: Mapping[str, CombinedValue]) -> list[Finding]:
+        """rr:anyOf: per group of alternative rules (ETCS or class B) the best result of those the
+        train has a value for counts for each of them: a train is compatible when the track has one
+        of the systems it carries. A rule whose rr:withoutValue the train picked (No ETCS installed)
+        carries no system: it is no alternative for the others, and it passes only when another
+        passes, so a track listing only ETCS fails such a train (architect, #110)."""
+        g = self.g
+        groups: dict[str, list[tuple[int, bool]]] = {}  # (finding, its withoutValue picked)
+        for i, f in enumerate(findings):
+            node = URIRef(f.rule)
+            name = g.value(node, RR.anyOf)
+            if name is None or f.result not in _RANK:
+                continue
+            without = g.value(node, RR.withoutValue)
+            cv = values.get(f.key)
+            picked = without is not None and cv is not None and _py(without) in _list(cv.value)
+            groups.setdefault(str(name), []).append((i, picked))
+        out = list(findings)
+        for members in groups.values():
+            sources = [i for i, picked in members if not picked]
+            if not sources:
+                continue
+            best = min(sources, key=lambda i: _RANK[findings[i].result])
+            b = findings[best]
+            for i, picked in members:
+                f = findings[i]
+                if _RANK[b.result] < _RANK[f.result] and (b.result is PASS or not picked):
+                    other = next(r.label for r in self.rules if r.iri == b.rule)
+                    note = (
+                        f"compatible through {other.lower()}"
+                        if b.result is PASS
+                        else f"not compatible on its own, and {other.lower()} is unknown"
+                    )
+                    out[i] = f.model_copy(update={"result": b.result, "message": f"{f.message} Not needed: {note}."})
+        return out
 
     def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
         node = URIRef(rule.iri)
@@ -188,8 +241,8 @@ class Evaluator:
             derogable=rule.derogable,
             mitigation=list(rule.mitigation),
             message=self._message(node, rule, out, train_value, cv),
-            infra_value=_show(out.edge) or None,
-            train_value=_show(train_value) or None,
+            infra_value=_show(out.edge, self._labels) or None,
+            train_value=_show(train_value, self._labels) or None,
             set_by=list(cv.set_by) if cv is not None and out.result is not NOT_CHECKED else [],
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
@@ -240,11 +293,13 @@ class Evaluator:
             text = _en(self.g, node, RR.messageWhenMissing)
             return text or f"RINF has no value for {rule.label.lower()} on this track."
         if out.result is PASS:
-            return (
-                f"{rule.label}: the track ({_show(out.edge) or 'no value'}) accepts the train ({_show(train_value)})."
-            )
+            return f"{rule.label}: the track ({_show(out.edge, self._labels) or 'no value'}) accepts the train ({_show(train_value, self._labels)})."
         text = _en(self.g, node, SH.message) or "{label}: the track has {edge} and the train {vehicle}."
-        fill = {"edge": _show(out.edge) or "no value", "vehicle": _show(train_value), "label": rule.label}
+        fill = {
+            "edge": _show(out.edge, self._labels) or "no value",
+            "vehicle": _show(train_value, self._labels),
+            "label": rule.label,
+        }
         fill["setBy"] = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
         return text.format_map(fill)
 
@@ -265,12 +320,14 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if (braking := g.value(node, RR.brakingDistance)) is not None:
+            return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
             return Outcome(PASS, [])  # nothing linked to compare with (a track without a tunnel)
         if g.value(node, RR.requires) == Literal(True):
             # equipment: a train with it accepts every track value, one without it only false
             if any(not isinstance(v, bool) for v in train):
-                raise EvaluatorError(f"{key}: expected true or false")
+                raise TrainValueError(f"{key}: expected true or false")
             if True in train:
                 return Outcome(PASS, self._edge(node, data, focus, path))
             train = [False]
@@ -293,7 +350,7 @@ class Evaluator:
         if kind in _ADMITS:
             nums = [_num(v) for v in train]
             if None in nums:
-                raise EvaluatorError(f"{key}: the train's value {train} is not a number")
+                raise TrainValueError(f"{key}: the train's value {train} is not a number")
             bound = max(nums) if kind in _HIGHEST else min(nums)
             edge_nums = [n for n in map(_num, edge) if n is not None]
             if not edge_nums:
@@ -311,7 +368,7 @@ class Evaluator:
         picked = []
         for v in train:
             if str(v) not in options:
-                raise EvaluatorError(f"{key}: {v!r} is not one of the rule's options")
+                raise TrainValueError(f"{key}: {v!r} is not one of the rule's options")
             picked.append(options[str(v)])
         edge = self._edge(node, data, focus, path)
         anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
@@ -410,6 +467,33 @@ class Evaluator:
             return UNKNOWN
         return PASS if all(seen) else FAIL
 
+    def _braking(self, b, data: Graph, focus, path, train: list, values, fail_missing: bool, key) -> Outcome:
+        """rr:brakingDistance: the train's value is a mean deceleration a (m/s²); the distance
+        (v/3.6)²/2a from v, the lower of the line speed and the train's maximum speed, must not
+        exceed the track's maximum braking distance."""
+        g = self.g
+        decs = [n for n in map(_num, train) if n is not None]
+        if not decs or min(decs) <= 0:
+            raise TrainValueError(f"{key}: the deceleration must be a number above 0")
+        edge = [_py(t) for t in data.objects(focus, path)]
+        dists = [n for n in map(_num, edge) if n is not None]
+        if not dists:
+            return Outcome(FAIL if fail_missing else UNKNOWN, edge)
+        caveat = g.value(b, RR.caveatPath)
+        if caveat is not None and any(_py(t) is True for t in data.objects(focus, shacl_path(g, caveat))):
+            return Outcome(UNKNOWN, edge)
+        speed_path = shacl_path(g, g.value(b, RR.speedPath))
+        # a line speed of 0 (or none) says nothing about the speed trains run at: left out
+        line = [n for n in (_num(_py(t)) for t in data.objects(focus, speed_path)) if n]
+        source = g.value(b, RR.speedFrom)
+        cv = values.get(str(g.value(source, RR.key))) if source is not None else None
+        own = [n for n in map(_num, _list(cv.value if cv is not None else None)) if n]
+        speeds = ([max(line)] if line else []) + ([min(own)] if own else [])
+        if not speeds:
+            return Outcome(UNKNOWN, edge)
+        need = (min(speeds) / 3.6) ** 2 / (2 * min(decs))
+        return Outcome(FAIL if any(d < need for d in dists) else PASS, edge)
+
     def _records(self, node, data, focus, path, kind, fail_missing, fields, values, key) -> Outcome:
         if kind not in ("hasValue", "in"):
             raise EvaluatorError(f"{node}: a rule with compat:field has sh:hasValue or sh:in")
@@ -455,11 +539,14 @@ def _en(g: Graph, node, p) -> str | None:
     return str(best[0]) if best else None
 
 
-def _show(vals: Iterable[Any]) -> str:
-    """Values for a sentence: an IRI by its last segment, a whole number without .0."""
+def _show(vals: Iterable[Any], labels: Mapping[str, str] | None = None) -> str:
+    """Values for a sentence: an IRI by its label (skos:prefLabel, "1435 mm"), else its last
+    segment; a whole number without .0."""
 
     def one(v: Any) -> str:
         if isinstance(v, str) and ("://" in v or v.startswith("urn:")):
+            if labels and v in labels:
+                return labels[v]
             return v.rstrip("/").rsplit("#", 1)[-1].rsplit("/", 1)[-1]
         if isinstance(v, float) and v.is_integer():
             return str(int(v))
@@ -507,6 +594,10 @@ def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) ->
 
 
 BATCH = 500  # elements per CONSTRUCT
+# Queries in flight per report. TripleTrail 0.3.4 does not push the VALUES of the focus into a
+# UNION of the chains: one CONSTRUCT with every chain took 1.7 s on PROD whatever the number of
+# tracks (even none), one CONSTRUCT per chain about 5 ms, so the chains go one per query.
+PARALLEL = 16
 
 
 class StopgapReporter:
@@ -519,6 +610,7 @@ class StopgapReporter:
         self.rules = parse_rules(self.graph)
         self.evaluator = Evaluator(self.graph, self.rules)
         self.chains = rule_data.chains(rules_ttl)
+        self.labels: dict[str, str | None] = {}  # concept IRI to its English label (None: has none)
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
@@ -531,14 +623,22 @@ class StopgapReporter:
         combined = combine(self.rules, train)
         focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
         data = Graph()
-        parts = await asyncio.gather(  # long routes: a few thousand tracks, in batches side by side
+        gate = asyncio.Semaphore(PARALLEL)
+
+        async def one(query: str) -> str:
+            async with gate:
+                return await self.tt.construct(net_dataset(env), query)
+
+        parts = await asyncio.gather(  # one query per rule chain and batch of tracks, side by side
             *(
-                self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
+                one(data_query(focus[i : i + BATCH], [chain]))
                 for i in range(0, len(focus), BATCH)
+                for chain in self.chains
             )
         )
         for nt in parts:
             data.parse(data=nt, format="nt")
+        labels = await self._labels_of(env, data, combined)
         found: dict[str, list[Finding]] = {}
         same: dict[tuple, list[Finding]] = {}  # tracks with the same rule data get the same findings
         for t in focus:
@@ -546,8 +646,32 @@ class StopgapReporter:
             if sig in same:
                 found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
             else:
-                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined)
+                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels)
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+
+    async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
+        """English labels (skos:prefLabel, else rdfs:label) of the concepts the findings show, read
+        from the environment's dataset, where the ERA vocabulary is, and kept between requests. A
+        concept without one, or a failed read, shows by its code."""
+        iris = {str(o) for o in data.objects() if isinstance(o, URIRef)}
+        for v in combined.values:
+            iris |= {x for x in _list(v.value) if isinstance(x, str) and is_iri(x)}
+        todo = sorted(i for i in iris if i not in self.labels and is_iri(i))
+        try:
+            for i in range(0, len(todo), BATCH):
+                chunk = todo[i : i + BATCH]
+                rows = await self.tt.select(
+                    env,
+                    f"""SELECT ?c ?l WHERE {{ VALUES ?c {{ {" ".join(f"<{c}>" for c in chunk)} }}
+  ?c <{SKOS_PREF}>|<{RDFS_LABEL}> ?l FILTER(lang(?l) = "en" || lang(?l) = "") }}""",
+                )
+                got: dict[str, str] = {}
+                for row in rows:
+                    got.setdefault(row["c"], row["l"])
+                self.labels |= {c: got.get(c) for c in chunk}
+        except Exception as e:  # TripleTrail down or no vocabulary: codes instead of labels
+            log.warning("concept labels not read: %s", e)
+        return {k: v for k, v in self.labels.items() if v and k in iris}
 
     async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of
