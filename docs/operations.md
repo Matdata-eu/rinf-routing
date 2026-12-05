@@ -538,6 +538,13 @@ The Web job's e2e suite (desktop and phone, 426 tests) took 638 s of a run. What
   8.6 to 6.7 min on a local 4 vCPU machine, but on GitHub's runner only from 13.1 to 11.9 min,
   and one a11y test that relies on a 3 s request ("a long request and a planner problem")
   failed under the load. Left at Playwright's default.
+- **A smaller e2e suite on pull requests (#462).** A pull request runs the desktop project
+  without `a11y.spec.ts`: 174 of the 428 tests, 3.4 min instead of about 8.5 on a local 4 vCPU
+  machine, so about 5 instead of 13 min on GitHub's runner. Pushes to main, the nightly CI run
+  (02:23 UTC) and a manual run run everything: desktop, phone (360 × 740) and the axe and
+  reflow checks, so a phone or a11y failure shows on main within the day. Locally,
+  `npm run test:e2e:pr` runs the pull request set and `npm run test:e2e` all of it. A web change
+  that touches the layout or a new control is worth one full local run before review.
 - **Staging nightly only when main changed** since the last green run on main. A manual run
   always goes ahead.
 

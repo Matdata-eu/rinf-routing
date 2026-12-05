@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Changed
+- CI on a pull request runs the web e2e suite on the desktop project without the a11y specs
+  (about 5 instead of 13 min); main, a nightly run and a manual run still run phone and a11y
+  (#462).
 - The rules, the rr: vocabulary, its shapes, the rule cases and the authoring guide now live in
   the public repository Matdata-eu/rinf-routing-rules (CC BY 4.0). This repository vendors a
   tagged version (`scripts/sync-rules.sh`, pinned in `rules/PIN`), and CI fails when the copy
