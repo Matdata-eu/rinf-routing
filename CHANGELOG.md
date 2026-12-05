@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: when no plan reaches the levels the user accepts, the Plans screen says why
+  (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
+  rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
+  what would help. The cut places are marked on the map (#157).
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).

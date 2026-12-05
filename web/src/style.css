@@ -352,3 +352,12 @@ button, input, select { font: inherit; color: inherit; }
 .route-pill.micro { background: var(--lv-A-bg); color: var(--lv-A-ink); }
 .route-pill.sol { background: var(--lv-B-bg); color: var(--lv-B-ink); }
 .route-pill.no { background: var(--lv-E-bg); color: var(--lv-E-ink); }
+
+/* Why no route reaches the accepted levels (#157). */
+.diag { display: grid; gap: 8px; margin: 8px 0 14px; padding: 10px 12px; border: 1px solid var(--warn-border); border-left: 4px solid var(--signal); border-radius: 8px; background: var(--surface); }
+.diag h3 { margin: 0; font-size: 15px; }
+.diag p { margin: 0; }
+.diag .finding.cut { margin: 0; }
+.cut-marker { display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.cut-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--cut); border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--cut-edge); }
+.cut-name { font-size: 12px; font-weight: 600; color: var(--text); background: var(--surface); border-radius: 4px; padding: 1px 5px; box-shadow: var(--shadow); white-space: nowrap; }

@@ -2,7 +2,7 @@
 // screens, so moving between them does not ask the planner again. While the planner cannot
 // compute journeys (it answers 501), example plans from api/fixtures stand in.
 import EXAMPLE from '../api/fixtures/journey-antwerpen-milano.json';
-import { api, getEnv, PlannerError, type JourneyRequest, type JourneyResponse } from '../api/client';
+import { api, getEnv, PlannerError, type Diagnosis, type JourneyRequest, type JourneyResponse } from '../api/client';
 
 export interface Loaded {
   res: JourneyResponse;
@@ -25,5 +25,17 @@ export function loadJourney(req: JourneyRequest): Promise<Loaded> {
   cache = { key, p };
   // A failure is not kept: "Try again" asks again.
   p.catch(() => { if (cache?.p === p) cache = null; });
+  return p;
+}
+
+let diagCache: { key: string; p: Promise<Diagnosis> } | null = null;
+
+/** Why no plan reaches the accepted level, once per journey (POST /api/journeys/diagnose). */
+export function loadDiagnosis(req: JourneyRequest): Promise<Diagnosis> {
+  const key = `${getEnv()} ${JSON.stringify(req)}`;
+  if (diagCache?.key === key) return diagCache.p;
+  const p = api.diagnose(req);
+  diagCache = { key, p };
+  p.catch(() => { if (diagCache?.p === p) diagCache = null; });
   return p;
 }
