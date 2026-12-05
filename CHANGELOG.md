@@ -8,6 +8,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).
+- Rules: a "No ETCS installed" choice for the ETCS level (`rr:withoutValue`, ported from RINF
+  Atlas): the vehicle runs where the track has level N, 0 or NTC. A track that declares ETCS
+  not applicable counts as level N (#110).
+- Report: suggestions per segment, the change that would resolve each finding (a vehicle value
+  that passes, a derogation, or RINF data) and the level the segment would then reach; a failed
+  finding says which train values would pass (`passes_with`) (#138).
+- `GET /api/meta`: `VehicleParam.era_factor` converts an ERATV value to the rule's unit (axle
+  load: kg to t), for the vehicle editor's ERATV import (#143).
 - `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
   editor asks for the maximum speed (km/h) of the load capability rules (#124).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
@@ -23,6 +31,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Routing: an electric-only train is no longer routed over track RINF states as not electrified
+  (contact line type `contact-line-systems/40`), and a track that declares red tail lights or
+  ETCS not applicable is read as such by the route search too. The network build writes these
+  implied values where RINF states none, and keeps a copy in the named graph
+  `http://w3id.org/rinf-routing/graph/derived`.
 - Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
   tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
   batches of tracks side by side (#25's under-2 s target).

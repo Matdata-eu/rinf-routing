@@ -173,6 +173,8 @@ export interface Finding {
   /** IRIs of the tracks or sections concerned */
   elements?: string[];
   dataset?: string | null;
+  /** On a fail: the train values that would pass, when the rule can say */
+  passes_with?: PassCondition | null;
 }
 
 export type GroupKind = "traction" | "load";
@@ -269,6 +271,14 @@ export interface ParamValue {
   without_label?: string | null;
 }
 
+/** What a train value must be to pass the track a rule failed on (issue #138). */
+export interface PassCondition {
+  /** one_of: any of values; all_of: every one of values; at_most/below/at_least/above: the number in values (track units); equipped: the equipment the track requires */
+  constraint: "one_of" | "all_of" | "at_most" | "below" | "at_least" | "above" | "equipped";
+  /** IRIs, choice IRIs or a number, as strings */
+  values?: string[];
+}
+
 export interface Place {
   iri: string;
   label: string;
@@ -333,6 +343,21 @@ export interface Segment {
   infrastructure_manager?: string | null;
   elements?: string[];
   findings?: Finding[];
+  /** Best resulting level first */
+  suggestions?: Suggestion[];
+}
+
+/** A change that would raise a segment's level (issue #138, ADR 0004). */
+export interface Suggestion {
+  /** Rule IRI */
+  rule: string;
+  /** The rule's key, also the vehicle parameter's (RuleInfo.vehicle) */
+  key: string;
+  /** vehicle: a vehicle value that passes (passes_with), or one to enter where the train has none; derogation: a derogable technical rule; data: RINF lacks the track's value */
+  kind: "vehicle" | "derogation" | "data";
+  passes_with?: PassCondition | null;
+  /** The segment's level with this finding resolved, the others unchanged */
+  level: Level;
 }
 
 export interface Train {
@@ -381,6 +406,8 @@ export interface VehicleParam {
   datatype: "concept" | "decimal" | "integer" | "boolean" | "string";
   /** Display symbol, e.g. m, t, A */
   unit?: string | null;
+  /** Multiply the ERA property's value (ERATV) by this to get the value in `unit` (axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143) */
+  era_factor?: number | null;
   /** The vehicle may list several values */
   multiple: boolean;
   /** For concepts: the code list, English labels */
