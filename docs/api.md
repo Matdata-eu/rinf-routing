@@ -190,6 +190,11 @@ ids of those trains, empty when the cap did not apply. The staged search (above)
 every train. A request carries at most 8 trains (`MAX_TRAINS`); more is refused with a 422
 by validation.
 
+**Place codes** (rinf-routebook#55). A leg's `places` are operational point IRIs; in most
+countries the IRI does not contain the UOPID (checked on rinf-plus 2026-12-05: no graph matches).
+`place_uopids` gives each place's `era:uopid` as published, in the same order (null where RINF
+gives none), and each segment has `from_place_uopid` and `to_place_uopid`.
+
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
 IRI or position) leaves out every edge that passes it; any other IRI, such as a section of line,

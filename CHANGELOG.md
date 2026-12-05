@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Journeys: legs give `place_uopids` next to `places`, and segments `from_place_uopid` and
+  `to_place_uopid`, so the plan can link to RINF Routebook by UOPID (rinf-routebook#55).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).
