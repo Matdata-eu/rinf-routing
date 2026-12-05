@@ -30,6 +30,14 @@ const BODIES: Record<string, () => (Node | string)[]> = {
   drivers: () => [p('help.drivers.1'), p('help.drivers.2'), p('help.drivers.3'), p('help.drivers.4')],
   data: () => [p('help.data.1'), ul('help.data.prod', 'help.data.uat'), p('help.data.2'), p('help.data.3'), p('help.data.4'), p('help.data.5')],
   privacy: () => [p('help.privacy.1'), ul('help.privacy.journey', 'help.privacy.profile', 'help.privacy.drivers', 'help.privacy.link')],
+  // The accessibility statement (docs/accessibility.md), in the app since the repository is private (#421).
+  accessibility: () => [
+    p('help.accessibility.1'),
+    ul('help.accessibility.keyboard', 'help.accessibility.contrast', 'help.accessibility.reflow', 'help.accessibility.touch', 'help.accessibility.language'),
+    p('help.accessibility.limits'),
+    ul('help.accessibility.map', 'help.accessibility.translations'),
+    h('p', {}, ...rich('help.accessibility.report', { matdata: h('a', { href: 'https://matdata.eu', target: '_blank', rel: 'noopener' }, 'Matdata') })), // i18n-ok: the company's name
+  ],
 };
 
 /** The help sections, in order; titles in the language in use. */
@@ -64,7 +72,11 @@ export const helpScreen: ScreenDef = {
   render(panel, { store }) {
     const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, t('help.title'));
     const guide = h('button', { type: 'button', class: 'btn small' }, t('help.showGuide'));
-    guide.addEventListener('click', () => openGuide(store));
+    guide.addEventListener('click', () => {
+      // Help is a dialog of its own (shell.ts): the guide takes its place.
+      document.querySelector<HTMLDialogElement>('dialog.screen-dialog[open]')?.close();
+      openGuide(store);
+    });
     const toc = h('nav', { 'aria-label': t('help.topics'), class: 'help-toc' }, h('ul', {}, ...TOPICS.map((x) => {
       const a = h('a', { href: `#screen=help&topic=${x.id}` }, x.title);
       a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'help', topic: x.id }, { replace: true }); if (store.get().topic === x.id) show(x.id); });

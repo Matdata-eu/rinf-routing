@@ -306,6 +306,9 @@ jobs:
             cd /opt/rinf-routing
             echo "== docker stats"; docker stats --no-stream
             echo "== free"; free -m
+            echo "== planner: the last 20 error-level lines of the run, tracebacks included (#450)"
+            docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color planner \
+              | grep -E "\"level\": \"(error|critical)\"" | tail -20 | cut -c1-20000 || true
             echo "== planner (last 300 lines)"
             docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color --tail 300 planner
             echo "== tripletrail (last 50 lines)"

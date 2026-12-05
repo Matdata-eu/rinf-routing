@@ -1,0 +1,17 @@
+id: RINF-09
+title: Driver change on PROD where route knowledge ends, Oslo S to Bergen at Hønefoss
+milestone: M4
+data: rinf-prod
+# Builder 4, #403 pre-flight on a local PROD build (2026-12-05).
+request:
+  origin: "Oslo S"
+  destination: "Bergen"
+  train: diesel-norway
+  drivers:
+    - {code: D-ASK, vehicles: [v0], routes: [["Oslo S", "Hønefoss"]], languages: ["no"]}
+    - {code: D-BEA, vehicles: [v0], routes: [["Hønefoss", "Bergen"]], languages: ["no"]}
+expect:
+  cover:
+    - {driver: D-ASK, from: "Oslo S", to: "Hønefoss"}
+    - {driver: D-BEA, from: "Hønefoss", to: "Bergen"}
+  max_seconds: 3

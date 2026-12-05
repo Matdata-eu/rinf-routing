@@ -10,8 +10,8 @@ newer version survives a round trip through an older one.
 
 | Key | Values | Default | Meaning |
 |---|---|---|---|
-| `screen` | `plan`, `plans`, `detail`, `compare`, `network`, `trains`, `drivers`, `help`, `about` | `plan` | The screen shown in the side panel. An unknown value opens `plan`. `detail` is the Plan detail of the plan in `plan`; `compare` compares the trains in `cmp` on the journey. |
-| `topic` | `levels`, `search`, `staged`, `drivers`, `data`, `privacy` | empty | The Help section shown (#257). Other screens link to it with the "?" at the top. |
+| `screen` | `plan`, `plans`, `detail`, `compare`, `network`, `trains`, `drivers`, `help`, `about` | `plan` | The screen shown in the side panel. `help` and `about` open as dialogs over the screen that was shown (`plan` when the link opens them directly); closing them goes back to it. An unknown value opens `plan`. `detail` is the Plan detail of the plan in `plan`; `compare` compares the trains in `cmp` on the journey. |
+| `topic` | `levels`, `search`, `staged`, `drivers`, `data`, `privacy`, `accessibility` | empty | The Help section shown (#257). Other screens link to it with the "?" at the top. |
 | `env` | an environment id from `GET /api/meta` (`prod`, `uat`) | the first one listed | The RINF data every planner request is made against (ADR 0011). An id the planner does not list falls back to the default, and the address is corrected. |
 | `plan` | a plan id from the journey answer | empty | The plan the detail screen shows, of the journey in the link. |
 | `from`, `to` | a [place](#places) | empty | Where the journey starts and ends. Both are needed for a journey. |

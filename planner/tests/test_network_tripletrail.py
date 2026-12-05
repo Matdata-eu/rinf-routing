@@ -18,7 +18,7 @@ import pytest
 
 from rinf_routing import datasets
 from rinf_routing.config import Settings
-from rinf_routing.network import build, curated, facilities, places, rule_data, sync, tiers, validity
+from rinf_routing.network import build, curated, facilities, guard, places, rule_data, sync, tiers, validity
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
 from rinf_routing.tripletrail import TripleTrail
 
@@ -170,3 +170,51 @@ async def test_one_network_per_validity_window(tt):
     used = await datasets.used(tt, DS, "no-such-dataset", [f"{EX}Z2099", f"{EX}A", "not an iri"])
     assert [d.graph for d in used] == ["http://data.europa.eu/949/graph/9001", "http://data.europa.eu/949/graph/9003"]
     assert used[0].label == "9001" and used[0].published is None
+
+
+async def test_a_build_clearly_worse_than_the_last_is_rejected_and_changes_nothing(tt, tmp_path, monkeypatch):
+    """#431: graph 9003 disappears from the data; the build is rejected before it writes the
+    routing network, its links or tracks, and the watcher does not retry the same data."""
+    sample = tmp_path / "sample.json"
+    sample.write_text('{"pairs": [["NO00001", "FI00002"], ["NO00001", "SE00001"]]}')
+    t = guard.Thresholds(max_drop_pct=5, max_share_drop=2, force=False, sample_path=str(sample))
+    good = await build.build(tt, DS, "hand:good", thresholds=guard.Thresholds(sample_path=str(sample), force=True))
+    assert good.guard["sample"]["share"] == 100.0 and not good.rejected
+    links_before = await tt.select(
+        "routing", f"SELECT (COUNT(*) AS ?n) WHERE {{ GRAPH <urn:rr:links:{DS}> {{ ?s ?p ?o }} }}"
+    )
+
+    await tt.update(DS, "DROP GRAPH <http://data.europa.eu/949/graph/9003>")
+    worse = await build.build(tt, DS, "hand:worse", thresholds=t)
+    assert "graph http://data.europa.eu/949/graph/9003 is gone" in worse.rejected
+    assert any(r.startswith("sample pairs connected fell from 100 % to 50 %") for r in worse.rejected)
+    assert await build.built_version(tt, DS) == "hand:good"  # the network in use stays
+    assert await build.built_version(tt, DS, rejected=True) == "hand:worse"
+    assert await route(tt, f"{EX}A#dep", f"{EX}Z"), "the old network still reaches Z"
+    links_after = await tt.select(
+        "routing", f"SELECT (COUNT(*) AS ?n) WHERE {{ GRAPH <urn:rr:links:{DS}> {{ ?s ?p ?o }} }}"
+    )
+    assert links_after == links_before
+    # The watcher waits for new data instead of rebuilding the rejected version again.
+    monkeypatch.delenv("RR_BUILD_FORCE")
+    await build.build(tt, DS, await sync.data_version(tt, "no-such-dataset", DS), thresholds=t)
+    assert await sync.refresh(tt, "no-such-dataset", DS) is None
+
+    forced = await build.build(tt, DS, "hand:forced", thresholds=guard.Thresholds(sample_path=str(sample), force=True))
+    assert forced.forced and not forced.rejected and await build.built_version(tt, DS) == "hand:forced"
+
+
+async def test_a_build_with_a_small_change_is_accepted(tt, tmp_path):
+    sample = tmp_path / "sample.json"
+    sample.write_text('{"pairs": [["NO00001", "FI00002"]]}')
+    t = guard.Thresholds(max_drop_pct=5, max_share_drop=2, force=False, sample_path=str(sample))
+    await build.build(tt, DS, "hand:before", thresholds=guard.Thresholds(sample_path=str(sample), force=True))
+    await tt.update(
+        DS,
+        """INSERT DATA { GRAPH <http://data.europa.eu/949/graph/9002> {
+  <http://example.org/mini/C> <http://data.europa.eu/949/opName> "Charlie Sud (renamed)"@en } }""",
+    )
+    report = await build.build(tt, DS, "hand:after", thresholds=t)
+    assert report.rejected == [] and not report.forced
+    assert report.guard["sample"]["share"] == 100.0
+    assert await build.built_version(tt, DS) == "hand:after"

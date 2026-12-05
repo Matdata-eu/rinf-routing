@@ -5,6 +5,8 @@ import type { Page } from '@playwright/test';
 // Driver cover on Plan detail (#236) against a LegCover answer in the ADR 0016 shape for the
 // example plan via the Simplon: D-001 to Aachen, D-002 on to Domodossola, nobody into Italy.
 const COVER = JSON.parse(readFileSync(new URL('./data/cover-simplon.json', import.meta.url), 'utf8'));
+// The same plan answered with detail=runs (#428): no per-stretch parts, one gap over two stretches.
+const RUNS = JSON.parse(readFileSync(new URL('./data/cover-runs.json', import.meta.url), 'utf8'));
 const DRIVERS = [
   { id: 'd1', code: 'D-001', name: 'An Peeters', pool: 'Antwerp', languages: [{ lang: 'nl', level: 'native' }, { lang: 'de', level: 'B1' }] },
   { id: 'd2', code: 'D-002', pool: 'Basel', languages: [{ lang: 'de', level: 'native' }] },
@@ -40,7 +42,7 @@ test('driver cover: who drives where, the driver changes and the gap', async ({ 
     'D-002 drives from Aachen to Domodossola.',
   ]);
   const gaps = panel.getByRole('group', { name: 'Gaps' });
-  await expect(gaps).toContainText('One stretch no driver can take:');
+  await expect(gaps).toContainText('One gap no driver can take:');
   await expect(gaps).toContainText('Domodossola – Milano, 146 km (needs IT): language level too low (2), no route knowledge (1), not trained on the train protection (1)');
 
   const table = panel.getByRole('table', { name: 'Who can drive each stretch of this plan' });
@@ -56,6 +58,34 @@ test('driver cover: who drives where, the driver changes and the gap', async ({ 
   expect(body.trains).toHaveLength(1);
   expect(body.drivers.map((d) => d.code)).toEqual(['D-001', 'D-002', 'D-003']);
   expect(body.drivers[0]).not.toHaveProperty('name');
+  expect((body as { detail?: string }).detail).toBe('runs');
+});
+
+test('driver cover: grouped gaps open into their stretches (#428)', async ({ page }) => {
+  await openDetail(page, { status: 200, json: RUNS });
+  await page.getByRole('button', { name: 'Check who can drive this plan' }).click();
+
+  const panel = page.getByRole('tabpanel');
+  const gaps = panel.getByRole('group', { name: 'Gaps' });
+  await expect(gaps).toContainText('One gap no driver can take:');
+  await expect(gaps.getByRole('listitem').first()).toContainText('Basel – Milano, 355 km (needs DE, IT): no route knowledge (1), not trained on the train protection (1), language level too low (1)');
+  const more = gaps.getByText('Show its 2 stretches');
+  const stretches = gaps.locator('details ol > li');
+  await expect(stretches.first()).toBeHidden();
+  await more.click();
+  await expect(stretches).toHaveText([
+    'Basel – Domodossola, 209 km (needs DE): no route knowledge (1), not trained on the train protection (1)',
+    'Domodossola – Milano, 146 km (needs IT): no route knowledge (1), language level too low (1), not trained on the train protection (1)',
+  ]);
+
+  // The table spans each run: D-001 has two cells, D-002 four, and the columns still line up.
+  const table = panel.getByRole('table', { name: 'Who can drive each stretch of this plan' });
+  const d1 = table.getByRole('row').filter({ hasText: 'D-001' });
+  await expect(d1.getByRole('cell')).toHaveCount(2);
+  await expect(d1.getByRole('cell').nth(1)).toHaveAttribute('colspan', '2');
+  await expect(d1.getByRole('cell').nth(1)).toContainText('no route knowledge');
+  await expect(table.getByRole('row').filter({ hasText: 'D-002' }).getByRole('cell')).toHaveCount(4);
+  await expect(table.getByRole('row').filter({ hasText: 'D-003' })).toHaveCount(0);
 });
 
 test('driver cover: one pool only, and a planner that cannot check yet', async ({ page }) => {

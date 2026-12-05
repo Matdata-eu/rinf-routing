@@ -549,6 +549,16 @@
       ],
       "title": "Date"
      },
+     "detail": {
+      "default": "stretches",
+      "description": "stretches: every driver's coverage per stretch (parts) and every gap stretch (gaps), as before; runs: only the grouped runs and gap_runs, a fraction of the size with many drivers (#428)",
+      "enum": [
+       "stretches",
+       "runs"
+      ],
+      "title": "Detail",
+      "type": "string"
+     },
      "drivers": {
       "items": {
        "$ref": "#/components/schemas/Driver"
@@ -602,6 +612,48 @@
      "legs"
     ],
     "title": "CoverResponse",
+    "type": "object"
+   },
+   "CoverageRun": {
+    "additionalProperties": false,
+    "description": "Consecutive stretches with the same answer for one driver (#428).",
+    "properties": {
+     "from_stretch": {
+      "description": "Index of the first stretch in the leg's stretches",
+      "title": "From Stretch",
+      "type": "integer"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "enum": [
+        "route_knowledge",
+        "vehicle",
+        "system",
+        "language",
+        "category",
+        "expired"
+       ],
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "to_stretch": {
+      "description": "Index of the last stretch, inclusive",
+      "title": "To Stretch",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "from_stretch",
+     "to_stretch",
+     "ok"
+    ],
+    "title": "CoverageRun",
     "type": "object"
    },
    "Cut": {
@@ -1142,10 +1194,19 @@
       "type": "string"
      },
      "parts": {
+      "description": "Per stretch; empty when the request asked for detail=runs",
       "items": {
        "$ref": "#/components/schemas/StretchCoverage"
       },
       "title": "Parts",
+      "type": "array"
+     },
+     "runs": {
+      "description": "parts grouped where ok and reasons stay the same",
+      "items": {
+       "$ref": "#/components/schemas/CoverageRun"
+      },
+      "title": "Runs",
       "type": "array"
      }
     },
@@ -1808,6 +1869,42 @@
     "title": "Finding",
     "type": "object"
    },
+   "GapRun": {
+    "additionalProperties": false,
+    "description": "Consecutive stretches nobody can take (#428): one gap from a point to a point.",
+    "properties": {
+     "from_place": {
+      "title": "From Place",
+      "type": "string"
+     },
+     "from_stretch": {
+      "title": "From Stretch",
+      "type": "integer"
+     },
+     "length_km": {
+      "title": "Length Km",
+      "type": "number"
+     },
+     "to_place": {
+      "title": "To Place",
+      "type": "string"
+     },
+     "to_stretch": {
+      "description": "Inclusive",
+      "title": "To Stretch",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "from_stretch",
+     "to_stretch",
+     "from_place",
+     "to_place",
+     "length_km"
+    ],
+    "title": "GapRun",
+    "type": "object"
+   },
    "GroupKind": {
     "enum": [
      "traction",
@@ -2267,7 +2364,16 @@
       "title": "Coverage",
       "type": "array"
      },
+     "gap_runs": {
+      "description": "gaps grouped where they follow each other",
+      "items": {
+       "$ref": "#/components/schemas/GapRun"
+      },
+      "title": "Gap Runs",
+      "type": "array"
+     },
      "gaps": {
+      "description": "Every stretch nobody can take; empty when the request asked for detail=runs",
       "items": {
        "$ref": "#/components/schemas/Stretch"
       },
@@ -2711,6 +2817,17 @@
       "title": "Env",
       "type": "string"
      },
+     "last_rejected": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RejectedBuild"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The last build the build guard rejected, if any (#431); the network in use is the one above"
+     },
      "schema_version": {
       "anyOf": [
        {
@@ -3071,6 +3188,57 @@
      "tripletrail"
     ],
     "title": "Ready",
+    "type": "object"
+   },
+   "RejectedBuild": {
+    "additionalProperties": false,
+    "description": "A network build the build guard rejected as clearly worse than the network in use (#431).",
+    "properties": {
+     "data_version": {
+      "title": "Data Version",
+      "type": "string"
+     },
+     "latest": {
+      "description": "Rejected after the network in use was built: the network is older than the data (rr_network_build_rejected is 1)",
+      "title": "Latest",
+      "type": "boolean"
+     },
+     "reasons": {
+      "description": "Why it was rejected",
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "schema_version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Schema Version"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     }
+    },
+    "required": [
+     "data_version",
+     "latest"
+    ],
+    "title": "RejectedBuild",
     "type": "object"
    },
    "RouteKnowledge": {
@@ -4098,6 +4266,9 @@
  },
  "info": {
   "description": "Stable endpoints change only additively within a major version of this API; experimental (x-stability-level alpha) and internal (draft, x-internal) ones may change at any time. See docs/api.md, section Stability.",
+  "license": {
+   "name": "Proprietary. Copyright Matdata, all rights reserved."
+  },
   "title": "RINF Routing planner",
   "version": "1.0.0"
  },

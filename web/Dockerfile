@@ -17,6 +17,8 @@ RUN npm run build
 
 # --- runtime stage ---
 FROM nginx:1.31-alpine
+# The base image's Alpine packages lag behind their security fixes (#432, the Security workflow).
+RUN apk upgrade --no-cache
 # A template: the image's entrypoint fills in ${RR_NGINX_*} at start (docs/operations.md, Limits).
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY security-headers.conf security-headers-tt.conf /etc/nginx/snippets/

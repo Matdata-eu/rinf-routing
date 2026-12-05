@@ -29,22 +29,76 @@ TripleTrail at most once a minute, on a scrape.
 | `rr_tripletrail_request_seconds` | histogram | `operation`, `outcome` | TripleTrail requests: `query`, `update`, `shacl`, `data` (Graph Store). Outcome is `ok`, `error` (an HTTP error status) or `unreachable`. |
 | `rr_network_build_seconds` | gauge | `env` | How long the last network build took. |
 | `rr_network_built_timestamp_seconds` | gauge | `env` | When the network in use was built. Its age is `time() - rr_network_built_timestamp_seconds`. |
+| `rr_network_build_rejected` | gauge | `env` | 1 when the last build was rejected as clearly worse than the network in use (see [Build guard](#build-guard)), 0 once a build is accepted. |
 
 Process metrics (`process_*`, `python_*`) come with the client library when there is one worker.
 
 ### Alerts to set
 
+Journey errors and journey time are watched against their service levels by burn-rate alerts
+(see [Service levels](#service-levels), `deploy/monitoring/rules.yml`). The others:
+
 | Alert | Expression (PromQL) | For |
 |---|---|---|
 | Planner not ready | `probe_success{job="rinf-routing-readyz"} == 0` (blackbox probe of `/readyz`) | 15 min (longer than a build) |
-| Server errors | `sum(rate(rr_http_requests_total{status=~"5.."}[5m])) / sum(rate(rr_http_requests_total[5m])) > 0.05` | 10 min |
-| Slow journeys | `histogram_quantile(0.95, sum by (le) (rate(rr_http_request_duration_seconds_bucket{route="/api/journeys"}[15m]))) > 10` | 15 min |
 | TripleTrail failing | `sum(rate(rr_tripletrail_request_seconds_count{outcome!="ok"}[5m])) > 0.1` | 10 min |
 | Network stale | `time() - max by (env) (rr_network_built_timestamp_seconds) > 9 * 86400` | 1 h |
 | Build slower than usual | `rr_network_build_seconds > 1800` | — |
+| Network build rejected | `max by (env) (rr_network_build_rejected) == 1` | — |
 
 ERA publishes RINF updates weekly, so a network older than nine days means the watcher or the
 sync has stopped. Tune the thresholds to what you measure.
+
+## Service levels
+
+What the public demo promises (#434). It is an evaluation instance, so these are targets to
+watch, not a contract.
+
+| Level | Target, over 30 days | Measured by |
+|---|---|---|
+| Available | 99 % of the outside probe's checks pass | The Probe workflow, or an uptime service (below) |
+| Journeys without a server error | 98 % of `POST /api/journeys` answer without a 5xx | `rr_http_requests_total` |
+| Journey time | 95 % of `POST /api/journeys` answer within 5 s | `rr_http_request_duration_seconds` (bucket `le="5"`) |
+
+5 s is the staging budget for the slowest milestone journey (RINF-02, Antwerp to Milan;
+docs/qa/README.md). Most journeys take well under 2 s.
+
+**Burn-rate alerts.** `deploy/monitoring/rules.yml` records each level's error share over 5 min,
+30 min, 1 h, 6 h and 3 days, and alerts the way the Google SRE workbook proposes:
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| `JourneyErrorBudgetBurn`, `JourneyLatencyBudgetBurn` | the budget burns 14.4× too fast over 1 h and 5 min, or 6× over 6 h and 30 min (2 % or 5 % of a month's budget gone) | page |
+| `JourneyErrorBudgetSlowBurn`, `JourneyLatencyBudgetSlowBurn` | the share has been over the level for 3 days and 6 h | ticket |
+
+The short window makes an alert stop soon after the problem does. An idle planner raises
+nothing. CI checks the file with `promtool check rules`, and `rules.test.yml` tests that the
+alerts fire on a fast burn and stay quiet when healthy or idle. Load the file into the
+Prometheus that scrapes `/metrics`.
+
+**The outside probe.** The planner's metrics stay green when the host's network, TLS or
+reverse proxy is down, so `deploy/monitoring/probe.py` checks from outside, through the public
+URL:
+
+- `GET /api/health` answers with TripleTrail up;
+- it finds Oslo S and Bergen with `/api/places`;
+- `POST /api/journeys` plans the first warm-up journey within 30 s.
+
+That journey is the public test train of `data/warmup.json`, with no personal data. A miss is
+retried a minute later, and only two misses in a row fail the probe.
+
+- **Probe workflow** (`.github/workflows/probe.yml`). It runs hourly on `RR_RUNNER_LIGHT`, else
+  on GitHub's runners, and never on the demo host itself. Set the repository variable `RR_PROBE_URL` to the public URL to turn it on.
+  A failed run is mailed to the workflow's last editor, and the run history is the availability
+  record. If the workflow itself stops running, the gap shows in that history.
+  On GitHub's runners, hourly costs about 720 runner minutes a month. Every 5 minutes would
+  cost about 8,600, more than a private repository's free minutes. Once the demo runs on a
+  host other than the NUC, and `RR_RUNNER_LIGHT` points at the NUC runner, the probe costs
+  nothing: set the cron to `*/5 * * * *`.
+- **Or a free uptime service, every 5 minutes.** Point a free uptime service (keyword monitor) at `GET <public
+  URL>/api/health` and look for `"tripletrail":true`. Have it confirm a failure before alerting,
+  which most do by checking again from a second location. This adds no load: the health check
+  is cheap and asks TripleTrail only whether it is ready.
 
 ## Logs
 
@@ -137,6 +191,54 @@ Because the cache belongs to each worker, a journey is fast only on a worker tha
 reported it. Without a warm-up, the first long journey on each worker after a restart or a
 rebuild costs what it did without the cache (Antwerp to Milan: about 4 s of server time on
 staging, #371). The warm-up below takes that cost before users do.
+
+## Build guard
+
+A RINF reload can lose a country, a graph's micro topology or the links between infrastructure
+managers. The build guard (#431, `network/guard.py`) keeps such a build from replacing a good
+network. Before a build writes anything to `routing` or moves its graph into `net-{env}`, it
+compares what it made with the last accepted build and rejects it when:
+
+| Check | Rejected when | Setting (default) |
+|---|---|---|
+| Edges | more than 5 % fewer edges | `RR_BUILD_MAX_DROP_PCT` (5) |
+| Links between infrastructure managers | more than 5 % fewer links | `RR_BUILD_MAX_DROP_PCT` (5) |
+| RINF graphs | a graph that published operational points is gone | — |
+| Micro topology | a graph's micro topology no longer passes the quality gate | — |
+| Sample | the share of the sample pairs the network connects falls by more than 2 points | `RR_BUILD_MAX_SHARE_DROP` (2) |
+
+The sample is `data/build-sample.json` (`RR_BUILD_SAMPLE_PATH`): 52 pairs of operational points
+by UOPID, among them Oslo S to Bergen and Antwerpen-Noord to Milano, one pair in each country and
+pairs across borders. A pair counts when the new edges join its two points, whatever the
+direction, date or train, so the check is cheap and needs no routing. The PROD network of
+2026-12-05 connects all 52. With 52 pairs, one lost pair (1.9 points) passes and two fail. A
+changed sample file starts a new baseline: the sample is only compared with a build that used
+the same pairs.
+
+The first build of an environment has nothing to compare with and is accepted. A report from
+before the guard is compared on its edges, links and micro graphs.
+
+**A rejected build** changes nothing in use: the network, its links and tracks, the Reporter
+cache and the warm-up stay as they were, and routes keep working on the last accepted network.
+Its report goes to the graph `urn:rr:network-rejected:{env}` in `routing`, with the reasons.
+The planner logs them at `ERROR`, sets `rr_network_build_rejected{env}` to 1, and shows them
+in `GET /readyz` under `networks[].last_rejected` (`latest: true` while no later build was
+accepted). `/readyz` stays ready, but `?fresh=true` reports `up_to_date: false`, because the
+network is older than the data. The watcher does not try the same data version again. A new
+RINF version, or a new SCHEMA_VERSION, builds again.
+
+**When the alert fires**, read the reasons in `/readyz` or the log, then check the RINF data
+(the Atlas worker's last sync, the graph in question on the ERA endpoint). If the data is wrong,
+wait for the next RINF version: nothing else needs doing. If the change is real (a graph
+removed on purpose, a code change that drops many edges), accept the build anyway:
+
+```sh
+# staging or production: one forced rebuild, then back to normal
+docker compose run --rm -e RR_BUILD_FORCE=1 planner python -m rinf_routing.network build --env prod
+```
+
+or set `RR_BUILD_FORCE=1` on the planner and restart it, and remove it again once the build is
+accepted. A forced build is logged at `WARNING` and its report has `"forced": true`.
 
 ## Warm-up
 
@@ -281,6 +383,45 @@ told not to) the API rate limit. The acceptance and staging workflows run it.
 `/`, and the worker's whether it reaches TripleTrail. The planner and the worker start once
 TripleTrail is healthy. `docker compose ps` shows the health of each.
 
+## Build window
+
+On the demo host the planner shares one TripleTrail with RINF Atlas (#361). A PROD network
+build runs heavy queries for about ten minutes. Two settings keep it out of Atlas's way (#436,
+`network/pacing.py`). Both are off by default, so staging and the acceptance stack build at
+once and at full speed:
+
+| Setting | Default | What |
+|---|---|---|
+| `RR_BUILD_WINDOW` | empty (always) | `HH:MM-HH:MM`, may wrap midnight, e.g. `02:00-06:00`. A rebuild for new RINF data waits until the window opens. An environment with no network yet builds at once. A malformed value stops the planner at start. |
+| `RR_BUILD_TZ` | `UTC` | The window's time zone, e.g. `Europe/Brussels`. |
+| `RR_BUILD_PAUSE_S` | `0` (off) | A pause after each build stage. With it, the build also sends TripleTrail a tiny probe query after each pause, and waits longer while the probe is slow. |
+| `RR_BUILD_SLOW_MS` | `500` | A probe slower than this counts as slow. |
+| `RR_BUILD_BACKOFF_MAX_S` | `300` | The most the build waits on a slow TripleTrail per stage, before it goes on anyway. |
+
+**Caches are per dataset.** TripleTrail 0.3.4 keeps one engine per `--dataset`, each with its
+own store, network cache, result cache and spatial index. A write invalidates only the engine of
+the dataset written: the server's Graph Store and update handlers resolve the dataset's engine
+first (`tripletrail-server/src/lib.rs`, `Engine::invalidate` in `tripletrail/src/lib.rs`). A
+build writes only `net-{env}` and `routing`, so it never drops Atlas's caches on `prod`, `uat`
+or `atlas`. What it shares with Atlas is CPU, memory and disk, and those are what the window
+and the pauses bound. Nothing to file upstream.
+
+**Measured** (#436, 2026-12-05, locally on 4 vCPUs and 15 GB, TripleTrail 0.3.4 with PROD,
+UAT and Atlas's datasets). An Atlas-style client asked for one random map tile of `prod` at a time
+(zoom 9 to 12 over Europe, every 0.5 s) while the planner built `net-prod`:
+
+| | Tiles | p50 | p95 | Max | Build |
+|---|---|---|---|---|---|
+| Idle | 239 | 2.3 ms | 4.5 ms | 21 ms | — |
+| During a build, no pacing | 1,209 | 2.4 ms | 6.8 ms | 21 ms | 608 s |
+| During a build, `RR_BUILD_PAUSE_S=10` | 1,228 | 2.3 ms | 6.8 ms | 51 ms | 617 s |
+
+So tiles stay within 1.5× their idle p95 even without pacing: TripleTrail serves them from its
+own threads and caches, and the build is mostly the planner's work (streaming rule data). On
+this host neither setting is needed. On a smaller host, or when Atlas reports slow maps during a
+rebuild, set the window first (ERA publishes weekly, so a night's wait costs nothing), then a
+pause. Measure again on the demo host before it goes public (deploy/demo/README.md).
+
 ## Backup and restore
 
 The data lives in two volumes: `tripletrail` (every dataset: the ERA graphs, the routing
@@ -371,6 +512,76 @@ requests from forks of a private repository don't run unless that is turned on, 
 runner is acceptable. No workflow uses `pull_request_target`; keep it that way. The runner sees
 the repository's secrets (`HCLOUD_TOKEN`, `PROJECT_TOKEN`) while it runs a job that uses them.
 
+## TripleTrail upgrades
+
+The planner works around four TripleTrail 0.3.4 issues that are fixed upstream but not
+released yet (tracker #36). Two of them change the queries the planner sends, each behind a
+setting that keeps today's behaviour (`planner/rinf_routing/tt_compat.py`, #433):
+
+| Setting | Default | Issue | With the setting on |
+|---|---|---|---|
+| `RR_TT_SPLIT_VALUES_UNION` | 1 | tripletrail#987 | The Reporter reads each rule chain in its own query (one with every chain took 1.7 s on PROD, one per chain 5 ms). |
+| `RR_TT_SPLIT_GRAPH_UNION` | 1 | tripletrail#970 | An operational point's elements come from one GRAPH block per branch, with VALUES (the plain shape ran over 10 min on PROD). |
+
+The other two need no setting. tripletrail#949 (vehicle filter skipped with named graphs) does
+not reach the planner, which routes on `net-{env}`'s default graph by design (ADR 0013).
+tripletrail#932 (text search in tiles, features and facets) concerns the map API, which the
+planner never sends a text search to.
+
+The **TripleTrail edge** workflow (`.github/workflows/tripletrail-edge.yml`, Mondays and by hand
+with a branch or tag) builds TripleTrail from source and runs the planner's TripleTrail tests
+with each setting off in turn. Its summary lists which runs pass. It never blocks a PR, and it
+checks results, not speed.
+
+**To upgrade TripleTrail:**
+
+1. Bump the image tag in `docker-compose.yml` (staging, acceptance and the demo all use it, or
+   Atlas's, for the demo) and read the release notes for changed flags.
+2. For each fix the release ships, set its setting to `0` in `docker-compose.yml`'s planner
+   environment. The last TripleTrail edge run should show that setting's run passing.
+3. Run staging (the Staging workflow): the M1 to M4 gate, and the timings of
+   `docs/qa` RINF-01 and RINF-02, against the last green run. A slow query shows there, not in
+   the edge job.
+4. When it holds, remove the workaround's code and its setting, and file the swap in #36.
+
+## Dependency scanning
+
+`.github/workflows/security.yml` (#432) runs [Trivy](https://trivy.dev) on:
+
+- **the lock files**: `planner/uv.lock` and `web/package-lock.json` without dev dependencies
+  (the bundle nginx serves);
+- **the images**: the planner and web images built from the PR, which hold what really runs (the
+  planner image installs from `pyproject.toml`, so its Python packages may be newer than
+  `uv.lock`; the web image holds nginx and Alpine).
+
+It runs on PRs that change `pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`, a
+Dockerfile, the allowlist or the workflow, every Monday at 05:17 UTC on main, and by hand. A
+**HIGH or CRITICAL finding with a fixed version fails the job**. Every finding, of any severity,
+is listed in the job summary. The images job also keeps CycloneDX SBOMs of the images it built
+as the artifact `sbom` (30 days).
+
+Both images upgrade their base image's OS packages when built (`apt-get upgrade`,
+`apk upgrade`), and the planner image drops pip after installing, since the libraries pip
+vendors (urllib3, msgpack) are flagged on their own and pip is not needed at run time.
+
+**A finding that can't be fixed yet** (the fix breaks something, or the vulnerable code is not
+reachable) goes in `.trivyignore.yaml` with its id, the package, a statement with the reason and
+issue number, and `expired_at`, the review date, at most three months ahead. After that date
+the finding fails the job again, and someone decides again.
+
+**Releases.** A `v*` tag waits for its published images (`publish.yml`, #417) and its release,
+then attaches `rinf-routing-planner-X.Y.Z.cdx.json` and `rinf-routing-web-X.Y.Z.cdx.json` to the
+release. For a release tagged before this workflow (v0.4.0), run "Security" by hand with input
+`tag`.
+
+**Dependabot** (`.github/dependabot.yml`) proposes updates every Monday, grouped per ecosystem
+(pip, npm, Docker base images, GitHub Actions; minor and patch together, majors one by one), and
+security updates as soon as GitHub knows them.
+
+Trivy runs through `aquasecurity/trivy-action` pinned to a commit, not a tag: in March 2026
+that action's tags 0.0.1 to 0.34.2 were hijacked (CVE-2026-33634). Dependabot keeps the pin up to
+date.
+
 ## Threat model
 
 What the planner exposes and how it is protected. Reviewed for #289.
@@ -388,6 +599,7 @@ What the planner exposes and how it is protected. Reviewed for #289.
 | One address floods the API or the map API | nginx's rate limits per address (`RR_NGINX_API_RATE`, `RR_NGINX_TILE_RATE`), before the planner's own (#393). |
 | An uploaded ERATV file is trusted | Uploads are marked `source: upload` and never answer a lookup (eratv.py). |
 | Memory grows with what clients send | The Reporter's label cache is capped (50,000 concepts). |
+| A dependency or base image has a known vulnerability | The Security workflow scans the lock files and both images on every PR that changes them and weekly on main; a HIGH or CRITICAL finding with a fix fails it. Dependabot proposes updates weekly. Each release carries a CycloneDX SBOM per image (see Dependency scanning, #432). |
 
 **Known risk, until tripletrail#942.** Each distinct train writes a small profile node into
 `net-{env}` (`engine/stopgap/profiles.py`), and the write drops TripleTrail's cached filters for
