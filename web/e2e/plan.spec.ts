@@ -61,7 +61,7 @@ test('a full request goes to the Plans screen with the options as levels, and is
 
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
   const recent = page.getByRole('list', { name: 'Recent journeys' });
-  await expect(recent.getByRole('button')).toHaveText(['Köln Hbf · DE · DE0KKOE to Milano Smistamento · IT · IT00MIS, Container train 600 m (example)']);
+  await expect(recent.getByRole('button')).toHaveText(['Köln Hbf · DE · DE0KKOE to Milano Smistamento · IT · IT00MIS via Basel SBB RB · CH · CH00BSL, Container train 600 m (example)']);
 });
 
 test('an example journey fills the form', async ({ page }) => {

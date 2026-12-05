@@ -96,7 +96,7 @@
 
 html, body { margin: 0; height: 100%; font-family: var(--font); color: var(--text); background: var(--bg); font-size: 14px; line-height: 1.45; }
 a { color: var(--accent); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .top :focus-visible { outline-color: var(--signal); }
 #app { display: flex; flex-direction: column; height: 100%; }
@@ -172,7 +172,15 @@ button, input, select { font: inherit; color: inherit; }
 .err-summary { background: var(--danger-bg); color: var(--danger-text); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
 .endpoints { display: grid; gap: 10px; }
 .row { display: flex; align-items: center; gap: 8px; }
-.via { display: grid; gap: 10px; padding-left: 16px; border-left: 2px solid var(--border); }
+.via { display: grid; gap: 10px; padding-left: 16px; border-left: 2px solid var(--border); list-style: none; margin: 0; }
+.via:empty { display: none; }
+.via.avoid { border-left-color: #b3261e; margin-bottom: 4px; }
+.avoids { display: grid; gap: 6px; justify-items: start; }
+.via-item { display: grid; gap: 4px; }
+.via-item.dragging { opacity: .5; }
+.via-tools { gap: 6px; }
+.via-tools .btn.small { min-width: 32px; min-height: 32px; padding: 0 8px; }
+.grip { cursor: grab; color: var(--muted); font-size: 16px; user-select: none; }
 .via:empty { display: none; }
 .place-field { position: relative; }
 .suggest { position: absolute; z-index: 5; left: 0; right: 0; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); }
@@ -197,6 +205,9 @@ button, input, select { font: inherit; color: inherit; }
 .pin-a { background: #10273f; }
 .pin-b { background: #1f4e79; }
 .pin-via { background: #4a5868; }
+/* A place to avoid (#156): a red ring with a cross, unlike the filled journey pins. */
+.cost { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); }
+.pin-avoid { background: #fff; color: #b3261e; border: 3px solid #b3261e; font-size: 13px; }
 
 /* Plans screen */
 .plans { display: grid; gap: 12px; margin-top: 8px; }
@@ -360,6 +371,30 @@ button, input, select { font: inherit; color: inherit; }
 .route-pill.sol { background: var(--lv-B-bg); color: var(--lv-B-ink); }
 .route-pill.no { background: var(--lv-E-bg); color: var(--lv-E-ink); }
 
+/* Vehicle editor: one card per parameter, grouped (RINF Atlas's vehicle form) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.veditor-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.vehicle-editor { display: grid; gap: 10px; }
+.vehicle-editor .field { display: grid; gap: 4px; }
+.vehicle-list .row { display: flex; gap: 12px; }
+.checkable { margin: 4px 0; font-size: 14px; }
+.vgroup { display: grid; gap: 6px; }
+.vgroup-title { margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.vcard { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.vcard.filled { border-left: 3px solid var(--accent); }
+.vcard > summary { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; cursor: pointer; min-height: 32px; align-items: center; }
+.vcard > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vcard-name { font-weight: 600; flex: 1 1 55%; }
+.vcard-body > div > .row { display: flex; gap: 16px; }
+.vcard-state { font-size: 13px; text-align: right; }
+.vcard-body { display: grid; gap: 8px; padding: 0 10px 10px; }
+.vcard .num-row { display: flex; gap: 6px; align-items: center; }
+.vcard .num-row input { max-width: 10rem; }
+.vcard .choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.vcard .choices .chk { display: flex; gap: 8px; align-items: flex-start; min-height: 28px; }
+.vcard .how { font-size: 13px; }
+.vcard .how > summary { cursor: pointer; color: var(--accent); }
+.vcard .how-rule { margin-top: 4px; color: var(--text-2); }
 /* Strip along the route, under the map on Plan detail (#133) */
 .route-strip { position: absolute; left: 12px; right: 12px; bottom: 30px; z-index: 2; background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 14px 12px; display: grid; gap: 4px; max-height: 46%; overflow: auto; }
 .has-strip .map-legend { bottom: auto; top: 12px; }
@@ -392,3 +427,47 @@ button, input, select { font: inherit; color: inherit; }
 .cut-marker { display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .cut-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--cut); border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--cut-edge); }
 .cut-name { font-size: 12px; font-weight: 600; color: var(--text); background: var(--surface); border-radius: 4px; padding: 1px 5px; box-shadow: var(--shadow); white-space: nowrap; }
+/* Plan exports and the print view (#144). The sheet is only shown when printing, always in the
+   light colours, on A4. */
+.exports { flex-wrap: wrap; margin-top: 4px; }
+.print-sheet { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  :root { color-scheme: light !important; background: #fff !important; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > :not(.print-sheet) { display: none !important; }
+  .print-sheet {
+    display: block;
+    --bg: #f3f5f7; --surface: #ffffff; --surface-2: #eef1f4; --border: #d8dfe6; --text: #10273f; --text-2: #33475b; --muted: #4a5868;
+    --lv-A-bg: #e3f4ea; --lv-A-ink: #0e5c30; --lv-B-bg: #e8eef4; --lv-B-ink: #34506b; --lv-C-bg: #fbf3cc; --lv-C-ink: #5c4700;
+    --lv-D-bg: #fde6dc; --lv-D-ink: #8f3412; --lv-E-bg: #fbe0de; --lv-E-ink: #8c1a14;
+    color-scheme: light; color: #10273f; background: #fff; font-size: 10pt; line-height: 1.35;
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+}
+.print-sheet h1 { font-size: 17pt; margin: 2px 0; }
+.print-sheet h2 { font-size: 12pt; margin: 12px 0 4px; border-bottom: 1px solid var(--border); break-after: avoid; }
+.print-sheet h3 { font-size: 10.5pt; margin: 8px 0 2px; display: flex; gap: 6px; align-items: center; break-after: avoid; }
+.print-sheet p { margin: 2px 0; }
+.ps-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 3px solid #f5b700; padding-bottom: 6px; }
+.ps-kicker { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.ps-facts { display: grid; grid-template-columns: repeat(4, auto 1fr); gap: 2px 8px; margin: 8px 0; font-size: 9pt; }
+.ps-facts dt { color: var(--muted); }
+.ps-facts dd { margin: 0; }
+.ps-summary { border-left: 4px solid currentColor; padding: 4px 8px; }
+.ps-map { display: block; width: 100%; max-height: 105mm; object-fit: contain; border: 1px solid var(--border); margin: 6px 0; }
+.ps-bar { display: flex; height: 16px; border: 1px solid var(--border); }
+.ps-bar span { display: flex; align-items: center; justify-content: center; font-size: 8pt; font-weight: 600; color: #fff; border-right: 1px solid #fff; overflow: hidden; }
+/* The levels' edge colours (levels.ts): white letters on them reach 4.1:1 or more. */
+.ps-bar .lv-A { background: #0f5b30; color: #fff; } .ps-bar .lv-B { background: #405264; color: #fff; } .ps-bar .lv-C { background: #8a6e00; color: #fff; }
+.ps-bar .lv-D { background: #924128; color: #fff; } .ps-bar .lv-E { background: #811c17; color: #fff; }
+.ps-ends { display: flex; justify-content: space-between; font-size: 8.5pt; color: var(--muted); }
+.ps-seg { break-inside: avoid; }
+.ps-findings { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+.ps-findings th, .ps-findings td { text-align: left; vertical-align: top; padding: 3px 4px; border-bottom: 1px solid var(--border); }
+.ps-findings th { color: var(--muted); font-weight: 600; }
+.ps-rules td:first-child { width: 4%; } .ps-rules td:nth-child(2) { width: 15%; } .ps-rules td:nth-child(n+4) { width: 14%; }
+.ps-findings tr { break-inside: avoid; }
+.ps-muted { color: var(--muted); font-size: 8.5pt; }
+.ps-foot { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 4px; font-size: 8pt; color: var(--muted); }
+.ps-link { word-break: break-all; font-family: var(--mono); }
