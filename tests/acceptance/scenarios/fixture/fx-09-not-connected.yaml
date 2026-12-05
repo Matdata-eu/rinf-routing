@@ -1,7 +1,7 @@
 id: FX-09
 title: No route because the networks do not touch, explained
 milestone: M2
-request: {origin: FXA, destination: FXX, train: d-freight-600}
+request: {origin: FXA, destination: FXX, train: d-freight-600}   # today: Charlie-Xray opens in 2099 (FX-15)
 expect:
   plans: 0
   diagnosis:

@@ -142,6 +142,7 @@ alternatives (#76).
 | load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
 | load | `massPerMetre` | Mass per metre | Technical, derogable | AllVehicles | default |
 | length | `trainLength` | Train length | Operational | AllVehicles | Sum |
+| speed | `brakingDeceleration` | Braking distance | Operational | WholeTrain | Min |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
 | equipment | `currentLimitation` | Current or power limitation on board | Operational | RaisedPantographs | default (all) |
 | equipment | `quiet` | Quiet vehicle (TSI NOI) | Operational | AllVehicles | default (all) |
@@ -197,6 +198,16 @@ the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBra
 nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
 maybe passes there, as unknown does. Findings show a choice by its label.
 
+A vehicle without the system at all picks the rule's `rr:withoutValue`, labelled by
+`rr:withoutLabel` ("No ETCS installed", `etcs-levels/10`, level N). The evaluator and the train
+profile then compare it as if it also had the `rr:withoutMatches` values, the track values a
+vehicle without the system runs on (levels N, 0 and NTC): a track that only has other values
+requires the system and fails. `/api/meta` lists the choice first, with `without: true`. On the
+same rule `rr:impliedValue [ rr:path era:notApplicable ; rr:when era:etcs ; rr:value etcsl:10 ]`
+makes a track that declares ETCS not applicable a level N track. The evaluator then fails a
+level 2 only train there; TripleTrail still routes it, as a track without a value, until the
+network build writes implied values.
+
 `rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value passes when the train has
 that none value (it also runs without a contact line) and the track states that value on that
@@ -232,6 +243,22 @@ the train's), for the rows at the train's speed or above (`era:raisedPantographs
 must allow the train. Without the train's speed every row applies, as TripleTrail does; RINF
 Atlas then needs every row to allow it. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
 vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
+
+### Braking distance
+
+`rule:brakingDeceleration` takes the train's mean braking deceleration *a* (m/s², entered for
+the whole train) and computes its braking distance (v/3.6)²/2a. *v* is the lower of the track's
+line speed (`rr:speedPath era:maximumPermittedSpeed`, its highest value) and the train's
+maximum speed (`rr:speedFrom rule:maxSpeed`), or whichever of the two is known. The distance
+must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the track
+has no maximum braking distance, when neither speed is known, or when the infrastructure
+manager publishes more braking requirements (`rr:caveatPath era:hasAdditionalBrakingInformation`
+is true).
+
+`compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
+the train profile writes nothing for the rule and TripleTrail does not filter on it. A route
+can therefore run over a track whose braking distance is too short; the plan then shows the
+failure as a finding.
 
 ### Test cases
 
