@@ -384,3 +384,26 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .vcard .how { font-size: 13px; }
 .vcard .how > summary { cursor: pointer; color: var(--accent); }
 .vcard .how-rule { margin-top: 4px; color: var(--text-2); }
+/* Strip along the route, under the map on Plan detail (#133) */
+.route-strip { position: absolute; left: 12px; right: 12px; bottom: 30px; z-index: 2; background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 14px 12px; display: grid; gap: 4px; max-height: 46%; overflow: auto; }
+.has-strip .map-legend { bottom: auto; top: 12px; }
+.strip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.strip-head h3 { margin: 0; font-size: 14px; }
+.strip-countries, .strip-bar, .strip-ticks { position: relative; }
+.strip-countries { height: 16px; }
+.strip-countries span { position: absolute; top: 0; height: 16px; font-size: 11px; font-weight: 600; text-align: center; background: var(--surface-2); color: var(--text-2); overflow: hidden; white-space: nowrap; border-right: 1px solid var(--surface); }
+.strip-bar { height: 24px; }
+.strip-seg { position: absolute; top: 2px; height: 20px; min-width: 4px; padding: 0; border: 2px solid var(--seg-edge); background: var(--seg); border-radius: 3px; cursor: pointer; }
+.strip-seg.lv-B { border-style: dashed; }
+.strip-seg[aria-current="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #f5b700; z-index: 1; }
+.strip-seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; z-index: 2; }
+.strip-ticks { height: 26px; border-top: 1px solid var(--text-2); }
+.strip-ticks .tick { position: absolute; top: 0; height: 5px; border-left: 1px solid var(--text-2); }
+.strip-ticks .tick-label { position: absolute; top: 6px; transform: translateX(-50%); font-size: 11px; color: var(--text-2); white-space: nowrap; }
+.strip-ticks .tick.start .tick-label { transform: none; }
+.strip-ticks .tick.end .tick-label { transform: translateX(-100%); }
+.strip-info { font-size: 13px; border-top: 1px solid var(--border); padding-top: 6px; display: grid; gap: 4px; }
+.strip-info .plan-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.strip-info p { margin: 0; }
+.strip-findings { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 3px; }
+@media (max-width: 720px) { .route-strip { left: 6px; right: 6px; bottom: 26px; padding: 8px; max-height: 40%; } }

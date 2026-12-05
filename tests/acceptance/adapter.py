@@ -91,13 +91,44 @@ def short(place: str | dict | None) -> str | None:
     return place
 
 
+# Inline vehicle values in trains.yaml, by short name, as the planner's Vehicle.values (rule keys,
+# ERA concept IRIs). Energy codes as RINF and ERATV publish them (#125).
+CONCEPTS = "http://data.europa.eu/949/concepts/"
+INLINE = {
+    "gauge": ("wheelSetGauge", {"1435": "nominal-track-gauges/30", "1520": "nominal-track-gauges/40"}),
+    "energy": (
+        "energySupplySystem",
+        {"AC25": "energy-supply-systems/AC10", "AC15": "energy-supply-systems/AC20",
+         "DC30": "energy-supply-systems/DC30", "DC15": "energy-supply-systems/DC40",
+         "none": "contact-line-systems/40"},
+    ),
+    "gauging": ("gaugingProfile", {"GA": "gaugings/10", "GB": "gaugings/20", "GC": "gaugings/30"}),
+}
+
+
+def inline_values(ref: dict) -> dict:
+    """trains.yaml's short inline values (gauge: "1435", energy: [AC15, ...], length: 19) as
+    Vehicle.values; any other key is passed as it is."""
+    out = {}
+    for k, v in ref.items():
+        if k == "label":
+            continue
+        if k == "length":
+            out["trainLength"] = float(v)
+        elif k in INLINE:
+            key, codes = INLINE[k]
+            out[key] = [CONCEPTS + codes[str(x)] for x in (v if isinstance(v, list) else [v])]
+        else:
+            out[k] = v
+    return out
+
+
 def vehicle(ref, data: str, n: int) -> dict:
     if isinstance(ref, str):
         if data == "fixture":
             return json.loads(FIXTURE_VEHICLES.read_text())[ref]
         return {"id": ref, "label": ref, "eratv": ref}
-    values = {k: v for k, v in ref.items() if k != "label"}
-    return {"id": f"v{n}", "label": ref.get("label", f"v{n}"), "values": values}
+    return {"id": f"v{n}", "label": ref.get("label", f"v{n}"), "values": inline_values(ref)}
 
 
 def train(train_id: str, trains: dict, data: str) -> dict:

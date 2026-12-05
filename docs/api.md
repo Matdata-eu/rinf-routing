@@ -123,7 +123,15 @@ level, handovers, length and tier. `plan.tier` is the tier that found it. `timin
 `snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
 
 For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
-0.3.0, and `avoid` is not used yet. `date` picks the network of its validity window (ADR 0011, #92).
+0.3.0. `date` picks the network of its validity window (ADR 0011, #92).
+
+**Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
+route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
+IRI or position) leaves out every edge that passes it; any other IRI, such as a section of line,
+a line or a track, leaves out its tracks. With either, the best route without them is searched
+too (one route per tier, the strictest found is reported), and a plan that is worse than it, by
+level or by length, carries `constraint_cost` (that route's level and length, and a sentence).
+`timings_ms.without_via_avoid` times that search.
 
 ### Plan structure
 
@@ -171,6 +179,12 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
   values), the operational points on the origin's side (`places`) and the tracks (`elements`).
   `rule` is the key of the first cut, `frontier` the points of every cut, and `message` the
   first cut's sentence with its places.
+- `cut-by-avoid`: avoiding the request's `avoid` places leaves no route for this leg, at this
+  level or at all, but there is one without avoiding them.
+- `cut-by-via`: this leg has no route at this level, but the journey without the via points
+  does.
+
+Avoided places are left out of every search and reach, also for `cut-by-rule`.
 
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the

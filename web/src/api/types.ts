@@ -15,6 +15,15 @@ export interface CombinedValue {
   applicable?: boolean;
 }
 
+/** What the via and avoid places cost a plan (#155): the best route without them. */
+export interface ConstraintCost {
+  /** Level of the best route without via and avoid places */
+  level: Level;
+  /** Its length */
+  length_km: number;
+  message: string;
+}
+
 /** One rule cutting the network at one or more places. */
 export interface Cut {
   /** Rule IRI */
@@ -98,7 +107,7 @@ export interface Diagnosis {
   timings_ms?: Record<string, number>;
 }
 
-export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule";
+export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule" | "cut-by-avoid" | "cut-by-via";
 
 export interface Environment {
   id: string;
@@ -313,6 +322,8 @@ export interface Plan {
   handovers?: Handover[];
   finding_counts?: LevelCount[];
   network_levels?: NetworkLevel[];
+  /** Set when the request's via or avoid places make this plan worse than the best without them */
+  constraint_cost?: ConstraintCost | null;
 }
 
 export type RuleCategory = "technical" | "operational";
