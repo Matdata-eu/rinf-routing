@@ -852,6 +852,13 @@
       "title": "Routes",
       "type": "array"
      },
+     "systems": {
+      "items": {
+       "$ref": "#/components/schemas/SystemCompetence"
+      },
+      "title": "Systems",
+      "type": "array"
+     },
      "vehicles": {
       "items": {
        "$ref": "#/components/schemas/VehicleCompetence"
@@ -2611,6 +2618,7 @@
        "enum": [
         "route_knowledge",
         "vehicle",
+        "system",
         "language",
         "category",
         "expired"
@@ -2678,6 +2686,33 @@
      "level"
     ],
     "title": "Suggestion",
+    "type": "object"
+   },
+   "SystemCompetence": {
+    "additionalProperties": false,
+    "properties": {
+     "system": {
+      "description": "Train protection or signalling system IRI (an option of the rule's values)",
+      "title": "System",
+      "type": "string"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     }
+    },
+    "required": [
+     "system"
+    ],
+    "title": "SystemCompetence",
     "type": "object"
    },
    "Train": {

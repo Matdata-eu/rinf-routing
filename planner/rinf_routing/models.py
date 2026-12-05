@@ -599,6 +599,11 @@ class RouteKnowledge(_Model):
     valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
+class SystemCompetence(_Model):
+    system: str = Field(description="Train protection or signalling system IRI (an option of the rule's values)")
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
 class LanguageSkill(_Model):
     lang: str = Field(description="ISO 639-1")
     level: Literal["A1", "A2", "B1", "B2", "C1", "C2", "native"]
@@ -612,6 +617,7 @@ class Driver(_Model):
     pool: str | None = None
     vehicles: list[VehicleCompetence] = Field(default_factory=list)
     routes: list[RouteKnowledge] = Field(default_factory=list)
+    systems: list[SystemCompetence] = Field(default_factory=list)
     languages: list[LanguageSkill] = Field(default_factory=list)
 
 
@@ -633,7 +639,7 @@ class Stretch(_Model):
     language: str | None = None
 
 
-DriverReason = Literal["route_knowledge", "vehicle", "language", "category", "expired"]
+DriverReason = Literal["route_knowledge", "vehicle", "system", "language", "category", "expired"]
 
 
 class StretchCoverage(_Model):

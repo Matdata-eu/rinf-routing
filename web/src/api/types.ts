@@ -180,6 +180,7 @@ export interface Driver {
   pool?: string | null;
   vehicles?: VehicleCompetence[];
   routes?: RouteKnowledge[];
+  systems?: SystemCompetence[];
   languages?: LanguageSkill[];
 }
 
@@ -522,7 +523,7 @@ export interface Stretch {
 export interface StretchCoverage {
   stretch: number;
   ok: boolean;
-  reasons?: ("route_knowledge" | "vehicle" | "language" | "category" | "expired")[];
+  reasons?: ("route_knowledge" | "vehicle" | "system" | "language" | "category" | "expired")[];
 }
 
 /** A change that would raise a segment's level (issue #138, ADR 0004). */
@@ -536,6 +537,12 @@ export interface Suggestion {
   passes_with?: PassCondition | null;
   /** The segment's level with this finding resolved, the others unchanged */
   level: Level;
+}
+
+export interface SystemCompetence {
+  /** Train protection or signalling system IRI (an option of the rule's values) */
+  system: string;
+  valid_until?: string | null;
 }
 
 export interface Train {
