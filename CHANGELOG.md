@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: the vehicle editor marks a value as an estimate while the value it needs as well is
+  missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and
   `/api/meta` names the pair (`estimate_without`, `estimate_note`) so the vehicle editor can warn
   (EN 15528, rinf-atlas#166).
