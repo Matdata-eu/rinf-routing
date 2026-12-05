@@ -59,6 +59,8 @@ bash scripts/check-commits.sh
 - Ported code names its RINF Atlas source path and commit in a header comment.
 - Under about 400 changed lines.
 - A user-visible change updates the docs and `CHANGELOG.md` (Unreleased).
+- A change to what the network build writes into `net-{env}` bumps `SCHEMA_VERSION` in
+  `planner/rinf_routing/network/build.py`, so running servers rebuild (#171).
 
 ## TripleTrail
 

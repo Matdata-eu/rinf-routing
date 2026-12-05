@@ -51,6 +51,10 @@ log = logging.getLogger(__name__)
 
 BUILD_TIMEOUT_S = 900.0
 ROUTING_DATASET = "routing"
+# What the build writes into net-{env}: bump it in every change to the materialised network
+# (edges, rule data, derived facts, networks), so the next refresh after a deploy rebuilds
+# a network that was built by the previous code even if the RINF data did not change (#171).
+SCHEMA_VERSION = 1
 
 
 @dataclass
@@ -66,6 +70,7 @@ class BuildReport:
     tracks: dict = field(default_factory=dict)
     rule_data: dict = field(default_factory=dict)  # what the rules read, copied into net-{env}
     network: dict = field(default_factory=dict)  # pgr:networkInfo
+    schema_version: int = SCHEMA_VERSION
 
 
 def _lit(value: str) -> str:
@@ -117,6 +122,7 @@ def report_turtle(report: BuildReport) -> str:
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 <{HYBRID}> rr:dataVersion {_lit(report.data_version)} ;
+    rr:schemaVersion {report.schema_version} ;
     rr:builtAt "{report.started_at}"^^xsd:dateTime ;
     rr:buildReport {_lit(json.dumps(asdict(report), sort_keys=True))} .
 """
@@ -224,9 +230,16 @@ async def build(
 
 
 async def built_version(tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET) -> str | None:
-    """The data version the environment's network was last built from, if any."""
+    """The data version the environment's network was last built from, if any. A network built
+    by code with another SCHEMA_VERSION (or none: before #171) answers its data version marked
+    with that schema, which matches no data version, so the next refresh rebuilds it."""
     rows = await tt.select(
         routing_dataset,
-        f"PREFIX rr: <{RR}>\nSELECT ?v WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> rr:dataVersion ?v }} }}",
+        f"""PREFIX rr: <{RR}>
+SELECT ?v ?s WHERE {{ GRAPH <{network_graph(env)}> {{
+  <{HYBRID}> rr:dataVersion ?v OPTIONAL {{ <{HYBRID}> rr:schemaVersion ?s }} }} }}""",
     )
-    return rows[0]["v"] if rows else None
+    if not rows:
+        return None
+    schema = rows[0].get("s")
+    return rows[0]["v"] if schema == str(SCHEMA_VERSION) else f"{rows[0]['v']} (schema {schema or 0})"
