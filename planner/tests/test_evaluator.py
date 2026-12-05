@@ -268,3 +268,37 @@ def test_no_contact_line_is_the_reason_a_contact_line_rule_does_not_apply():
     assert f.result is RuleResult.NOT_APPLICABLE and "No contact line" in f.message
     missing = _run("maxTrainCurrent", "<urn:track> era:trackId '1' .", {"maxTrainCurrent": 800})
     assert missing.result is RuleResult.UNKNOWN and "No contact line" not in missing.message
+
+
+@pytest.mark.parametrize(
+    ("key", "track", "train", "constraint", "values"),
+    [
+        (
+            "wheelSetGauge",
+            "<urn:track> era:wheelSetGauge <urn:g1435> .",
+            {"wheelSetGauge": ["urn:g1668"]},
+            "one_of",
+            ["urn:g1435"],
+        ),
+        (
+            "maxTrainCurrent",
+            "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .",
+            {"maxTrainCurrent": 1500},
+            "at_most",
+            ["1000"],
+        ),
+        (
+            "currentLimitation",
+            "<urn:track> era:contactLineSystem [ era:currentLimitationRequired true ] .",
+            {"currentLimitation": False},
+            "equipped",
+            [],
+        ),
+    ],
+)
+def test_a_fail_says_what_would_pass(key, track, train, constraint, values):
+    """#138: the evaluator names the train values that would pass the track."""
+    f = _run(key, track, train)
+    assert f.result is RuleResult.FAIL, f.message
+    assert (f.passes_with.constraint, f.passes_with.values) == (constraint, values)
+    assert _run(key, track, {}).passes_with is None  # not failed: nothing to say

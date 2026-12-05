@@ -30,6 +30,7 @@ PREFIX lclc:   <http://data.europa.eu/949/concepts/load-capability-line-categori
 PREFIX scl:    <http://data.europa.eu/949/concepts/safe-consist-length/>
 PREFIX mb:     <http://data.europa.eu/949/concepts/magnetic-braking/>
 PREFIX ecb:    <http://data.europa.eu/949/concepts/eddy-current-braking/>
+PREFIX etcsl:  <http://data.europa.eu/949/concepts/etcs-levels/>
 PREFIX regb:   <http://data.europa.eu/949/concepts/regenerative-braking/>
 PREFIX rsf:    <http://data.europa.eu/949/concepts/rolling-stock-fire/>
 
@@ -231,13 +232,17 @@ rule:pantographSpacing a rr:Input ;
 
 rule:etcsLevel a compat:Rule ;
     rdfs:label "ETCS level on board"@en ;
-    rdfs:comment "The track has one of the ETCS levels the on-board equipment supports. A vehicle without ETCS lists levels N, 0 and NTC."@en ;
+    rdfs:comment "The track has one of the ETCS levels the on-board equipment supports. Pick \"No ETCS installed\" for a vehicle without ETCS: it runs where the track has level N, 0 or NTC, and a track that declares ETCS not applicable counts as level N."@en ;
     rr:key "etcsLevel" ;
     rr:paramGroup "Signalling"@en ;
     rr:group "signalling" ;
     compat:vehiclePath era:etcsEquipmentOnBoardLevel ;
     compat:edgePath ( era:etcs era:etcsLevelType ) ;
     compat:constraint sh:hasValue ;
+    rr:impliedValue [ rr:path era:notApplicable ; rr:when era:etcs ; rr:value etcsl:10 ] ;
+    rr:withoutValue etcsl:10 ;
+    rr:withoutLabel "No ETCS installed"@en ;
+    rr:withoutMatches etcsl:10, etcsl:50, etcsl:60 ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:LeadingCab ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;

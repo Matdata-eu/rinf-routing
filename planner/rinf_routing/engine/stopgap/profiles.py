@@ -89,7 +89,9 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
     ``rr:option`` the value is the train's choices, written as the track values all of them accept
     (nothing when every choice accepts any track); an unknown choice is a ValueError. A train
     whose values include the rule's compat:noneValue (a diesel or bi-mode train for the energy
-    rule) gets nothing for that rule: not applicable, so TripleTrail does not check it."""
+    rule) gets nothing for that rule: not applicable, so TripleTrail does not check it. A train
+    whose values include the rule's rr:withoutValue (No ETCS installed) is also written with the
+    rr:withoutMatches values (levels N, 0 and NTC)."""
     paths = _paths(vehicle_paths)
     pairs = set()  # (predicates, term)
     for key, value in values.items():
@@ -103,6 +105,7 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
             vals = [True, False] if True in vals else [False] if False in vals else vals
         if vp.options:
             vals = vp.option_values(vals)
+        vals = vp.with_without(vals)
         for v in vals:
             if vp.factor and isinstance(v, (int, float)) and not isinstance(v, bool):
                 v = float(v) / vp.factor

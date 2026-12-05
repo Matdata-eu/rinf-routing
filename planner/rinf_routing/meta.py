@@ -37,7 +37,7 @@ class _Param:
     param: VehicleParam
     edge_predicate: str | None
     none_values: list[str]
-    without: str | None
+    without: tuple[str, str] | None  # rr:withoutValue and its rr:withoutLabel (No ETCS installed)
 
 
 def _last(g: Graph, path) -> str | None:
@@ -80,13 +80,16 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
                 label=r.label,
                 datatype=datatype,
                 unit=str(g.value(node, RR.unit)) if g.value(node, RR.unit) is not None else None,
+                era_factor=float(f) if (f := g.value(own, COMPAT.factor)) is not None else None,
                 multiple=datatype == "concept",
                 comment=_en(g, node, RDFS.comment),
                 group=_en(g, node, RR.paramGroup) or r.group.capitalize(),
             ),
             _last(g, g.value(own, COMPAT.edgePath)),
             [str(n) for n in g.objects(node, COMPAT.noneValue)],
-            _en(g, node, RR.withoutLabel),
+            (str(w), _en(g, node, RR.withoutLabel) or "None")
+            if (w := g.value(node, RR.withoutValue)) is not None
+            else None,
         )
     return out
 
@@ -125,13 +128,17 @@ class MetaBuilder:
                 if param.datatype == "concept":
                     labels = voc.get("labels", {})
                     concepts = voc.get("schemes", {}).get(p.edge_predicate or "", [])
-                    param.values = [
+                    own = {*p.none_values, *([p.without[0]] if p.without else [])}
+                    param.values = (
+                        [ParamValue(iri=p.without[0], label=p.without[1], without=True, without_label=p.without[1])]
+                        if p.without
+                        else []
+                    )
+                    param.values += [
                         ParamValue(iri=n, label=labels.get(n, n.rsplit("/", 1)[-1]), none=True) for n in p.none_values
                     ]
                     param.values += [
-                        ParamValue(iri=c, label=labels.get(c, c.rsplit("/", 1)[-1]))
-                        for c in concepts
-                        if c not in p.none_values
+                        ParamValue(iri=c, label=labels.get(c, c.rsplit("/", 1)[-1])) for c in concepts if c not in own
                     ]
                 vehicle.append(param)
             out.append(

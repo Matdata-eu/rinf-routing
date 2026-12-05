@@ -197,6 +197,16 @@ the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBra
 nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
 maybe passes there, as unknown does. Findings show a choice by its label.
 
+A vehicle without the system at all picks the rule's `rr:withoutValue`, labelled by
+`rr:withoutLabel` ("No ETCS installed", `etcs-levels/10`, level N). The evaluator and the train
+profile then compare it as if it also had the `rr:withoutMatches` values, the track values a
+vehicle without the system runs on (levels N, 0 and NTC): a track that only has other values
+requires the system and fails. `/api/meta` lists the choice first, with `without: true`. On the
+same rule `rr:impliedValue [ rr:path era:notApplicable ; rr:when era:etcs ; rr:value etcsl:10 ]`
+makes a track that declares ETCS not applicable a level N track. The evaluator then fails a
+level 2 only train there; TripleTrail still routes it, as a track without a value, until the
+network build writes implied values.
+
 `rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value that states that none value
 on that rule's path ("not electrified") makes the rule not applicable, with the reason in
