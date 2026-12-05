@@ -248,14 +248,14 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
         resp = await search.search(req, *_engine(), staging=_staging())
         ops.observe_search(resp.timings_ms)
         stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
-        resp.datasets = await datasets.used(app.state.tt, req.env, app.state.settings.atlas_dataset, stops)
         found = [f for plan in resp.plans for leg in plan.legs for seg in leg.segments for f in seg.findings]
-        if found:
-            graphs = await datasets.of_elements(
-                app.state.tt, req.env, net_dataset(req.env), [e for f in found for e in f.elements[:1]]
-            )
-            for f in found:
-                f.dataset = graphs.get(f.elements[0]) if f.elements else None
+        tt = app.state.tt
+        resp.datasets, graphs = await asyncio.gather(  # side by side (#275)
+            datasets.used(tt, req.env, app.state.settings.atlas_dataset, stops),
+            datasets.of_elements(tt, req.env, net_dataset(req.env), [e for f in found for e in f.elements[:1]]),
+        )
+        for f in found:
+            f.dataset = graphs.get(f.elements[0]) if f.elements else None
         return resp
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e

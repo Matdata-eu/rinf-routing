@@ -45,6 +45,10 @@ ENERGY = "http://data.europa.eu/949/concepts/energy-supply-systems/"
 ENERGY_CONCEPTS = {"AC10", "AC20", "DC30", "DC40", "DC60", "DC70", "DC80", "DC90", "notFitted"}
 
 
+CURATED_Q = "GRAPH <http://w3id.org/rinf-routing/graph/curated>"
+NO_ROWS = {"head": {"vars": []}, "results": {"bindings": []}}
+
+
 def test_cases_use_real_energy_supply_systems():
     """The cases name the systems as RINF and ERATV publish them, so they say what real data does."""
     used = {
@@ -158,6 +162,8 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     def fake(request: httpx.Request) -> httpx.Response:
         asked.append(request.url.path)
         q = parse_qs(request.content.decode())["query"][0]
+        if CURATED_Q in q:  # no curated data here (#275: the Reporter reads that graph only)
+            return httpx.Response(200, json=NO_ROWS)
         if request.url.path == "/prod/query" or q.lstrip().startswith("SELECT"):
             body = (vocab if request.url.path == "/prod/query" else net).query(q).serialize(format="json")
             return httpx.Response(200, content=body, headers={"Content-Type": "application/sparql-results+json"})
@@ -223,6 +229,8 @@ async def test_reporter_reads_every_track_of_a_section():
 
     def fake(request: httpx.Request) -> httpx.Response:
         q = parse_qs(request.content.decode())["query"][0]
+        if CURATED_Q in q:
+            return httpx.Response(200, json=NO_ROWS)
         res = net.query(q)
         if res.type == "CONSTRUCT":
             return httpx.Response(200, text=res.graph.serialize(format="nt"))

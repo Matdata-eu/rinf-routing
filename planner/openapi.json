@@ -1818,10 +1818,11 @@
       "$ref": "#/components/schemas/PlaceRef"
      },
      "trains": {
-      "description": "trains[0] is the main train; others are alternatives",
+      "description": "trains[0] is the main train; others are alternatives. At most 8 (#260)",
       "items": {
        "$ref": "#/components/schemas/Train"
       },
+      "maxItems": 8,
       "minItems": 1,
       "title": "Trains",
       "type": "array"
@@ -1888,6 +1889,14 @@
       },
       "title": "Timings Ms",
       "type": "object"
+     },
+     "trains_not_searched": {
+      "description": "Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their plans are the main train's candidate routes reported for them, not routes of their own",
+      "items": {
+       "type": "string"
+      },
+      "title": "Trains Not Searched",
+      "type": "array"
      }
     },
     "required": [

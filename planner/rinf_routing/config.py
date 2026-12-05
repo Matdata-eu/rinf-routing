@@ -41,6 +41,9 @@ class Settings:
     cost_change_of_trains_km: float = field(default_factory=lambda: float(_env("RR_COST_CHANGE_OF_TRAINS_KM", "20")))
     # Handover candidates for staged journeys lie within this distance of the tier-5 route (ADR 0015).
     handover_corridor_km: float = field(default_factory=lambda: float(_env("RR_HANDOVER_CORRIDOR_KM", "200")))
+    # Trains of a journey request that each get their own full tiered search (#260); the rest are
+    # reported along the main train's candidate routes only.
+    max_trains_full_search: int = field(default_factory=lambda: max(1, int(_env("RR_MAX_TRAINS_FULL_SEARCH", "3"))))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
 
     def describe_url(self, env: str) -> str | None:

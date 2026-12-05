@@ -170,6 +170,11 @@ class JourneyOptions(_Model):
     max_plans: Annotated[int, Field(ge=1, le=8)] = 5
 
 
+# The most trains one journey request may carry (#260): past RR_MAX_TRAINS_FULL_SEARCH they are only
+# reported along the main train's routes, and above this the request is refused with a 422.
+MAX_TRAINS = 8
+
+
 class JourneyRequest(_Model):
     env: Literal["prod", "uat"] = Field(default="prod", description="RINF environment (ADR 0011)")
     origin: PlaceRef
@@ -189,7 +194,11 @@ class JourneyRequest(_Model):
             date_type.fromisoformat(v)  # 2026-02-30 is a ValueError: a 422
         return v
 
-    trains: list[Train] = Field(min_length=1, description="trains[0] is the main train; others are alternatives")
+    trains: list[Train] = Field(
+        min_length=1,
+        max_length=MAX_TRAINS,
+        description=f"trains[0] is the main train; others are alternatives. At most {MAX_TRAINS} (#260)",
+    )
     options: JourneyOptions = Field(default_factory=JourneyOptions)
     facilities: list[Facility] = Field(default_factory=list, description="The user's own facilities (ADR 0015)")
 
@@ -342,6 +351,11 @@ class JourneyResponse(_Model):
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
     timings_ms: dict[str, float] = Field(default_factory=dict)
+    trains_not_searched: list[str] = Field(
+        default_factory=list,
+        description="Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their "
+        "plans are the main train's candidate routes reported for them, not routes of their own",
+    )
 
 
 # --- Vehicle alternatives (POST /api/journeys/compare, #160) ------------------------------

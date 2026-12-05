@@ -188,9 +188,8 @@ async def test_findings_take_the_graph_that_publishes_their_element():
     t1, t2, lhs = "http://ex/t1", "http://ex/t2", "http://ex/lhs"
 
     def handler(request):
-        q = dict(httpx.QueryParams(request.content.decode()))["query"]
         if request.url.path.startswith("/net-test"):
-            rows = [{"e": {"value": lhs}}] if f"<{lhs}>" in q else []
+            rows = [{"e": {"value": lhs}}, {"e": {"value": "http://ex/elsewhere"}}]  # the whole curated graph
         else:
             rows = [
                 {"e": {"value": t1}, "g": {"value": "http://data.europa.eu/949/graph/0085"}},
@@ -206,3 +205,11 @@ async def test_findings_take_the_graph_that_publishes_their_element():
         t2: "http://data.europa.eu/949/graph/0083",
         lhs: CURATED_GRAPH,
     }
+
+
+async def test_finding_datasets_fail_soft():
+    def handler(request):
+        raise httpx.ConnectError("down")
+
+    tt = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    assert await datasets.of_elements(tt, "test", "net-test", ["http://ex/t1"]) == {}

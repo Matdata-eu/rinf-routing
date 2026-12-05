@@ -378,7 +378,7 @@ export interface JourneyRequest {
   avoid?: PlaceRef[];
   /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
   date?: string | null;
-  /** trains[0] is the main train; others are alternatives */
+  /** trains[0] is the main train; others are alternatives. At most 8 (#260) */
   trains: Train[];
   options?: JourneyOptions;
   /** The user's own facilities (ADR 0015) */
@@ -395,6 +395,8 @@ export interface JourneyResponse {
   /** True when no plan reaches the requested level; call /api/journeys/diagnose */
   diagnosis_available?: boolean;
   timings_ms?: Record<string, number>;
+  /** Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their plans are the main train's candidate routes reported for them, not routes of their own */
+  trains_not_searched?: string[];
 }
 
 export interface LanguageSkill {
