@@ -20,8 +20,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
   change traction, transload or change trains at a facility or station near the route, ranked
   with each train's own plans; every train now gets its own tiered search.
-- Plans: segments carry their sections of line and national line numbers; a staged plan
-  reports each leg with its own train and takes the worst leg's level (#211).
+- Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
+  may use, traction change and transloading, handover at any station, and at most 0 to 4
+  handovers. The user's own handover places (name, place, what can happen there) are kept in
+  this browser (`rr.facilities`) and sent with a journey that may hand over. The link carries
+  the choices as `alt` and `hnd`.
+- Web: accessibility checks (#195). axe checks every screen and the datasets dialog against WCAG
+  2.1 AA in light and dark, and two reflow checks cover 200 % and 400 % zoom. They run with the
+  browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
+  whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
+  the screen.
 - Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
   transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
   `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
