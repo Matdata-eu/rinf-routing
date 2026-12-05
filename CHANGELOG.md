@@ -18,6 +18,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on
+  1520 mm only, so a grain journey can start where only broad gauge runs (#218).
 - Every rule is not applicable where the track or its contact line states `era:notApplicable`
   for the property the rule reads; the network build copies those statements (ADR 0004).
 - Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
