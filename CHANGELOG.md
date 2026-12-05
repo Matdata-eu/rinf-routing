@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: a TripleTrail error or timeout in the staged search no longer fails
+  `POST /api/journeys`; the single-train plans are returned and `timings_ms` has `staged_failed`.
 - Web: buttons in the compare matrix are named starting with what they show, so speech input can
   say them (WCAG 2.5.3); the accessibility checks now cover compare, the date choices and the
   drivers screen (#195).
