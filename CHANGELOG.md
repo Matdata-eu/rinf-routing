@@ -7,7 +7,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
   and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
-  journey through Germany on a 2027 date that lists what changes from today.
+  journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.
 
 ## [0.4.0] - 2026-12-05
 
