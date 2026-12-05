@@ -14,10 +14,31 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
+  hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
+  compliant, or a specific case where there is a detector, asks for a check. New
+  `rr:checkWhere` and `rr:noCheck`. The network build writes booleans in canonical form
+  (Austria's "0"/"1") (rinf-atlas#214).
+- Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
+  needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
+  `rr:matches` may now be a boolean (rinf-atlas#213).
 - Axle load is not applicable on a track where the line category rule gives pass or fail
   ("The train's line category is checked instead"); where the line category is unknown, axle
   load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
   (rinf-atlas#166).
+
+### Changed
+- Load rules: when no load capability applies at the train's speed but a slower one allows the
+  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
+  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
+
+### Security
+- The web container sends a Content-Security-Policy, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` and, behind TLS, HSTS; it hides its version, limits
+  bodies to 1 MiB (16 MiB for a driver cover) and rate-limits each address on the API and the
+  map API (`RR_NGINX_API_RATE`, `RR_NGINX_TILE_RATE`). Every service has a health check.
+  `deploy/check-hardening.sh` checks a running stack; docs/operations.md covers the public
+  instance and backups (#393).
 
 ## [0.4.0] - 2026-12-05
 
@@ -28,6 +49,14 @@ and M4 (driver analysis, #237) pass on the Fixtureland test network but are not 
 real data; that is part of 1.0.0.
 
 ### Added
+- Performance: the budget in CI now also limits what a first-time visitor downloads per screen
+  (680 kB; 618 to 630 kB today). The fonts of the first screen are preloaded, and nginx serves
+  `index.html` with `no-cache` so a new release is picked up at once (#396).
+- Accessibility: a screen opened from inside the side panel (Find routes, a plan, Back) now puts
+  keyboard focus on its title instead of losing it. Every screen, staged plans and the print sheet
+  are checked with axe in both themes, and every Tab stop for a focus ring and a name.
+  docs/accessibility.md says what was checked, the known limits and how to report a problem; About
+  links to it (#395).
 - Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
   plan's via points, in a new tab. Only the route and the environment go along. Shown when
   `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of

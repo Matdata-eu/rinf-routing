@@ -28,3 +28,8 @@ cases:
     track: |
       <urn:track> era:trainDetectionSystem [ era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/20> ] .
     train: {"trainDetectionSystemType": ["http://data.europa.eu/949/concepts/train-detection/eratv/axle-counters"]}
+  - expect: unknown
+    why: the value train-detection/N is not in ERA's list and says nothing (rr unknownValue, rinf-routing#383)
+    track: |
+      <urn:track> era:trainDetectionSystem [ era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/N> ] .
+    train: {"trainDetectionSystemType": ["http://data.europa.eu/949/concepts/train-detection/10"]}
