@@ -7,6 +7,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
+- A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
+  driver data comes back in an error (ADR 0007, 0016; #381).
+
+### Added
+- Axle load is not applicable on a track where the line category rule gives pass or fail
+  ("The train's line category is checked instead"); where the line category is unknown, axle
+  load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
+  (rinf-atlas#166).
+
+### Changed
 - Load rules: when no load capability applies at the train's speed but a slower one allows the
   train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
   `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.

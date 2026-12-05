@@ -345,6 +345,12 @@ plain comparison:
   then writes nothing for the rule, so TripleTrail does not filter on it either. An empty
   service keeps the rule: the conservative side. The planner infers nothing; the web may
   pre-fill freight for a train with load groups.
+- `rr:notApplicableWhen [ rr:rule rule:lineCategory ]` (axle load, rinf-atlas#166): on a track
+  where the line category rule gives pass or fail, axle load is not applicable ("The train's line
+  category is checked instead"), since RINF's line category encodes axle load and mass per metre
+  together. Where the line category gives unknown or is not checked, axle load applies. The
+  profile writes nothing for axle load when the train has a line category, so the filter stays
+  permissive and the Reporter gives the exact result.
 - `rr:whenMissing rr:NotApplicable`: a track without the value publishes no limit, so the rule
   is not applicable there for the reason `rr:missingReason`, not unknown (ADR 0004). Every other
   rule keeps unknown.
