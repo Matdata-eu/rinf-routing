@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Staging: "Create the server" waits up to 10 minutes for a cancelled run to free the data
+  volume and retries a failed create; "Keep the server for a look" runs only when a server
+  was created.
 - Web: without WebGL, printing a plan no longer waits for a map picture, and the stand-in map
   is not a thenable; the print sheet says "Check needed" on a segment whose only open findings
   ask for a specific check; the estimate note describes its vehicle field (review follow-ups
