@@ -1,5 +1,5 @@
 # The geometry of every section of line that publishes one. Sections without a geometry get a
 # straight line between their operational points in the build.
-SELECT ?x (SAMPLE(?w) AS ?wkt) WHERE {
+SELECT ?x (SAMPLE(STR(?w)) AS ?wkt) WHERE {
   GRAPH ?g { ?x a era:SectionOfLine ; geo:hasGeometry/geo:asWKT ?w }
 } GROUP BY ?x

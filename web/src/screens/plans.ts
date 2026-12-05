@@ -63,6 +63,11 @@ export const plansScreen: ScreenDef = {
       return a;
     };
     const toPlan = planLink('Plan screen');
+    const compareLink = () => {
+      const a = h('a', { href: '#screen=compare' }, 'Compare trains');
+      a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'compare' }); });
+      return a;
+    };
     const detailLink = (p: Plan) => {
       const a = h('a', { href: `#screen=detail&plan=${encodeURIComponent(p.id)}`, class: 'more' }, `Why ${p.level}? Findings and data of plan ${p.rank}`);
       a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'detail', plan: p.id }); });
@@ -82,7 +87,7 @@ export const plansScreen: ScreenDef = {
       const names = titles(res.plans);
       const render = () => {
         body.replaceChildren(...[
-          h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change'), ' ', shareButton()),
+          h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change'), ' ', example ? null : compareLink(), ' ', shareButton()),
           example ? h('div', { class: 'note', role: 'status' }, h('b', {}, 'Example plans. '), 'The planner cannot compute journeys yet, so these come from example data and are not your journey.') : null,
           why,
           h('h3', {}, res.plans.length === 1 ? '1 plan found' : `${res.plans.length} plans found`),
