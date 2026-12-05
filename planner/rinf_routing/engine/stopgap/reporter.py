@@ -324,6 +324,8 @@ class Outcome:
     # the train's value the result comes from when not the rule's own (a stopping distance, #349)
     train: str | None = None
     set_by: tuple[str, ...] = ()
+    # records only at a lower speed allow the train: an operational fail, run at this speed (#383)
+    up_to: float | None = None
     no_check: bool = False  # every picked rr:option says rr:noCheck: rr:checkPath does not concern it
 
 
@@ -361,9 +363,15 @@ class Evaluator:
         self._kinds = kinds or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
-        return self._alternatives(
-            [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules], values
-        )
+        found = [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules]
+        result = {f.key: f.result for f in found}
+        found = [
+            self._finding(r, data, focus, values.get(r.key), values, judged=True)
+            if any(result.get(k) in (PASS, FAIL) for k in r.judged_by)
+            else f
+            for r, f in zip(self.rules, found, strict=True)
+        ]
+        return self._alternatives(found, values)
 
     def _alternatives(self, findings: list[Finding], values: Mapping[str, CombinedValue]) -> list[Finding]:
         """rr:anyOf: per group of alternative rules (ETCS or class B) the best result of those the
@@ -409,11 +417,17 @@ class Evaluator:
                     out[i] = f.model_copy(update={"result": b.result, "message": f"{f.message} Not needed: {note}."})
         return out
 
-    def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
+    def _finding(
+        self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values, judged: bool = False
+    ) -> Finding:
+        """``judged``: a rule named by this rule's rr:notApplicableWhen [ rr:rule ] gave pass or
+        fail on the track, so this one is not applicable there (line category, rinf-atlas#166)."""
         node = URIRef(rule.iri)
         excluded = [
             (k, v) for k, v in rule.not_applicable_when if v in map(str, _list(getattr(values.get(k), "value", None)))
         ]
+        if judged:
+            excluded.append(("", ""))
         if excluded:  # rr:notApplicableWhen: a passenger train and the freight length (rinf-atlas#161)
             out = Outcome(
                 NOT_APPLICABLE, [], _en(self.g, node, RR.notApplicableReason) or "It does not concern the train"
@@ -436,6 +450,8 @@ class Evaluator:
                 category, derogable, setters = RuleCategory.TECHNICAL, False, list(prevent.set_by)
             elif not said:
                 note = " Brake isolation not stated: whether the vehicles can switch the brake off decides between operational and technical."
+        if out.up_to is not None:  # a slower record allows the train: run slower (architect, #383)
+            category = RuleCategory.OPERATIONAL
         if rule.estimate_without and rule.estimate_note and out.result in (PASS, FAIL):
             other = values.get(rule.estimate_without)
             if other is None or not _list(other.value):  # axle load without mass per metre (#166)
@@ -446,7 +462,11 @@ class Evaluator:
             result=UNKNOWN if check else out.result,
             category=category,
             derogable=derogable,
-            mitigation=[Mitigation.SPECIFIC_CHECK] if check else self._mitigation(rule, out, cv),
+            mitigation=[Mitigation.SPECIFIC_CHECK]
+            if check
+            else [Mitigation.REPLAN_TRAIN]
+            if out.up_to is not None
+            else self._mitigation(rule, out, cv),
             message=self._check_message(node, check)
             if check
             else self._message(node, rule, out, train_value, cv) + note,
@@ -498,6 +518,8 @@ class Evaluator:
         """The train values that would pass the track values a rule failed on (#138); None where
         the rule cannot say in one condition (records, ranks, braking distance)."""
         g = self.g
+        if out.up_to is not None:
+            return PassCondition(constraint="speed_at_most", values=[_show([out.up_to])])
         if any((node, p, None) in g for p in (COMPAT.field, COMPAT.rank, RR.brakingDistance)):
             return None
         if g.value(node, RR.requires) == Literal(True):
@@ -795,28 +817,44 @@ class Evaluator:
 
         selects = list(self.g.objects(node, COMPAT.selectBy))
         records = list(data.objects(focus, path))
-        results, shown = [], []
+        results, shown, skipped, slower = [], [], [], []
         for rec in records:
             outs = [self._rule(f, data, rec, values, sub_key(f)) for f in fields]
             checked = [o for o in outs if o.result is not NOT_CHECKED]
             if not checked:
                 return Outcome(NOT_CHECKED, [])
-            shown += [v for o in checked for v in o.edge]
+            edge = [v for o in checked for v in o.edge]
             sel = [
                 self._rule(s, data, rec, self._capped(s, data, focus, values, sub_key(s)), sub_key(s)).result
                 for s in selects
             ]
             if FAIL in sel:
-                continue  # the record does not apply to this train (a lower speed)
+                skipped += edge  # the record does not apply to this train (a lower speed)
+                if max((o.result for o in checked), key=_WORST.index) is PASS:
+                    slower += self._select_values(selects, data, rec)
+                continue
+            shown += edge  # only the records that apply are named in the finding
             results.append(max((o.result for o in checked), key=_WORST.index))
         if not records:
             if not any(_list(getattr(values.get(sub_key(f) or ""), "value", None)) for f in fields):
                 return Outcome(NOT_CHECKED, [])
             return Outcome(FAIL if fail_missing else UNKNOWN, [])
-        if not results:
-            return Outcome(FAIL, shown)  # records, none at the train's speed
+        if not results:  # records, none at the train's speed
+            if slower:  # RINF permits the train up to a lower speed: a speed restriction (#383)
+                up_to = max(slower)
+                return Outcome(FAIL, skipped, note=f"Compatible up to {_show([up_to])} km/h.", up_to=up_to)
+            return Outcome(FAIL, skipped)
         pick = min if kind == "hasValue" else max
         return Outcome(pick(results, key=_WORST.index), shown)
+
+    def _select_values(self, selects, data, rec) -> list[float]:
+        """The numbers a record is selected by (its load capability speed)."""
+        out = []
+        for sub in selects:
+            path = self.g.value(sub, COMPAT.edgePath)
+            if path is not None:
+                out += [n for t in data.objects(rec, shacl_path(self.g, path)) if (n := _num(_py(t))) is not None]
+        return out
 
     def _capped(self, sub, data, focus, values, key):
         """rr:capPath on a compat:selectBy: the train value it selects records by is capped at the

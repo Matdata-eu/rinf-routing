@@ -125,6 +125,37 @@ def test_records_at_the_train_speed_and_unranked_categories():
     )
 
 
+def test_a_finding_names_only_the_records_at_the_train_speed():
+    # rinf-routing#383: a slower record (C2 at 120) must not appear in the finding at 140
+    track = """<urn:track> era:maximumPermittedSpeed 160 ; era:trackLoadCapability
+        [ era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 160 ],
+        [ era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 ] ."""
+    finding = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 140})
+    assert finding.result is RuleResult.PASS
+    assert finding.infra_value == "90"
+    # none at the train's speed: the finding still names the records it found
+    slow = _run("axleLoad", track.replace("Speed 160 ;", "Speed 200 ;"), {"axleLoad": 22, "maxSpeed": 200})
+    assert slow.result is RuleResult.FAIL and "40" in (slow.infra_value or "")
+    # no record at 200, but D4 at 160 allows 22 t: a speed restriction (see the next test)
+    assert slow.category is RuleCategory.OPERATIONAL and slow.passes_with.values == ["160"]
+
+
+def test_a_load_allowed_only_at_a_lower_speed_is_a_speed_restriction():
+    # architect on #383: no record at 140; D4 at 100 allows 22 t, C2 at 120 does not: run at
+    # 100 km/h or less. A record at the train's speed that fails stays a technical fail.
+    track = """<urn:track> era:trackLoadCapability
+        [ era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 ],
+        [ era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 ] ."""
+    finding = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 140})
+    assert finding.result is RuleResult.FAIL and finding.category is RuleCategory.OPERATIONAL
+    assert finding.passes_with is not None and finding.passes_with.constraint == "speed_at_most"
+    assert finding.passes_with.values == ["100"] and "Compatible up to 100 km/h." in finding.message
+    assert finding.mitigation == [Mitigation.REPLAN_TRAIN]
+    assert level_of([finding]) is Level.C
+    at_speed = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 120})
+    assert at_speed.category is RuleCategory.TECHNICAL and at_speed.passes_with is None
+
+
 def test_constructs_beyond_compat_are_refused():
     from rdflib import URIRef
     from rdflib.namespace import SH
@@ -812,3 +843,31 @@ def test_snow_ice_and_hail_writes_a_boolean_for_tripletrail():
     nominal = [t for t in profile({"snowIceHail": [ice + "S1"]}, paths).triples if path in t]
     assert len(nominal) == 1 and nominal[0].endswith('"false"^^<http://www.w3.org/2001/XMLSchema#boolean> .')
     assert not [t for t in profile({"snowIceHail": [ice + "Severe"]}, paths).triples if path in t]
+
+
+@pytest.mark.parametrize(
+    ("track", "line", "expect"),
+    [
+        ("lclc:90", "40", RuleResult.NOT_APPLICABLE),  # line category passes: it checked the axle load
+        ("lclc:40", "120", RuleResult.NOT_APPLICABLE),  # line category fails: the same
+        (None, "40", RuleResult.UNKNOWN),  # line category unknown: axle load still applies
+        ("lclc:90", None, RuleResult.PASS),  # no line category: axle load alone
+    ],
+)
+def test_axle_load_gives_way_where_the_line_category_is_judged(track, line, expect):
+    """rinf-atlas#166 (architect): rr:notApplicableWhen [ rr:rule rule:lineCategory ]: axle load
+    is not applicable only where the line category gives pass or fail; the profile writes
+    nothing for axle load when the train has a line category, and the Reporter decides."""
+    from rinf_routing.engine.stopgap.profiles import profile
+    from rinf_routing.network.rule_data import vehicle_paths
+
+    lclc = "http://data.europa.eu/949/concepts/load-capability-line-categories/"
+    lc = f"<urn:lc> era:loadCapabilityLineCategory {track} ; era:loadCapabilitySpeed 100 ." if track else ""
+    train = {"axleLoad": 20} | ({"lineCategory": [lclc + line]} if line else {})
+    f = _run("axleLoad", f"<urn:track> era:trackLoadCapability <urn:lc> . {lc}", train)
+    assert f.result is expect
+    if expect is RuleResult.NOT_APPLICABLE:
+        assert "The train's line category is checked instead" in f.message and f.set_by == []
+    paths = vehicle_paths((ROOT / "rules" / "rules.ttl").read_text())
+    axle = "http://data.europa.eu/949/staticAxleLoadNormalPayload"
+    assert bool([t for t in profile(train, paths).triples if axle in t]) is (line is None)

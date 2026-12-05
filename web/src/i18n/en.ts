@@ -1036,6 +1036,8 @@ export const en = {
   'about.links.repo': '{link}: the code, the rules and the list of curated data with its sources.',
   'about.links.repoName': 'The repository',
   'about.links.privacy': '{link}: what this app keeps in your browser and what it sends.',
+  'about.links.a11y': '{link}: what was checked, the known limits and how to report a problem.',
+  'about.links.a11yName': 'Accessibility',
   'about.licence': 'Licence: to be announced.',
   'about.news': 'What\'s new',
   'about.news.none': 'No changes listed yet.',
