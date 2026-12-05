@@ -4,6 +4,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- The planner's number of uvicorn workers is a setting, `RR_WORKERS` (default 2). Staging runs 4,
+  since its load test left six of eight vCPU idle (#366).
+
 ### Fixed
 - Staging: "Create the server" waits up to 10 minutes for a cancelled run to free the data
   volume and retries a failed create; "Keep the server for a look" runs only when a server

@@ -69,6 +69,8 @@ services:
       RR_TRIPLETRAIL_TOKEN: ${RR_TRIPLETRAIL_TOKEN:?set RR_TRIPLETRAIL_TOKEN in .env}
       RR_ENVS: ${RR_ENVS:-prod,uat}
       RR_NETWORK_WATCH_S: ${RR_NETWORK_WATCH_S:-300}
+      # uvicorn workers, each about one core and 0.5 GiB; see docs/operations.md.
+      RR_WORKERS: ${RR_WORKERS:-2}
       RR_DESCRIBE_URL_PROD: ${RR_DESCRIBE_URL_PROD:-}
       RR_DESCRIBE_URL_UAT: ${RR_DESCRIBE_URL_UAT:-}
     ports:

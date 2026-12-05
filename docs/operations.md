@@ -17,8 +17,8 @@ PROD, so a fresh install stays not ready until the first build ends.
 
 ## Metrics
 
-`GET /metrics` returns the Prometheus text format. The image runs two uvicorn workers and sets
-`PROMETHEUS_MULTIPROC_DIR`, so one scrape covers both. The network gauges are read from
+`GET /metrics` returns the Prometheus text format. The image runs `RR_WORKERS` uvicorn workers (2 by default) and sets
+`PROMETHEUS_MULTIPROC_DIR`, so one scrape covers them all. The network gauges are read from
 TripleTrail at most once a minute, on a scrape.
 
 | Metric | Type | Labels | What |
@@ -68,8 +68,10 @@ for reading by hand). `RR_LOG_LEVEL` sets the level (default `INFO`).
 
 ## Limits
 
-Every number is per uvicorn worker, set by environment variable. The image runs two workers, so the
-effective rate limit and heavy-request cap are double what is set.
+Every number is per uvicorn worker, set by environment variable. The image runs `RR_WORKERS`
+workers (2 by default, 4 on staging), so the effective rate limit and heavy-request cap are that
+many times what is set. A worker takes about one core and 0.5 GiB. Give it the cores TripleTrail
+does not use: on staging's 8 vCPU, TripleTrail stayed under one core in the load test.
 
 | What | Default | Answer |
 |---|---|---|

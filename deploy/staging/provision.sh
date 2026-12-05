@@ -28,6 +28,8 @@ RR_TRIPLETRAIL_TOKEN=$(openssl rand -hex 32)
 RR_ENVS=prod,uat
 RR_ONLY_GRAPHS=
 RR_IMAGE=local/rinf-routing
+# cpx42 has 8 vCPU; TripleTrail uses less than one under load (docs/operations.md).
+RR_WORKERS=4
 ENV
 chmod 600 .env
 
