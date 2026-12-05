@@ -3762,6 +3762,21 @@
     "additionalProperties": false,
     "description": "One field of the vehicle editor: a value a rule reads from the vehicle.",
     "properties": {
+     "combine_by": {
+      "description": "How the vehicles' values make the train's (rr:combineBy, else what the constraint implies): also which of several values one vehicle states counts, e.g. max for the largest of an ERATV record's nested values",
+      "enum": [
+       "sum",
+       "max",
+       "min",
+       "intersection",
+       "union",
+       "all",
+       "spacing",
+       "ratio"
+      ],
+      "title": "Combine By",
+      "type": "string"
+     },
      "comment": {
       "anyOf": [
        {
@@ -3872,7 +3887,8 @@
      "label",
      "datatype",
      "multiple",
-     "group"
+     "group",
+     "combine_by"
     ],
     "title": "VehicleParam",
     "type": "object"

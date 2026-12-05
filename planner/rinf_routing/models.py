@@ -736,6 +736,11 @@ class VehicleParam(_Model):
         default=None, description="Meta.inputs only: the vehicles whose values make the train's (rr:scope)"
     )
     order: int | None = Field(default=None, description="Meta.inputs only: rr:order, lowest first")
+    combine_by: Literal["sum", "max", "min", "intersection", "union", "all", "spacing", "ratio"] = Field(
+        description="How the vehicles' values make the train's (rr:combineBy, else what the constraint "
+        "implies): also which of several values one vehicle states counts, e.g. max for the "
+        "largest of an ERATV record's nested values"
+    )
 
 
 class RuleInfo(_Model):

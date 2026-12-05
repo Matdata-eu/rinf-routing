@@ -23,6 +23,7 @@ from rdflib.namespace import RDF, RDFS, SH, XSD
 from .models import Meta, ParamValue, RuleInfo, VehicleParam
 from .network.queries import is_iri
 from .rules import COMPAT, RR, Rule, parse_rules
+from .train import combine_by
 from .tripletrail import TripleTrail
 
 log = logging.getLogger("rinf_routing.meta")
@@ -84,6 +85,7 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
                 multiple=datatype == "concept",
                 comment=_en(g, node, RDFS.comment),
                 group=_en(g, node, RR.paramGroup) or r.group.capitalize(),
+                combine_by=combine_by(r),
             ),
             _last(g, g.value(own, COMPAT.edgePath)),
             [str(n) for n in g.objects(node, COMPAT.noneValue)],

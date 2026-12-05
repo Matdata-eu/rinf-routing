@@ -20,6 +20,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- /api/meta: each vehicle parameter carries `combine_by`, how vehicles' values combine (for
+  the web's nested ERATV values).
 - Web: braking inputs in the editors. A vehicle has a braked mass and a braked mass percentage
   (filled from ERATV 4.7.6 where known), and a train shows the λ the planner works out from its
   vehicles, which can be overridden, and takes a brake position (G, P or R) (#353).
