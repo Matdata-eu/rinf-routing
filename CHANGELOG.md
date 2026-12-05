@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: buttons in the compare matrix are named starting with what they show, so speech input can
+  say them (WCAG 2.5.3); the accessibility checks now cover compare, the date choices and the
+  drivers screen (#195).
 - A plan no longer fails when TripleTrail cannot list the datasets it passes: the list is empty.
 - Web, checked against a real Fixtureland journey: place search asks the planner
   (`/api/places`) instead of the example list; places and infrastructure managers that the
