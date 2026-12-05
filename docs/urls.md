@@ -21,6 +21,8 @@ newer version survives a round trip through an older one.
 | `acc` | levels, `,` separated (`B,C,D`); `-` for none | `B,C` | Plans shown besides level A: B missing data, C operational, D exceptional transport. |
 | `trn` | text | empty | The train's name. |
 | `train` | [the train](#the-train), compressed | none | The train: vehicles, groups and train-level values. |
+| `alt` | train names, `,` separated | none | Other trains the journey may change to (ADR 0015). Only the names travel: the recipient's own trains with those names are used, others are left out. |
+| `hnd` | `tc`, `tl`, `ns`, `m0`…`m4`, `,` separated | none | Handovers the planner may use: `tc` traction change, `tl` transloading, `ns` traction change only at known facilities (not at any station), `mN` at most N handovers (2 when absent). |
 
 Following RINF Atlas's `docs/urls.md`, later screens add their own keys here.
 

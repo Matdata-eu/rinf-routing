@@ -17,6 +17,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
+  may use, traction change and transloading, handover at any station, and at most 0 to 4
+  handovers. The user's own handover places (name, place, what can happen there) are kept in
+  this browser (`rr.facilities`) and sent with a journey that may hand over. The link carries
+  the choices as `alt` and `hnd`.
 - Web: accessibility checks (#195). axe checks every screen and the datasets dialog against WCAG
   2.1 AA in light and dark, and two reflow checks cover 200 % and 400 % zoom. They run with the
   browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
