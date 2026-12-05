@@ -235,6 +235,13 @@ class B rule passes. A train without ETCS therefore runs on its class B system u
 level 2 overlay, and fails where the track lists only ETCS, another class B system, or
 `train-protection-legacy-systems/00` ("None", the class B rule's `compat:noneValue`).
 
+`rr:allOf` joins rules of a group into one alternative, which counts as the worst of them (#175,
+as in RINF Atlas): the ETCS level and the ETCS system compatibility (`rr:allOf "etcs"`), so ETCS
+is an alternative to class B only when both match; GSM-R voice and data (`rr:allOf "gsmr"`)
+against class B radio (`rr:anyOf "radio"`). A rule the train has no value for is left out of its
+alternative. In TripleTrail the group's rule passes on any member, which is more lenient: the
+Reporter gives the exact level.
+
 TripleTrail cannot take the best of two rules, so the network build adds one rule per group to
 every rules graph (`network/tiers.py`), with `sh:hasValue` over `sh:alternativePath` of the
 group's paths, and the train profile writes the values of all the group's rules at
