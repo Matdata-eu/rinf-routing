@@ -256,7 +256,9 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
   out edges by rule, most edges first, each with the rule's sentence for one of them (both
   values), the operational points on the origin's side (`places`) and the tracks (`elements`).
   `rule` is the key of the first cut, `frontier` the points of every cut, and `message` the
-  first cut's sentence with its places.
+  first cut's sentence with its places. A staged request (more than one train, transloading
+  allowed, a handover left) cut by the track gauge also says when no curated transloading or
+  gauge change facility is at the frontier (#307, ADR 0015).
 - `cut-by-avoid`: avoiding the request's `avoid` places leaves no route for this leg, at this
   level or at all, but there is one without avoiding them.
 - `cut-by-via`: this leg has no route at this level, but the journey without the via points

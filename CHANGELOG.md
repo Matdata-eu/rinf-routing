@@ -22,6 +22,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   switch the brake off (new inputs `...BrakePrevention`, ERATV 4.7.4.x.2). A fitted vehicle that
   cannot makes a failure technical (level E); one that can keeps it operational (C); without the
   value the finding says brake isolation is not stated (rinf-atlas#156). Network schema 12.
+- Diagnosis: a staged request (alternatives, transloading allowed) cut by a gauge break says
+  when no transloading or gauge change facility is listed at the break (#307, ADR 0015).
 - Journeys: a section of line takes only the tracks valid on the plan's date. Another version
   of the same section (Germany publishes 2026 and 2027 in full) no longer counts as a parallel
   track whose values can make the section pass (#303).
