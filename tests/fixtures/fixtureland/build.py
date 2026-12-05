@@ -32,7 +32,7 @@ GAUGING = {
     "GB": ERA + "concepts/gaugings/20",
     "GC": ERA + "concepts/gaugings/30",
 }
-AC25 = (ERA + "concepts/energy-supply-systems/AC25", "AC 25 kV-50 Hz")
+AC25 = (ERA + "concepts/energy-supply-systems/AC10", "AC 25 kV-50 Hz")  # ERA calls it AC10 (#125)
 # The energy rule's compat:noneValue: a diesel vehicle declares it as its only value, which
 # makes the energy rule not_applicable instead of not_checked (ADR 0004).
 NOT_ELECTRIFIED = (ERA + "concepts/contact-line-systems/40", "Not electrified")
