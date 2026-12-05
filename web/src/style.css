@@ -316,6 +316,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .train-strip { display: flex; gap: 3px; align-items: flex-end; width: max-content; }
 .tv { position: relative; height: 30px; border-radius: 4px; background: var(--accent-soft); border: 1.5px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text); box-sizing: border-box; }
 .tv.cab { border-top-left-radius: 14px; background: var(--accent); color: var(--on-accent); }
+.tv.traction:not(.cab) { background: color-mix(in srgb, var(--accent) 38%, var(--surface)); }
 .tv.tail::after { content: ''; position: absolute; right: -4px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--lv-E-ink); }
 .tv.no-length { border-style: dashed; }
 .tv.fold { background: none; border: 1.5px dashed var(--border); color: var(--muted); padding: 0 6px; width: auto; }
@@ -490,6 +491,34 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ps-foot { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 4px; font-size: 8pt; color: var(--muted); }
 .ps-link { word-break: break-all; font-family: var(--mono); }
 .eratv-tag { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+/* Derive trains (#213). */
+.derive { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.derive summary { cursor: pointer; font-weight: 600; }
+.derive[open] { display: grid; gap: 8px; }
+.derive-list { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+
+/* Drivers (#196). */
+.drivers { display: grid; gap: 12px; margin-top: 12px; }
+.drv-actions { flex-wrap: wrap; }
+.drv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.drv-card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.drv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.drv-head h3 { margin: 0; font-size: 15px; }
+.drv-card p { margin: 2px 0 0; }
+.drv-files { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.drv-files h3 { margin: 0; font-size: 15px; }
+.drv-form { display: grid; gap: 14px; }
+.drv-form > h3 { margin: 4px 0 0; font-size: 17px; }
+.drv-form > h3:focus { outline: none; }
+.drv-fs { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.drv-fs .help { margin: 0; }
+.drv-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.drv-row { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; background: var(--bg); }
+.drv-row > .btn.small { justify-self: start; }
+.drv-row .field.small .fld { max-width: 12rem; }
+.drv-status:empty { display: none; }
+.drv-status { margin-top: 8px; font-size: 13px; }
+
 /* Compare trains on one journey (#181). */
 .cmp-pick { display: grid; gap: 8px; margin-bottom: 12px; }
 .cmp-pick fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }

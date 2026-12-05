@@ -5,6 +5,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- A plan no longer fails when TripleTrail cannot list the datasets it passes: the list is empty.
 - Web, checked against a real Fixtureland journey: place search asks the planner
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
@@ -21,6 +22,30 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
   whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
   the screen.
+- Web: derive trains in the train builder (#213). The same load with each of my other
+  locomotives, each a new saved train that keeps the load and the traction's count and roles,
+  for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
+  group's kind is labelled Kind, and a vehicle used as traction in one of my trains is offered
+  as traction when added.
+- Web: the Drivers screen (#196). It keeps a table of drivers in this browser, in the Driver
+  shape of ADR 0016: code, optional name, licence category, pool, the vehicles they may drive
+  (own vehicles, ERATV types or series names), route knowledge (sections of line typed or picked
+  on the map, national lines, or every section between two places), the train protection and
+  signalling systems they are trained on, and languages with their level. Drivers can be
+  filtered by pool, removed with undo, and exported and imported as JSON. They are never put in
+  a link.
+- Plans: segments carry their sections of line and national line numbers; a staged plan
+  reports each leg with its own train and takes the worst leg's level (#211).
+- Operating languages of the infrastructure managers (#234, ADR 0016): `data/im-languages.ttl`
+  per country (an entry per IM wins), any one language at CEFR B1, cited to Directive (EU)
+  2016/882, read by `rinf_routing.im_languages` for the driver cover (`RR_IM_LANGUAGES_PATH`).
+  Entries are not yet checked against each IM's Network Statement (`rr:checked false`).
+- Rules: `rr:alsoFits` on a rule says that a vehicle value implies others (a GA vehicle also
+  fits GB and GC); the planner adds them before combining the train. The gauging rule nests
+  G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
+  profile (#229).
+- `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
+  edge with the train's level (A to E) on its track, for the Network view.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by

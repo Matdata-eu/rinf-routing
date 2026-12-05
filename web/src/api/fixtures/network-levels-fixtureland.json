@@ -1,0 +1,302 @@
+{
+  "type": "FeatureCollection",
+  "env": "test",
+  "date": "2026-12-05",
+  "truncated": false,
+  "levels": {
+    "A": 3,
+    "B": 2,
+    "C": 1,
+    "D": 1,
+    "E": 6,
+    "none": 0
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-U1-U4",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            2.0,
+            55.5
+          ],
+          [
+            2.2,
+            55.4
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-U1-U4",
+        "network": "sol",
+        "level": "E"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-U1-U2",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            2.0,
+            55.5
+          ],
+          [
+            2.4,
+            55.5
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-U1-U2",
+        "network": "sol",
+        "level": "E"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-U4-U3",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            2.2,
+            55.4
+          ],
+          [
+            2.9,
+            55.5
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-U4-U3",
+        "network": "sol",
+        "level": "E"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-U2-U3",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            2.4,
+            55.5
+          ],
+          [
+            2.9,
+            55.5
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-U2-U3",
+        "network": "sol",
+        "level": "E"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-B-H",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.15,
+            56.0
+          ],
+          [
+            3.15,
+            56.15
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-B-H",
+        "network": "sol",
+        "level": "E"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-B-F",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.15,
+            56.0
+          ],
+          [
+            3.3,
+            55.92
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-B-F",
+        "network": "sol",
+        "level": "E"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-B-E",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.15,
+            56.0
+          ],
+          [
+            3.3,
+            55.97
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-B-E",
+        "network": "sol",
+        "level": "D"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-B-D",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.15,
+            56.0
+          ],
+          [
+            3.3,
+            56.03
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-B-D",
+        "network": "sol",
+        "level": "C"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-A-I",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.0,
+            56.0
+          ],
+          [
+            3.0,
+            56.15
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-A-I",
+        "network": "sol",
+        "level": "B"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-B-C",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.15,
+            56.0
+          ],
+          [
+            3.3,
+            56.08
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-B-C",
+        "network": "sol",
+        "level": "B"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-A-G",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.0,
+            56.0
+          ],
+          [
+            3.15,
+            55.85
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-A-G",
+        "network": "sol",
+        "level": "A"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-A-B",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.0,
+            56.0
+          ],
+          [
+            3.15,
+            56.0
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-A-B",
+        "network": "sol",
+        "level": "A"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "http://example.org/fixtureland/track-G-F",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.15,
+            55.85
+          ],
+          [
+            3.3,
+            55.92
+          ]
+        ]
+      },
+      "properties": {
+        "track": "http://example.org/fixtureland/track-G-F",
+        "network": "sol",
+        "level": "A"
+      }
+    }
+  ]
+}

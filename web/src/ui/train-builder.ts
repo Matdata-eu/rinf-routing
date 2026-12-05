@@ -27,6 +27,11 @@ function catalogue(): Vehicle[] {
   return out;
 }
 
+const TRACTION = /loco|emu|dmu|unit|traction|vectron|traxx/i;
+/** A vehicle that moves a train: used as traction in one of the user's trains, or named so. */
+const isTraction = (v: Vehicle, trains: Train[]) =>
+  trains.some((t) => t.groups.some((g) => g.vehicle === v.id && g.kind === 'traction')) || TRACTION.test(`${v.id} ${v.label ?? ''}`);
+
 const lengthOf = (v: Vehicle | undefined) => {
   const n = v?.values?.length;
   return typeof n === 'number' && n > 0 ? n : null;
@@ -79,6 +84,7 @@ export function trainBuilder(): HTMLElement {
 
   function open(t: Train | null) {
     current = t ? structuredClone(t) : null;
+    derivePicked = null;
     dirty = false;
     combined = null;
     note = '';
@@ -112,7 +118,7 @@ export function trainBuilder(): HTMLElement {
     if (!v || !current) return;
     if (!current.vehicles.some((x) => x.id === v.id)) current.vehicles.push(structuredClone(asVehicle(v))); // no note: the planner refuses unknown fields
     const first = !current.groups.length;
-    const traction = /loco|emu|unit|traction/i.test(`${v.id} ${v.label}`) || first;
+    const traction = isTraction(v, trains) || first;
     current.groups.push({ vehicle: v.id, count: 1, kind: traction ? 'traction' : 'load', roles: first ? ['leading_cab'] : [] });
     changed();
   }
@@ -152,7 +158,7 @@ export function trainBuilder(): HTMLElement {
         if (count > FOLD && j === count - 1) strip.append(h('div', { class: 'tv fold' }, `… ${count - 3} more`));
         const cab = j === 0 && g.roles?.includes('leading_cab');
         const tail = gi === t.groups.length - 1 && j === count - 1;
-        strip.append(h('div', { class: `tv${cab ? ' cab' : ''}${tail ? ' tail' : ''}${len ? '' : ' no-length'}`, style: `width:${w}px`, title: `${groupName(g)}${len ? `, ${fmt.format(len)} m` : ', no length: drawn as 20 m'}` },
+        strip.append(h('div', { class: `tv${g.kind === 'traction' ? ' traction' : ''}${cab ? ' cab' : ''}${tail ? ' tail' : ''}${len ? '' : ' no-length'}`, style: `width:${w}px`, title: `${groupName(g)}${len ? `, ${fmt.format(len)} m` : ', no length: drawn as 20 m'}` },
           g.roles?.includes('pantograph_raised') ? h('span', { class: 'tv-panto' }) : null,
           h('span', { class: 'tv-name' }, `${k + j}`),
           h('span', { class: 'tv-axles' }, h('i'), h('i'), h('i'), h('i'))));
@@ -197,7 +203,7 @@ export function trainBuilder(): HTMLElement {
       return b;
     };
     const last = current!.groups.length - 1;
-    const li = h('li', { class: 'group', 'data-group': String(gi), tabindex: '0', draggable: 'true', 'aria-label': `${gi + 1}. ${groupName(g)}, ${g.count ?? 1} ×` },
+    const li = h('li', { class: 'group', 'data-group': String(gi), tabindex: '0', draggable: 'true', 'aria-label': `${gi + 1}. ${groupName(g)}, ${g.count ?? 1} ×, ${g.kind === 'traction' ? 'traction' : 'load'}` },
       h('div', { class: 'group-head' },
         h('span', { class: 'grip', 'aria-hidden': 'true' }, '⋮⋮'),
         h('b', {}, groupName(g)),
@@ -207,7 +213,7 @@ export function trainBuilder(): HTMLElement {
         btn(`Remove ${groupName(g)}`, '×', () => { current!.groups.splice(gi, 1); changed(); })),
       h('div', { class: 'group-fields' },
         h('span', { class: 'fld-inline' }, h('label', { for: `${id}-count` }, 'Count'), count),
-        h('span', { class: 'fld-inline' }, h('label', { for: `${id}-kind` }, 'Role'), kind),
+        h('span', { class: 'fld-inline' }, h('label', { for: `${id}-kind` }, 'Kind'), kind),
         role('leading_cab', 'Leading cab'),
         role('pantograph_raised', 'Pantograph raised')));
     li.addEventListener('keydown', (e) => {
@@ -220,6 +226,66 @@ export function trainBuilder(): HTMLElement {
     li.addEventListener('dragleave', () => li.classList.remove('drop'));
     li.addEventListener('drop', (e) => { e.preventDefault(); li.classList.remove('drop'); move(dragFrom, gi); });
     return li;
+  }
+
+  // ---------- derive trains: the same load with each of my locomotives (#213, ADR 0015) ----------
+  let derivePicked: Set<string> | null = null;
+  let deriveOpen = false;
+  function deriveBox(): HTMLElement | null {
+    const t = current!;
+    const load = t.groups.filter((g) => g.kind !== 'traction');
+    const own = t.groups.filter((g) => g.kind === 'traction');
+    if (!load.length || !own.length) return null;
+    // My locomotives: my vehicles and the traction of my trains, without this train's own.
+    const seen = new Set(own.map((g) => g.vehicle));
+    const locos: Vehicle[] = [];
+    for (const v of [...savedVehicles(), ...trains.flatMap((x) => x.groups.filter((g) => g.kind === 'traction').map((g) => x.vehicles.find((y) => y.id === g.vehicle)).filter((y): y is Vehicle => !!y))]) {
+      if (seen.has(v.id) || !isTraction(v, trains)) continue;
+      seen.add(v.id);
+      locos.push(v);
+    }
+    const box = h('details', { class: 'derive', id: 'derive', open: deriveOpen }, h('summary', {}, 'Derive trains: this load with my other locomotives'));
+    box.addEventListener('toggle', () => { deriveOpen = box.open; });
+    if (!locos.length) {
+      box.append(h('p', { class: 'help' }, 'No other locomotives yet. Add one on this screen (ERATV or New vehicle), or use one as traction in another train.'));
+      return box;
+    }
+    derivePicked ??= new Set(locos.map((v) => v.id));
+    const boxes = locos.map((v, i) => {
+      const c = h('input', { type: 'checkbox', id: `derive-${i}`, checked: derivePicked!.has(v.id) }) as HTMLInputElement;
+      c.addEventListener('change', () => { if (c.checked) derivePicked!.add(v.id); else derivePicked!.delete(v.id); });
+      return h('div', { class: 'opt' }, c, h('label', { for: `derive-${i}` }, v.label ?? v.id));
+    });
+    const go = h('button', { type: 'button', class: 'btn small', id: 'derive-go' }, 'Create the trains');
+    go.addEventListener('click', () => derive(locos.filter((v) => derivePicked!.has(v.id))));
+    box.append(
+      h('p', { class: 'help', id: 'derive-help' }, `Each new train keeps this train’s load (${load.map((g) => `${g.count ?? 1} × ${groupName(g)}`).join(', ')}) and puts the locomotive in place of ${own.map(groupName).join(' and ')}, with the same count and roles. The planner can then change traction between them.`),
+      h('fieldset', { class: 'derive-list', 'aria-describedby': 'derive-help' }, h('legend', { class: 'lbl' }, 'Locomotives'), ...boxes),
+      go);
+    return box;
+  }
+
+  function derive(locos: Vehicle[]) {
+    const t = current!;
+    if (!locos.length) { note = 'Tick at least one locomotive.'; draw(); return; }
+    const base = t.label.trim() || 'Unnamed train';
+    const made: string[] = [];
+    const skipped: string[] = [];
+    for (const loco of locos) {
+      const label = `${base} with ${loco.label ?? loco.id}`;
+      if (trains.some((x) => x.label === label)) { skipped.push(label); continue; }
+      const own = new Set(t.groups.filter((g) => g.kind === 'traction').map((g) => g.vehicle));
+      const groups = t.groups.map((g) => (g.kind === 'traction' ? { ...structuredClone(g), vehicle: loco.id } : structuredClone(g)));
+      const vehicles = [...t.vehicles.filter((v) => !own.has(v.id) && groups.some((g) => g.vehicle === v.id)).map((v) => structuredClone(v)), structuredClone(asVehicle(loco))];
+      trains = [...trains, { id: newId('t'), label, vehicles, groups, ...(t.values ? { values: structuredClone(t.values) } : {}) }];
+      made.push(label);
+    }
+    const ok = !made.length || saveTrains(trains);
+    if (!ok) trains = savedTrains();
+    note = !ok ? 'This browser refused to store the trains (storage full or blocked).'
+      : `${made.length ? `Created ${made.length} train${made.length === 1 ? '' : 's'}: ${made.join('; ')}. They are offered on the Plan screen.` : 'No new trains.'}${skipped.length ? ` Already there: ${skipped.join('; ')}.` : ''}`;
+    draw();
+    root.querySelector<HTMLElement>('#derive-go')?.focus();
   }
 
   // ---------- combined values ----------
@@ -287,6 +353,7 @@ export function trainBuilder(): HTMLElement {
           current.groups.length > 1 ? h('p', { class: 'help' }, 'Reorder by dragging, with the arrow buttons, or with Alt+Up and Alt+Down on a line.') : null,
           h('div', { class: 'row' }, h('label', { class: 'sr', for: 'add-vehicle' }, 'Add a vehicle'), add, rev),
           combinedTable(),
+          deriveBox(),
           h('div', { class: 'row' }, saveBtn, del, dirty ? h('span', { class: 'muted small' }, 'Not saved yet') : null),
           note ? h('p', { class: 'small', role: 'status' }, note) : null));
     }
