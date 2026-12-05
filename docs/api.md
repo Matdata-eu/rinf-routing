@@ -10,6 +10,7 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
+| `GET /api/facilities?env=` | done | Curated facilities matched to the environment's operational points |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
@@ -141,6 +142,12 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - A **segment** is a run of consecutive edges with the same network level (`micro`, `sol`,
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
+  `sections` lists the sections of line those elements are part of, and `line_ids` their national
+  line numbers (`era:nationalLine/era:lineId`, for example "6343"), for the driver cover (ADR
+  0015). A segment inside a station, whose tracks belong to an operational point only, has none.
+- In a staged journey each leg is reported with its own train (`leg.train`), and the plan's level
+  is the worst leg's level. Its length is the legs' lengths added up, and its `handovers` say
+  where the trains change.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
   with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
   and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.
@@ -217,6 +224,48 @@ edges between them are the ones the rules left out (when the parts do not touch,
 leaving the origin's part). The Reporter names the rule behind each. Errors as for
 `/api/journeys`.
 
+## POST /api/network/levels
+
+The Network view (#158). Request: `NetworkLevelsRequest`, with `bbox` as `[west, south, east,
+north]` in degrees, `env`, `date` (default today) and `train` (as in `POST /api/journeys`).
+Response: `NetworkLevels`, a GeoJSON FeatureCollection of the routed edges (`rr:Edge` in
+`net-{env}`, ADR 0013) whose geometry meets the bbox and that are valid on `date`, one
+LineString feature per edge with `track`, `network` (`micro` or `sol`) and `level`. `levels`
+counts the features per level (and `none`). At most `limit` edges (20,000, the default) come
+back; `truncated` says there were more, so the map should zoom in. Features come worst level
+first, so a map that draws them in order shows the best of a section's tracks on top. 422 for a
+bbox that is not west < east and south < north, a bad date or a bad train; 502 when TripleTrail
+fails a query or the validation.
+
+An edge's level is the train's level on its track as the search tiers see it (ADR 0004): A
+when the track passes tier 1's rules for the train, B tier 2, C tier 3, D tier 4, else E.
+TripleTrail compiles each tier's rules for the train's profile into SHACL shapes
+(`rail:compatibilityShapes`) and validates the bbox's tracks against them (`POST
+/net-{env}/shacl`). As in routing, a rule the train has no value for is not checked, so a
+route's level from the Reporter can be lower (B). An edge without a track (a section of line
+without running tracks) has no level; without `train` no edge has one. Levels are kept per
+train profile and track for 10 minutes, so panning validates only tracks not seen yet.
+
+On PROD (2026-12-05, a 500 m electric AC 25 kV train of gauging GC): Belgium (5,271 edges)
+takes 0.6 s cold; Germany at the 20,000 cap 2.6 s cold and 0.8 s warm, most of it the 10 MB
+response. `web/src/api/fixtures/network-levels-fixtureland.json` is the Fixtureland answer for
+that train, one edge at each level and more.
+
+## POST /api/network/edge
+
+One edge of the Network view explained for a train (#222). Request: `NetworkEdgeRequest`
+`{env, date?, id, train}`, where `id` is a feature's `id` from `POST /api/network/levels`.
+Response: `NetworkEdge` `{id, level, track, findings}`: the level and findings that a plan's
+segment over this edge alone shows. They come from the Reporter's findings for the edge's track,
+or on a section of line from the section's best track, with the same fail, unknown and
+not-checked findings, messages and `passes_with`. An edge without a track has `level: null`
+and no findings. 404 when there is no such edge in `env` on `date` (default today), 422 for
+a bad train, 502 when TripleTrail fails.
+
+The level can be lower than the map's (B instead of A): the map's level is the search tiers',
+which skip a rule the train has no value for, while the Reporter reports it as not checked. On
+PROD a click takes about 0.08 s.
+
 ## POST /api/drivers/cover
 
 Body `CoverRequest` (ADR 0016): a plan the user chose, its trains and a pool of drivers. Driver
@@ -238,10 +287,11 @@ caches them, and no error names a driver. The answer has one `LegCover` per leg:
 - `cover`: from the first stretch on, the driver who can go furthest, then the next, so the
   fewest drivers. `gaps` are the stretches nobody can take, and the cover starts again after one.
 
-The operating language comes from `rules/im-languages.ttl`: an entry for the infrastructure
-manager, else the country's default. Countries whose language depends on the line (Belgium,
-Switzerland, Luxembourg) have no default, so their stretches need no language until an entry
-is added. A segment inside a station has no section of line, so it needs no route knowledge.
+The operating languages come from `data/im-languages.ttl` (#234): an entry for the
+infrastructure manager, else the country's. Where an entry lists several languages, any one at
+the level will do, and the stretch's `language` lists them separated by `/` (`de/fr/nl`). A
+stretch whose IM and country have no entry needs no language. A segment inside a station has no
+section of line, so it needs no route knowledge.
 
 ## ERATV
 
@@ -262,6 +312,17 @@ them and queues requests. Field names stay camelCase, as in Atlas.
 Errors: 400 for a malformed Type ID or upload, 404 for an unknown type or request, 413 for an
 upload over 5 MB, 429 when 20 requests are already queued, 503 when lookups are turned off.
 Uploads are untrusted: they are converted by the worker and never answer a lookup.
+
+## GET /api/facilities?env=
+
+Response: a list of `Facility`, the curated facilities (`data/facilities.ttl`, ADR 0015) as
+the last network build matched them to `env`'s operational points by UOPID (graph
+`http://w3id.org/rinf-routing/graph/facilities` of `net-{env}`), sorted by IRI. Each has `iri`,
+`label`, `uopid`, `kinds` (`transloading`, `traction_change`, `gauge_change`), `gauges` (track
+gauge concepts) and `source: "curated"`. `place` is the matched operational point with its
+position, as `/api/places` gives it (null when it has none), or null when the UOPID matched
+nothing. An empty list before the first build; 422 for an unknown `env`. Cached for 60 s. On
+PROD (2026-12-05) all seven facilities match.
 
 ## GET /api/datasets?env=
 

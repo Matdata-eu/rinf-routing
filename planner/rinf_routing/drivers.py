@@ -21,13 +21,12 @@ caches a driver, and no error it raises names one.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date as Date
-from pathlib import Path
 
-from rdflib import RDF, Graph, Namespace
-
+from . import im_languages
+from .im_languages import Required
 from .models import (
     CoverPart,
     CoverRequest,
@@ -45,9 +44,8 @@ from .models import (
     VehicleRole,
 )
 
-RR = Namespace("http://w3id.org/rinf-routing/ns#")
 LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2", "native")
-DEFAULT_LEVEL = "B1"
+DEFAULT_LEVEL = im_languages.DEFAULT_LEVEL
 PROTECTION_KEYS = ("etcsLevel", "protectionLegacySystem")  # rr:anyOf "trainProtection"
 
 # ISO 3166 alpha-2 (RouteKnowledge.country) to the alpha-3 code RINF's country IRIs end with
@@ -59,34 +57,15 @@ ALPHA3 = {
 }  # fmt: skip
 
 
-@dataclass(frozen=True)
-class Languages:
-    """The operating language a stretch requires: per infrastructure manager, else per country
-    (``rules/im-languages.ttl``), with the level required (B1 unless an entry says otherwise)."""
-
-    by_im: Mapping[str, tuple[str, str]]
-    by_country: Mapping[str, tuple[str, str]]
-
-    def of(self, im: str | None, country: str | None) -> tuple[str, str] | None:
-        return self.by_im.get(im or "") or self.by_country.get(country or "")
-
-
-def load_languages(path: str | Path) -> Languages:
-    g = Graph().parse(Path(path), format="turtle")
-    by_im, by_country = {}, {}
-    for n in g.subjects(RDF.type, RR.OperatingLanguage):
-        entry = (str(g.value(n, RR.language)), str(g.value(n, RR.languageLevel) or DEFAULT_LEVEL))
-        if (im := g.value(n, RR.infrastructureManager)) is not None:
-            by_im[str(im)] = entry
-        if (c := g.value(n, RR.countryCode)) is not None:
-            by_country[str(c)] = entry
-    return Languages(by_im, by_country)
+Languages = Callable[[str | None, str | None], Required | None]
+"""What a stretch requires, from its infrastructure manager and country: ``im_languages.required``."""
 
 
 @dataclass
 class _Stretch:
     model: Stretch
     country: str | None
+    languages: tuple[str, ...]  # the operating languages, any one is enough
     level: str | None  # language level required
     places: list[str]  # the leg's operational points from the stretch's start to its end
 
@@ -103,10 +82,11 @@ def leading_vehicle(train: Train) -> Vehicle | None:
     return by_id.get(lead.vehicle) if lead is not None else None
 
 
-def stretches(leg: Leg, languages: Languages) -> list[_Stretch]:
+def stretches(leg: Leg, languages: Languages = im_languages.required) -> list[_Stretch]:
     out: list[_Stretch] = []
     for seg in leg.segments:
-        lang = languages.of(seg.infrastructure_manager, seg.country)
+        req = languages(seg.infrastructure_manager, seg.country)
+        lang = (req.languages, req.level) if req is not None and req.languages else None
         key = (tuple(seg.sections), tuple(seg.line_ids), seg.infrastructure_manager, lang)
         last = out[-1] if out else None
         if last is not None and _key(last) == key:
@@ -122,9 +102,10 @@ def stretches(leg: Leg, languages: Languages) -> list[_Stretch]:
                     sections=list(seg.sections),
                     line_ids=list(seg.line_ids),
                     im=seg.infrastructure_manager,
-                    language=lang[0] if lang else None,
+                    language="/".join(lang[0]) if lang else None,
                 ),
                 seg.country,
+                lang[0] if lang else (),
                 lang[1] if lang else None,
                 [],
             )
@@ -138,7 +119,7 @@ def stretches(leg: Leg, languages: Languages) -> list[_Stretch]:
 
 def _key(s: _Stretch) -> tuple:
     m = s.model
-    return (tuple(m.sections), tuple(m.line_ids), m.im, (m.language, s.level) if m.language else None)
+    return (tuple(m.sections), tuple(m.line_ids), m.im, (s.languages, s.level) if s.languages else None)
 
 
 def _knows(driver: Driver, s: _Stretch, leg_places: Sequence[str], day: str) -> DriverReason | None:
@@ -212,11 +193,11 @@ def _system(driver: Driver, systems: set[str], day: str) -> DriverReason | None:
 
 
 def _language(driver: Driver, s: _Stretch) -> DriverReason | None:
-    lang = s.model.language
-    if not lang:
+    if not s.languages:
         return None
-    need = LEVELS.index(s.level or DEFAULT_LEVEL)
-    ok = any(x.lang.lower() == lang.lower() and LEVELS.index(x.level) >= need for x in driver.languages)
+    need = LEVELS.index(s.level if s.level in LEVELS else DEFAULT_LEVEL)
+    wanted = {x.lower() for x in s.languages}
+    ok = any(x.lang.lower() in wanted and LEVELS.index(x.level) >= need for x in driver.languages)
     return None if ok else "language"
 
 
@@ -265,7 +246,7 @@ def greedy_cover(strs: Sequence[_Stretch], cov: Sequence[DriverCoverage]) -> tup
     return parts, gaps
 
 
-def cover(req: CoverRequest, languages: Languages, today: Date | None = None) -> CoverResponse:
+def cover(req: CoverRequest, languages: Languages = im_languages.required, today: Date | None = None) -> CoverResponse:
     day = req.date or (today or Date.today()).isoformat()
     trains = {t.id: t for t in req.trains}
     out = []

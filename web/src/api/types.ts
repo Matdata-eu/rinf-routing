@@ -213,6 +213,29 @@ export interface DriverCoverage {
   parts: StretchCoverage[];
 }
 
+export interface EdgeFeature {
+  type?: "Feature";
+  /** rr:edgeId */
+  id: string;
+  geometry: EdgeGeometry;
+  properties: EdgeProperties;
+}
+
+export interface EdgeGeometry {
+  type?: "LineString";
+  /** [longitude, latitude] pairs */
+  coordinates: number[][];
+}
+
+export interface EdgeProperties {
+  /** The RINF track behind the edge; none for a section of line without running tracks */
+  track?: string | null;
+  /** micro or sol: the topology the edge belongs to (ADR 0009) */
+  network: string;
+  /** The train's level on the track as the search tiers see it; none without a track or a train */
+  level?: Level | null;
+}
+
 export interface Environment {
   id: string;
   label: string;
@@ -418,7 +441,54 @@ export interface Meta {
 
 export type Mitigation = "other_route" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data";
 
+export interface NetworkEdge {
+  id: string;
+  /** The level of a plan's segment over this edge alone; none without a track */
+  level: Level | null;
+  /** The RINF track behind the edge */
+  track?: string | null;
+  /** The issues, as a plan's segment shows them (fail, unknown, not checked) */
+  findings: Finding[];
+}
+
+/** One edge of the Network view, explained for a train (#222). */
+export interface NetworkEdgeRequest {
+  /** RINF environment (ADR 0011) */
+  env?: "prod" | "uat";
+  /** ISO date (YYYY-MM-DD) of the network; empty means today */
+  date?: string | null;
+  /** The edge's id: EdgeFeature.id from POST /api/network/levels */
+  id: string;
+  train: Train;
+}
+
 export type NetworkLevel = "micro" | "sol" | "border" | "connector";
+
+/** GeoJSON FeatureCollection, worst level first so the best track of a section draws on top. */
+export interface NetworkLevels {
+  type?: "FeatureCollection";
+  env: string;
+  date: string;
+  /** More edges meet the bbox than limit: zoom in */
+  truncated: boolean;
+  /** Features per level A to E, and none */
+  levels: Record<string, number>;
+  features: EdgeFeature[];
+}
+
+/** The Network view (#158): the routed network in a bounding box, coloured by a train's level. */
+export interface NetworkLevelsRequest {
+  /** RINF environment (ADR 0011) */
+  env?: "prod" | "uat";
+  /** ISO date (YYYY-MM-DD) of the network; empty means today */
+  date?: string | null;
+  /** [west, south, east, north] in degrees (WGS 84) */
+  bbox: number[];
+  /** The train the levels are for; without one, no levels */
+  train?: Train | null;
+  /** Most edges returned; more sets truncated */
+  limit?: number;
+}
 
 /** One value a vehicle parameter can take (a concept of the ERA code list). */
 export interface ParamValue {

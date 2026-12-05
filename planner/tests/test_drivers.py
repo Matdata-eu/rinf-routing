@@ -8,7 +8,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from rinf_routing import drivers
+from rinf_routing import drivers, im_languages
+from rinf_routing.im_languages import Required
 from rinf_routing.models import CoverRequest, Level, NetworkLevel, Plan
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,7 +18,12 @@ SOL = "http://x/sol-"
 IM = "http://x/im"
 E25 = "http://data.europa.eu/949/concepts/etcs-levels/20"
 TODAY = date(2026, 12, 5)
-LANGS = drivers.Languages({IM: ("en", "B1")}, {"DEU": ("de", "B1")})
+_BY_IM = {IM: Required(("en",))}
+_BY_COUNTRY = {"DEU": Required(("de",)), "BEL": Required(("de", "fr", "nl"))}
+
+
+def LANGS(im: str | None, country: str | None) -> Required | None:
+    return _BY_IM.get(im or "") or _BY_COUNTRY.get(country or "")
 
 
 def segment(i: int, a: str, b: str, km0: float, km1: float, line: str, **kw) -> dict:
@@ -187,10 +193,18 @@ def test_segments_on_the_same_section_merge_into_one_stretch():
     assert [(s.from_place[-1], s.to_place[-1], s.length_km) for s in leg.stretches] == [("A", "G", 25)]
 
 
-def test_the_language_table_parses_and_imports_its_vocabulary():
-    langs = drivers.load_languages(ROOT / "rules" / "im-languages.ttl")
-    assert langs.of(None, "DEU") == ("de", "B1") and langs.of(None, "BEL") is None
-    assert langs.of("http://x/unknown", "POL") == ("pl", "B1")
+def test_any_one_of_the_operating_languages_will_do():
+    """An entry with several languages (by region) accepts any one at the level (#234's table)."""
+    assert drivers.cover.__defaults__[0] is im_languages.required
+    p = plan(segment(0, "A", "G", 0, 10, "1", country="BEL", im="http://x/infrabel"), places=[OP + "A", OP + "G"])
+    req = request(
+        driver("nl", routes=[between("A", "G")], languages=[{"lang": "nl", "level": "B1"}]),
+        driver("it", routes=[between("A", "G")], languages=[{"lang": "it", "level": "C2"}]),
+        p=p,
+    )
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    assert leg.stretches[0].language == "de/fr/nl"
+    assert [c.parts[0].reasons for c in leg.coverage] == [[], ["language"]]
 
 
 def test_the_endpoint_never_logs_a_driver(caplog, monkeypatch):

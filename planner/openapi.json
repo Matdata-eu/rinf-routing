@@ -996,6 +996,100 @@
     "title": "DriverCoverage",
     "type": "object"
    },
+   "EdgeFeature": {
+    "additionalProperties": false,
+    "properties": {
+     "geometry": {
+      "$ref": "#/components/schemas/EdgeGeometry"
+     },
+     "id": {
+      "description": "rr:edgeId",
+      "title": "Id",
+      "type": "string"
+     },
+     "properties": {
+      "$ref": "#/components/schemas/EdgeProperties"
+     },
+     "type": {
+      "const": "Feature",
+      "default": "Feature",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "geometry",
+     "properties"
+    ],
+    "title": "EdgeFeature",
+    "type": "object"
+   },
+   "EdgeGeometry": {
+    "additionalProperties": false,
+    "properties": {
+     "coordinates": {
+      "description": "[longitude, latitude] pairs",
+      "items": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "title": "Coordinates",
+      "type": "array"
+     },
+     "type": {
+      "const": "LineString",
+      "default": "LineString",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "coordinates"
+    ],
+    "title": "EdgeGeometry",
+    "type": "object"
+   },
+   "EdgeProperties": {
+    "additionalProperties": false,
+    "properties": {
+     "level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Level"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The train's level on the track as the search tiers see it; none without a track or a train"
+     },
+     "network": {
+      "description": "micro or sol: the topology the edge belongs to (ADR 0009)",
+      "title": "Network",
+      "type": "string"
+     },
+     "track": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The RINF track behind the edge; none for a section of line without running tracks",
+      "title": "Track"
+     }
+    },
+    "required": [
+     "network"
+    ],
+    "title": "EdgeProperties",
+    "type": "object"
+   },
    "Environment": {
     "additionalProperties": false,
     "properties": {
@@ -2024,6 +2118,97 @@
     "title": "Mitigation",
     "type": "string"
    },
+   "NetworkEdge": {
+    "additionalProperties": false,
+    "properties": {
+     "findings": {
+      "description": "The issues, as a plan's segment shows them (fail, unknown, not checked)",
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Level"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The level of a plan's segment over this edge alone; none without a track"
+     },
+     "track": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The RINF track behind the edge",
+      "title": "Track"
+     }
+    },
+    "required": [
+     "id",
+     "level",
+     "findings"
+    ],
+    "title": "NetworkEdge",
+    "type": "object"
+   },
+   "NetworkEdgeRequest": {
+    "additionalProperties": false,
+    "description": "One edge of the Network view, explained for a train (#222).",
+    "properties": {
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date (YYYY-MM-DD) of the network; empty means today",
+      "title": "Date"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "id": {
+      "description": "The edge's id: EdgeFeature.id from POST /api/network/levels",
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+     },
+     "train": {
+      "$ref": "#/components/schemas/Train"
+     }
+    },
+    "required": [
+     "id",
+     "train"
+    ],
+    "title": "NetworkEdgeRequest",
+    "type": "object"
+   },
    "NetworkLevel": {
     "enum": [
      "micro",
@@ -2033,6 +2218,118 @@
     ],
     "title": "NetworkLevel",
     "type": "string"
+   },
+   "NetworkLevels": {
+    "additionalProperties": false,
+    "description": "GeoJSON FeatureCollection, worst level first so the best track of a section draws on top.",
+    "properties": {
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "env": {
+      "title": "Env",
+      "type": "string"
+     },
+     "features": {
+      "items": {
+       "$ref": "#/components/schemas/EdgeFeature"
+      },
+      "title": "Features",
+      "type": "array"
+     },
+     "levels": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Features per level A to E, and none",
+      "title": "Levels",
+      "type": "object"
+     },
+     "truncated": {
+      "description": "More edges meet the bbox than limit: zoom in",
+      "title": "Truncated",
+      "type": "boolean"
+     },
+     "type": {
+      "const": "FeatureCollection",
+      "default": "FeatureCollection",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "env",
+     "date",
+     "truncated",
+     "levels",
+     "features"
+    ],
+    "title": "NetworkLevels",
+    "type": "object"
+   },
+   "NetworkLevelsRequest": {
+    "additionalProperties": false,
+    "description": "The Network view (#158): the routed network in a bounding box, coloured by a train's level.",
+    "properties": {
+     "bbox": {
+      "description": "[west, south, east, north] in degrees (WGS 84)",
+      "items": {
+       "type": "number"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Bbox",
+      "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date (YYYY-MM-DD) of the network; empty means today",
+      "title": "Date"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "limit": {
+      "default": 20000,
+      "description": "Most edges returned; more sets truncated",
+      "maximum": 20000.0,
+      "minimum": 1.0,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "train": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Train"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The train the levels are for; without one, no levels"
+     }
+    },
+    "required": [
+     "bbox"
+    ],
+    "title": "NetworkLevelsRequest",
+    "type": "object"
    },
    "ParamValue": {
     "additionalProperties": false,
@@ -3587,7 +3884,7 @@
   },
   "/api/facilities": {
    "get": {
-    "description": "Curated facilities matched to the environment's operational points (ADR 0015). Not built yet.",
+    "description": "Curated facilities matched to the environment's operational points by the last network\nbuild (ADR 0015, docs/api.md).",
     "operationId": "list_facilities_api_facilities_get",
     "parameters": [
      {
@@ -3782,6 +4079,84 @@
      }
     },
     "summary": "Meta"
+   }
+  },
+  "/api/network/edge": {
+   "post": {
+    "description": "One edge of the Network view explained for a train (#222): its level and findings, as a\nplan's segment over that edge shows them (docs/api.md).",
+    "operationId": "network_edge_api_network_edge_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NetworkEdgeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkEdge"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Network Edge"
+   }
+  },
+  "/api/network/levels": {
+   "post": {
+    "description": "The Network view (#158): the routed edges in a bbox on a date, each with the train's level\non its track (docs/api.md).",
+    "operationId": "network_levels_api_network_levels_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NetworkLevelsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkLevels"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Network Levels"
    }
   },
   "/api/places": {
