@@ -446,6 +446,8 @@ export interface Leg {
   segments: Segment[];
   /** IRIs of the operational points the leg passes, in order, first to last */
   places?: string[];
+  /** The operational points of places with their km and the sections of line between them, so a driver cover can change drivers at any of them (#385) */
+  stops?: Stop[];
   /** era:uopid of each of places, in the same order (null where RINF gives none). An operational point's IRI does not contain its UOPID in most countries. */
   place_uopids?: (string | null)[];
   /** GeoJSON LineString or MultiLineString */
@@ -674,6 +676,18 @@ export interface Segment {
   findings?: Finding[];
   /** Best resulting level first */
   suggestions?: Suggestion[];
+}
+
+/** An operational point a leg passes, where a driver can change (#385). */
+export interface Stop {
+  /** IRI of the operational point */
+  place: string;
+  /** Where the leg passes it, from the leg's start */
+  km: number;
+  /** Sections of line from the previous stop to this one, in order */
+  sections?: string[];
+  /** National line numbers from the previous stop to this one */
+  line_ids?: string[];
 }
 
 export interface Stretch {

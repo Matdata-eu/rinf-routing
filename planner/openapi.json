@@ -2189,6 +2189,14 @@
       "title": "Segments",
       "type": "array"
      },
+     "stops": {
+      "description": "The operational points of places with their km and the sections of line between them, so a driver cover can change drivers at any of them (#385)",
+      "items": {
+       "$ref": "#/components/schemas/Stop"
+      },
+      "title": "Stops",
+      "type": "array"
+     },
      "train": {
       "description": "Train.id used on this leg",
       "title": "Train",
@@ -3362,6 +3370,44 @@
      "network_level"
     ],
     "title": "Segment",
+    "type": "object"
+   },
+   "Stop": {
+    "additionalProperties": false,
+    "description": "An operational point a leg passes, where a driver can change (#385).",
+    "properties": {
+     "km": {
+      "description": "Where the leg passes it, from the leg's start",
+      "title": "Km",
+      "type": "number"
+     },
+     "line_ids": {
+      "description": "National line numbers from the previous stop to this one",
+      "items": {
+       "type": "string"
+      },
+      "title": "Line Ids",
+      "type": "array"
+     },
+     "place": {
+      "description": "IRI of the operational point",
+      "title": "Place",
+      "type": "string"
+     },
+     "sections": {
+      "description": "Sections of line from the previous stop to this one, in order",
+      "items": {
+       "type": "string"
+      },
+      "title": "Sections",
+      "type": "array"
+     }
+    },
+    "required": [
+     "place",
+     "km"
+    ],
+    "title": "Stop",
     "type": "object"
    },
    "Stretch": {

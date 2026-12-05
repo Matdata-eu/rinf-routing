@@ -34,6 +34,8 @@ real data; that is part of 1.0.0.
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Driver cover: stretches split at the operational points a leg passes (`Leg.stops`, with
+  km and sections of line), so drivers can change inside a merged segment (#385).
 - Fixtureland: an overhead contact line type on every electrified track and the electric
   locomotive, so the contact line type rule (#334) passes and plain journeys reach level A again.
 - Acceptance: the fixture stack runs without the per-client rate limit, which the scenarios and

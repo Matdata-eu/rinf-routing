@@ -342,9 +342,12 @@ Body `CoverRequest` (ADR 0016): a plan the user chose, its trains and a pool of 
 records are personal data. The planner reads them for this one answer and never logs, stores or
 caches them, and no error names a driver. The answer has one `LegCover` per leg:
 
-- `stretches`: the leg's segments, with consecutive ones merged where nothing a driver needs
-  changes (sections of line, national lines, infrastructure manager, operating language). A
-  driver changes only at the operational point between two stretches.
+- `stretches`: the runs between the operational points the leg passes (`Leg.stops`, each with
+  its km and the sections of line since the previous stop), with consecutive ones merged where
+  nothing a driver needs changes (sections of line, national lines, infrastructure manager,
+  operating language). A driver changes only at the operational point between two stretches,
+  so at least wherever a section of line ends, also inside one segment (#385). A plan stored
+  before `stops` existed gives its segments instead.
 - `coverage`: per driver and stretch, `ok` or the `reasons`. `category` means category B is
   needed to drive a train. `vehicle` means no competence for the leading traction unit (its
   vehicle id, ERATV type, or a series that its label contains). `route_knowledge` means not every
