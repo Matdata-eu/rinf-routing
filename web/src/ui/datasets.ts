@@ -4,13 +4,13 @@
 import { api, type DatasetInfo, type DatasetList, type Environment } from '../api/client';
 import { h } from './dom';
 import { problemBox, problemOf } from './problem';
+import { dateTime, dayEl, num, t } from '../i18n';
 
-const fmt = new Intl.NumberFormat('en');
-const pct = (x: number | null | undefined) => (x == null ? '–' : `${Math.round(x * 100)} %`);
+const pct = (x: number | null | undefined) => (x == null ? '–' : t('ds.pct', { n: Math.round(x * 100) }));
 const code = (graph: string) => graph.replace(/\/$/, '').split('/').pop() ?? graph;
-const name = (d: DatasetInfo) => d.provider ?? d.title ?? `Dataset ${code(d.graph)}`;
-const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
-const STATUS: Record<string, string> = { loaded: 'Processed', loading: 'Processing', pending: 'Waiting', failed: 'Failed' };
+const name = (d: DatasetInfo) => d.provider ?? d.title ?? t('ds.dataset', { code: code(d.graph) });
+const STATUSES = ['loaded', 'loading', 'pending', 'failed'] as const;
+const status = (s: string) => ((STATUSES as readonly string[]).includes(s) ? t(`ds.status.${s as typeof STATUSES[number]}`) : s);
 
 type SortKey = 'name' | 'country' | 'published' | 'sol' | 'routing';
 const ROUTING_ORDER = (d: DatasetInfo) => (!d.routing.routable ? 2 : d.routing.level === 'micro' ? 0 : 1);
@@ -23,13 +23,13 @@ let needle = '';
 /** What routing does with one dataset, in words; the reason goes underneath. */
 function routingCell(d: DatasetInfo): HTMLElement {
   const r = d.routing;
-  const [cls, text] = !r.routable ? ['no', 'Not routable'] : r.level === 'micro' ? ['micro', 'Micro topology'] : ['sol', 'Sections of line'];
+  const [cls, text] = !r.routable ? ['no', t('ds.notRoutable')] : r.level === 'micro' ? ['micro', t('ds.micro')] : ['sol', t('ds.sol')];
   const gate = r.micro_published && (r.micro_share != null || r.placed_points != null)
-    ? h('small', { class: 'muted' }, `Gate: ${r.placed_points ?? 0} points placed, micro ${pct(r.micro_share)} of sample pairs, sections of line ${pct(r.sol_share)}`)
+    ? h('small', { class: 'muted' }, t('ds.gate', { points: num(r.placed_points ?? 0), micro: pct(r.micro_share), sol: pct(r.sol_share) }))
     : null;
   return h('td', { class: 'ds-routing' },
     h('span', { class: `route-pill ${cls}` }, text),
-    r.reason ? h('small', {}, r.reason) : null,
+    r.reason ? h('small', { translate: 'no' }, r.reason) : null,
     gate);
 }
 
@@ -62,7 +62,7 @@ function render(env: Environment | undefined, res: DatasetList) {
       return b;
     })());
 
-  const filter = h('input', { type: 'search', class: 'fld', placeholder: 'Filter by manager, country or file', value: needle, 'aria-label': 'Filter datasets' });
+  const filter = h('input', { type: 'search', class: 'fld', placeholder: t('ds.filter'), value: needle, 'aria-label': t('ds.filterLabel') });
   filter.addEventListener('input', () => {
     needle = filter.value;
     const pos = filter.selectionStart;
@@ -75,35 +75,35 @@ function render(env: Environment | undefined, res: DatasetList) {
   dlg!.replaceChildren(...[
     head(env),
     h('dl', { class: 'ds-stats' },
-      h('div', {}, h('dt', {}, 'Datasets'), h('dd', {}, h('strong', {}, String(all.length)))),
-      h('div', {}, h('dt', {}, 'Routable'), h('dd', {}, h('strong', {}, `${routable} of ${all.length}`))),
-      h('div', {}, h('dt', {}, 'On micro topology'), h('dd', {}, h('strong', {}, String(micro)), ` (${published} publish it)`)),
-      h('div', {}, h('dt', {}, 'Network built'), h('dd', {}, res.network_built_at ? new Date(res.network_built_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet'))),
-    h('details', { class: 'ds-about' }, h('summary', {}, 'How routing uses a dataset'),
-      h('p', {}, 'Where an infrastructure manager publishes micro topology (tracks and how they connect), the planner routes track by track. A quality gate checks it first: operational points must sit on it and sample journeys must connect at least as well as on sections of line. Otherwise, or where no micro topology is published, the planner routes on sections of line and judges each by its best running track.')),
+      h('div', {}, h('dt', {}, t('ds.datasets')), h('dd', {}, h('strong', {}, num(all.length)))),
+      h('div', {}, h('dt', {}, t('ds.routable')), h('dd', {}, h('strong', {}, t('ds.routableOf', { n: num(routable), total: num(all.length) })))),
+      h('div', {}, h('dt', {}, t('ds.onMicro')), h('dd', {}, h('strong', {}, num(micro)), t('ds.publishIt', { n: num(published) }))),
+      h('div', {}, h('dt', {}, t('ds.built')), h('dd', {}, res.network_built_at ? h('time', { datetime: res.network_built_at }, dateTime(res.network_built_at)) : t('ds.notYet')))),
+    h('details', { class: 'ds-about' }, h('summary', {}, t('ds.about')),
+      h('p', {}, t('ds.aboutText'))),
     h('div', { class: 'ds-tools' }, filter),
     h('div', { class: 'ds-scroll' },
       h('table', { class: 'ds-table' },
-        h('caption', { class: 'sr' }, `Datasets of ${env?.label ?? res.env.toUpperCase()}`),
-        h('thead', {}, h('tr', {}, th('name', 'Dataset'), th('country', 'Country'), th('published', 'Published'), h('th', { scope: 'col' }, 'Status'), th('sol', 'Sections of line', 'num'), h('th', { scope: 'col' }, 'Micro topology'), th('routing', 'Routing'))),
+        h('caption', { class: 'sr' }, t('ds.caption', { env: env?.label ?? res.env.toUpperCase() })),
+        h('thead', {}, h('tr', {}, th('name', t('ds.colDataset')), th('country', t('ds.colCountry')), th('published', t('ds.colPublished')), h('th', { scope: 'col' }, t('ds.colStatus')), th('sol', t('ds.colSol'), 'num'), h('th', { scope: 'col' }, t('ds.colMicro')), th('routing', t('ds.colRouting')))),
         h('tbody', {}, ...list.map((d) => h('tr', {},
-          h('th', { scope: 'row' }, name(d), d.provider || d.title ? h('small', { class: 'mono' }, code(d.graph)) : null),
-          h('td', {}, d.country ?? '–'),
-          h('td', {}, day(d.published)),
-          h('td', {}, d.status ? STATUS[d.status] ?? d.status : '–'),
-          h('td', { class: 'num' }, d.sections_of_line == null ? '–' : fmt.format(d.sections_of_line), d.sections_of_line && d.sections_with_tracks != null && d.sections_with_tracks < d.sections_of_line ? h('small', { class: 'muted' }, `${fmt.format(d.sections_with_tracks)} with tracks`) : null),
-          h('td', {}, d.routing.micro_published ? 'Published' : 'Not published'),
+          h('th', { scope: 'row', translate: 'no' }, name(d), d.provider || d.title ? h('small', { class: 'mono' }, code(d.graph)) : null),
+          h('td', { translate: 'no' }, d.country ?? '–'),
+          h('td', {}, d.published ? dayEl(d.published) : '–'),
+          h('td', {}, d.status ? status(d.status) : '–'),
+          h('td', { class: 'num' }, d.sections_of_line == null ? '–' : num(d.sections_of_line), d.sections_of_line && d.sections_with_tracks != null && d.sections_with_tracks < d.sections_of_line ? h('small', { class: 'muted' }, t('ds.withTracks', { n: num(d.sections_with_tracks) })) : null),
+          h('td', {}, d.routing.micro_published ? t('ds.published') : t('ds.notPublished')),
           routingCell(d)))))),
-    list.length ? null : h('p', { class: 'muted' }, 'No datasets match.'),
+    list.length ? null : h('p', { class: 'muted' }, t('ds.noMatch')),
   ].filter((x): x is HTMLElement => !!x));
 }
 
 function head(env: Environment | undefined): HTMLElement {
-  const close = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close' }, '×');
+  const close = h('button', { type: 'button', class: 'icon-btn', 'aria-label': t('ds.close') }, '×');
   close.addEventListener('click', () => dlg?.close());
   return h('div', { class: 'dlg-head' },
-    h('h2', { id: 'datasets-title' }, `Datasets · ${env?.label ?? ''}`),
-    env?.data_version ? h('span', { class: 'muted small' }, `data ${env.data_version}`) : null,
+    h('h2', { id: 'datasets-title' }, t('ds.title', { env: env?.label ?? '' })),
+    env?.data_version ? h('span', { class: 'muted small' }, t('app.dataVersion', { version: env.data_version })) : null,
     close);
 }
 
@@ -113,13 +113,13 @@ export async function openDatasets(env: Environment | undefined) {
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg!.close(); }); // backdrop
     document.body.append(dlg);
   }
-  dlg.replaceChildren(head(env), h('p', { class: 'muted', role: 'status' }, 'Loading datasets…'));
+  dlg.replaceChildren(head(env), h('p', { class: 'muted', role: 'status' }, t('ds.loading')));
   if (!dlg.open) dlg.showModal();
   try {
     const res = await api.datasets();
     render(env, res);
   } catch (e) {
-    const p = problemOf(e, { doing: 'list the datasets' });
+    const p = problemOf(e, { doing: t('ds.doing') });
     if (p) dlg.replaceChildren(head(env), problemBox(p, () => openDatasets(env)));
   }
 }
