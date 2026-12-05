@@ -71,7 +71,7 @@ test('a link without a readable train asks for a train this browser has', async 
   await expect(page.getByText('This link names the train “Not here”, which this browser does not have')).toBeVisible();
   // A map position and a train by name both come back.
   await page.goto('/#screen=plans&from=op:BE00ANR&to=4.35/50.85&trn=Passenger+EMU,+6+cars+(example)');
-  await expect(page.getByText(/to Map point 50\.8500, 4\.3500, Passenger EMU/)).toBeVisible();
+  await expect(page.getByText(/to Map point 50\.8500 \/ 4\.3500, Passenger EMU/)).toBeVisible();
 });
 
 test('places, lists and trains survive the link encoding', async ({ page }) => {

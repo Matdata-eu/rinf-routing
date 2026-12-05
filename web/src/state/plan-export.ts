@@ -4,6 +4,7 @@
 import type { Finding, JourneyRequest, Plan, RuleInfo } from '../api/types';
 import { lines, sliceLine } from '../map/routes';
 import { findingLevel, NETWORK, placeOf } from '../ui/plan-text';
+import { t } from '../i18n';
 
 export const CSV_COLUMNS = [
   'segment', 'from_place', 'to_place', 'from_km', 'to_km', 'country', 'infrastructure_manager', 'network', 'segment_level',
@@ -33,10 +34,10 @@ export function planCsv(plan: Plan, req: JourneyRequest, rules: Rules = []): str
     for (const s of leg.segments) {
       const seg = [s.index + 1, s.from_place, s.to_place, s.from_km, s.to_km, s.country, s.infrastructure_manager, NETWORK[s.network_level] ?? s.network_level, s.level].map(csvCell);
       const fs = s.findings ?? [];
-      if (!fs.length) rows.push([...seg, ...['', '', 'pass', 'A', '', '', '', '', '', 'Every rule passes on this segment.', (s.elements ?? []).join(' ')].map(csvCell)]);
+      if (!fs.length) rows.push([...seg, ...['', '', 'pass', 'A', '', '', '', '', '', t('export.allPass'), (s.elements ?? []).join(' ')].map(csvCell)]);
       for (const f of fs) {
-        rows.push([...seg, ...[f.key, ruleName(f, rules), f.result, findingLevel(f), f.category, f.derogable ? 'yes' : 'no', f.infra_value, f.train_value,
-          f.set_by?.length ? f.set_by.map(vehicle).join('; ') : 'whole train', f.message, (f.elements?.length ? f.elements : s.elements ?? []).join(' ')].map(csvCell)]);
+        rows.push([...seg, ...[f.key, ruleName(f, rules), f.result, findingLevel(f), f.category, f.derogable ? t('export.yes') : t('export.no'), f.infra_value, f.train_value,
+          f.set_by?.length ? f.set_by.map(vehicle).join('; ') : t('export.wholeTrain'), f.message, (f.elements?.length ? f.elements : s.elements ?? []).join(' ')].map(csvCell)]);
       }
     }
   }
@@ -74,7 +75,7 @@ export function planGeoJson(plan: Plan, req: JourneyRequest, title: string): Geo
 /** A file name from the plan's title: "plan-2-via-brig-and-domodossola.csv". */
 export function exportName(plan: Plan, title: string, ext: string): string {
   const slug = title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-  return `plan-${plan.rank}${slug ? `-${slug}` : ''}.${ext}`;
+  return `plan-${plan.rank}${slug ? `-${slug}` : ''}.${ext}`; // i18n-ok: a file name
 }
 
 /** Hands a file to the browser's downloads. */

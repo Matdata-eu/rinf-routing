@@ -77,7 +77,7 @@ test('plan detail: data tab by keyboard, with datasets, network share and missin
   const panel = page.getByRole('tabpanel', { name: 'Data and coverage' });
   await expect(panel).toContainText('Computed for today on RINF UAT (data 2026-12-02).');
   await expect(panel.getByRole('table', { name: 'Datasets' }).getByRole('row')).toHaveCount(8);
-  await expect(panel.getByRole('row', { name: 'Infrabel (BE) 2026-11-18' })).toBeVisible();
+  await expect(panel.getByRole('row', { name: 'Infrabel (BE) 18 Nov 2026' })).toBeVisible();
   await expect(panel).toContainText(/micro topology: \d+ %/);
   await expect(panel).toContainText('Domodossola – Novara, Novara – Milano');
   await expect(panel).toContainText('Gauging profile: 46 km not checked, no value in RINF (Infrabel).');

@@ -5,7 +5,8 @@
 import type { Level, Plan, Segment } from '../api/types';
 import { h } from './dom';
 import { LEVEL_TEXT, LEVELS } from './levels';
-import { km } from './plan-text';
+import { km, placeOf } from './plan-text';
+import { t } from '../i18n';
 
 export interface StripOptions {
   /** A segment shown (pointer or focus): mark it; `zoom` when the user picked it. Null: none. */
@@ -15,7 +16,6 @@ export interface StripOptions {
 }
 
 const pct = (x: number, total: number) => `${((x / total) * 100).toFixed(3)}%`;
-const placeOf = (s: Segment) => (s.from_place && s.to_place ? `${s.from_place} – ${s.to_place}` : `Segment ${s.index + 1}`);
 
 export function routeStrip(plan: Plan, opts: StripOptions): HTMLElement {
   const segs = plan.legs.flatMap((l) => l.segments).slice().sort((a, b) => a.from_km - b.from_km);
@@ -38,7 +38,7 @@ export function routeStrip(plan: Plan, opts: StripOptions): HTMLElement {
     const b = h('button', {
       type: 'button', class: `strip-seg lv-${s.level}`, 'data-index': String(i), tabindex: i === current ? '0' : '-1',
       style: `left:${pct(s.from_km - start, total)};width:${pct(s.to_km - s.from_km, total)};--seg:${lv.colour};--seg-edge:${lv.edge}`,
-      'aria-label': `${placeOf(s)}, km ${km(s.from_km)} to ${km(s.to_km)}: ${s.level}, ${LEVEL_TEXT[s.level as Level].short}${n ? `, ${n} finding${n === 1 ? '' : 's'}` : ''}`,
+      'aria-label': t('strip.segment', { place: placeOf(s), from: km(s.from_km), to: km(s.to_km), level: s.level, label: LEVEL_TEXT[s.level as Level].short }) + (n ? t('strip.findings', { n }) : ''),
       'aria-current': i === current ? 'true' : 'false',
     });
     b.addEventListener('mouseenter', () => show(i, false));
@@ -81,15 +81,15 @@ export function routeStrip(plan: Plan, opts: StripOptions): HTMLElement {
   }
   const ticks = places.map((p, i) => {
     const x = xs[i];
-    return h('span', { class: `tick${x === 1 ? ' end' : x === 0 ? ' start' : ''}`, style: `left:${pct(p.at - start, total)}` }, labelled.has(i) ? h('span', { class: 'tick-label' }, p.name) : null);
+    return h('span', { class: `tick${x === 1 ? ' end' : x === 0 ? ' start' : ''}`, style: `left:${pct(p.at - start, total)}` }, labelled.has(i) ? h('span', { class: 'tick-label', translate: 'no' }, p.name) : null);
   });
 
   const root = h('section', { class: 'route-strip', 'aria-labelledby': 'strip-title' },
     h('div', { class: 'strip-head' },
-      h('h3', { id: 'strip-title' }, 'Along the route'),
-      h('span', { class: 'muted small' }, `km ${km(start)} to ${km(start + total)} · arrow keys move, Enter zooms`)),
-    h('div', { class: 'strip-countries', 'aria-hidden': 'true' }, ...countries.map((c) => h('span', { style: `left:${pct(c.from - start, total)};width:${pct(c.to - c.from, total)}` }, c.c))),
-    h('div', { class: 'strip-bar', role: 'group', 'aria-label': `${segs.length} segments, start to end` }, ...buttons),
+      h('h3', { id: 'strip-title' }, t('strip.title')),
+      h('span', { class: 'muted small' }, t('strip.hint', { from: km(start), to: km(start + total) }))),
+    h('div', { class: 'strip-countries', 'aria-hidden': 'true', translate: 'no' }, ...countries.map((c) => h('span', { style: `left:${pct(c.from - start, total)};width:${pct(c.to - c.from, total)}` }, c.c))),
+    h('div', { class: 'strip-bar', role: 'group', 'aria-label': t('strip.segments', { n: segs.length }) }, ...buttons),
     h('div', { class: 'strip-ticks', 'aria-hidden': 'true' }, ...ticks),
     info,
   );

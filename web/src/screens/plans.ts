@@ -15,6 +15,7 @@ import type { ScreenDef } from './index';
 import { currentRequest, currentTitle, missingTrain } from './plan';
 import { helpLink } from './help';
 import { shareButton } from '../ui/share';
+import { rich, t } from '../i18n';
 
 function card(p: Plan, name: string, selected: boolean, onPick: () => void, detail: HTMLElement, trains: Train[]): HTMLElement {
   const segs = p.legs.flatMap((l) => l.segments);
@@ -26,24 +27,24 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
   pick.addEventListener('click', onPick);
   const cost = p.constraint_cost;
   const worst = segs.find((s) => s.level === p.level && s.findings?.length)?.findings?.[0];
-  return h('article', { class: `plan-card${selected ? ' on' : ''}`, 'aria-label': `Plan ${p.rank}` },
-    h('div', { class: 'plan-head' }, h('span', { class: 'rank' }, String(p.rank)), levelBadge(p.level), p.is_shortest ? h('span', { class: 'tag' }, 'Shortest') : null),
+  return h('article', { class: `plan-card${selected ? ' on' : ''}`, 'aria-label': t('plans.card', { n: p.rank }) },
+    h('div', { class: 'plan-head' }, h('span', { class: 'rank' }, String(p.rank)), levelBadge(p.level), p.is_shortest ? h('span', { class: 'tag' }, t('plans.shortest')) : null),
     pick,
     h('div', { class: 'facts' },
-      h('span', {}, h('b', {}, km(p.length_km)), ' km'),
-      p.est_minutes ? h('span', {}, 'about ', h('b', {}, hm(p.est_minutes))) : null,
-      h('span', {}, p.handovers?.length ? `${p.handovers.length} handover${p.handovers.length > 1 ? 's' : ''}` : 'no handover'),
-      h('span', { class: 'muted' }, (p.countries ?? []).join(' · '))),
+      h('span', {}, ...rich('plans.km', { km: km(p.length_km) })),
+      p.est_minutes ? h('span', {}, ...rich('plans.about', { time: hm(p.est_minutes) })) : null,
+      h('span', {}, t('plans.handovers', { n: p.handovers?.length ?? 0 })),
+      h('span', { class: 'muted', translate: 'no' }, (p.countries ?? []).join(' · '))),
     isStagedPlan(p) ? legTimeline(p, trains) : null,
-    ims.length ? h('div', { class: 'muted small' }, `Infrastructure managers: ${ims.join(', ')}`) : null,
-    worst ? h('div', { class: 'why' }, worst.message) : null,
+    ims.length ? h('div', { class: 'muted small' }, t('plans.ims', { names: ims.join(', ') })) : null,
+    worst ? h('div', { class: 'why', translate: 'no' }, worst.message) : null,
     // What the via and avoid places cost this plan (#155): the best route without them.
-    cost ? h('div', { class: 'cost small' }, h('b', {}, 'Without your via and avoid places: '), levelBadge(cost.level, { short: true }), ` ${km(cost.length_km)} km. `, cost.message) : null,
+    cost ? h('div', { class: 'cost small' }, h('b', {}, `${t('plans.withoutPlaces')} `), levelBadge(cost.level, { short: true }), ` ${t('plans.costKm', { km: km(cost.length_km) })} `, h('span', { translate: 'no' }, cost.message)) : null,
     h('div', { class: 'chips' },
-      ...counts.map((c) => h('span', { class: `chip lv-${c.level}` }, `${c.count} × ${c.level}`)),
-      findings.length ? h('span', { class: 'muted small' }, `${findings.length} finding${findings.length === 1 ? '' : 's'}: ${tech} technical, ${findings.length - tech} operational`) : h('span', { class: 'muted small' }, 'no findings'),
+      ...counts.map((c) => h('span', { class: `chip lv-${c.level}` }, t('plans.count', { n: c.count, level: c.level }))),
+      findings.length ? h('span', { class: 'muted small' }, t('plans.findings', { n: findings.length, technical: tech, operational: findings.length - tech })) : h('span', { class: 'muted small' }, t('plans.noFindings')),
     ),
-    h('div', { class: 'muted small' }, `Network: ${networkShare(p)}`),
+    h('div', { class: 'muted small' }, t('plans.network', { share: networkShare(p) })),
     detail,
   );
 }
@@ -53,9 +54,9 @@ export const plansScreen: ScreenDef = {
   render(panel, { store, map }) {
     const routes = showPlans(map);
     // Open on wide screens; folded on a phone, where it would cover the map.
-    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': 'Outcome levels', open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, 'Outcome levels'), levelLegend(), h('p', { class: 'small' }, helpLink('levels', store, 'What the levels mean')));
+    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': t('plans.legend'), open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, t('plans.legend')), levelLegend(), h('p', { class: 'small' }, helpLink('levels', store, t('help.levelsLink'))));
     map.getContainer().append(legend);
-    const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, 'Plans');
+    const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, t('plans.title'));
     const body = h('div', { class: 'plans', 'aria-live': 'polite' });
     panel.replaceChildren(heading, body);
     let alive = true;
@@ -66,14 +67,14 @@ export const plansScreen: ScreenDef = {
       a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plan' }); });
       return a;
     };
-    const toPlan = planLink('Plan screen');
+    const toPlan = planLink(t('plans.planScreen'));
     const compareLink = () => {
-      const a = h('a', { href: '#screen=compare' }, 'Compare trains');
+      const a = h('a', { href: '#screen=compare' }, t('plans.compare'));
       a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'compare' }); });
       return a;
     };
     const detailLink = (p: Plan) => {
-      const a = h('a', { href: `#screen=detail&plan=${encodeURIComponent(p.id)}`, class: 'more' }, `Why ${p.level}? Findings and data of plan ${p.rank}`);
+      const a = h('a', { href: `#screen=detail&plan=${encodeURIComponent(p.id)}`, class: 'more' }, t('plans.why', { level: p.level, n: p.rank }));
       a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'detail', plan: p.id }); });
       return a;
     };
@@ -81,8 +82,8 @@ export const plansScreen: ScreenDef = {
     if (!req) {
       const s = store.get();
       body.replaceChildren(missingTrain(s)
-        ? h('p', {}, `This link names the train “${s.trn || 'unnamed'}”, which this browser does not have, and carries none of its values. Choose a train on the `, toPlan, '.')
-        : h('p', {}, 'No journey asked yet. Say where from, where to and with which train on the ', toPlan, '.'));
+        ? h('p', {}, ...rich('plans.missingTrain', { name: s.trn || t('plans.unnamed'), link: toPlan }))
+        : h('p', {}, ...rich('plans.noJourney', { link: toPlan })));
       return () => { routes.remove(); legend.remove(); };
     }
 
@@ -91,19 +92,19 @@ export const plansScreen: ScreenDef = {
       const names = titles(res.plans);
       const render = () => {
         body.replaceChildren(...[
-          h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change'), ' ', example ? null : compareLink(), ' ', shareButton()),
-          example ? h('div', { class: 'note', role: 'status' }, h('b', {}, 'Example plans. '), 'The planner cannot compute journeys yet, so these come from example data and are not your journey.') : null,
+          h('div', { class: 'journey' }, h('b', { translate: 'no' }, currentTitle()), ' ', planLink(t('plans.change')), ' ', example ? null : compareLink(), ' ', shareButton()),
+          example ? h('div', { class: 'note', role: 'status' }, ...rich('plans.example')) : null,
           why,
-          h('h3', {}, res.plans.length === 1 ? '1 plan found' : `${res.plans.length} plans found`),
-          res.diagnosis_available ? h('p', { class: 'muted small' }, 'None of these reaches the levels you accept: they show where the shortest ways fail.') : null,
+          h('h3', {}, t('plans.found', { n: res.plans.length })),
+          res.diagnosis_available ? h('p', { class: 'muted small' }, t('plans.noneAccepted')) : null,
           ...res.plans.map((p) => card(p, names.get(p.id)!, p.id === selected, () => { selected = p.id; routes.select(selected); render(); }, detailLink(p), req!.trains)),
         ].filter((x): x is HTMLElement => !!x));
       };
       // No plan at the accepted levels: ask the planner where and why the network is cut (#157).
       const why = res.diagnosis_available && !example ? diagnosis() : null;
       if (!res.plans.length) {
-        body.replaceChildren(h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change')),
-          h('div', { class: 'note' }, h('b', {}, 'No plan found. '), res.diagnosis_available ? 'No route reaches the levels you accept.' : 'The network does not connect these places for this train. Try other places or another train on the ', res.diagnosis_available ? null : toPlan, res.diagnosis_available ? null : '.'),
+        body.replaceChildren(h('div', { class: 'journey' }, h('b', { translate: 'no' }, currentTitle()), ' ', planLink(t('plans.change'))),
+          h('div', { class: 'note' }, ...(res.diagnosis_available ? rich('plans.noPlan') : rich('plans.noPlanNetwork', { link: toPlan }))),
           ...(why ? [why] : []));
         return;
       }
@@ -112,7 +113,7 @@ export const plansScreen: ScreenDef = {
     };
 
     function diagnosis(): HTMLElement {
-      const box = h('div', { class: 'diag-box', 'aria-live': 'polite' }, h('p', { class: 'loading', role: 'status' }, 'Finding out why…'));
+      const box = h('div', { class: 'diag-box', 'aria-live': 'polite' }, h('p', { class: 'loading', role: 'status' }, t('plans.findingWhy')));
       const ask = () => loadDiagnosis(req!).then((d) => {
         if (!alive) return;
         cuts?.remove();
@@ -120,8 +121,8 @@ export const plansScreen: ScreenDef = {
         box.replaceChildren(diagnosisBox(d, { onShow: (c) => cuts?.show(c), legs: (req!.via?.length ?? 0) + 1 }));
       }, (e: unknown) => {
         if (!alive) return;
-        const p = problemOf(e, { doing: 'say why no plan reaches your levels', notYet: 'The planner cannot say why yet.' });
-        if (p) box.replaceChildren(problemBox(p, () => { box.replaceChildren(h('p', { class: 'loading', role: 'status' }, 'Finding out why…')); ask(); }));
+        const p = problemOf(e, { doing: t('plans.doingWhy'), notYet: t('plans.notYetWhy') });
+        if (p) box.replaceChildren(problemBox(p, () => { box.replaceChildren(h('p', { class: 'loading', role: 'status' }, t('plans.findingWhy'))); ask(); }));
       });
       ask();
       return box;
@@ -134,16 +135,16 @@ export const plansScreen: ScreenDef = {
       ctl?.abort();
       const mine = ctl = new AbortController();
       busy?.stop();
-      busy = busyBox('Finding routes', () => mine.abort(), { slowText: 'Journeys across several countries can take up to a minute.' });
+      busy = busyBox(t('plans.finding'), () => mine.abort(), { slowText: t('plans.slow') });
       body.replaceChildren(busy.el);
       loadJourney(req, mine.signal).then(
         ({ res, example }) => alive && show(res, example),
         (e: unknown) => {
           if (!alive || mine !== ctl) return;
-          const p = problemOf(e, { doing: 'compute this journey', status: { 404: 'One of the places is not on the RINF network.', 422: 'The planner did not accept this journey.' } });
+          const p = problemOf(e, { doing: t('plans.doing'), status: { 404: t('plans.unknownPlace'), 422: t('plans.refused') } });
           body.replaceChildren(p
-            ? problemBox(p, run, [' Change the journey on the ', toPlan, '.'])
-            : h('div', {}, cancelledBox('Finding routes', run), h('p', {}, 'Change the journey on the ', planLink('Plan screen'), '.')));
+            ? problemBox(p, run, [' ', ...rich('plans.changeOn', { link: toPlan })])
+            : h('div', {}, cancelledBox(t('plans.finding'), run), h('p', {}, ...rich('plans.changeOn', { link: planLink(t('plans.planScreen')) }))));
         },
       ).finally(() => { if (mine === ctl) busy?.stop(); });
     };
