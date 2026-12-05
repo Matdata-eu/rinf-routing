@@ -117,6 +117,18 @@ def test_merged_segment_still_lists_every_point_on_the_leg():
     assert p.legs[0].places == [OP + "A", OP + "G", OP + "F"]
 
 
+def test_segments_carry_the_names_the_router_read():
+    r = route("A", "G", "F")
+    for e in r.edges:
+        e.infrastructure_manager = "http://example.org/im"
+    r.labels = {OP + "A": "Alpha", OP + "F": "Foxtrot", "http://example.org/im": "Fixtureland Infrastructure"}
+    seg = search._plan(search.Candidate(r, search.signature(r), 1), {}, "t").legs[0].segments[0]
+    assert (seg.from_place, seg.from_place_label, seg.to_place_label) == (OP + "A", "Alpha", "Foxtrot")
+    assert seg.infrastructure_manager_label == "Fixtureland Infrastructure"
+    bare = search._plan(search.Candidate(route("A", "B"), (), 1), {}, "t").legs[0].segments[0]
+    assert bare.from_place_label is None and bare.infrastructure_manager_label is None
+
+
 def _plan(level: Level, km: float, tier: int, shortest=False):
     r = route("A", "B", km=km, tier=tier)
     p = search._plan(search.Candidate(r, search.signature(r), tier, shortest), {}, "t")

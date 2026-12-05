@@ -1683,6 +1683,18 @@
       ],
       "title": "From Place"
      },
+     "from_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "From Place Label"
+     },
      "index": {
       "title": "Index",
       "type": "integer"
@@ -1697,6 +1709,18 @@
        }
       ],
       "title": "Infrastructure Manager"
+     },
+     "infrastructure_manager_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The infrastructure manager's name",
+      "title": "Infrastructure Manager Label"
      },
      "level": {
       "$ref": "#/components/schemas/Level"
@@ -1726,6 +1750,18 @@
        }
       ],
       "title": "To Place"
+     },
+     "to_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "To Place Label"
      }
     },
     "required": [

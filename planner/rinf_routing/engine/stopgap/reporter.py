@@ -169,6 +169,7 @@ class Evaluator:
         self.g = rules_graph if isinstance(rules_graph, _RulesGraph) else _RulesGraph(rules_graph)
         self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
         self._labels: Mapping[str, str] = {}
+        self._vehicles: Mapping[str, str] = {}
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -177,11 +178,18 @@ class Evaluator:
         }
 
     def evaluate(
-        self, data: Graph, element: str, train: CombinedTrain, labels: Mapping[str, str] | None = None
+        self,
+        data: Graph,
+        element: str,
+        train: CombinedTrain,
+        labels: Mapping[str, str] | None = None,
+        vehicles: Mapping[str, str] | None = None,
     ) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``; ``labels``
-        names the concepts in the sentences and values (IRI to English label)."""
+        names the concepts in the sentences and values (IRI to English label), ``vehicles`` the
+        vehicles that set a value (id to label; ``set_by`` keeps the ids)."""
         self._labels = labels or {}
+        self._vehicles = vehicles or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
         return self._alternatives(
@@ -287,7 +295,9 @@ class Evaluator:
         if out.result is NOT_APPLICABLE and cv is not None and not cv.applicable:
             return f"{rule.label}: the train has no vehicle this rule is about, so it does not apply."
         if out.result is NOT_APPLICABLE:
-            who = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
+            who = (
+                ", ".join(self._vehicles.get(v, v) for v in cv.set_by) if cv is not None and cv.set_by else "the train"
+            )
             return f"{rule.label}: {who} also runs without it, so the rule does not apply."
         if out.result is UNKNOWN:
             text = _en(self.g, node, RR.messageWhenMissing)
@@ -300,7 +310,9 @@ class Evaluator:
             "vehicle": _show(train_value, self._labels),
             "label": rule.label,
         }
-        fill["setBy"] = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
+        fill["setBy"] = (
+            ", ".join(self._vehicles.get(v, v) for v in cv.set_by) if cv is not None and cv.set_by else "the train"
+        )
         return text.format_map(fill)
 
     # --- one rule ---------------------------------------------------------------------
@@ -639,6 +651,7 @@ class StopgapReporter:
         for nt in parts:
             data.parse(data=nt, format="nt")
         labels = await self._labels_of(env, data, combined)
+        vehicles = {v.id: v.label for v in train.vehicles}
         found: dict[str, list[Finding]] = {}
         same: dict[tuple, list[Finding]] = {}  # tracks with the same rule data get the same findings
         for t in focus:
@@ -646,7 +659,7 @@ class StopgapReporter:
             if sig in same:
                 found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
             else:
-                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels)
+                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles)
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
 
     async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
