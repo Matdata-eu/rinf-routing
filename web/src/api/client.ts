@@ -1,6 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { CombinedTrain, DatasetList, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Train } from './types';
+import type { CombinedTrain, DatasetList, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
 
 export type * from './types';
 
@@ -41,10 +41,15 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<strin
 let meta: Meta | null = null;
 /** The last /api/meta answer: environments and rule metadata. Null until the shell has loaded it. */
 export const lastMeta = () => meta;
+const metaWaiters: ((m: Meta) => void)[] = [];
+/** Resolves once /api/meta has answered (at once when it has). */
+export const whenMeta = (): Promise<Meta> => (meta ? Promise.resolve(meta) : new Promise((ok) => metaWaiters.push(ok)));
 
 export const api = {
   // /api/meta lists the environments, so it is the one call made without one.
-  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => (meta = m)),
+  meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => { meta = m; metaWaiters.splice(0).forEach((ok) => ok(m)); return m; }),
+  /** Operational points by name or code (GET /api/places), in the current environment. */
+  places: (q: string, limit = 8) => call<Place[]>('GET', `/places?q=${encodeURIComponent(q)}&limit=${limit}`),
   /** The environment's datasets with the routing column (docs/api.md). */
   datasets: () => call<DatasetList>('GET', '/datasets'),
   // ERATV, ported from RINF Atlas (docs/api.md, ERATV): not per environment.

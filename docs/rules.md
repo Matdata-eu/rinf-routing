@@ -60,7 +60,7 @@ all have it) or `rr:PantographSpacing` (needs `rr:lengthFrom`, the key of the le
 characteristic). Without it the most demanding vehicle counts: the highest value for
 `sh:minInclusive`, the lowest for `sh:maxInclusive`, the values in common for `sh:hasValue` and
 `sh:in`. `rr:vehicleDefault` stands in for a vehicle in scope without a value (one raised
-pantograph per unit), once the train has two such vehicles or one has a value. A characteristic
+pantograph per unit), also when it is the only one (#154). A characteristic
 is not checked when a vehicle that counts has no value.
 
 ### Mitigations
@@ -229,9 +229,11 @@ evaluator:
   but TripleTrail routes it (level 0 is among the train's values).
 
 `rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
-`compat:noneValue` says the system is absent: a track without a value passes when the train has
-that none value (it also runs without a contact line) and the track states that value on that
-rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
+`compat:noneValue` says the system is absent: a track without a value that states that none value
+on that rule's path ("not electrified") makes the rule not applicable, with the reason in
+`rr:missingReason` ("No contact line, so the rule does not apply"), whatever the train
+(#142). A track that says nothing there is unknown, as missing data is. Only the planner's
+evaluator reads it.
 
 ### Linked features
 

@@ -154,14 +154,9 @@ def combine(rules: Iterable[Rule], train: Train) -> CombinedTrain:
             # no vehicle the rule is about (no raised pantograph): not applicable (ADR 0004)
             out.append(CombinedValue(key=key, value=None, applicable=False))
             continue
+        # a vehicle in scope without a value counts as rr:vehicleDefault (a unit with its
+        # pantograph raised raises one), also when it is the only one (#154)
         default = r.vehicle_default
-        # the default stands in once the train has several vehicles in scope or a value filled in
-        if (
-            default is not None
-            and sum(train.groups[i].count for i in scope) < 2
-            and all(is_empty(values[i].get(key)) for i in scope)
-        ):
-            default = None
         have, missing = [], []
         for i in scope:
             v = values[i].get(key)

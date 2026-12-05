@@ -15,6 +15,58 @@ export interface CombinedValue {
   applicable?: boolean;
 }
 
+export interface CompareRequest {
+  /** RINF environment (ADR 0011) */
+  env?: "prod" | "uat";
+  origin: PlaceRef;
+  destination: PlaceRef;
+  via?: PlaceRef[];
+  avoid?: PlaceRef[];
+  /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
+  date?: string | null;
+  /** The trains to compare, up to 5 */
+  trains: Train[];
+  options?: JourneyOptions;
+}
+
+export interface CompareResponse {
+  request_id: string;
+  /** In the order of the request */
+  trains: CompareTrain[];
+  /** Only the rules whose result differs between the trains, in rules order of first appearance */
+  rules: CompareRule[];
+  timings_ms?: Record<string, number>;
+}
+
+export interface CompareRule {
+  /** Rule IRI */
+  rule: string;
+  /** Rule characteristic key; the web names it from RuleInfo */
+  key: string;
+  /** Per Train.id, the rule's worst result on that train's best plan (pass when it found nothing) */
+  results: Record<string, RuleResult>;
+}
+
+export interface CompareTrain {
+  /** Train.id */
+  train: string;
+  /** The best plan's level; null when no route was found */
+  level: Level | null;
+  /** The train's best plan (rank 1 of its search) */
+  plan?: Plan | null;
+  /** True when no plan reaches the accepted level; diagnose with this train first */
+  diagnosis_available?: boolean;
+}
+
+/** What the via and avoid places cost a plan (#155): the best route without them. */
+export interface ConstraintCost {
+  /** Level of the best route without via and avoid places */
+  level: Level;
+  /** Its length */
+  length_km: number;
+  message: string;
+}
+
 /** One rule cutting the network at one or more places. */
 export interface Cut {
   /** Rule IRI */
@@ -98,7 +150,7 @@ export interface Diagnosis {
   timings_ms?: Record<string, number>;
 }
 
-export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule";
+export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule" | "cut-by-avoid" | "cut-by-via";
 
 export interface Environment {
   id: string;
@@ -222,7 +274,10 @@ export interface JourneyRequest {
 
 export interface JourneyResponse {
   request_id: string;
+  /** The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC) */
+  date?: string | null;
   plans: Plan[];
+  /** The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it */
   datasets?: DatasetUsed[];
   /** True when no plan reaches the requested level; call /api/journeys/diagnose */
   diagnosis_available?: boolean;
@@ -310,6 +365,8 @@ export interface Plan {
   handovers?: Handover[];
   finding_counts?: LevelCount[];
   network_levels?: NetworkLevel[];
+  /** Set when the request's via or avoid places make this plan worse than the best without them */
+  constraint_cost?: ConstraintCost | null;
 }
 
 export type RuleCategory = "technical" | "operational";
@@ -338,9 +395,15 @@ export interface Segment {
   level: Level;
   network_level: NetworkLevel;
   from_place?: string | null;
+  /** The operational point's name (era:opName) */
+  from_place_label?: string | null;
   to_place?: string | null;
+  /** The operational point's name (era:opName) */
+  to_place_label?: string | null;
   country?: string | null;
   infrastructure_manager?: string | null;
+  /** The infrastructure manager's name */
+  infrastructure_manager_label?: string | null;
   elements?: string[];
   findings?: Finding[];
   /** Best resulting level first */

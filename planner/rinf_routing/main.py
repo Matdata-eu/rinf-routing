@@ -16,10 +16,12 @@ from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
 from .engine.stopgap.reporter import StopgapReporter, TrainValueError
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
-from .journeys import search
+from .journeys import compare, search
 from .meta import MetaBuilder, etag
 from .models import (
     CombinedTrain,
+    CompareRequest,
+    CompareResponse,
     DatasetList,
     Diagnosis,
     Environment,
@@ -30,7 +32,7 @@ from .models import (
     Place,
     Train,
 )
-from .network import places, rule_data, sync
+from .network import places, rule_data, sync, validity
 from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail
@@ -141,12 +143,31 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
     try:
-        return await search.search(req, *_engine())
+        resp = await search.search(req, *_engine())
+        stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
+        resp.datasets = await datasets.used(app.state.tt, req.env, app.state.settings.atlas_dataset, stops)
+        return resp
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+@app.post("/api/journeys/compare", response_model=CompareResponse)
+async def journeys_compare(req: CompareRequest) -> CompareResponse:
+    """One journey for up to five trains: each train's best plan and level, and the rules whose
+    result differs between them (docs/api.md, #160)."""
+    try:
+        return await compare.compare(req, *_engine())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
@@ -179,23 +200,41 @@ def _env(env: str) -> str:
     return env
 
 
+def _day(date: str | None) -> str | None:
+    if date is None:
+        return None
+    try:
+        return validity.iso_day(date)
+    except validity.InvalidDate as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+DATE_QUERY = Query(
+    None, description="ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)"
+)
+
+
 @app.get("/api/places", response_model=list[Place])
 async def search_places(
     q: str = Query(min_length=1, max_length=100, description="Name or code (UOPID) of an operational point"),
     env: str = "prod",
     limit: int = Query(10, ge=1, le=50),
+    date: str | None = DATE_QUERY,
 ) -> list[Place]:
-    """Operational points by name or code, best first; an exact code ranks first."""
-    return await places.search(app.state.tt, _env(env), q, limit)
+    """Operational points by name or code valid on the date, best first; an exact code ranks first."""
+    return await places.search(app.state.tt, _env(env), q, limit, _day(date))
 
 
 @app.get("/api/places/nearest", response_model=Place)
 async def nearest_place(
-    lon: float = Query(ge=-180, le=180), lat: float = Query(ge=-90, le=90), env: str = "prod"
+    lon: float = Query(ge=-180, le=180),
+    lat: float = Query(ge=-90, le=90),
+    env: str = "prod",
+    date: str | None = DATE_QUERY,
 ) -> Place:
-    """The operational point on the routing network nearest a map position (a map click)."""
+    """The operational point on the routing network nearest a map position (a map click), valid on the date."""
     try:
-        snap = await places.snap_position(app.state.tt, _env(env), lon, lat)
+        snap = await places.snap_position(app.state.tt, _env(env), lon, lat, _day(date))
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     return snap.place

@@ -32,7 +32,7 @@ GAUGING = {
     "GB": ERA + "concepts/gaugings/20",
     "GC": ERA + "concepts/gaugings/30",
 }
-AC25 = (ERA + "concepts/energy-supply-systems/AC25", "AC 25 kV-50 Hz")
+AC25 = (ERA + "concepts/energy-supply-systems/AC10", "AC 25 kV-50 Hz")  # ERA calls it AC10 (#125)
 # The energy rule's compat:noneValue: a diesel vehicle declares it as its only value, which
 # makes the energy rule not_applicable instead of not_checked (ADR 0004).
 NOT_ELECTRIFIED = (ERA + "concepts/contact-line-systems/40", "Not electrified")
@@ -56,6 +56,8 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "eddyCurrentBraking": f"<{ERA}concepts/eddy-current-braking/10>",
     "magneticBraking": f"<{ERA}concepts/magnetic-braking/10>",
     "safeConsistLengthInformationNecessary": f"<{ERA}concepts/safe-consist-length/00>",
+    "maximumPermittedSpeed": 100,  # km/h; at 0.8 m/s² a train needs 482 m to stop
+    "maximumBrakingDistance": 1200,
 }
 CONTACT_LINE_FULL = {  # on every contact line with an energy supply
     "maxTrainCurrent": 1000,

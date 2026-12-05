@@ -70,7 +70,7 @@ rr:combineBy a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Comb
     rdfs:comment "How the values of the vehicles in scope make the train's. Optional: without it the most demanding vehicle counts, from compat:constraint (the highest value for sh:minInclusive, the lowest for sh:maxInclusive, the values all have for sh:hasValue and sh:in)." .
 rr:vehicleDefault a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
     rdfs:label "vehicle default" ;
-    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), once the train has two such vehicles or one has a value." .
+    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), also when it is the only one (#154)." .
 rr:lengthFrom a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "length from" ;
     rdfs:comment "For rr:PantographSpacing: the rr:key of the characteristic holding each vehicle's length." .
@@ -205,7 +205,11 @@ rr:anyTrack a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:bool
     rdfs:comment "true: the option is compatible with every track (a brake that is not fitted)." .
 rr:noneFrom a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:Rule ;
     rdfs:label "none from" ;
-    rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule passes when the train has that rule's noneValue and the track states only that value on that rule's compat:edgePath (not electrified); it is unknown otherwise, also where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+    rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule that states only that rule's noneValue there (not electrified, also through its rr:impliedValue) makes the rule not applicable, for the reason rr:missingReason; it is unknown where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+
+rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "missing reason" ;
+    rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line): the finding is not applicable, with this reason (architect, #142). Ported from RINF Atlas (atlas:missingReason)." .
 
 rr:linked a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "linked" ;
@@ -271,6 +275,8 @@ rr:RoutingNetwork a owl:Class ; rdfs:comment "A pgr:Network the planner builds p
 rr:dataVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ;
     rdfs:comment "Hash of the (graph, fingerprint) pairs the worker had loaded, or for data loaded by hand of each graph's triple count (\"hand:...\")." .
 rr:builtAt a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:dateTime .
+rr:schemaVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:integer ;
+    rdfs:comment "The planner's build.SCHEMA_VERSION the network was built with: another version rebuilds it at the next refresh, also on the same data (#171)." .
 rr:buildReport a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:comment "The build report as JSON." .
 
 rr:BorderLink a owl:Class ; rdfs:comment "A link between the networks of two infrastructure managers, derived by the planner." .
@@ -299,6 +305,7 @@ rr:DatedNetwork a owl:Class ; rdfs:subClassOf rr:RoutingNetwork ;
 rr:link a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:range rr:BorderLink ; rdfs:comment "The derived link a border edge is one direction of." .
 rr:geom a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "The edge's line from source to target (geo:wktLiteral); absent on connectors and reversals." .
 rr:op a owl:ObjectProperty ; rdfs:domain rr:Edge ; rdfs:comment "An operational point placed on the micro element the edge enters: the points a route passes (ADR 0014 signature)." .
+rr:at a owl:DatatypeProperty ; rdfs:domain rr:Edge ; rdfs:comment "The operational points the edge passes, between spaces (\" a b \"): the routing constraint column ?c_at for via and avoid (#155)." .
 
 rr:track a owl:ObjectProperty ;
     rdfs:comment "From a micro linear element, or from an rr:Edge, to the era:Track behind it: the rules' focus node (ADR 0012)." .

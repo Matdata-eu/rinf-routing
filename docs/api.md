@@ -13,6 +13,7 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
+| `POST /api/journeys/compare` | done | Up to five trains on one journey: each one's best plan and level, the rules that differ |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
 | `POST /api/journeys/diagnose` | done (stopgap, tripletrail#945) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
@@ -22,7 +23,9 @@ describes behaviour. ADR 0008 governs changes.
 
 ## GET /api/places
 
-`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10). Answers
+`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
+default today: only points valid that day, as the journey on that date sees them; 422 when it is
+not a date). Answers
 `Place[]`, best first: an exact UOPID first, then names that start with `q`, then TripleTrail's
 full-text ranking (`tt:search` over `era:opName` and `era:uopid`, the last word as a prefix, so it
 works as you type). Every operational point of the environment is searchable, also one that is not
@@ -30,8 +33,9 @@ on the routing network; `POST /api/journeys` answers 404 for such a place.
 
 ## GET /api/places/nearest
 
-`lon`, `lat` (WGS84), `env`. Answers the `Place` a map click resolves to: of the ten nearest
-operational points, the nearest one on the routing network. 404 when none of them is.
+`lon`, `lat` (WGS84), `env`, `date` (as above). Answers the `Place` a map click resolves to: of
+the ten nearest operational points valid on the date, the nearest one on the routing network. 404
+when none of them is. A journey snaps its positions the same way, on its own `date`.
 
 ## Snapping
 
@@ -103,7 +107,11 @@ today): only elements valid on that date are routed over (ADR 0011).
 Response: `JourneyResponse` with 1 to `max_plans` plans, best first. The unconstrained shortest
 route is always included (`is_shortest: true`), even at level E. Each plan's level is the worst
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
-reaches the level the options accept.
+reaches the level the options accept. `date` is the day the plans were computed for (the
+request's, else today in UTC). `datasets` lists the RINF datasets that publish the operational
+points the plans pass, with their title and `published` (ERA's modification date) where RINF
+Atlas records them; without worker records the label is the graph's code and `published` is
+empty.
 
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
@@ -116,7 +124,15 @@ level, handovers, length and tier. `plan.tier` is the tier that found it. `timin
 `snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
 
 For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
-0.3.0, and `avoid` is not used yet. `date` picks the network of its validity window (ADR 0011, #92).
+0.3.0. `date` picks the network of its validity window (ADR 0011, #92).
+
+**Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
+route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
+IRI or position) leaves out every edge that passes it; any other IRI, such as a section of line,
+a line or a track, leaves out its tracks. With either, the best route without them is searched
+too (one route per tier, the strictest found is reported), and a plan that is worse than it, by
+level or by length, carries `constraint_cost` (that route's level and length, and a sentence).
+`timings_ms.without_via_avoid` times that search.
 
 ### Plan structure
 
@@ -126,8 +142,8 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
-  with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
-  sentence. All results, passes included, come from `/api/journeys/explain`.
+  with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
+  and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.
 - A failed finding carries `passes_with` where the rule can say in one condition: the train
   values that would pass the track (`one_of` or `all_of` the IRIs or choices in `values`,
   `at_most`/`below`/`at_least`/`above` a number in the track's units, or `equipped`). Records,
@@ -143,8 +159,26 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - `segment.from_place` and `to_place` are the first and last operational point of the segment
   (the last point before, or the first after, when it starts or ends inside a micro element).
   `leg.places` lists every operational point the leg passes, in order, even inside one segment.
+  `from_place_label`, `to_place_label` and `infrastructure_manager_label` are their names
+  (`era:opName`, else `era:name`, `skos:prefLabel` or `rdfs:label`), read from the environment's
+  RINF dataset; null when it has none (#153).
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
+
+## POST /api/journeys/compare
+
+The vehicle alternatives matrix (#160): the body of `POST /api/journeys` with up to five
+`trains` (distinct ids), all compared as main trains.
+
+- `trains[]`, in the request's order: `level` and `plan` are the train's best plan (rank 1 of
+  its own search, as `/api/journeys` would rank it), null when no route was found;
+  `diagnosis_available` as in `/api/journeys`, for that train.
+- `rules[]`: only the rules whose result differs between the trains that have a plan, with
+  `results` per train id: the rule's worst result over the segments of that train's best plan,
+  `pass` when it found nothing there. The web names a rule from `RuleInfo` by `key`.
+- Shared work runs once: the places are snapped once and tier 5 (no rule filter) is routed once
+  for all trains; tiers 1 to 4 and the reports run per train, side by side. `timings_ms` gives
+  each train's as `<train id>.route`, `<train id>.report`, ...
 
 ## POST /api/journeys/diagnose
 
@@ -161,6 +195,12 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
   values), the operational points on the origin's side (`places`) and the tracks (`elements`).
   `rule` is the key of the first cut, `frontier` the points of every cut, and `message` the
   first cut's sentence with its places.
+- `cut-by-avoid`: avoiding the request's `avoid` places leaves no route for this leg, at this
+  level or at all, but there is one without avoiding them.
+- `cut-by-via`: this leg has no route at this level, but the journey without the via points
+  does.
+
+Avoided places are left out of every search and reach, also for `cut-by-rule`.
 
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the

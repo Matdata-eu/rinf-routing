@@ -151,3 +151,38 @@ def test_micro_edges_carry_the_points_on_their_element():
     edges = materialise.edges_from_rows(rows, TrackAssignment(), {}, element_ops={"e:1": ["op:x"]})
     assert [e.ops for e in edges] == [("op:x",), (), ()]
     assert "rr:op <op:x>" in materialise.edge_turtle(edges[0])
+
+
+def test_names_of_places_and_ims_are_read_once_and_kept():
+    import asyncio
+
+    from rinf_routing.engine.tt_router import TripleTrailRouter
+
+    class FakeTT:
+        def __init__(self):
+            self.queries = []
+
+        async def select(self, dataset, query, timeout=None):
+            self.queries.append((dataset, query))
+            return [{"x": "http://example.org/op-A", "l": "Alpha"}, {"x": "http://example.org/im", "l": "IM"}]
+
+    tt = FakeTT()
+    router = TripleTrailRouter(tt)
+    iris = {"http://example.org/op-A", "http://example.org/im", "http://example.org/op-B", "not an iri"}
+    got = asyncio.run(router.names("prod", iris))
+    assert got == {"http://example.org/op-A": "Alpha", "http://example.org/im": "IM"}
+    assert tt.queries[0][0] == "prod" and "opName" in tt.queries[0][1] and "not an iri" not in tt.queries[0][1]
+    asyncio.run(router.names("prod", iris))
+    assert len(tt.queries) == 1  # op-B has no name: remembered as such
+
+
+def test_names_are_left_out_when_triplestore_fails():
+    import asyncio
+
+    from rinf_routing.engine.tt_router import TripleTrailRouter
+
+    class DownTT:
+        async def select(self, *a, **k):
+            raise RuntimeError("down")
+
+    assert asyncio.run(TripleTrailRouter(DownTT()).names("prod", {"http://example.org/op-A"})) == {}

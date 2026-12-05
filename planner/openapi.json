@@ -84,6 +84,213 @@
     "title": "CombinedValue",
     "type": "object"
    },
+   "CompareRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "avoid": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceRef"
+      },
+      "title": "Avoid",
+      "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011)",
+      "title": "Date"
+     },
+     "destination": {
+      "$ref": "#/components/schemas/PlaceRef"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "options": {
+      "$ref": "#/components/schemas/JourneyOptions"
+     },
+     "origin": {
+      "$ref": "#/components/schemas/PlaceRef"
+     },
+     "trains": {
+      "description": "The trains to compare, up to 5",
+      "items": {
+       "$ref": "#/components/schemas/Train"
+      },
+      "maxItems": 5,
+      "minItems": 1,
+      "title": "Trains",
+      "type": "array"
+     },
+     "via": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceRef"
+      },
+      "title": "Via",
+      "type": "array"
+     }
+    },
+    "required": [
+     "origin",
+     "destination",
+     "trains"
+    ],
+    "title": "CompareRequest",
+    "type": "object"
+   },
+   "CompareResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     },
+     "rules": {
+      "description": "Only the rules whose result differs between the trains, in rules order of first appearance",
+      "items": {
+       "$ref": "#/components/schemas/CompareRule"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "timings_ms": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Timings Ms",
+      "type": "object"
+     },
+     "trains": {
+      "description": "In the order of the request",
+      "items": {
+       "$ref": "#/components/schemas/CompareTrain"
+      },
+      "title": "Trains",
+      "type": "array"
+     }
+    },
+    "required": [
+     "request_id",
+     "trains",
+     "rules"
+    ],
+    "title": "CompareResponse",
+    "type": "object"
+   },
+   "CompareRule": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "description": "Rule characteristic key; the web names it from RuleInfo",
+      "title": "Key",
+      "type": "string"
+     },
+     "results": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/RuleResult"
+      },
+      "description": "Per Train.id, the rule's worst result on that train's best plan (pass when it found nothing)",
+      "title": "Results",
+      "type": "object"
+     },
+     "rule": {
+      "description": "Rule IRI",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "key",
+     "results"
+    ],
+    "title": "CompareRule",
+    "type": "object"
+   },
+   "CompareTrain": {
+    "additionalProperties": false,
+    "properties": {
+     "diagnosis_available": {
+      "default": false,
+      "description": "True when no plan reaches the accepted level; diagnose with this train first",
+      "title": "Diagnosis Available",
+      "type": "boolean"
+     },
+     "level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Level"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The best plan's level; null when no route was found"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Plan"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The train's best plan (rank 1 of its search)"
+     },
+     "train": {
+      "description": "Train.id",
+      "title": "Train",
+      "type": "string"
+     }
+    },
+    "required": [
+     "train",
+     "level"
+    ],
+    "title": "CompareTrain",
+    "type": "object"
+   },
+   "ConstraintCost": {
+    "additionalProperties": false,
+    "description": "What the via and avoid places cost a plan (#155): the best route without them.",
+    "properties": {
+     "length_km": {
+      "description": "Its length",
+      "title": "Length Km",
+      "type": "number"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level",
+      "description": "Level of the best route without via and avoid places"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "length_km",
+     "message"
+    ],
+    "title": "ConstraintCost",
+    "type": "object"
+   },
    "Cut": {
     "additionalProperties": false,
     "description": "One rule cutting the network at one or more places.",
@@ -482,7 +689,9 @@
     "enum": [
      "connected",
      "not-connected",
-     "cut-by-rule"
+     "cut-by-rule",
+     "cut-by-avoid",
+     "cut-by-via"
     ],
     "title": "DiagnosisKind",
     "type": "string"
@@ -1096,11 +1305,24 @@
     "additionalProperties": false,
     "properties": {
      "datasets": {
+      "description": "The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
       "items": {
        "$ref": "#/components/schemas/DatasetUsed"
       },
       "title": "Datasets",
       "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC)",
+      "title": "Date"
      },
      "diagnosis_available": {
       "default": false,
@@ -1463,6 +1685,17 @@
    "Plan": {
     "additionalProperties": false,
     "properties": {
+     "constraint_cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ConstraintCost"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Set when the request's via or avoid places make this plan worse than the best without them"
+     },
      "countries": {
       "items": {
        "type": "string"
@@ -1683,6 +1916,18 @@
       ],
       "title": "From Place"
      },
+     "from_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "From Place Label"
+     },
      "index": {
       "title": "Index",
       "type": "integer"
@@ -1697,6 +1942,18 @@
        }
       ],
       "title": "Infrastructure Manager"
+     },
+     "infrastructure_manager_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The infrastructure manager's name",
+      "title": "Infrastructure Manager Label"
      },
      "level": {
       "$ref": "#/components/schemas/Level"
@@ -1726,6 +1983,18 @@
        }
       ],
       "title": "To Place"
+     },
+     "to_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "To Place Label"
      }
     },
     "required": [
@@ -2449,6 +2718,45 @@
     "summary": "Journeys"
    }
   },
+  "/api/journeys/compare": {
+   "post": {
+    "description": "One journey for up to five trains: each train's best plan and level, and the rules whose\nresult differs between them (docs/api.md, #160).",
+    "operationId": "journeys_compare_api_journeys_compare_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompareRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompareResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journeys Compare"
+   }
+  },
   "/api/journeys/diagnose": {
    "post": {
     "description": "Where and why the network is cut for the main train, at the search tier the options\naccept (docs/api.md). Stopgap until tripletrail#945.",
@@ -2509,7 +2817,7 @@
   },
   "/api/places": {
    "get": {
-    "description": "Operational points by name or code, best first; an exact code ranks first.",
+    "description": "Operational points by name or code valid on the date, best first; an exact code ranks first.",
     "operationId": "search_places_api_places_get",
     "parameters": [
      {
@@ -2546,6 +2854,24 @@
        "title": "Limit",
        "type": "integer"
       }
+     },
+     {
+      "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+       "title": "Date"
+      }
      }
     ],
     "responses": {
@@ -2579,7 +2905,7 @@
   },
   "/api/places/nearest": {
    "get": {
-    "description": "The operational point on the routing network nearest a map position (a map click).",
+    "description": "The operational point on the routing network nearest a map position (a map click), valid on the date.",
     "operationId": "nearest_place_api_places_nearest_get",
     "parameters": [
      {
@@ -2612,6 +2938,24 @@
        "default": "prod",
        "title": "Env",
        "type": "string"
+      }
+     },
+     {
+      "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+       "title": "Date"
       }
      }
     ],

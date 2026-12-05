@@ -1,25 +1,23 @@
 // Plan detail: why a plan has its outcome level (UI mockups, Plan detail screen). Findings read as
 // sentences, grouped by segment and worst first, with the place, both values and the vehicle that
 // sets the train's value; links to the element in RINF Describe and to the rule. A second tab
-// says which data the plan was computed on. The strip along the route and suggestions come later.
+// says which data the plan was computed on. Under the map, the strip along the route (#133).
 import { lastMeta, PlannerError, type Finding, type JourneyRequest, type JourneyResponse, type Level, type Plan, type Segment } from '../api/client';
 import { showPlans } from '../map/routes';
 import { loadJourney } from '../state/journey';
 import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
-import { hm, km, NETWORK, titles, uniq } from '../ui/plan-text';
+import { findingLevel, hm, km, NETWORK, placeOf, titles, uniq } from '../ui/plan-text';
+import { routeStrip } from '../ui/route-strip';
+import { printSheet } from '../ui/print-sheet';
+import { download, exportName, planCsv, planGeoJson } from '../state/plan-export';
 import type { ScreenDef } from './index';
 import { currentRequest, currentTitle } from './plan';
 
-/** The level one finding sets on its own (ADR 0004). */
-export function findingLevel(f: Finding): Level {
-  if (f.result === 'fail') return f.category === 'operational' ? 'C' : f.derogable ? 'D' : 'E';
-  if (f.result === 'unknown' || f.result === 'not_checked') return 'B';
-  return 'A';
-}
+export { findingLevel };
 
 const worse = (a: Level, b: Level) => LEVEL_ORDER.indexOf(b) - LEVEL_ORDER.indexOf(a);
-const place = (s: Segment) => (s.from_place && s.to_place ? `${s.from_place} – ${s.to_place}` : `Segment ${s.index + 1}`);
+const place = placeOf;
 const span = (s: Segment) => `km ${km(s.from_km)} to ${km(s.to_km)}, ${km(s.to_km - s.from_km)} km`;
 const lastPart = (iri: string) => decodeURIComponent(iri.replace(/[#/]+$/, '').split(/[#/]/).pop() ?? iri);
 
@@ -52,13 +50,16 @@ function setBy(f: Finding, req: JourneyRequest, leg: string): string {
 
 function actions(f: Finding, s: Segment): string[] {
   const im = s.infrastructure_manager ?? 'the infrastructure manager';
+  // A value is missing: completing it is what helps, not the rule's remedies for a failure.
+  if (f.result === 'not_checked') return ['Add the missing value to the train.'];
+  if (f.result === 'unknown') return [`Ask ${im} to publish the value in RINF.`];
   const text: Record<string, string> = {
     other_route: 'Find a route that avoids this segment.',
     traction_change: 'Change the locomotive before this segment.',
     transloading: 'Transload to another train.',
     exceptional_transport: `Ask ${im} for an exceptional transport.`,
     replan_train: 'Plan the train differently: shorter, slower or with another stop.',
-    complete_data: f.result === 'not_checked' ? 'Add the missing value to the train.' : `Ask ${im} to publish the value in RINF.`,
+    complete_data: `Ask ${im} to publish the value in RINF.`,
   };
   return (f.mitigation ?? []).map((m) => text[m]).filter(Boolean);
 }
@@ -85,13 +86,39 @@ export const detailScreen: ScreenDef = {
     const body = h('div', { class: 'detail', 'aria-live': 'polite' });
     panel.replaceChildren(back, heading, body);
     let alive = true;
-    const done = () => { alive = false; routes.remove(); legend.remove(); };
+    let strip: HTMLElement | null = null;
+    let sheet: HTMLElement | null = null;
+    let makeSheet: ((img: string | null) => HTMLElement) | null = null;
+    // Ctrl+P works too: the sheet is then built at once, without waiting for a picture of the map.
+    const beforePrint = () => { if (!sheet && makeSheet) { sheet = makeSheet(lastImage); document.body.append(sheet); } };
+    const afterPrint = () => { sheet?.remove(); sheet = null; };
+    let lastImage: string | null = null;
+    addEventListener('beforeprint', beforePrint);
+    addEventListener('afterprint', afterPrint);
+    const done = () => {
+      alive = false; routes.remove(); legend.remove(); strip?.remove(); map.getContainer().classList.remove('has-strip');
+      afterPrint(); removeEventListener('beforeprint', beforePrint); removeEventListener('afterprint', afterPrint);
+    };
 
-    const req = currentRequest();
+    /** A picture of the map once it has drawn the whole plan (WebGL keeps no buffer, so it is taken
+     *  in the render event). Null when the map does not draw within a few seconds. */
+    function mapPicture(): Promise<string | null> {
+      return new Promise((ok) => {
+        const give = (v: string | null) => { clearTimeout(t); ok(v); };
+        const t = setTimeout(() => give(null), 4000);
+        const snap = () => {
+          map.once('render', () => { try { give(map.getCanvas().toDataURL('image/png')); } catch { give(null); } });
+          map.triggerRepaint();
+        };
+        if (map.loaded() && map.areTilesLoaded()) snap(); else map.once('idle', snap);
+      });
+    }
+
+    const req = currentRequest(store.get());
     const toPlan = h('a', { href: '#screen=plan' }, 'Plan screen');
     toPlan.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plan', plan: '' }); });
     if (!req) {
-      body.replaceChildren(h('p', {}, 'This plan belongs to a journey that is not open in this browser. Ask for it again on the ', toPlan, '.'));
+      body.replaceChildren(h('p', {}, 'This link has no journey, or names a train this browser does not have. Ask for the journey on the ', toPlan, '.'));
       return done;
     }
 
@@ -148,9 +175,68 @@ export const detailScreen: ScreenDef = {
         nFindings ? null : h('p', {}, 'No findings: every rule passes on every segment.'),
       );
 
+      // Take the plan out: print or PDF, CSV for a spreadsheet, GeoJSON for a GIS (#144).
+      const title = heading.textContent ?? `Plan ${plan.rank}`;
+      const env = lastMeta()?.environments.find((e) => e.id === store.get().env);
+      makeSheet = (img) => printSheet({
+        plan, res, req, title, journey: currentTitle(), mapImage: img, link: location.href,
+        data: `RINF ${env?.label ?? store.get().env.toUpperCase()}${env?.data_version ? ` (data ${env.data_version})` : ''}`,
+        ruleLabel, setBy: (f, leg) => setBy(f, req, leg), actions,
+      });
+      const printBtn = h('button', { type: 'button', class: 'btn small' }, 'Print or save as PDF');
+      printBtn.addEventListener('click', async () => {
+        printBtn.disabled = true;
+        routes.highlight(null, 0, 0, { zoom: false });
+        routes.fit([plan]);
+        lastImage = await mapPicture();
+        printBtn.disabled = false;
+        if (!alive) return;
+        afterPrint();
+        sheet = makeSheet!(lastImage);
+        document.body.append(sheet);
+        print();
+      });
+      const csvBtn = h('button', { type: 'button', class: 'btn small' }, 'Download CSV');
+      csvBtn.addEventListener('click', () => download(exportName(plan, title, 'csv'), planCsv(plan, req, lastMeta()?.rules ?? []), 'text/csv;charset=utf-8'));
+      const geoBtn = h('button', { type: 'button', class: 'btn small' }, 'Download GeoJSON');
+      geoBtn.addEventListener('click', () => download(exportName(plan, title, 'geojson'), `${JSON.stringify(planGeoJson(plan, req, title), null, 1)}\n`, 'application/geo+json'));
+      head.append(h('div', { class: 'row exports', role: 'group', 'aria-label': 'Take this plan out' }, printBtn, csvBtn, geoBtn));
+
       const data = dataPanel(plan, res, req);
       const tabs = tablist([[`Findings (${nFindings})`, findings], ['Data and coverage', data]]);
       body.replaceChildren(head, tabs);
+
+      // The strip along the route, under the map.
+      const legOf = (s: Segment) => segs.find((x) => x.s === s)?.leg ?? plan.legs[0]?.train ?? '';
+      strip?.remove();
+      strip = routeStrip(plan, {
+        onShow: (s, zoom) => { if (s) routes.highlight(plan, s.from_km, s.to_km, { zoom }); else routes.highlight(null, 0, 0, { zoom: false }); },
+        info: (s, prev) => stripInfo(s, prev, legOf(s), req),
+      });
+      map.getContainer().append(strip);
+      map.getContainer().classList.add('has-strip');
+    }
+
+    /** One segment, for the strip: where, its level, what changes from the segment before, its
+     *  findings, and what would help (from the findings' mitigations, not computed here). */
+    function stripInfo(s: Segment, prev: Segment | null, leg: string, req: JourneyRequest): HTMLElement {
+      const fs = (s.findings ?? []).slice().sort((a, b) => worse(findingLevel(a), findingLevel(b)));
+      const keys = new Set(fs.map((f) => f.key));
+      const before = new Set((prev?.findings ?? []).map((f) => f.key));
+      const starts = fs.filter((f) => !before.has(f.key)).map(ruleLabel);
+      const ends = (prev?.findings ?? []).filter((f) => !keys.has(f.key)).map(ruleLabel);
+      const changes = [starts.length ? `${uniq(starts).join(', ')} from here` : '', ends.length ? `${uniq(ends).join(', ')} no longer` : ''].filter(Boolean);
+      const help = uniq(fs.flatMap((f) => actions(f, s)));
+      return h('div', {},
+        h('div', { class: 'plan-head' }, levelBadge(s.level, { short: true }), h('b', {}, place(s)),
+          h('span', { class: 'muted small' }, [span(s), s.country, s.infrastructure_manager, NETWORK[s.network_level]].filter(Boolean).join(' · '))),
+        prev && changes.length ? h('p', { class: 'small' }, h('b', {}, 'Changes here: '), changes.join('; '), '.') : null,
+        fs.length
+          ? h('ul', { class: 'strip-findings' }, ...fs.map((f) => h('li', {}, levelBadge(findingLevel(f), { short: true }), ' ', h('b', {}, ruleLabel(f)), ': ', f.message,
+            f.set_by?.length ? h('span', { class: 'muted' }, ` (${setBy(f, req, leg)})`) : null)))
+          : h('p', { class: 'small' }, 'Every rule passes here.'),
+        help.length ? h('div', { class: 'small' }, h('b', {}, 'What would help here: '), help.join(' ')) : null,
+      );
     }
 
     function findingCard(f: Finding, s: Segment, leg: string, plan: Plan, req: JourneyRequest): HTMLElement {
