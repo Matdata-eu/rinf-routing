@@ -5,11 +5,17 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 
 from . import __version__, datasets, eratv
 from .config import get_settings
+from .engine.snapper import NetworkSnapper
+from .engine.stopgap.reporter import StopgapReporter
+from .engine.tt_router import DateOutOfRange, TripleTrailRouter
+from .journeys import search
 from .meta import MetaBuilder, etag
 from .models import CombinedTrain, DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
 from .network import places, rule_data, sync
@@ -23,6 +29,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
     app.state.tt = TripleTrail(settings)
+    app.state.engine = None  # snapper, router and reporter, made on the first journey request
     watcher = lock = None
     if settings.network_watch_s > 0 and (lock := sync.single_watcher(settings.network_lock_path)):
         # Rebuild each environment's routing network after a data sync (network/sync.py); one
@@ -107,10 +114,28 @@ async def trains_combine(train: Train) -> CombinedTrain:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from None
 
 
+def _engine() -> tuple[NetworkSnapper, TripleTrailRouter, StopgapReporter]:
+    """The journey engine, made on first use and kept for the process: the rules file is read
+    once, so a changed rules.ttl takes a restart (as a network rebuild does)."""
+    s = app.state
+    if s.engine is None:
+        rules_ttl = Path(s.settings.rules_path).read_text()
+        s.engine = (NetworkSnapper(s.tt), TripleTrailRouter(s.tt, rules_ttl), StopgapReporter(s.tt, rules_ttl))
+    return s.engine
+
+
 @app.post("/api/journeys", response_model=JourneyResponse)
 async def journeys(req: JourneyRequest) -> JourneyResponse:
-    """Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/."""
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    """Ranked plans from origin to destination, best first, the shortest route always included
+    (docs/api.md, ADR 0014)."""
+    try:
+        return await search.search(req, *_engine())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 
 
 def _env(env: str) -> str:

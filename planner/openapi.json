@@ -26,6 +26,12 @@
    "CombinedValue": {
     "additionalProperties": false,
     "properties": {
+     "applicable": {
+      "default": true,
+      "description": "False when the rule's scope selects no vehicle of the train: the rule is not_applicable",
+      "title": "Applicable",
+      "type": "boolean"
+     },
      "key": {
       "title": "Key",
       "type": "string"
@@ -874,13 +880,14 @@
      "date": {
       "anyOf": [
        {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
         "type": "string"
        },
        {
         "type": "null"
        }
       ],
-      "description": "ISO date the journey runs on, past or future; empty means today (ADR 0011)",
+      "description": "ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011)",
       "title": "Date"
      },
      "destination": {
@@ -1002,6 +1009,14 @@
      },
      "level": {
       "$ref": "#/components/schemas/Level"
+     },
+     "places": {
+      "description": "IRIs of the operational points the leg passes, in order, first to last",
+      "items": {
+       "type": "string"
+      },
+      "title": "Places",
+      "type": "array"
      },
      "segments": {
       "items": {
@@ -2138,7 +2153,7 @@
   },
   "/api/journeys": {
    "post": {
-    "description": "Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/.",
+    "description": "Ranked plans from origin to destination, best first, the shortest route always included\n(docs/api.md, ADR 0014).",
     "operationId": "journeys_api_journeys_post",
     "requestBody": {
      "content": {

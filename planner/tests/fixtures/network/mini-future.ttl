@@ -1,6 +1,6 @@
-# Mini network, graph 9004: a later version of Zulu (as Germany publishes one version until and
-# one from a timetable change), with a section of line to it. Valid only from 2099-01-01, so the
-# network built today leaves both out and place search finds only today's Zulu (issue #91).
+# Mini network, graph 9003 too: a later version of Zulu (as Germany publishes one version until
+# and one from a timetable change), with a section of line to it, valid from 2099-01-01; today's
+# Zulu and its section end on 2098-12-31 (mini-sol2.ttl). Issues #91 and #92.
 @prefix era: <http://data.europa.eu/949/> .
 @prefix geo: <http://www.opengis.net/ont/geosparql#> .
 @prefix time: <http://www.w3.org/2006/time#> .

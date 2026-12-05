@@ -60,7 +60,9 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
     out = {}
     for r in rules:
         node = URIRef(r.iri)
-        fields = list(g.objects(node, COMPAT.field))
+        # a record rule reads the train's value through its one field without an rr:key (a field
+        # with one reads an rr:Input, raised pantographs' spacing)
+        fields = [f for f in g.objects(node, COMPAT.field) if g.value(f, RR.key) is None]
         own = fields[0] if len(fields) == 1 else node
         path = _last(g, g.value(own, COMPAT.vehiclePath))
         if path is None:

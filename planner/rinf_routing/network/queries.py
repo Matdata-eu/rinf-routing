@@ -31,7 +31,9 @@ HYBRID = RR + "net-hybrid"
 # An absolute IRI as SPARQL's IRIREF allows it, restricted to http(s) and urn: the only IRIs the
 # planner writes into a query as <...>. Anything from a request must pass ``is_iri`` first, so it
 # cannot close the IRI and add patterns (a SERVICE clause, for example).
-IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\]+")
+# At most one "#": a fragment cannot hold another (RFC 3987), and the ids of connector edges
+# ("<op>#dep#<element>#fwd") are not IRIs, so they never reach a query as one.
+IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\#]+(?:#[^\x00-\x20<>\"{}|^`\\#]*)?")
 
 
 def is_iri(value: str | None) -> bool:
@@ -131,6 +133,23 @@ NET_EDGE_QUERY = (
   OPTIONAL {{ ?e rr:geom ?geom }}
 }}"""
 )
+
+
+def window_network(start: str) -> str:
+    """The pgr:Network of the validity window that starts on ``start`` (issue #92)."""
+    return f"{HYBRID}/{start}"
+
+
+def dated_edge_query(day: str) -> str:
+    """NET_EDGE_QUERY with only the edges valid on ``day`` (an ISO date): an edge without
+    rr:validFrom or rr:validUntil is open on that side."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise ValueError(f"not an ISO date: {day!r}")
+    d = f'"{day}"^^<http://www.w3.org/2001/XMLSchema#date>'
+    return NET_EDGE_QUERY[: NET_EDGE_QUERY.rindex("}")] + (
+        f"  OPTIONAL {{ ?e rr:validFrom ?vf }} OPTIONAL {{ ?e rr:validUntil ?vu }}\n"
+        f"  FILTER((!BOUND(?vf) || ?vf <= {d}) && (!BOUND(?vu) || ?vu >= {d}))\n}}"
+    )
 
 
 def query(name: str, **params: str) -> str:

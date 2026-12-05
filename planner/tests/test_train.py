@@ -15,7 +15,7 @@ from rinf_routing.rules import load_rules, parse_rules
 from rinf_routing.train import NO_COMMON, TrainError, combine
 
 ROOT = Path(__file__).resolve().parents[2]
-AC25 = "http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"
+AC25 = "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"
 STD = "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
 
 RULES = """
@@ -200,3 +200,20 @@ def test_shipped_record_rules_combine_numbers_and_categories():
     assert got["axleLoad"].value == 22.5 and got["axleLoad"].set_by == ["b"]
     assert got["lineCategory"].value == [lc + "50"]
     assert got["wheelSetGauge"].value == [1435]
+
+
+def test_max_speed_is_an_input_the_slowest_vehicle_sets():
+    shipped = load_rules(str(Path(__file__).resolve().parents[2] / "rules" / "rules.ttl"))
+    speed = next(r for r in shipped if r.key == "maxSpeed")
+    assert speed.is_input and speed.kind == "number"
+    train = _train(
+        [
+            {"id": "a", "label": "A", "values": {"maxSpeed": 160}},
+            {"id": "b", "label": "B", "values": {"maxSpeed": 100}},
+        ],
+        [{"vehicle": "a"}, {"vehicle": "b"}],
+    )
+    got = _by_key(combine(shipped, train))["maxSpeed"]
+    assert got.value == 100 and got.set_by == ["b"]
+    entered = _train(train.model_dump()["vehicles"], [{"vehicle": "a"}, {"vehicle": "b"}], {"maxSpeed": 80})
+    assert _by_key(combine(shipped, entered))["maxSpeed"].value == 80

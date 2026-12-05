@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -10,8 +11,9 @@ from rdflib import Graph
 
 from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError
 from rinf_routing.levels import level_of
-from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult
+from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult, Train, Vehicle, VehicleGroup
 from rinf_routing.rules import parse_rules
+from rinf_routing.train import combine
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIXES = """PREFIX era: <http://data.europa.eu/949/>
@@ -26,6 +28,21 @@ CASES = [
     for doc in [yaml.safe_load(p.read_text())]
     for i, c in enumerate(doc["cases"])
 ]
+
+
+# ERA's energy-supply-systems scheme, which both RINF tracks and ERATV vehicle types use (#125)
+ENERGY = "http://data.europa.eu/949/concepts/energy-supply-systems/"
+ENERGY_CONCEPTS = {"AC10", "AC20", "DC30", "DC40", "DC60", "DC70", "DC80", "DC90", "notFitted"}
+
+
+def test_cases_use_real_energy_supply_systems():
+    """The cases name the systems as RINF and ERATV publish them, so they say what real data does."""
+    used = {
+        m
+        for p in (ROOT / "rules" / "tests").glob("*.yaml")
+        for m in re.findall(re.escape(ENERGY) + r"([^>\s\"']+)", p.read_text())
+    }
+    assert used and used <= ENERGY_CONCEPTS, used - ENERGY_CONCEPTS
 
 
 def _train(values: dict) -> CombinedTrain:
@@ -60,13 +77,13 @@ def test_a_train_with_the_none_value_is_not_concerned_by_the_rule():
     """ADR 0004: own traction (contact-line-systems/40) makes the power supply rule not applicable,
     whatever the track says; an electric-only train fails a track stated as not electrified."""
     none = "http://data.europa.eu/949/concepts/contact-line-systems/40"
-    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC25kV50Hz"]}
+    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
     na = RuleResult.NOT_APPLICABLE
     assert _run("energySupplySystem", "<urn:track> era:trackId 'x' .", bimode).result is na
     wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
     assert _run("energySupplySystem", wired, {"energySupplySystem": [none]}).result is na
     finding = _run("energySupplySystem", wired, bimode)
-    assert finding.result is na and "does not apply" in finding.message
+    assert finding.result is na and "Loco 1 also runs without it" in finding.message
     unwired = f"<urn:track> era:contactLineSystem [ era:energySupplySystem <{none}> ] ."
     electric = _run("energySupplySystem", unwired, {"energySupplySystem": ["urn:ac"]})
     assert electric.result is RuleResult.FAIL
@@ -140,12 +157,58 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     )
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
     assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"] and asked == ["/net-prod/query"]
-    assert out["<http://ex.org/op/A>#dep"] == [] and out["border 7"] == []
+    assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {}
     out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
-    by = {e: {f.key: f.result.value for f in fs} for e, fs in out.items()}
+    assert all(list(per) == [e] for e, per in out.items())  # micro: the element's own track
+    by = {e: {f.key: f.result.value for f in per[e]} for e, per in out.items()}
     assert by["urn:t1"]["wheelSetGauge"] == "pass" and by["urn:t2"]["wheelSetGauge"] == "fail"
     assert by["urn:t1"]["axleLoad"] == "unknown" and by["urn:t2"]["axleLoad"] == "pass"
     assert by["urn:t1"]["etcsLevel"] == "not_checked"
+
+
+async def test_reporter_reads_every_track_of_a_section():
+    from urllib.parse import parse_qs
+
+    import httpx
+
+    from rinf_routing.config import Settings
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+    from rinf_routing.models import NetworkLevel, Train
+    from rinf_routing.tripletrail import TripleTrail
+
+    net = Graph().parse(
+        data=PREFIXES
+        + """PREFIX rr: <http://w3id.org/rinf-routing/ns#>
+        <urn:e1> a rr:Edge ; rr:source "A" ; rr:target "B" ; rr:level "sol" ; rr:track <urn:t1> .
+        <urn:e2> a rr:Edge ; rr:source "A" ; rr:target "B" ; rr:level "sol" ; rr:track <urn:t2> .
+        <urn:e3> a rr:Edge ; rr:source "B" ; rr:target "C" ; rr:level "sol" ; rr:track <urn:t3> .
+        <urn:t1> era:wheelSetGauge 1668 . <urn:t2> era:wheelSetGauge 1435 . <urn:t3> era:wheelSetGauge 1435 .""",
+        format="turtle",
+    )
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        q = parse_qs(request.content.decode())["query"][0]
+        res = net.query(q)
+        if res.type == "CONSTRUCT":
+            return httpx.Response(200, text=res.graph.serialize(format="nt"))
+        rows = [{str(v): {"value": str(b[v])} for v in res.vars if b[v] is not None} for b in res]
+        return httpx.Response(200, json={"results": {"bindings": rows}})
+
+    tt = TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake)))
+    reporter = StopgapReporter(tt, (ROOT / "rules" / "rules.ttl").read_text())
+    sol = NetworkLevel.SECTION_OF_LINE
+    route = Route([RouteEdge("e1", "urn:t1", 0, 1, sol), RouteEdge("e3", "urn:t3", 1, 2, sol)], 2.0, 5)
+    train = Train(
+        id="t",
+        label="t",
+        vehicles=[{"id": "v", "label": "L", "values": {"wheelSetGauge": 1435}}],
+        groups=[{"vehicle": "v"}],
+    )
+    out = await reporter.report("prod", route, train)
+    assert sorted(out["urn:t1"]) == ["urn:t1", "urn:t2"] and list(out["urn:t3"]) == ["urn:t3"]
+    gauge = {t: next(f.result.value for f in fs if f.key == "wheelSetGauge") for t, fs in out["urn:t1"].items()}
+    assert gauge == {"urn:t1": "fail", "urn:t2": "pass"}
 
 
 async def test_reporter_without_any_track_asks_nothing():
@@ -160,4 +223,18 @@ async def test_reporter_without_any_track_asks_nothing():
     reporter = StopgapReporter(NoCalls(), (ROOT / "rules" / "rules.ttl").read_text())
     train = Train(id="t", label="t", vehicles=[{"id": "v", "label": "L", "values": {}}], groups=[{"vehicle": "v"}])
     route = Route([RouteEdge("x", "op A#dep", 0, 0, NetworkLevel.CONNECTOR)], 0.0, 5)
-    assert await reporter.report("prod", route, train) == {"op A#dep": []}
+    assert await reporter.report("prod", route, train) == {"op A#dep": {}}
+
+
+def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
+    """#115, ADR 0004: a diesel train (no raised pantograph) and the contact line rules."""
+    diesel = Vehicle(id="d", label="Diesel", values={"maxTrainCurrent": 0, "trainLength": 20})
+    train = Train(id="t", label="T", vehicles=[diesel], groups=[VehicleGroup(vehicle="d", count=1)])
+    rules = [r for r in ALL if r.key in ("maxTrainCurrent", "trainLength")]
+    combined = combine(rules, train)
+    assert {v.key: v.applicable for v in combined.values} == {"maxTrainCurrent": False, "trainLength": True}
+    data = Graph().parse(data=PREFIXES + "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .")
+    by_key = {f.key: f for f in Evaluator(RULES, rules).evaluate(data, "urn:track", combined)}
+    assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
+    assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
+    assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
