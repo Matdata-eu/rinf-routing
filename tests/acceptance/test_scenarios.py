@@ -330,7 +330,29 @@ def _failed_rules_only(ans, want, _):
 def _matrix(ans, want, _):
     got = ans.raw.get("matrix", {})
     for train_id, level in want.items():
-        assert got.get(train_id) == level, f"{train_id}: {got.get(train_id)}, expected {level}"
+        ok = got.get(train_id) in level if isinstance(level, list) else got.get(train_id) == level
+        assert ok, f"{train_id}: {got.get(train_id)}, expected {level}"
+
+
+def _date(ans, want, _):
+    """The plans were computed for the asked date (ADR 0011)."""
+    assert ans.raw.get("date") == str(want), f"plans for {ans.raw.get('date')}, expected {want}"
+
+
+def _changes_min(ans, want, _):
+    """#294 on real data: at least this many differences from today along the best plan."""
+    changes = (ans.raw.get("plans") or [{}])[0].get("changes", [])
+    kinds = sorted({c["kind"] for c in changes})
+    assert len(changes) >= want, f"{len(changes)} changes ({kinds}), expected at least {want}"
+
+
+def _every_failure_has_suggestion(ans, want, _):
+    """Mitigations (#138): each failing rule on the best plan has a segment suggestion."""
+    p = best(ans)
+    failed = {f.rule for f in p.findings if f.result == "fail"}
+    suggested = {s.rule for s in p.segment_suggestions}
+    got = [(s.rule, s.kind, s.level) for s in p.segment_suggestions]
+    assert not want or failed <= suggested, f"failing rules {sorted(failed - suggested)} have no suggestion; got {got}"
 
 
 def _changes(ans, want, _):
@@ -372,4 +394,7 @@ CHECKS = {
     "failed_rules_only": _failed_rules_only,
     "matrix": _matrix,
     "changes": _changes,
+    "date": _date,
+    "changes_min": _changes_min,
+    "every_failure_has_suggestion": _every_failure_has_suggestion,
 }

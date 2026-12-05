@@ -60,6 +60,16 @@ rinf:
       - vehicle: {label: "Intermodal wagon", gauge: "1435", gauging: "GC", length: 20}
         count: 29
         role: load
+  freight-multisystem-740:  # the same locomotive with 36 wagons: 19 + 36 x 20 = 739 m (RINF-07, #382)
+    groups:
+      - vehicle: {label: "Multi-system locomotive", gauge: "1435", energy: ["AC15", "AC25", "DC30"], gauging: "GC", length: 19}
+        count: 1
+        role: traction
+        cab: true
+        pantograph: true
+      - vehicle: {label: "Intermodal wagon", gauge: "1435", gauging: "GC", length: 20}
+        count: 36
+        role: load
   grain-ua-m62:             # ERA webinar of 3 December 2026, slides 28 to 42
     groups:
       - vehicle: {label: "M62 diesel locomotive", gauge: "1520", energy: none, length: 17.6}

@@ -1,0 +1,35 @@
+id: RINF-07
+title: Explain, mitigate, compare and plan for a future date on real data
+milestone: M2
+data: rinf-prod
+# #382: M2 on PROD, so 1.0.0 is gated on every milestone on real data. Expectations are first
+# calibrated on a staging run, then tightened (as RINF-01 and RINF-02 were).
+cases:
+  # Explain and mitigate: 739 m is longer than most freight lines allow, so the best plan fails
+  # on train length, says where, and suggests the longest train that passes (FX-16 on PROD).
+  - request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: freight-multisystem-740}
+    expect:
+      best: {level_in: [C, D, E], network_level: sol, length_km: [950, 1300]}
+      findings:
+        - {rule: trainLength, result: fail, passes_with: {constraint: at_most}}
+      segment_suggestions:
+        - {rule: trainLength, kind: vehicle}
+      every_failure_has_suggestion: true
+      every_finding_has: [message, rule, element, dataset]
+      max_seconds: 5
+  # Compare: the same journey with the electric and the diesel train of RINF-01. Electric is E
+  # on PROD today (#276, not electrified station tracks); diesel is A or B.
+  - request: {origin: "Oslo S", destination: "Bergen", trains: [emu-norway-15kv, diesel-norway], mode: matrix}
+    expect:
+      matrix:
+        emu-norway-15kv: E
+        diesel-norway: [A, B]
+      max_seconds: 4
+  # Future date: Germany publishes a second full version valid from 2027-01-01 (ADR 0011), so
+  # a journey through Germany in February 2027 reads it and lists what changed since today.
+  - request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: freight-multisystem-600, date: "2027-02-01"}
+    expect:
+      date: "2027-02-01"
+      best: {level_in: [A, B, C, D], length_km: [950, 1300]}
+      changes_min: 1
+      max_seconds: 5
