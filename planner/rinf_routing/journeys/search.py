@@ -20,8 +20,8 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ..engine import Reporter, Route, Router, Snapped, Snapper
-from ..models import JourneyOptions, JourneyRequest, JourneyResponse, Leg, Level, Plan
+from ..engine import Diagnoser, Reporter, Route, Router, Snapped, Snapper
+from ..models import Diagnosis, JourneyOptions, JourneyRequest, JourneyResponse, Leg, Level, Plan
 from ..network.tiers import TIERS
 from . import report
 
@@ -177,3 +177,21 @@ async def search(
         diagnosis_available=not any(_ORDER.index(p.level) <= accepted for p in plans),
         timings_ms=timings,
     )
+
+
+def accepted_tier(options: JourneyOptions) -> int:
+    """The search tier whose network admits exactly the levels the options accept (ADR 0004)."""
+    return _ORDER.index(accepted_level(options)) + 1
+
+
+async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) -> Diagnosis:
+    """Where and why the network is cut for the main train, at the tier the options accept.
+    Raises places.NotSnappable when a place is not on the routing network."""
+    t0 = time.perf_counter()
+    stops: list[Snapped] = await asyncio.gather(
+        *(snapper.snap(req.env, ref) for ref in [req.origin, *req.via, req.destination])
+    )
+    snap = _ms(t0)
+    d = await diagnoser.diagnose(req.env, stops, req.trains[0], accepted_tier(req.options), req.date)
+    d.timings_ms = {"snap": snap, **d.timings_ms, "total": _ms(t0)}
+    return d

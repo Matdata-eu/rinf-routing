@@ -14,7 +14,7 @@ describes behaviour. ADR 0008 governs changes.
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
-| `POST /api/journeys/diagnose` | planned (phase 2) | Where and why the network is cut |
+| `POST /api/journeys/diagnose` | done (stopgap, tripletrail#945) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
 | `POST /api/drivers/cover` | planned (phase 4) | Which drivers can take which part of a plan |
 | `/api/eratv/...` | done | RINF Atlas's ERATV lookups, unchanged |
@@ -132,6 +132,28 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
   `leg.places` lists every operational point the leg passes, in order, even inside one segment.
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
+
+## POST /api/journeys/diagnose
+
+Request: the same `JourneyRequest` as `/api/journeys`. Call it when `diagnosis_available` is
+true. It diagnoses the main train (`trains[0]`) at the search tier the options accept (A only:
+tier 1; missing data: 2; operational: 3; exceptional transport: 4), on the journey's `date`,
+leg by leg with via points, and returns a `Diagnosis` for the first leg that is cut (`leg`):
+
+- `connected`: a route reaches the accepted level; nothing to explain.
+- `not-connected`: no track joins the two places that day, whatever the train. `datasets`
+  names the datasets of the two places.
+- `cut-by-rule`: the network joins them, but rules leave out every way. `cuts` groups the left
+  out edges by rule, most edges first, each with the rule's sentence for one of them (both
+  values), the operational points on the origin's side (`places`) and the tracks (`elements`).
+  `rule` is the key of the first cut, `frontier` the points of every cut, and `message` the
+  first cut's sentence with its places.
+
+How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
+under the tier's rules and what is joined to the destination are two parts of the network; the
+edges between them are the ones the rules left out (when the parts do not touch, the edges
+leaving the origin's part). The Reporter names the rule behind each. Errors as for
+`/api/journeys`.
 
 ## ERATV
 

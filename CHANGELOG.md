@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
+  places are not connected at all that day (naming their datasets) or which rules cut the network
+  and where, grouped by rule with the points on the origin's side (#63).
 - `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
   editor asks for the maximum speed (km/h) of the load capability rules (#124).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
