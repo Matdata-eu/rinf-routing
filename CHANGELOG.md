@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: via and avoid in the journey form: via points in order, moved with buttons, Alt+arrow
+  keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
+  pin. Both go into the request, the link and the journey's title (also in the print view). A
+  plan says what they cost it when the planner sends `constraint_cost` (#156).
 - Web: shareable journeys. A planned journey goes into the link (places, options, date and the
   whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
   plans in another browser, with a shared train that can be saved. **Copy link** on the Plans
