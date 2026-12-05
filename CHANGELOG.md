@@ -56,6 +56,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
+  others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
+  along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
 - Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
   search; further trains are reported along the main train's candidate routes, and the response
   names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422
