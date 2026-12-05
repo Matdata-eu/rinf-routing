@@ -83,7 +83,7 @@ def test_endpoint_diagnoses_at_the_accepted_tier(monkeypatch):
     seen = {}
 
     class Fake:
-        async def diagnose(self, env, stops, train, tier, date):
+        async def diagnose(self, env, stops, train, tier, date, avoid=None):
             seen.update(stops=[s.place_iri for s in stops], tier=tier, train=train.id)
             return Diagnosis(kind=DiagnosisKind.CONNECTED, tier=tier, message="ok")
 
@@ -104,7 +104,7 @@ def test_endpoint_a_train_value_a_rule_cannot_take_is_422(monkeypatch):
     from rinf_routing.engine.stopgap.reporter import TrainValueError
 
     class Fake:
-        async def diagnose(self, env, stops, train, tier, date):
+        async def diagnose(self, env, stops, train, tier, date, avoid=None):
             raise TrainValueError("a braking deceleration of 0")
 
     monkeypatch.setattr(main, "_diagnoser", lambda: (FakeSnapper(), Fake()))

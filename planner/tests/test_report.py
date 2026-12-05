@@ -108,3 +108,19 @@ def test_suggestions_say_what_would_raise_a_segment_and_to_which_level():
     ]
     assert [(s.key, s.kind, s.level) for s in n.suggestions] == [("etcs", "vehicle", Level.A)]
     assert n.suggestions[0].passes_with is None and a.suggestions == []
+
+
+def test_a_rule_that_does_not_apply_is_no_finding_of_the_segment():
+    """#172 (FX-10): only fail, unknown and not checked reach segment.findings, so the Plans
+    card never shows "does not apply" as a plan's reason; a not-applicable result alone does not
+    split a segment either."""
+    na = {"t:1": {"t:1": [f("currentLimitation", "not_applicable", cat="operational"), f("gauge", "pass")]}}
+    na["t:2"] = {"t:2": [f("gauge", "pass")]}
+    na["t:3"] = {
+        "t:3": [f("currentLimitation", "not_applicable", cat="operational"), f("current", "unknown", infra=None)]
+    }
+    out = leg(Route(edges("t:1", "t:2", "t:3"), 3.0, 2), na, "t")
+    assert [(s.elements, s.level, [x.key for x in s.findings]) for s in out.segments] == [
+        (["t:1", "t:2"], Level.A, []),
+        (["t:3"], Level.B, ["current"]),
+    ]

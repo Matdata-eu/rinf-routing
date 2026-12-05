@@ -232,7 +232,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 720px) { .map-legend { max-width: 70%; bottom: 36px; padding: 6px 10px; } }
 
 /* Trains: vehicles and ERATV lookup */
-.eratv, .vehicles { display: grid; gap: 8px; margin-top: 18px; }
+.eratv, .vehicles, .files { display: grid; gap: 8px; margin-top: 18px; }
 .eratv .row .fld { flex: 1; min-width: 0; }
 .eratv-found { list-style: none; padding: 0; margin: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .eratv-found li + li { border-top: 1px solid var(--border); }
@@ -320,6 +320,13 @@ button, input, select { font: inherit; color: inherit; }
 .combined-table th, .combined-table td { text-align: left; padding: 4px 6px; border-top: 1px solid var(--border); vertical-align: top; }
 .combined-table thead th { border-top: 0; color: var(--muted); font-weight: 600; }
 .combined-table tbody th { font-weight: 500; }
+
+/* Files (import and export) and sharing a journey */
+.files .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.files input[type=file] { padding: 6px; }
+.share { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.share input { min-width: 16rem; }
+.shared-note { border-left: 3px solid var(--accent, #1f4e79); padding-left: 8px; }
 /* Datasets dialog (RINF Atlas's, with the routing column) */
 .env-version { border: 0; background: transparent; cursor: pointer; border-radius: 6px; padding: 4px 6px; min-height: 32px; text-decoration: underline dotted; text-underline-offset: 3px; }
 .env-version:hover { background: var(--bar-2); color: var(--bar-text); }
@@ -352,6 +359,30 @@ button, input, select { font: inherit; color: inherit; }
 .route-pill.micro { background: var(--lv-A-bg); color: var(--lv-A-ink); }
 .route-pill.sol { background: var(--lv-B-bg); color: var(--lv-B-ink); }
 .route-pill.no { background: var(--lv-E-bg); color: var(--lv-E-ink); }
+
+/* Strip along the route, under the map on Plan detail (#133) */
+.route-strip { position: absolute; left: 12px; right: 12px; bottom: 30px; z-index: 2; background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 14px 12px; display: grid; gap: 4px; max-height: 46%; overflow: auto; }
+.has-strip .map-legend { bottom: auto; top: 12px; }
+.strip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.strip-head h3 { margin: 0; font-size: 14px; }
+.strip-countries, .strip-bar, .strip-ticks { position: relative; }
+.strip-countries { height: 16px; }
+.strip-countries span { position: absolute; top: 0; height: 16px; font-size: 11px; font-weight: 600; text-align: center; background: var(--surface-2); color: var(--text-2); overflow: hidden; white-space: nowrap; border-right: 1px solid var(--surface); }
+.strip-bar { height: 24px; }
+.strip-seg { position: absolute; top: 2px; height: 20px; min-width: 4px; padding: 0; border: 2px solid var(--seg-edge); background: var(--seg); border-radius: 3px; cursor: pointer; }
+.strip-seg.lv-B { border-style: dashed; }
+.strip-seg[aria-current="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #f5b700; z-index: 1; }
+.strip-seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; z-index: 2; }
+.strip-ticks { height: 26px; border-top: 1px solid var(--text-2); }
+.strip-ticks .tick { position: absolute; top: 0; height: 5px; border-left: 1px solid var(--text-2); }
+.strip-ticks .tick-label { position: absolute; top: 6px; transform: translateX(-50%); font-size: 11px; color: var(--text-2); white-space: nowrap; }
+.strip-ticks .tick.start .tick-label { transform: none; }
+.strip-ticks .tick.end .tick-label { transform: translateX(-100%); }
+.strip-info { font-size: 13px; border-top: 1px solid var(--border); padding-top: 6px; display: grid; gap: 4px; }
+.strip-info .plan-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.strip-info p { margin: 0; }
+.strip-findings { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 3px; }
+@media (max-width: 720px) { .route-strip { left: 6px; right: 6px; bottom: 26px; padding: 8px; max-height: 40%; } }
 
 /* Why no route reaches the accepted levels (#157). */
 .diag { display: grid; gap: 8px; margin: 8px 0 14px; padding: 10px 12px; border: 1px solid var(--warn-border); border-left: 4px solid var(--signal); border-radius: 8px; background: var(--surface); }

@@ -4,27 +4,27 @@
 # Groups are listed front to back. role: traction | load; cab marks the leading cab.
 fixture:
   e-freight-600:            # 20 + 29 x 20 = 600 m, AC 25 kV, 1435 mm, GC
-    values: {maxDeceleration: 1.0}   # m/s², entered for the whole train
+    values: {maxDeceleration: 1.0, brakingDeceleration: 0.8}   # m/s², entered for the whole train
     groups:
       - {vehicle: loco-e25, count: 1, role: traction, cab: true, pantograph: true}
       - {vehicle: wagon-1435, count: 29, role: load}
   d-freight-600:            # the same train behind a diesel locomotive
-    values: {maxDeceleration: 1.0}   # m/s², entered for the whole train
+    values: {maxDeceleration: 1.0, brakingDeceleration: 0.8}   # m/s², entered for the whole train
     groups:
       - {vehicle: loco-diesel-1435, count: 1, role: traction, cab: true}
       - {vehicle: wagon-1435, count: 29, role: load}
   e-freight-incomplete:     # wagons without a gauging profile: "not checked"
-    values: {maxDeceleration: 1.0}   # m/s², entered for the whole train
+    values: {maxDeceleration: 1.0, brakingDeceleration: 0.8}   # m/s², entered for the whole train
     groups:
       - {vehicle: loco-e25, count: 1, role: traction, cab: true, pantograph: true}
       - {vehicle: wagon-1435-incomplete, count: 5, role: load}
   grain-1520:               # 17.6 + 32 x 14 = 465.6 m, diesel, 1520 mm
-    values: {maxDeceleration: 1.0}   # m/s², entered for the whole train
+    values: {maxDeceleration: 1.0, brakingDeceleration: 0.8}   # m/s², entered for the whole train
     groups:
       - {vehicle: loco-m62-1520, count: 1, role: traction, cab: true}
       - {vehicle: hopper-1520, count: 32, role: load}
   grain-1435:               # the alternative load and traction after transloading
-    values: {maxDeceleration: 1.0}   # m/s², entered for the whole train
+    values: {maxDeceleration: 1.0, brakingDeceleration: 0.8}   # m/s², entered for the whole train
     groups:
       - {vehicle: loco-diesel-1435, count: 1, role: traction, cab: true}
       - {vehicle: hopper-1435, count: 32, role: load}
@@ -38,9 +38,10 @@ rinf:
         count: 1
         role: traction
         cab: true
+        pantograph: true
   diesel-norway:
     groups:
-      - vehicle: {label: "Diesel multiple unit", gauge: "1435", gauging: "GC", length: 60}
+      - vehicle: {label: "Diesel multiple unit", gauge: "1435", energy: none, gauging: "GC", length: 60}
         count: 1
         role: traction
         cab: true
@@ -50,12 +51,13 @@ rinf:
         count: 1
         role: traction
         cab: true
+        pantograph: true
       - vehicle: {label: "Intermodal wagon", gauge: "1435", gauging: "GC", length: 20}
         count: 29
         role: load
   grain-ua-m62:             # ERA webinar of 3 December 2026, slides 28 to 42
     groups:
-      - vehicle: {label: "M62 diesel locomotive", gauge: "1520", length: 17.6}
+      - vehicle: {label: "M62 diesel locomotive", gauge: "1520", energy: none, length: 17.6}
         count: 1
         role: traction
         cab: true
@@ -64,7 +66,7 @@ rinf:
         role: load
   grain-eu-1435:
     groups:
-      - vehicle: {label: "Diesel locomotive 1435", gauge: "1435", gauging: "GC", length: 20}
+      - vehicle: {label: "Diesel locomotive 1435", gauge: "1435", energy: none, gauging: "GC", length: 20}
         count: 1
         role: traction
         cab: true

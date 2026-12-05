@@ -289,6 +289,16 @@ def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
 
 
+def test_no_contact_line_is_the_reason_a_contact_line_rule_does_not_apply():
+    """#142 (architect): a track stated as not electrified, not missing data."""
+    none = "http://data.europa.eu/949/concepts/contact-line-systems/40"
+    track = f"<urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <{none}> ."
+    f = _run("maxTrainCurrent", track, {"maxTrainCurrent": 800, "energySupplySystem": ["urn:ac"]})
+    assert f.result is RuleResult.NOT_APPLICABLE and "No contact line" in f.message
+    missing = _run("maxTrainCurrent", "<urn:track> era:trackId '1' .", {"maxTrainCurrent": 800})
+    assert missing.result is RuleResult.UNKNOWN and "No contact line" not in missing.message
+
+
 @pytest.mark.parametrize(
     ("key", "track", "train", "constraint", "values"),
     [
@@ -321,3 +331,15 @@ def test_a_fail_says_what_would_pass(key, track, train, constraint, values):
     assert f.result is RuleResult.FAIL, f.message
     assert (f.passes_with.constraint, f.passes_with.values) == (constraint, values)
     assert _run(key, track, {}).passes_with is None  # not failed: nothing to say
+
+
+def test_messages_name_the_vehicles_by_label_and_set_by_keeps_the_ids():
+    """#153: "set by Electric locomotive 25 kV", not "set by loco-e25"."""
+    rules = [r for r in ALL if r.key == "minWheelDiameter"]
+    data = Graph().parse(data=PREFIXES + "<urn:track> era:minimumWheelDiameter 900 .", format="turtle")
+    train = CombinedTrain(train="t", values=[CombinedValue(key="minWheelDiameter", value=840, set_by=["loco-e25"])])
+    f = Evaluator(RULES, rules).evaluate(data, "urn:track", train, vehicles={"loco-e25": "Electric locomotive 25 kV"})[
+        0
+    ]
+    assert f.set_by == ["loco-e25"]
+    assert "Electric locomotive 25 kV" in f.message and "loco-e25" not in f.message

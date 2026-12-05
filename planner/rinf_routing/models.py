@@ -227,9 +227,12 @@ class Segment(_Model):
     level: Level
     network_level: NetworkLevel
     from_place: str | None = None
+    from_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     to_place: str | None = None
+    to_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     country: str | None = None
     infrastructure_manager: str | None = None
+    infrastructure_manager_label: str | None = Field(default=None, description="The infrastructure manager's name")
     elements: list[str] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     suggestions: list[Suggestion] = Field(default_factory=list, description="Best resulting level first")
@@ -264,6 +267,14 @@ class LevelCount(_Model):
     count: int
 
 
+class ConstraintCost(_Model):
+    """What the via and avoid places cost a plan (#155): the best route without them."""
+
+    level: Level = Field(description="Level of the best route without via and avoid places")
+    length_km: float = Field(description="Its length")
+    message: str
+
+
 class Plan(_Model):
     id: str
     rank: int
@@ -277,6 +288,10 @@ class Plan(_Model):
     handovers: list[Handover] = Field(default_factory=list)
     finding_counts: list[LevelCount] = Field(default_factory=list)
     network_levels: list[NetworkLevel] = Field(default_factory=list)
+    constraint_cost: ConstraintCost | None = Field(
+        default=None,
+        description="Set when the request's via or avoid places make this plan worse than the best without them",
+    )
 
 
 class DatasetUsed(_Model):
@@ -287,8 +302,14 @@ class DatasetUsed(_Model):
 
 class JourneyResponse(_Model):
     request_id: str
+    date: str | None = Field(
+        default=None, description="The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC)"
+    )
     plans: list[Plan]
-    datasets: list[DatasetUsed] = Field(default_factory=list)
+    datasets: list[DatasetUsed] = Field(
+        default_factory=list,
+        description="The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
+    )
     diagnosis_available: bool = Field(
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
@@ -302,6 +323,8 @@ class DiagnosisKind(StrEnum):
     CONNECTED = "connected"  # a route reaches the accepted level: nothing to explain
     NOT_CONNECTED = "not-connected"  # no track joins the two places at all, whatever the train
     CUT_BY_RULE = "cut-by-rule"  # the network joins them, but rules leave out the joining edges
+    CUT_BY_AVOID = "cut-by-avoid"  # the avoided places or tracks leave no way (#155)
+    CUT_BY_VIA = "cut-by-via"  # no way through the via points, but one without them (#155)
 
 
 class Cut(_Model):

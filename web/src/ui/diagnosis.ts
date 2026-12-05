@@ -47,7 +47,7 @@ export function diagnosisBox(d: Diagnosis, opts: { onShow: (c: Cut) => void; leg
   }
   const cuts = d.cuts ?? [];
   // The user's own via or avoid places leave no route (#155): say so first, then any rule cuts.
-  const kind = d.kind as string;
+  const kind = d.kind;
   const own = kind === 'cut-by-avoid' ? 'The places you avoid leave no route' : kind === 'cut-by-via' ? 'A via point leaves no route' : null;
   return h('section', { class: 'diag', 'aria-labelledby': 'diag-title' },
     h('h3', { id: 'diag-title' }, own ?? (cuts.length === 1 ? 'One rule cuts the network' : `${cuts.length} rules cut the network`)),

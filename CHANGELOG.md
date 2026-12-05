@@ -4,11 +4,39 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Web, checked against a real Fixtureland journey: place search asks the planner
+  (`/api/places`) instead of the example list; places and infrastructure managers that the
+  planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
+### Changed
+- Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
+  train current and regenerative brake are not applicable with the reason "No contact line",
+  instead of a pass or unknown; they stay unknown where the data is missing (#142).
+
 ### Added
 - Web: when no plan reaches the levels the user accepts, the Plans screen says why
   (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
   rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
   what would help. The cut places are marked on the map (#157).
+- Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
+  and away from avoided points, sections of line, lines or tracks; a plan worse than the best
+  route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
+  `cut-by-via` when they are what leaves no route.
+- Web: strip along the route under the map on Plan detail: the plan's segments to scale,
+  coloured by level with the route outline, places and countries; pointing at or focusing a
+  segment marks it on the map and shows its findings, what changes there and what would help
+  (from the findings' mitigations). Arrow keys move, Enter zooms. Light and dark.
+- Web: shareable journeys. A planned journey goes into the link (places, options, date and the
+  whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
+  plans in another browser, with a shared train that can be saved. **Copy link** on the Plans
+  screen.
+- Web: trains and vehicles as files on the Trains screen. Export and import JSON (also RINF
+  Atlas's vehicles), and vehicles as Turtle (`era:VehicleType`); docs/files.md.
+- `GET /api/meta`: the braking distance rule lists the maximum speed as a vehicle parameter too,
+  since it takes the train's own maximum speed when lower than the line speed (#124).
+- API: a journey's plans state the date they were computed for and the RINF datasets they pass,
+  with their publication dates; `/api/places` and `/api/places/nearest` take `date` and return
+  only the points valid that day (#93).
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).
@@ -39,6 +67,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
+  Plans card never shows "does not apply" as a plan's reason (#172).
+- Journeys: segments name their operational points and infrastructure manager
+  (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
+  name the vehicles by label; `set_by` keeps the ids (#153).
+- Rules: a train with one raised pantograph and no count is checked as raising one
+  (`rr:vehicleDefault`), instead of not checked, so an electric train can reach level A (#154).
 - Network: the PROD network build no longer runs out of memory. It copied every parameter each
   track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
   rule data at once; it now copies only those and streams the rest to TripleTrail (#136).
