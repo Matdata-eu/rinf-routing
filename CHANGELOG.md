@@ -105,9 +105,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
-- CI uses about half the runner minutes per pull request (#446): jobs run only for the parts a
+- CI uses about 40 % fewer runner minutes per pull request (#446): jobs run only for the parts a
   change touches (scripts/ci-changes.sh), small jobs merged, older pull request runs cancelled,
-  Playwright browsers cached and e2e on every core, staging nightly only when main changed.
+  Playwright browsers cached, staging nightly only when main changed.
 - RINF Routing is proprietary (#421, #420): LICENSE replaces MIT with an all-rights-reserved notice,
   the package metadata and the OpenAPI document say so, and CONTRIBUTING.md takes no outside
   contributions. Each image carries `THIRD_PARTY_LICENSES.txt` with the licences of the

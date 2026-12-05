@@ -495,14 +495,17 @@ The Web job's e2e suite (desktop and phone, 426 tests) took 638 s of a run. What
 - **Caches:** pip (planner, acceptance), npm, and Playwright's browser per version. Docker
   layers: the self-hosted runner keeps its own build cache; on GitHub's runners the image
   builds take under half a minute, so they don't use a cache.
-- **e2e on every core:** Playwright uses half the cores in CI by default. On 4 vCPU (as on
-  `ubuntu-latest`) the suite took 6.7 min instead of 8.6.
+- **Not done: e2e on every core.** Four Playwright workers instead of two took the suite from
+  8.6 to 6.7 min on a local 4 vCPU machine, but on GitHub's runner only from 13.1 to 11.9 min,
+  and one a11y test that relies on a 3 s request ("a long request and a planner problem")
+  failed under the load. Left at Playwright's default.
 - **Staging nightly only when main changed** since the last green run on main. A manual run
   always goes ahead.
 
-Expected per day at the same pace: Web about 100 runs × 7 min (700), the light jobs about 210 + 150 +
-160 (planner, compose), acceptance about 210, PR links an issue under 263: about 1,700 of the 3,290 that
-pull requests and pushes to main used, so about half. Staging runs started by hand are not
+Expected per day at the same pace: Web about 100 runs × 9 min (900), the light jobs about 210 + 150 +
+160 (changes, planner, compose), acceptance about 210, PR links an issue under 263: about 1,900 of the 3,290 that
+pull requests and pushes to main used, about 40 % less. The rest of the target needs a shorter e2e suite (the
+Web job is still half of what is left); see #446. Staging runs started by hand are not
 counted: they follow QA's gates, not pull requests. Measure again with the Actions API a day
 after this merges (runs, jobs, `completed_at - started_at` rounded up per job).
 

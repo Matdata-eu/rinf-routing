@@ -114,9 +114,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
       - run: npx playwright install ${{ vars.RR_RUNNER == '' && '--with-deps' || '' }} chromium
-      # Every core (#446): Playwright's CI default is half of them; locally on 4 vCPU the suite
-      # took 6.7 min instead of 8.6.
-      - run: npm run test:e2e -- --workers=100%
+      - run: npm run test:e2e
       # Performance budget (#279, docs/performance.md): bundle sizes and Lighthouse on the main
       # screens against web/perf/budget.json, on the build above; the table goes to the summary.
       - run: npm run perf
