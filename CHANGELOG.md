@@ -11,6 +11,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   differs from the pin (#440).
 
 ### Added
+- Web in German, French and Dutch (#448): the language picker in the top bar (in Help on a phone)
+  and the browser's language choose it. A first machine draft that waits for a native railway
+  reviewer; legal text stays in English. docs/i18n.md has a glossary of the railway terms, and a
+  parity test fails CI on a missing or extra key, parameter or markup in any language.
 - Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
   a point with the reasons that stop the drivers there, and opens into its stretches; the table
   shows one cell per run of stretches with the same answer.

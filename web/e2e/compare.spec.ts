@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, META, mockPlanner, test } from './fixtures';
+import { expect, META, mockPlanner, test, suggestion } from './fixtures';
 import type { Page } from '@playwright/test';
 import type { Meta } from '../src/api/types';
 
@@ -29,7 +29,7 @@ async function setup(page: Page, savedTrains = [saved('Short freight', 5)]) {
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(suggestion(page)).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption({ label: 'Container train 600 m (example)' });

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, mockPlanner, test } from './fixtures';
+import { expect, mockPlanner, test, suggestion } from './fixtures';
 import type { JourneyResponse } from '../src/api/types';
 
 const EXAMPLE = JSON.parse(readFileSync(new URL('../src/api/fixtures/journey-antwerpen-milano.json', import.meta.url), 'utf8')) as JourneyResponse;
@@ -22,7 +22,7 @@ async function plan(page: import('@playwright/test').Page) {
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(suggestion(page)).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption('example-container');

@@ -17,8 +17,10 @@ export const SOURCE = 'en';
  *  that does not go through the catalogue stands out. Never offered in a production build. */
 export const PSEUDO = 'en-XA';
 
-// Outside Vite (a test importing a module from Node) there are no translations to load.
-const LOADERS: Record<string, () => Promise<{ default: Messages }>> = typeof import.meta.glob === 'function' ? import.meta.glob<{ default: Messages }>('./locales/*.ts') : {};
+// Outside Vite (a test importing a module from Node) there are no translations to load. Vite
+// rewrites the glob call itself, so `typeof import.meta.glob` is undefined even there: test
+// import.meta.env, which Vite fills and Node leaves out.
+const LOADERS: Record<string, () => Promise<{ default: Messages }>> = import.meta.env ? import.meta.glob<{ default: Messages }>('./locales/*.ts') : {};
 const codeOf = (path: string) => path.replace(/^.*\/([^/]+)\.ts$/, '$1');
 
 /** Real languages only: the language picker goes in the top bar once there are two. */
