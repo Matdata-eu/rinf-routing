@@ -295,6 +295,45 @@ class JourneyResponse(_Model):
     timings_ms: dict[str, float] = Field(default_factory=dict)
 
 
+# --- Diagnosis (POST /api/journeys/diagnose, ADR 0014; stopgap until tripletrail#945) ------
+
+
+class DiagnosisKind(StrEnum):
+    CONNECTED = "connected"  # a route reaches the accepted level: nothing to explain
+    NOT_CONNECTED = "not-connected"  # no track joins the two places at all, whatever the train
+    CUT_BY_RULE = "cut-by-rule"  # the network joins them, but rules leave out the joining edges
+
+
+class Cut(_Model):
+    """One rule cutting the network at one or more places."""
+
+    rule: str = Field(description="Rule IRI")
+    key: str
+    result: RuleResult
+    category: RuleCategory
+    derogable: bool
+    message: str = Field(description="The rule's sentence for the first cut edge, with both values")
+    places: list[Place] = Field(description="Operational points on the origin's side of the cut edges")
+    elements: list[str] = Field(default_factory=list, description="Tracks or sections the rule leaves out")
+    edges: int = Field(description="How many cut edges this rule leaves out")
+
+
+class Diagnosis(_Model):
+    kind: DiagnosisKind
+    tier: int = Field(ge=1, le=5, description="Search tier diagnosed: the one the options accept (ADR 0004)")
+    message: str
+    rule: str | None = Field(default=None, description="Key of the rule that leaves out the most cut edges")
+    frontier: list[Place] = Field(
+        default_factory=list, description="Where the origin's network ends: the points of every cut"
+    )
+    cuts: list[Cut] = Field(default_factory=list, description="Grouped by rule, most cut edges first")
+    datasets: list[DatasetUsed] = Field(
+        default_factory=list, description="not-connected: the datasets of the origin and of the destination"
+    )
+    leg: int = Field(default=0, description="With via points: the leg (from 0) that is cut")
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
 # --- ERATV (ported from RINF Atlas; field names kept in Atlas's camelCase) ----------------
 
 

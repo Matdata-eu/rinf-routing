@@ -43,7 +43,7 @@ The app links to the others for the element or route at hand and does not copy t
 | `rules/` | Load `rules/rules.ttl`, rule metadata for `/api/meta`, the evaluator ported from RINF Atlas, message templates | 1 |
 | `trains.py` | Combine a train's vehicles into one profile with `set_by` (port of Atlas's combination) | 1 |
 | `journeys/` | Tiered search, dedupe and rank, segmenting, plan assembly | 1 |
-| `diagnose/` | No-route diagnosis | 2 |
+| `engine/stopgap/diagnoser.py` | No-route diagnosis (`POST /api/journeys/diagnose`, until tripletrail#945) | 2 |
 | `exports/` | PDF, CSV, GeoJSON, Turtle | 2 |
 | `staged/` | Handover search over train configurations | 3 |
 | `drivers/` | Driver coverage on a plan (request-scoped, never stored) | 4 |

@@ -13,11 +13,23 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from . import __version__, datasets, eratv
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
+from .engine.stopgap.diagnoser import StopgapDiagnoser
 from .engine.stopgap.reporter import StopgapReporter, TrainValueError
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
 from .journeys import search
 from .meta import MetaBuilder, etag
-from .models import CombinedTrain, DatasetList, Environment, Health, JourneyRequest, JourneyResponse, Meta, Place, Train
+from .models import (
+    CombinedTrain,
+    DatasetList,
+    Diagnosis,
+    Environment,
+    Health,
+    JourneyRequest,
+    JourneyResponse,
+    Meta,
+    Place,
+    Train,
+)
 from .network import places, rule_data, sync
 from .rules import load_rules
 from .train import TrainError, combine
@@ -130,6 +142,27 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     (docs/api.md, ADR 0014)."""
     try:
         return await search.search(req, *_engine())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:
+    snapper, router, reporter = _engine()
+    return snapper, StopgapDiagnoser(app.state.tt, router, reporter)
+
+
+@app.post("/api/journeys/diagnose", response_model=Diagnosis)
+async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
+    """Where and why the network is cut for the main train, at the search tier the options
+    accept (docs/api.md). Stopgap until tripletrail#945."""
+    try:
+        return await search.diagnose(req, *_diagnoser())
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:

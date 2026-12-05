@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
+  places are not connected at all that day (naming their datasets) or which rules cut the network
+  and where, grouped by rule with the points on the origin's side (#63).
 - Rules: a "No ETCS installed" choice for the ETCS level (`rr:withoutValue`, ported from RINF
   Atlas): the vehicle runs where the track has level N, 0 or NTC. A track that declares ETCS
   not applicable counts as level N (#110).

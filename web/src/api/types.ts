@@ -15,6 +15,24 @@ export interface CombinedValue {
   applicable?: boolean;
 }
 
+/** One rule cutting the network at one or more places. */
+export interface Cut {
+  /** Rule IRI */
+  rule: string;
+  key: string;
+  result: RuleResult;
+  category: RuleCategory;
+  derogable: boolean;
+  /** The rule's sentence for the first cut edge, with both values */
+  message: string;
+  /** Operational points on the origin's side of the cut edges */
+  places: Place[];
+  /** Tracks or sections the rule leaves out */
+  elements?: string[];
+  /** How many cut edges this rule leaves out */
+  edges: number;
+}
+
 export interface DatasetInfo {
   graph: string;
   title?: string | null;
@@ -61,6 +79,26 @@ export interface DatasetUsed {
   label: string;
   published?: string | null;
 }
+
+export interface Diagnosis {
+  kind: DiagnosisKind;
+  /** Search tier diagnosed: the one the options accept (ADR 0004) */
+  tier: number;
+  message: string;
+  /** Key of the rule that leaves out the most cut edges */
+  rule?: string | null;
+  /** Where the origin's network ends: the points of every cut */
+  frontier?: Place[];
+  /** Grouped by rule, most cut edges first */
+  cuts?: Cut[];
+  /** not-connected: the datasets of the origin and of the destination */
+  datasets?: DatasetUsed[];
+  /** With via points: the leg (from 0) that is cut */
+  leg?: number;
+  timings_ms?: Record<string, number>;
+}
+
+export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule";
 
 export interface Environment {
   id: string;

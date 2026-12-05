@@ -84,6 +84,69 @@
     "title": "CombinedValue",
     "type": "object"
    },
+   "Cut": {
+    "additionalProperties": false,
+    "description": "One rule cutting the network at one or more places.",
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/RuleCategory"
+     },
+     "derogable": {
+      "title": "Derogable",
+      "type": "boolean"
+     },
+     "edges": {
+      "description": "How many cut edges this rule leaves out",
+      "title": "Edges",
+      "type": "integer"
+     },
+     "elements": {
+      "description": "Tracks or sections the rule leaves out",
+      "items": {
+       "type": "string"
+      },
+      "title": "Elements",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "message": {
+      "description": "The rule's sentence for the first cut edge, with both values",
+      "title": "Message",
+      "type": "string"
+     },
+     "places": {
+      "description": "Operational points on the origin's side of the cut edges",
+      "items": {
+       "$ref": "#/components/schemas/Place"
+      },
+      "title": "Places",
+      "type": "array"
+     },
+     "result": {
+      "$ref": "#/components/schemas/RuleResult"
+     },
+     "rule": {
+      "description": "Rule IRI",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "key",
+     "result",
+     "category",
+     "derogable",
+     "message",
+     "places",
+     "edges"
+    ],
+    "title": "Cut",
+    "type": "object"
+   },
    "DatasetInfo": {
     "additionalProperties": false,
     "properties": {
@@ -339,6 +402,90 @@
     ],
     "title": "DatasetUsed",
     "type": "object"
+   },
+   "Diagnosis": {
+    "additionalProperties": false,
+    "properties": {
+     "cuts": {
+      "description": "Grouped by rule, most cut edges first",
+      "items": {
+       "$ref": "#/components/schemas/Cut"
+      },
+      "title": "Cuts",
+      "type": "array"
+     },
+     "datasets": {
+      "description": "not-connected: the datasets of the origin and of the destination",
+      "items": {
+       "$ref": "#/components/schemas/DatasetUsed"
+      },
+      "title": "Datasets",
+      "type": "array"
+     },
+     "frontier": {
+      "description": "Where the origin's network ends: the points of every cut",
+      "items": {
+       "$ref": "#/components/schemas/Place"
+      },
+      "title": "Frontier",
+      "type": "array"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/DiagnosisKind"
+     },
+     "leg": {
+      "default": 0,
+      "description": "With via points: the leg (from 0) that is cut",
+      "title": "Leg",
+      "type": "integer"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "rule": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Key of the rule that leaves out the most cut edges",
+      "title": "Rule"
+     },
+     "tier": {
+      "description": "Search tier diagnosed: the one the options accept (ADR 0004)",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Tier",
+      "type": "integer"
+     },
+     "timings_ms": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Timings Ms",
+      "type": "object"
+     }
+    },
+    "required": [
+     "kind",
+     "tier",
+     "message"
+    ],
+    "title": "Diagnosis",
+    "type": "object"
+   },
+   "DiagnosisKind": {
+    "enum": [
+     "connected",
+     "not-connected",
+     "cut-by-rule"
+    ],
+    "title": "DiagnosisKind",
+    "type": "string"
    },
    "Environment": {
     "additionalProperties": false,
@@ -2300,6 +2447,45 @@
      }
     },
     "summary": "Journeys"
+   }
+  },
+  "/api/journeys/diagnose": {
+   "post": {
+    "description": "Where and why the network is cut for the main train, at the search tier the options\naccept (docs/api.md). Stopgap until tripletrail#945.",
+    "operationId": "journeys_diagnose_api_journeys_diagnose_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JourneyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Diagnosis"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journeys Diagnose"
    }
   },
   "/api/meta": {
