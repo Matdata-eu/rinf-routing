@@ -8,7 +8,7 @@ async function planner(page: Page) {
   await page.route((u) => isPlanner(u) && u.pathname === '/api/trains/combine', async (r) => {
     const t = r.request().postDataJSON();
     bodies.push(t);
-    const len = t.groups.reduce((s: number, g: { vehicle: string; count: number }) => s + (t.vehicles.find((v: { id: string }) => v.id === g.vehicle)?.values?.length ?? 0) * g.count, 0);
+    const len = t.groups.reduce((s: number, g: { vehicle: string; count: number }) => s + (t.vehicles.find((v: { id: string }) => v.id === g.vehicle)?.values?.trainLength ?? 0) * g.count, 0);
     const lead = t.groups.find((g: { roles?: string[] }) => g.roles?.includes('leading_cab')) ?? t.groups[0];
     return r.fulfill({ json: { train: t.id, values: [
       { key: 'wheelSetGauge', value: [1435], set_by: t.vehicles.map((v: { id: string }) => v.id) },

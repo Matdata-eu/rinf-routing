@@ -4,13 +4,48 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
+  marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
+  the stability promise and deprecation rules, and CI fails on a breaking change to a stable
+  endpoint without a major version bump (#404).
+- Acceptance: driver cover in the scenario runner (FX-13, M4): the drivers go to
+  /api/drivers/cover for the best plan; checks for the cover, unqualified drivers and privacy (no
+  driver data in errors or in the planner log, `RR_LOG_CMD`) (#237). RINF-08 does the same on
+  PROD (Oslo S to Bergen), with the staging planner log.
+
 ### Fixed
+- Planner problems read in plain words with what to do: a network still loading after an RINF
+  update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
+  example journeys find their places in the planner by code, so they work on real data (#411).
+- The example trains carry ERA concept values (gauge, power supply, gauging) and the planner's
+  `trainLength` key: before, their plain values ("1435", "AC 15kV-16.7Hz") matched nothing in
+  real RINF data. New example: a diesel multiple unit, which the worked example uses; the
+  electric EMU stays as "why a route can fail" (#411).
+- Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
+  taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
+  id together with their values (#403).
+- Place search finds the curated points RINF lacks, such as "Hrubieszów LHS" (#225), which
+  were only in the routing network (#403).
+- Network view: a section's findings can be opened without a mouse. "Sections in view" lists the
+  sections on the map, lowest level first, and opens the same findings (#397).
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
+  example diesel train and shows the result, and the electric one shows why a route can fail (#411).
+- Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on
+  1520 mm only, so a grain journey can start where only broad gauge runs (#218).
+- Every rule is not applicable where the track or its contact line states `era:notApplicable`
+  for the property the rule reads; the network build copies those statements (ADR 0004).
+- Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
+  is not a placeholder asks for a specific check; the rule never fails (rinf-atlas#212).
+- Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
+  (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
+  (rinf-atlas#212).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
@@ -25,6 +60,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
+  again after a network build, so the first user after a restart gets steady-state times. Bounded
+  by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+- The web app shows its panel before the map library has loaded: the first page loads 60 kB
+  of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
+  1.1 s instead of 2.7 s. The map follows when it is ready (#400).
 - Load rules: when no load capability applies at the train's speed but a slower one allows the
   train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
   `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.

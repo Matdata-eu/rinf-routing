@@ -20,7 +20,7 @@ export interface Problem {
   retry: boolean;
   /** Seconds to wait before trying again, when the planner said so. */
   wait?: number;
-  kind: 'offline' | 'unreachable' | 'busy' | 'rate-limited' | 'not-yet' | 'refused' | 'failed' | 'timeout';
+  kind: 'offline' | 'unreachable' | 'busy' | 'rate-limited' | 'not-yet' | 'refused' | 'failed' | 'timeout' | 'not-built' | 'data-down';
 }
 
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -39,6 +39,10 @@ export function problemOf(e: unknown, ctx: ProblemContext): Problem | null {
       : { text: t('problem.unreachable', { doing }), retry: true, kind: 'unreachable' };
   }
   const wait = e instanceof PlannerError ? e.retryAfter : undefined;
+  const reason = e instanceof PlannerError ? e.reason : undefined;
+  // The planner says why (#411): each case in its own words, with what to do.
+  if (reason === 'not_built') return { text: t('problem.notBuilt', { doing, when: later(wait) }), retry: true, wait, kind: 'not-built' };
+  if (reason === 'tripletrail') return { text: t('problem.tripletrail', { doing }), retry: true, wait, kind: 'data-down' };
   if (st === 429) return { text: t('problem.rateLimited', { when: later(wait) }), retry: true, wait, kind: 'rate-limited' };
   if (st === 503) return { text: t('problem.busy', { doing, when: later(wait) }), retry: true, wait, kind: 'busy' };
   if (st === 501) return { text: ctx.notYet ?? t('problem.notYet', { doing }), retry: false, kind: 'not-yet' };

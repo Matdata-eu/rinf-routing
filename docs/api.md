@@ -28,6 +28,42 @@ it, and 503 with `Retry-After` when the heavy endpoints (journeys, compare, diag
 and edge, driver cover) are all busy for longer than the wait. Liveness, readiness and metrics
 (`/healthz`, `/readyz`, `/metrics`) are described in docs/operations.md.
 
+## Stability
+
+From 1.0.0 the planner API is public: a demo instance, and links from RINF Atlas and RINF
+Routebook. Its contract has its own version, `API_VERSION` in `planner/rinf_routing/api.py`,
+which `GET /api/meta` reports as `api_version` and the OpenAPI document as `info.version`. The
+planner's release version stays `version` in `/api/meta`.
+
+Each operation in the OpenAPI document carries `x-stability-level`:
+
+| Level | Endpoints | Promise |
+|---|---|---|
+| `stable` | health, meta, datasets and change dates, places and nearest, facilities, trains/combine, journeys, journeys/compare, drivers/cover | Within a major version of the API, only additive changes |
+| `alpha` (experimental) | journeys/diagnose (stopgap until tripletrail#945), network/levels, network/edge | May change or go in any release |
+| `draft` (internal, also `x-internal: true`) | `/api/eratv/...` (the train editor's ERATV lookups), `/healthz`, `/readyz` | Serve this project's web app and operations; not for other clients |
+
+**Additive changes** to a stable endpoint, allowed within a major version: a new endpoint, a new
+optional request field or query parameter, a new response field, a new value where a field
+documents that the list grows (finding results, mitigations, handover kinds, rules in
+`/api/meta`). Clients must ignore response fields they do not know.
+
+**Breaking changes**, which take a new major version: removing or renaming an endpoint, a field
+or a parameter; making an optional request field required; narrowing what a request accepts;
+changing a field's type or meaning; removing an enum value from a response.
+
+**Deprecation.** Before anything stable is removed, it is marked deprecated in the OpenAPI
+document, the CHANGELOG says so under "Deprecated", and responses of a deprecated endpoint carry
+a `Deprecation` header and a `Sunset` header with the date after which it may go (RFC 9745,
+RFC 8594). It is removed no earlier than the next major version.
+
+**The check.** CI's "API contract" workflow (`.github/workflows/api-contract.yml`) runs oasdiff
+on every pull request that changes `planner/openapi.json` and fails on a breaking change to a
+stable endpoint. To make an intended break, raise the major of `API_VERSION`; to correct a
+mistake that no client can rely on yet, add the label `api:breaking`. Either way the breaking
+changes are still listed in the job's log. A new endpoint must be given a level in
+`api.STABILITY`; a test fails otherwise.
+
 ## GET /api/places
 
 `q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
