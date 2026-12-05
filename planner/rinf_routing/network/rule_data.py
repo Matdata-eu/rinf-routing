@@ -219,6 +219,16 @@ class VehiclePath:
     # compat:noneValue: a train whose values include one makes the rule not applicable (#103), so
     # the profile writes nothing for it and TripleTrail does not check it.
     none_values: frozenset[str] = frozenset()
+    # rr:withoutValue (No ETCS installed): a train whose values include it also runs where the
+    # track has one of the rr:withoutMatches values (levels N, 0 and NTC), so the profile writes them.
+    without: str | None = None
+    without_matches: frozenset[str] = frozenset()
+
+    def with_without(self, values: list) -> list:
+        """The train's values plus rr:withoutMatches when they include the rule's withoutValue."""
+        if self.without is None or self.without not in {str(v) for v in values}:
+            return values
+        return values + sorted(self.without_matches - {str(v) for v in values})
 
     def option_values(self, choices: list) -> list[str]:
         """The track values every picked choice accepts: the intersection of their sets, none
@@ -288,6 +298,8 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
                 requires=bool(requires is not None and requires.toPython() is True),
                 options=_options(g, rule),
                 none_values=frozenset(str(v) for v in g.objects(rule, COMPAT.noneValue)),
+                without=str(w) if (w := g.value(rule, RR.withoutValue)) is not None else None,
+                without_matches=frozenset(str(v) for v in g.objects(rule, RR.withoutMatches)),
             )
     return out
 

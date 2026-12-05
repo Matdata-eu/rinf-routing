@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,21 @@ CASES = [
     for doc in [yaml.safe_load(p.read_text())]
     for i, c in enumerate(doc["cases"])
 ]
+
+
+# ERA's energy-supply-systems scheme, which both RINF tracks and ERATV vehicle types use (#125)
+ENERGY = "http://data.europa.eu/949/concepts/energy-supply-systems/"
+ENERGY_CONCEPTS = {"AC10", "AC20", "DC30", "DC40", "DC60", "DC70", "DC80", "DC90", "notFitted"}
+
+
+def test_cases_use_real_energy_supply_systems():
+    """The cases name the systems as RINF and ERATV publish them, so they say what real data does."""
+    used = {
+        m
+        for p in (ROOT / "rules" / "tests").glob("*.yaml")
+        for m in re.findall(re.escape(ENERGY) + r"([^>\s\"']+)", p.read_text())
+    }
+    assert used and used <= ENERGY_CONCEPTS, used - ENERGY_CONCEPTS
 
 
 def _train(values: dict) -> CombinedTrain:
@@ -61,7 +77,7 @@ def test_a_train_with_the_none_value_is_not_concerned_by_the_rule():
     """ADR 0004: own traction (contact-line-systems/40) makes the power supply rule not applicable,
     whatever the track says; an electric-only train fails a track stated as not electrified."""
     none = "http://data.europa.eu/949/concepts/contact-line-systems/40"
-    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC25kV50Hz"]}
+    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
     na = RuleResult.NOT_APPLICABLE
     assert _run("energySupplySystem", "<urn:track> era:trackId 'x' .", bimode).result is na
     wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
@@ -210,6 +226,26 @@ async def test_reporter_without_any_track_asks_nothing():
     assert await reporter.report("prod", route, train) == {"op A#dep": {}}
 
 
+def test_tracks_with_the_same_rule_data_share_a_signature():
+    from rdflib import URIRef
+
+    from rinf_routing.engine.stopgap.reporter import _signature
+
+    data = Graph().parse(
+        data=PREFIXES
+        + """<urn:a> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:ca> . <urn:ca> era:maxTrainCurrent 1000 .
+        <urn:b> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:cb> . <urn:cb> era:maxTrainCurrent 1000 .
+        <urn:c> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:cc> . <urn:cc> era:maxTrainCurrent 800 .
+        <urn:d> era:wheelSetGauge 1435 ; era:contactLineSystem <urn:cd> . <urn:cd> era:maxTrainCurrent 1000 .
+        <urn:tun> era:isPartOf <urn:d> ; era:rollingStockFireCategory <urn:20> .""",
+        format="turtle",
+    )
+    sig = {t: _signature(data, URIRef(f"urn:{t}")) for t in "abcd"}
+    assert sig["a"] == sig["b"]  # other contact line node, same values
+    assert sig["a"] != sig["c"]  # another current
+    assert sig["a"] != sig["d"]  # a tunnel linked to the track
+
+
 def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     """#115, ADR 0004: a diesel train (no raised pantograph) and the contact line rules."""
     diesel = Vehicle(id="d", label="Diesel", values={"maxTrainCurrent": 0, "trainLength": 20})
@@ -222,3 +258,37 @@ def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
     assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
     assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
+
+
+@pytest.mark.parametrize(
+    ("key", "track", "train", "constraint", "values"),
+    [
+        (
+            "wheelSetGauge",
+            "<urn:track> era:wheelSetGauge <urn:g1435> .",
+            {"wheelSetGauge": ["urn:g1668"]},
+            "one_of",
+            ["urn:g1435"],
+        ),
+        (
+            "maxTrainCurrent",
+            "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .",
+            {"maxTrainCurrent": 1500},
+            "at_most",
+            ["1000"],
+        ),
+        (
+            "currentLimitation",
+            "<urn:track> era:contactLineSystem [ era:currentLimitationRequired true ] .",
+            {"currentLimitation": False},
+            "equipped",
+            [],
+        ),
+    ],
+)
+def test_a_fail_says_what_would_pass(key, track, train, constraint, values):
+    """#138: the evaluator names the train values that would pass the track."""
+    f = _run(key, track, train)
+    assert f.result is RuleResult.FAIL, f.message
+    assert (f.passes_with.constraint, f.passes_with.values) == (constraint, values)
+    assert _run(key, track, {}).passes_with is None  # not failed: nothing to say

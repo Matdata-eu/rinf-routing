@@ -15,7 +15,7 @@ from rinf_routing.rules import load_rules, parse_rules
 from rinf_routing.train import NO_COMMON, TrainError, combine
 
 ROOT = Path(__file__).resolve().parents[2]
-AC25 = "http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"
+AC25 = "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"
 STD = "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
 
 RULES = """

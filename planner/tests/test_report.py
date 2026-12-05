@@ -79,3 +79,32 @@ def test_a_section_without_tracks_reads_as_itself():
 def test_an_element_without_findings_is_level_a():
     (seg,) = leg(Route(edges("t:x"), 1.0, 5), {}, "t").segments
     assert seg.level is Level.A and seg.findings == []
+
+
+def test_suggestions_say_what_would_raise_a_segment_and_to_which_level():
+    """#138: per non-pass finding, the change that would lift it and the segment's level then."""
+    from rinf_routing.models import PassCondition
+
+    gauge = f("gauge", "fail").model_copy(
+        update={"passes_with": PassCondition(constraint="one_of", values=["urn:1435"])}
+    )
+    findings = {
+        "t:e": {"t:e": [gauge, f("current", "unknown", infra=None)]},
+        "t:d": {"t:d": [f("axle", "fail", derogable=True), f("decel", "fail", cat="operational")]},
+        "t:n": {"t:n": [f("etcs", "not_checked", infra=None)]},
+        "t:a": {"t:a": OK},
+    }
+    out = leg(Route(edges("t:e", "t:d", "t:n", "t:a"), 4.0, 2), findings, "t")
+    e, d, n, a = out.segments
+    assert [(s.key, s.kind, s.level) for s in e.suggestions] == [
+        ("gauge", "vehicle", Level.B),  # the unknown current remains
+        ("current", "data", Level.E),
+    ]
+    assert e.suggestions[0].passes_with.values == ["urn:1435"] and e.suggestions[0].rule == "urn:rule:gauge"
+    # a derogable technical fail asks for a derogation, not a vehicle change (ADR 0004)
+    assert [(s.key, s.kind, s.level) for s in d.suggestions] == [
+        ("axle", "derogation", Level.C),
+        ("decel", "vehicle", Level.D),
+    ]
+    assert [(s.key, s.kind, s.level) for s in n.suggestions] == [("etcs", "vehicle", Level.A)]
+    assert n.suggestions[0].passes_with is None and a.suggestions == []
