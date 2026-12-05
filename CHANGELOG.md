@@ -12,6 +12,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   `trainLength` key: before, their plain values ("1435", "AC 15kV-16.7Hz") matched nothing in
   real RINF data. New example: a diesel multiple unit, which the worked example uses; the
   electric EMU stays as "why a route can fail" (#411).
+- Network view: a section's findings can be opened without a mouse. "Sections in view" lists the
+  sections on the map, lowest level first, and opens the same findings (#397).
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
@@ -20,6 +22,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
   example diesel train and shows the result, and the electric one shows why a route can fail (#411).
+- Every rule is not applicable where the track or its contact line states `era:notApplicable`
+  for the property the rule reads; the network build copies those statements (ADR 0004).
+- Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
+  is not a placeholder asks for a specific check; the rule never fails (rinf-atlas#212).
+- Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
+  (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
+  (rinf-atlas#212).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
@@ -34,6 +43,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
+  again after a network build, so the first user after a restart gets steady-state times. Bounded
+  by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
 - The web app shows its panel before the map library has loaded: the first page loads 60 kB
   of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
   1.1 s instead of 2.7 s. The map follows when it is ready (#400).

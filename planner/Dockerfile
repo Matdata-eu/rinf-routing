@@ -11,8 +11,10 @@ COPY rules /app/rules
 COPY data/facilities.ttl /app/data/facilities.ttl
 COPY data/curated /app/data/curated
 COPY data/im-languages.ttl /app/data/im-languages.ttl
+COPY data/warmup.json /app/data/warmup.json
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+# Each worker plans the warm-up journeys before it answers (#394, at most RR_WARMUP_TIMEOUT_S).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --start-interval=5s \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz', timeout=4).status == 200 else 1)"
 # /metrics adds up the workers through PROMETHEUS_MULTIPROC_DIR, emptied at each start (#288).
 # RR_WORKERS uvicorn workers, each about one core and 0.5 GiB (#366).
