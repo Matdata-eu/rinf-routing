@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
+  A looser tier often runs a few metres shorter through a station track the train cannot use, and
+  the better route was dropped (Voss to Arna, electric: level E instead of B; #276).
 - Places: a name whose last word is short ("Oslo S") is found again: the search also matches the
   whole words, not only the last one as a prefix, and an exact name ranks first (#268).
 - A border link or connector in a plan no longer gets the rules' findings as if it were a track
