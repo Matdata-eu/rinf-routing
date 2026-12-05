@@ -19,7 +19,7 @@ export const en = {
   'app.noEnvs': 'The planner lists no RINF environments. Load PROD or UAT data first.',
   'app.loadData': 'load the RINF data',
   'app.cannotReach': 'The planner cannot be reached, so no RINF data is available.',
-  'app.testEnv': '<b>You are on RINF {env}</b> ({version}). This is acceptance data: use it to test, not to request a path. The choice is part of the link.',
+  'app.testEnv': '<b>You are on RINF {env}</b>. This is acceptance data: use it to test, not to request a path. The choice is part of the link.',
   'app.offline': 'You are offline. Saved trains, vehicles and drivers still work; plans and checks need the planner.',
   'app.help': 'Help',
   'app.helpAbout': 'Help: {topic}',
@@ -976,6 +976,10 @@ export const en = {
   // Drivers screen, languages
   'drv.langLevel': '{lang} {level}',
   'drv.nativeLevel': 'native',
+
+  // Screens loaded on demand (src/screens/index.ts)
+  'app.screenFailed': 'This screen could not be loaded. The app may have been updated: reload the page.',
+  'app.reload': 'Reload',
 } as const;
 
 export type MessageKey = keyof typeof en;
