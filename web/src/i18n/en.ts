@@ -561,6 +561,7 @@ export const en = {
   'veh.numberIn': 'Write a number in {unit}, or leave it empty.',
   'veh.negative': 'The value cannot be negative.',
   'veh.whole': 'Write a whole number.',
+  'veh.estimate': 'Estimate',
   'veh.wholeOf': 'Write a whole number of {unit}.',
   'veh.filter': 'Filter {name}…',
   'veh.filterLabel': 'Filter {name}',

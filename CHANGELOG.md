@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: the vehicle editor marks a value as an estimate while the value it needs as well is
+  missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
 - Web: the train editor has a brake response time (s) for the whole train, used by the braking
   distance estimate; empty means the planner's 2 s (#315).
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and

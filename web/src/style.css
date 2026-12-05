@@ -628,6 +628,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .not-searched { border-left: 3px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-text); border-radius: 4px; padding: 4px 8px; margin: 6px 0; }
 .help.warn { color: inherit; font-weight: 600; }
 
+/* A value that only gives an estimate until another one is entered (#330). */
+.estimate-note { background: var(--warn-bg); color: var(--warn-text); border-left: 3px solid var(--warn-border); border-radius: 4px; padding: 6px 8px; }
+.tag.estimate-tag { background: var(--warn-bg); color: var(--warn-text); }
+
 /* No map in this browser (#328): the map area says why. */
 #map.no-map { display: flex; align-items: center; justify-content: center; background: var(--surface-2); }
 .no-map-note { max-width: 28rem; margin: 16px; padding: 12px 14px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); font-size: 14px; }
