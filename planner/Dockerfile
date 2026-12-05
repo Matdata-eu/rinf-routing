@@ -4,9 +4,12 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PROMETHEUS_MULTIPROC_DIR=/tmp/rr-metri
 # loopback and the private ranges Docker networks use, where the web container's nginx is (#289).
 ENV FORWARDED_ALLOW_IPS=127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 WORKDIR /app
+# The base image's Debian packages lag behind their security fixes (#432, the Security workflow).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 COPY planner/pyproject.toml planner/pyproject.toml
 COPY planner/rinf_routing planner/rinf_routing
-RUN pip install ./planner
+# pip is not needed at run time, and the libraries it vendors carry their own CVEs (#432).
+RUN pip install ./planner && pip uninstall -y pip
 COPY rules /app/rules
 COPY data/facilities.ttl /app/data/facilities.ttl
 COPY data/curated /app/data/curated

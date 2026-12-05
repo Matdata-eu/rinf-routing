@@ -375,6 +375,10 @@ Dockerfile, the allowlist or the workflow, every Monday at 05:17 UTC on main, an
 is listed in the job summary. The images job also keeps CycloneDX SBOMs of the images it built
 as the artifact `sbom` (30 days).
 
+Both images upgrade their base image's OS packages when built (`apt-get upgrade`,
+`apk upgrade`), and the planner image drops pip after installing, since the libraries pip
+vendors (urllib3, msgpack) are flagged on their own and pip is not needed at run time.
+
 **A finding that can't be fixed yet** (the fix breaks something, or the vulnerable code is not
 reachable) goes in `.trivyignore.yaml` with its id, the package, a statement with the reason and
 issue number, and `expired_at`, the review date, at most three months ahead. After that date
