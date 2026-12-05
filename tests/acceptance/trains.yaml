@@ -38,9 +38,10 @@ rinf:
         count: 1
         role: traction
         cab: true
+        pantograph: true
   diesel-norway:
     groups:
-      - vehicle: {label: "Diesel multiple unit", gauge: "1435", gauging: "GC", length: 60}
+      - vehicle: {label: "Diesel multiple unit", gauge: "1435", energy: none, gauging: "GC", length: 60}
         count: 1
         role: traction
         cab: true
@@ -50,12 +51,13 @@ rinf:
         count: 1
         role: traction
         cab: true
+        pantograph: true
       - vehicle: {label: "Intermodal wagon", gauge: "1435", gauging: "GC", length: 20}
         count: 29
         role: load
   grain-ua-m62:             # ERA webinar of 3 December 2026, slides 28 to 42
     groups:
-      - vehicle: {label: "M62 diesel locomotive", gauge: "1520", length: 17.6}
+      - vehicle: {label: "M62 diesel locomotive", gauge: "1520", energy: none, length: 17.6}
         count: 1
         role: traction
         cab: true
@@ -64,7 +66,7 @@ rinf:
         role: load
   grain-eu-1435:
     groups:
-      - vehicle: {label: "Diesel locomotive 1435", gauge: "1435", gauging: "GC", length: 20}
+      - vehicle: {label: "Diesel locomotive 1435", gauge: "1435", energy: none, gauging: "GC", length: 20}
         count: 1
         role: traction
         cab: true

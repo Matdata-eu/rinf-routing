@@ -12,7 +12,9 @@ Vertices, shared by every block so links and endpoints work across levels:
 - an operational point on the section-of-line level: the point's IRI as a string.
 
 Columns besides pgRouting's: ``?c_track`` (the rules' focus node, ``pgr:focus "c_track"``),
-``?c_country``, ``?c_im``, ``?c_level`` (a ``NetworkLevel`` value) and ``?c_speed`` (km/h).
+``?c_country``, ``?c_im``, ``?c_level`` (a ``NetworkLevel`` value) and ``?c_speed`` (km/h); the
+network's edge query adds ``?c_at``, the operational points an edge passes (" a b "), for the
+constraints that keep a route away from places (#155).
 """
 
 from __future__ import annotations
@@ -121,7 +123,7 @@ def source_edge_query(
 # The pgr:Network's edge query: the materialised edges in net-{env}'s default graph.
 NET_EDGE_QUERY = (
     PREFIXES
-    + f"""SELECT {COLUMNS} ?geom WHERE {{
+    + f"""SELECT {COLUMNS} ?c_at ?geom WHERE {{
   ?e a rr:Edge ; rr:edgeId ?id ; rr:source ?source ; rr:target ?target ; rr:cost ?cost ;
      rr:level ?c_level .
   OPTIONAL {{ ?e rr:reverseCost ?rc }}
@@ -131,6 +133,7 @@ NET_EDGE_QUERY = (
   OPTIONAL {{ ?e rr:im ?c_im }}
   OPTIONAL {{ ?e rr:speed ?c_speed }}
   OPTIONAL {{ ?e rr:geom ?geom }}
+  OPTIONAL {{ ?e rr:at ?c_at }}
 }}"""
 )
 

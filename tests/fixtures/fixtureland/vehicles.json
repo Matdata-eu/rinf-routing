@@ -10,7 +10,7 @@
         "http://data.europa.eu/949/concepts/gaugings/30"
       ],
       "energySupplySystem": [
-        "http://data.europa.eu/949/concepts/energy-supply-systems/AC25"
+        "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"
       ],
       "trainLength": 20,
       "minWheelDiameter": 840,
