@@ -103,7 +103,10 @@ def _inputs(g: Graph, rule: URIRef, inputs: set[str]) -> list[str]:
     subs = [*g.objects(rule, COMPAT.field), *g.objects(rule, COMPAT.selectBy)]
     subs += [s for f in list(subs) for s in g.objects(f, COMPAT.selectBy)]
     subs += [
-        s for b in g.objects(rule, RR.brakingDistance) for p in (RR.speedFrom, RR.declaredFrom) for s in g.objects(b, p)
+        s
+        for b in g.objects(rule, RR.brakingDistance)
+        for p in (RR.speedFrom, RR.declaredFrom, RR.stoppingDistanceFrom, RR.stoppingSpeedFrom)
+        for s in g.objects(b, p)
     ]
     keys = [str(k) for s in subs if (k := g.value(s, RR.key)) is not None and str(k) in inputs]
     return list(dict.fromkeys(keys))

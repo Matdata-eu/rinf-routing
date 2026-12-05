@@ -72,7 +72,8 @@ ROUTING_DATASET = "routing"
 # 19: rinf-atlas#155 the contact line type's vehicle path is rr:contactLineSystemType
 # 20: #316 declared emergency stopping distance (rr:declaredFrom) in the rules graph;
 # 21: #349 braked mass inputs and rr:BrakedMassPercentage in the rules graph
-SCHEMA_VERSION = 21
+# 22: #349 redesign: entered stopping distance inputs replace the braked mass ones
+SCHEMA_VERSION = 22
 
 
 @dataclass

@@ -59,7 +59,8 @@ def test_four_cases(key):
         own = [key] + [
             str(RULES.value(i, RR.key))
             for b in RULES.objects(_rule(key), RR.brakingDistance)
-            for i in RULES.objects(b, RR.declaredFrom)
+            for p in (RR.declaredFrom, RR.stoppingDistanceFrom)
+            for i in RULES.objects(b, p)
         ]
         if c["expect"] == "not_checked":
             assert not c["train"].get(key)

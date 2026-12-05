@@ -34,7 +34,6 @@ COMBINATIONS = {
     RR.Union: "union",
     RR.All: "all",
     RR.PantographSpacing: "spacing",
-    RR.BrakedMassPercentage: "ratio",
 }
 MITIGATIONS = {
     RR.OtherRoute: Mitigation.OTHER_ROUTE,
@@ -64,10 +63,9 @@ class Rule:
     derogable: bool
     scope: str  # all, traction, leading, pantograph, tail, train
     constraint: str  # local name of compat:constraint, e.g. minInclusive
-    combine_by: str | None = None  # sum, max, min, intersection, union, all, spacing, ratio; None = default
+    combine_by: str | None = None  # sum, max, min, intersection, union, all, spacing; None = default
     vehicle_default: float | None = None
     length_from: str | None = None
-    braked_mass_from: str | None = None  # rr:brakedMassFrom, for rr:BrakedMassPercentage (#349)
     group: str = ""
     mitigation: tuple[Mitigation, ...] = field(default_factory=tuple)
     ranks: int = 0  # compat:rank paths: with more than one the train gives categories, not a number
@@ -187,7 +185,6 @@ def parse_rules(g: Graph) -> list[Rule]:
             raise RuleError(f"{key}: unknown rr:combineBy {by}")
         dv = _one(g, s, RR.vehicleDefault)
         lf = _one(g, s, RR.lengthFrom)
-        bmf = _one(g, s, RR.brakedMassFrom)
         label = g.value(s, RDFS.label)
         mit = sorted(
             (MITIGATIONS[m] for m in g.objects(s, RR.mitigation) if m in MITIGATIONS),
@@ -217,7 +214,6 @@ def parse_rules(g: Graph) -> list[Rule]:
                 combine_by=COMBINATIONS[by] if by is not None else None,
                 vehicle_default=float(dv) if dv is not None else None,
                 length_from=str(lf) if lf is not None else None,
-                braked_mass_from=str(bmf) if bmf is not None else None,
                 group=str(_one(g, s, RR.group) or ""),
                 mitigation=tuple(mit),
                 ranks=len(list(g.objects(own, COMPAT.rank))),

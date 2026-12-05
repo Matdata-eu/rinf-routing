@@ -2,7 +2,8 @@
 # Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
 # train values use the units and keys of the planner's Vehicle.values: the mean braking
 # deceleration (m/s²), with the inputs maxSpeed (km/h), brakeResponseTime (s, 2 when empty) and
-# emergencyStoppingDistance (m, declared from maxSpeed; comes before the deceleration, #316).
+# emergencyStoppingDistance (m, declared from maxSpeed; comes before the deceleration, #316) and
+# stoppingDistance with stoppingDistanceSpeed (m from km/h, entered by the operator; comes first, #349).
 # Distance: v·t + v²/2a' (v in m/s), a' = a - 9.81·i/1000 on the steepest gradient i (mm/m).
 rule: brakingDeceleration
 cases:
@@ -81,3 +82,18 @@ cases:
     track: |
       <urn:track> era:maximumBrakingDistance 500 ; era:maximumPermittedSpeed 120 .
     train: {"emergencyStoppingDistance": 1100, "maxSpeed": 200}
+  - expect: fail
+    why: the operator's stopping distance from 160 km/h is 1100 m, over the track's 1000 m; it replaces the declared 950 m (#349)
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
+    train: {"stoppingDistance": 1100, "stoppingDistanceSpeed": 160, "emergencyStoppingDistance": 950, "maxSpeed": 160}
+  - expect: pass
+    why: the operator's 900 m from 160 km/h; the train runs 120 km/h here, so it stops sooner (#349)
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 120 .
+    train: {"stoppingDistance": 900, "stoppingDistanceSpeed": 160, "maxSpeed": 200}
+  - expect: unknown
+    why: the operator's distance is from 100 km/h and the train runs up to 160 km/h here (#349, architect)
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
+    train: {"stoppingDistance": 500, "stoppingDistanceSpeed": 100, "maxSpeed": 160}

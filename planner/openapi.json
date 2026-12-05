@@ -3771,8 +3771,7 @@
        "intersection",
        "union",
        "all",
-       "spacing",
-       "ratio"
+       "spacing"
       ],
       "title": "Combine By",
       "type": "string"

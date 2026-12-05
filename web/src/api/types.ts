@@ -774,7 +774,7 @@ export interface VehicleParam {
   /** Meta.inputs only: rr:order, lowest first */
   order?: number | null;
   /** How the vehicles' values make the train's (rr:combineBy, else what the constraint implies): also which of several values one vehicle states counts, e.g. max for the largest of an ERATV record's nested values */
-  combine_by: "sum" | "max" | "min" | "intersection" | "union" | "all" | "spacing" | "ratio";
+  combine_by: "sum" | "max" | "min" | "intersection" | "union" | "all" | "spacing";
 }
 
 export type VehicleRole = "leading_cab" | "pantograph_raised";
