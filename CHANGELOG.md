@@ -77,6 +77,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
+  others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
+  along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
 - Journeys: a plan for a date other than today lists what along it differs from today (#294).
   `new` covers elements not valid today. `changed` covers a version valid today on which a rule
   reads another value, with both values. The response's `closed_today` lists the elements of
