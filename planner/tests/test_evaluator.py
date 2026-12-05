@@ -276,3 +276,37 @@ def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
     assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
     assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
+
+
+@pytest.mark.parametrize(
+    ("key", "track", "train", "constraint", "values"),
+    [
+        (
+            "wheelSetGauge",
+            "<urn:track> era:wheelSetGauge <urn:g1435> .",
+            {"wheelSetGauge": ["urn:g1668"]},
+            "one_of",
+            ["urn:g1435"],
+        ),
+        (
+            "maxTrainCurrent",
+            "<urn:track> era:contactLineSystem [ era:maxTrainCurrent 1000 ] .",
+            {"maxTrainCurrent": 1500},
+            "at_most",
+            ["1000"],
+        ),
+        (
+            "currentLimitation",
+            "<urn:track> era:contactLineSystem [ era:currentLimitationRequired true ] .",
+            {"currentLimitation": False},
+            "equipped",
+            [],
+        ),
+    ],
+)
+def test_a_fail_says_what_would_pass(key, track, train, constraint, values):
+    """#138: the evaluator names the train values that would pass the track."""
+    f = _run(key, track, train)
+    assert f.result is RuleResult.FAIL, f.message
+    assert (f.passes_with.constraint, f.passes_with.values) == (constraint, values)
+    assert _run(key, track, {}).passes_with is None  # not failed: nothing to say
