@@ -7,6 +7,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
   them and takes the first match (or says there is none) instead of doing nothing.
+- Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
+  SimpleMemory graph instead of rdflib's parser. Antwerp to Milan on PROD: about 3.6 s to 2.7 s (#285).
 - Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
   A looser tier often runs a few metres shorter through a station track the train cannot use, and
   the better route was dropped (Voss to Arna, electric: level E instead of B; #276).
@@ -56,6 +58,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
+  search; further trains are reported along the main train's candidate routes, and the response
+  names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422
+  (#260).
 - Curated LHS (#225): RINF PROD does not publish the LHS broad-gauge line (1520 mm,
   Hrubieszów to Sławków), so `data/curated/lhs.ttl` adds its three sections of line from public
   sources (kilometre posts, gauge, not electrified; drawn as straight lines between the points),

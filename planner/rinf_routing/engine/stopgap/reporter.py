@@ -29,15 +29,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from rdflib import Graph, Literal, Namespace, URIRef
+from rdflib import BNode, Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
+from rdflib.plugins.parsers.ntriples import unquote
 
 from ...models import (
     CombinedTrain,
@@ -696,6 +698,42 @@ def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) ->
     return f"CONSTRUCT {{ {' '.join(template)} }} WHERE {{ VALUES ?f {{ {focus} }} {' UNION '.join(branches)} }}"
 
 
+# One N-Triples term: an IRI, a blank node, or a literal with its language or datatype.
+_NT_TERM = re.compile(r'<([^>]*)>|_:(\S+)|"((?:[^"\\]|\\.)*)"(?:@([A-Za-z0-9-]+)|\^\^<([^>]*)>)?')
+
+
+def parse_nt(text: str, graph: Graph, iris: dict[str, URIRef] | None = None) -> None:
+    """Add the N-Triples ``text`` (TripleTrail's CONSTRUCT answers) to ``graph``. About five
+    times faster than rdflib's parser on the Reporter's data (#285: 9 MB in 0.2 s, not 1.1 s);
+    blank node labels are scoped to this ``text``."""
+    iris = {} if iris is None else iris
+    bnodes: dict[str, BNode] = {}
+
+    def term(m: re.Match):
+        iri, bn, lit, lang, dt = m.groups()
+        if iri is not None:
+            u = iris.get(iri)
+            if u is None:
+                u = iris[iri] = URIRef(unquote(iri) if "\\" in iri else iri)
+            return u
+        if bn is not None:
+            return bnodes.setdefault(bn, BNode())
+        if "\\" in lit:
+            lit = unquote(lit)
+        return Literal(lit, lang=lang, datatype=URIRef(dt) if dt else None)
+
+    def triples():
+        for line in text.split("\n"):
+            if not line or line.lstrip().startswith("#"):
+                continue
+            ts = [term(m) for m in _NT_TERM.finditer(line)]
+            if len(ts) != 3:
+                raise ValueError(f"not an N-Triples line: {line[:200]}")
+            yield ts[0], ts[1], ts[2], graph
+
+    graph.addN(triples())
+
+
 BATCH = 500  # elements per CONSTRUCT
 # Queries in flight per report. TripleTrail 0.3.4 does not push the VALUES of the focus into a
 # UNION of the chains: one CONSTRUCT with every chain took 1.7 s on PROD whatever the number of
@@ -790,14 +828,16 @@ class StopgapReporter:
             ),
             self._curated(env, focus),
         )
-        data = Graph()
+        # SimpleMemory: a third of the default store's time to fill, no slower to read here (#285)
+        data = Graph(store="SimpleMemory")
         # chains sharing a first step return its triples again: parse each line once (#275). Blank
         # node labels are scoped to their document, so a part with one is parsed on its own.
+        iris: dict[str, URIRef] = {}
         plain = [nt for nt in parts if "_:" not in nt]
-        data.parse(data="\n".join(dict.fromkeys(line for nt in plain for line in nt.splitlines() if line)), format="nt")
+        parse_nt("\n".join(dict.fromkeys(line for nt in plain for line in nt.splitlines() if line)), data, iris)
         for nt in parts:
             if "_:" in nt:
-                data.parse(data=nt, format="nt")
+                parse_nt(nt, data, iris)
         labels = await self._labels_of(env, data, combined)
         vehicles = {v.id: v.label for v in train.vehicles}
         kinds = group_kinds(train)
