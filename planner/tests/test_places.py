@@ -64,6 +64,19 @@ def test_query_words_search_the_last_one_as_a_prefix():
     assert places._words("  ") == ""
 
 
+async def test_search_also_searches_the_whole_words():
+    """#268: "Oslo S" with "S*" as a prefix ranks hundreds of S words above Oslo S."""
+    seen = []
+
+    def h(request):
+        seen.append(dict(httpx.QueryParams(request.content.decode()))["query"])
+        return httpx.Response(200, json={"results": {"bindings": []}})
+
+    t = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(h)))
+    await places.search(t, "test", "Oslo S")
+    assert 'tt:search ("Oslo S" ' in seen[0] and 'tt:search ("Oslo S*" ' in seen[0]
+
+
 async def test_search_puts_an_exact_code_first(tt):
     hits = await places.search(tt, "test", "se00001")
     assert hits[0].uopid == "SE00001" and hits[0].lon == 10.2

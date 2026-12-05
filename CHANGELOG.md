@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Places: a name whose last word is short ("Oslo S") is found again: the search also matches the
+  whole words, not only the last one as a prefix, and an exact name ranks first (#268).
 - Web: a long request's seconds counter is no longer read out every second by screen readers,
   only what is being done and the slow note; cancelling a journey on one screen no longer fails it
   for another screen waiting on the same journey (#261 review).
