@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Build guard: a network build with clearly fewer edges or links, a lost RINF graph or micro
+  topology, or fewer connected sample pairs than the last accepted build is rejected before it
+  changes anything; the network in use stays. `/readyz` shows the last rejected build, the
+  metric `rr_network_build_rejected` drives an alert, and `RR_BUILD_FORCE=1` accepts a build
+  anyway (#431).
 - API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
   marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
   the stability promise and deprecation rules, and CI fails on a breaking change to a stable

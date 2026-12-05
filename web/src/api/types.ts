@@ -546,6 +546,8 @@ export interface NetworkReady {
   build_seconds?: number | null;
   /** Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data TripleTrail holds now; false while a rebuild is due or running */
   up_to_date?: boolean | null;
+  /** The last build the build guard rejected, if any (#431); the network in use is the one above */
+  last_rejected?: RejectedBuild | null;
 }
 
 /** One value a vehicle parameter can take (a concept of the ERA code list). */
@@ -610,6 +612,17 @@ export interface Ready {
   version: string;
   tripletrail: boolean;
   networks?: NetworkReady[];
+}
+
+/** A network build the build guard rejected as clearly worse than the network in use (#431). */
+export interface RejectedBuild {
+  data_version: string;
+  schema_version?: number | null;
+  started_at?: string | null;
+  /** Why it was rejected */
+  reasons?: string[];
+  /** Rejected after the network in use was built: the network is older than the data (rr_network_build_rejected is 1) */
+  latest: boolean;
 }
 
 export interface RouteKnowledge {

@@ -828,6 +828,19 @@ class Health(_Model):
     tripletrail: bool
 
 
+class RejectedBuild(_Model):
+    """A network build the build guard rejected as clearly worse than the network in use (#431)."""
+
+    data_version: str
+    schema_version: int | None = None
+    started_at: str | None = None
+    reasons: list[str] = Field(default_factory=list, description="Why it was rejected")
+    latest: bool = Field(
+        description="Rejected after the network in use was built: the network is older than the "
+        "data (rr_network_build_rejected is 1)"
+    )
+
+
 class NetworkReady(_Model):
     env: str
     built: bool = Field(description="A routing network is built for this environment")
@@ -840,6 +853,9 @@ class NetworkReady(_Model):
         None,
         description="Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data "
         "TripleTrail holds now; false while a rebuild is due or running",
+    )
+    last_rejected: RejectedBuild | None = Field(
+        None, description="The last build the build guard rejected, if any (#431); the network in use is the one above"
     )
 
 

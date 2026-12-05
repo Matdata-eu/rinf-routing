@@ -8,6 +8,7 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -47,11 +48,12 @@ from .models import (
     NetworkReady,
     Place,
     Ready,
+    RejectedBuild,
     Train,
 )
 from .network import facilities, places, rule_data, sync, validity, view
 from .network.build import SCHEMA_VERSION
-from .network.queries import HYBRID, RR, net_dataset, network_graph
+from .network.queries import HYBRID, RR, net_dataset, network_graph, rejected_graph
 from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail, TripleTrailError
@@ -164,6 +166,8 @@ async def _networks(fresh: bool = False) -> list[NetworkReady]:
             seconds = None
         schema = int(r["s"]) if (r.get("s") or "").isdigit() else None
         ops.observe_network(env, seconds, r.get("at"))
+        rejected = await _rejected(env, r.get("at"))
+        ops.observe_rejected(env, bool(rejected and rejected.latest))
         up_to_date = None
         if fresh:
             up_to_date = schema == SCHEMA_VERSION and r["v"] == await sync.data_version(
@@ -179,9 +183,37 @@ async def _networks(fresh: bool = False) -> list[NetworkReady]:
                 built_at=r.get("at"),
                 build_seconds=seconds,
                 up_to_date=up_to_date,
+                last_rejected=rejected,
             )
         )
     return out
+
+
+async def _rejected(env: str, built_at: str | None) -> RejectedBuild | None:
+    """The last build the build guard rejected (#431), from its report in the routing dataset."""
+    rows = await app.state.tt.select(
+        app.state.settings.app_dataset,
+        f"""SELECT ?report WHERE {{ GRAPH <{rejected_graph(env)}> {{ <{HYBRID}> <{RR}buildReport> ?report }} }}""",
+    )
+    try:
+        report = json.loads(rows[0]["report"]) if rows else None
+    except ValueError:
+        report = None
+    if not report:
+        return None
+    started = report.get("started_at")
+    return RejectedBuild(
+        data_version=report.get("data_version", ""),
+        schema_version=report.get("schema_version"),
+        started_at=started,
+        reasons=report.get("rejected") or [],
+        latest=bool(started and (not built_at or _instant(started) > _instant(built_at))),
+    )
+
+
+def _instant(iso: str) -> datetime:
+    t = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 @app.get("/readyz", response_model=Ready, tags=["operations"], responses={503: {"model": Ready}})

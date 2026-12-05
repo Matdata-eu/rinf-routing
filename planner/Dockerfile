@@ -12,6 +12,7 @@ COPY data/facilities.ttl /app/data/facilities.ttl
 COPY data/curated /app/data/curated
 COPY data/im-languages.ttl /app/data/im-languages.ttl
 COPY data/warmup.json /app/data/warmup.json
+COPY data/build-sample.json /app/data/build-sample.json
 EXPOSE 8000
 # Each worker plans the warm-up journeys before it answers (#394, at most RR_WARMUP_TIMEOUT_S).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --start-interval=5s \

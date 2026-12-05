@@ -60,6 +60,11 @@ def network_graph(env: str) -> str:
     return f"urn:rr:network:{env}"
 
 
+def rejected_graph(env: str) -> str:
+    """The report of the last build the build guard rejected (#431)."""
+    return f"urn:rr:network-rejected:{env}"
+
+
 # The named graph of net-{env} a build is written to before it is moved to the default graph.
 BUILD_GRAPH = "urn:rr:build"
 # Curated data RINF lacks (#225), in net-{env} next to the default graph (network/curated.py).
