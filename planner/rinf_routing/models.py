@@ -235,9 +235,12 @@ class JourneyRequest(_Model):
 class PassCondition(_Model):
     """What a train value must be to pass the track a rule failed on (issue #138)."""
 
-    constraint: Literal["one_of", "all_of", "at_most", "below", "at_least", "above", "equipped"] = Field(
-        description="one_of: any of values; all_of: every one of values; at_most/below/at_least/above: "
-        "the number in values (track units); equipped: the equipment the track requires"
+    constraint: Literal["one_of", "all_of", "at_most", "below", "at_least", "above", "equipped", "speed_at_most"] = (
+        Field(
+            description="one_of: any of values; all_of: every one of values; at_most/below/at_least/above: "
+            "the number in values (track units); equipped: the equipment the track requires; speed_at_most: the "
+            "train passes when it runs at most this speed in km/h (a load capability only at a lower speed)"
+        )
     )
     values: list[str] = Field(default_factory=list, description="IRIs, choice IRIs or a number, as strings")
 

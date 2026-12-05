@@ -120,6 +120,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
 
   let cleanup: void | (() => void);
   let showing = 0;
+  let shown = false;
   function showScreen() {
     const { screen, train, trn } = store.get();
     // A train in the link is read (decompressed) once, before a screen needs it.
@@ -134,8 +135,14 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
       if (a.dataset.screen === (def.navAs ?? screen)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
+    // A screen opened from inside the panel (Find routes, a plan, Back) replaces what had focus:
+    // focus then goes to the new screen's title, as the top bar's links do (#395, WCAG 2.4.3).
+    const active = document.activeElement;
+    const moveFocus = shown && (!active || active === document.body || panel.contains(active));
     if (typeof cleanup === 'function') cleanup();
     cleanup = def.render(panel, { store, map: map! });
+    shown = true;
+    if (moveFocus) document.getElementById('screen-title')?.focus();
   }
 
   let envs: Environment[] = [];

@@ -1,0 +1,33 @@
+# Snow, ice and hail (rinf-atlas#213): a track with severe conditions needs vehicles designed for them.
+rule: snowIceHail
+cases:
+  - expect: pass
+    why: a severe vehicle runs on a severe track
+    track: |
+      <urn:track> era:hasSevereWeatherConditions true .
+    train: {"snowIceHail": ["http://data.europa.eu/949/concepts/ice-conditions/Severe"]}
+  - expect: fail
+    why: a nominal vehicle on a severe track
+    track: |
+      <urn:track> era:hasSevereWeatherConditions true .
+    train: {"snowIceHail": ["http://data.europa.eu/949/concepts/ice-conditions/Nominal"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"snowIceHail": ["http://data.europa.eu/949/concepts/ice-conditions/Nominal"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:hasSevereWeatherConditions true .
+    train: {}
+  - expect: pass
+    why: a nominal (S2) vehicle on a track without severe conditions
+    track: |
+      <urn:track> era:hasSevereWeatherConditions false .
+    train: {"snowIceHail": ["http://data.europa.eu/949/concepts/ice-conditions/S2"]}
+  - expect: fail
+    why: one nominal vehicle in a severe train is enough to fail
+    track: |
+      <urn:track> era:hasSevereWeatherConditions true .
+    train: {"snowIceHail": ["http://data.europa.eu/949/concepts/ice-conditions/Severe", "http://data.europa.eu/949/concepts/ice-conditions/S1"]}

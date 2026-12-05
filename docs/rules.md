@@ -313,6 +313,11 @@ era:maximumPermittedSpeed`: the speed they select by is the lower of the train's
 track's, since a train never runs faster than the track allows (as RINF Atlas does). Only the
 planner's evaluator caps; the TripleTrail rule graphs leave capped `compat:selectBy` sub-rules
 out, so the filter compares every record and lets a track pass that the evaluator then checks.
+When no record applies at that speed but a record at a lower speed allows the train, RINF permits
+the load up to that speed: the rule fails as Operational (level C), with the message "Compatible
+up to X km/h.", `passes_with` `speed_at_most` X and the mitigation `replan_train` (architect,
+#383). With no record that allows the train at any speed it fails as the rule's category says.
+A record at the train's speed that does not allow it stays a fail of the rule's own category.
 An input is not a `compat:Rule`, so TripleTrail does not compile it; the vehicle profile writes
 its value under its `compat:vehiclePath` for the sub-rules to read. `rule:pantographSpacing` is an input too: the shortest distance between raised
 pantographs (m), within a unit or between the centres of units with one raised each
@@ -439,6 +444,25 @@ It replaces `rr:caveatPath`, which only the braking distance had. With it a brak
 track with more braking requirements now stays a failure; before, it was unknown. Left out:
 `era:nationalRollingStockFireCategory` (free text), `era:nationalLoadCapability` and
 `era:highSpeedLoadModelCompliance`.
+
+### Parity with RINF Atlas
+
+RINF Atlas generates its rules from `rules/rules.ttl` and must give the same result per track,
+train and rule (#383). A run on 30 sections of every PROD graph with nine trains (Atlas's
+vehicle check against the planner's evaluator) agreed on 50,364 results. The differences that
+remain, and why:
+
+| Rule | Atlas | Planner | Why |
+|---|---|---|---|
+| `lineCategory`, `axleLoad`, `massPerMetre` | not compatible | pass (on one of them) | Atlas needs one line category to allow every filled load rule together; the planner checks each on its own. The track's result is the same, since one of the three fails in both. Accepted as a labelling difference. |
+| load rules with no record at the train's speed | "compatible up to X" | Operational fail, `speed_at_most` X | The same result: Atlas shows level C this way. |
+| `raisedPantographs` | not checked | checked | Atlas has no facet for the raised pantograph table yet. |
+
+Atlas follows the planner at the 1.0.0 re-pin on: `maxTrainCurrent` on a track without a
+contact line (not applicable, because `energySupplySystem` decides), the ETCS class B
+alternative (`rr:anyOf`), the specific checks (`rr:checkPath`), and a national gauging
+(fails, because it matches only itself, #166). A train detection system
+`.../train-detection/N` (not in ERA's list) says nothing in both (`rr:unknownValue`).
 
 ### Test cases
 
