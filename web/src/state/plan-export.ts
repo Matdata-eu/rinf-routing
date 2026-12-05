@@ -1,10 +1,11 @@
 // Plan exports (#144): the segments and findings as CSV for a spreadsheet, and the route as GeoJSON
 // for a GIS, one feature per segment with its level. Built from the plan and the request only: no
 // driver data is read here. The print view is in ui/print-sheet.ts.
+// Both files are data for other tools: column names, property names and values are stable codes
+// in English, whatever the language of the screens (#278, docs/exports.md).
 import type { Finding, JourneyRequest, Plan, RuleInfo } from '../api/types';
 import { lines, sliceLine } from '../map/routes';
-import { findingLevel, NETWORK, placeOf } from '../ui/plan-text';
-import { t } from '../i18n';
+import { findingLevel } from '../ui/plan-text';
 
 export const CSV_COLUMNS = [
   'segment', 'from_place', 'to_place', 'from_km', 'to_km', 'country', 'infrastructure_manager', 'network', 'segment_level',
@@ -29,15 +30,16 @@ const ruleName = (f: Finding, rules: Rules) => rules.find((r) => r.key === f.key
 export function planCsv(plan: Plan, req: JourneyRequest, rules: Rules = []): string {
   const rows: string[][] = [[...CSV_COLUMNS]];
   for (const leg of plan.legs) {
-    const train = req.trains.find((t) => t.id === leg.train) ?? req.trains[0];
+    const train = req.trains.find((x) => x.id === leg.train) ?? req.trains[0];
     const vehicle = (id: string) => train?.vehicles.find((v) => v.id === id)?.label ?? id;
     for (const s of leg.segments) {
-      const seg = [s.index + 1, s.from_place, s.to_place, s.from_km, s.to_km, s.country, s.infrastructure_manager, NETWORK[s.network_level] ?? s.network_level, s.level].map(csvCell);
+      const seg = [s.index + 1, s.from_place, s.to_place, s.from_km, s.to_km, s.country, s.infrastructure_manager, s.network_level, s.level].map(csvCell);
       const fs = s.findings ?? [];
-      if (!fs.length) rows.push([...seg, ...['', '', 'pass', 'A', '', '', '', '', '', t('export.allPass'), (s.elements ?? []).join(' ')].map(csvCell)]);
+      if (!fs.length) rows.push([...seg, ...['', '', 'pass', 'A', '', '', '', '', '', '', (s.elements ?? []).join(' ')].map(csvCell)]);
       for (const f of fs) {
-        rows.push([...seg, ...[f.key, ruleName(f, rules), f.result, findingLevel(f), f.category, f.derogable ? t('export.yes') : t('export.no'), f.infra_value, f.train_value,
-          f.set_by?.length ? f.set_by.map(vehicle).join('; ') : t('export.wholeTrain'), f.message, (f.elements?.length ? f.elements : s.elements ?? []).join(' ')].map(csvCell)]);
+        rows.push([...seg, ...[f.key, ruleName(f, rules), f.result, findingLevel(f), f.category, f.derogable ? 'yes' : 'no', f.infra_value, f.train_value,
+          f.set_by?.length ? f.set_by.map(vehicle).join('; ') : 'whole train', f.message, // i18n-ok: a stable value in the file
+          (f.elements?.length ? f.elements : s.elements ?? []).join(' ')].map(csvCell)]);
       }
     }
   }
@@ -49,7 +51,7 @@ export function planCsv(plan: Plan, req: JourneyRequest, rules: Rules = []): str
 export function planGeoJson(plan: Plan, req: JourneyRequest, title: string): GeoJSON.FeatureCollection<GeoJSON.LineString> & { name: string } {
   const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
   for (const leg of plan.legs) {
-    const train = req.trains.find((t) => t.id === leg.train) ?? req.trains[0];
+    const train = req.trains.find((x) => x.id === leg.train) ?? req.trains[0];
     const coords = lines(leg.geometry);
     const start = leg.segments[0]?.from_km ?? 0;
     if (coords.length < 2 || !leg.length_km) continue;
@@ -61,7 +63,7 @@ export function planGeoJson(plan: Plan, req: JourneyRequest, title: string): Geo
         type: 'Feature',
         geometry: { type: 'LineString', coordinates },
         properties: {
-          plan: plan.rank, segment: s.index + 1, name: placeOf(s), level: s.level,
+          plan: plan.rank, segment: s.index + 1, name: s.from_place && s.to_place ? `${s.from_place} – ${s.to_place}` : `segment ${s.index + 1}`, level: s.level, // i18n-ok: a stable value in the file
           from_place: s.from_place ?? null, to_place: s.to_place ?? null, from_km: s.from_km, to_km: s.to_km,
           country: s.country ?? null, infrastructure_manager: s.infrastructure_manager ?? null, network: s.network_level,
           train: train?.label ?? null, findings: fs.length, rules: [...new Set(fs.map((f) => f.key))].join(' '),

@@ -96,6 +96,6 @@ test('compare trains: at most five, and the matrix as CSV', async ({ page }) => 
   const text = readFileSync((await dl.path())!, 'utf8');
   const lines = text.slice(1).trimEnd().split('\r\n');
   expect(lines[0]).toBe('rule_key,rule,Container train 600 m (example),Freight 1,Freight 2');
-  expect(lines[1]).toBe(',Best plan level,C,C,B');
+  expect(lines[1]).toBe(',best_plan_level,C,C,B');
   expect(lines.find((l) => l.startsWith('trainLength,'))).toBe('trainLength,Train length,fail,fail,pass');
 });
