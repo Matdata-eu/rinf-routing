@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: a long request's seconds counter is no longer read out every second by screen readers,
+  only what is being done and the slow note; cancelling a journey on one screen no longer fails it
+  for another screen waiting on the same journey (#261 review).
 - Journeys: a TripleTrail error or timeout in the staged search no longer fails
   `POST /api/journeys`; the single-train plans are returned and `timings_ms` has `staged_failed`.
 - Web: buttons in the compare matrix are named starting with what they show, so speech input can

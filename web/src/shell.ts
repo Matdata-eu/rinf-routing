@@ -10,12 +10,12 @@ import { linkTrainCached, readLinkTrain } from './state/train-link';
 import { JOURNEY_KEYS, type LinkStore, type Screen } from './state/url';
 import { h } from './ui/dom';
 import { guideOnFirstVisit } from './ui/guide';
+import { problemOf } from './ui/problem';
 import { helpTitle, languagePicker } from './screens/help';
 import { rich, t, translated } from './i18n';
 
 /** The help section for each screen, for the "?" at the top (#257). */
 const HELP_FOR: Partial<Record<Screen, string>> = { plan: 'search', plans: 'levels', detail: 'levels', compare: 'levels', network: 'levels', trains: 'data', drivers: 'drivers' };
-import { problemOf } from './ui/problem';
 
 export function envLabel(e: Environment): string {
   return e.data_version ? t('app.envLabel', { env: e.label, version: e.data_version }) : t('app.envLabelUnknown', { env: e.label });

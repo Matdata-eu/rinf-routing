@@ -37,9 +37,11 @@ test('journeys: rate limited, the retry waits as long as the planner asks', asyn
 test('journeys: a long request shows how long it takes and can be cancelled, then asked again', async ({ page }) => {
   let n = 0;
   await ask(page, () => (n++ === 0 ? { status: 200, json: TWO, delayMs: 6000 } : { status: 200, json: TWO }));
-  const status = page.getByRole('status').filter({ hasText: 'Finding routes' });
-  await expect(status).toContainText(/Finding routes… [3-5] s\. Journeys across several countries/, { timeout: 6000 });
-  await status.getByRole('button', { name: 'Cancel' }).click();
+  const busy = page.locator('.busy').filter({ hasText: 'Finding routes' });
+  await expect(busy).toContainText(/Finding routes… [3-5] s\. Journeys across several countries/, { timeout: 6000 });
+  // Screen readers hear the words once: the seconds are not in the live region.
+  expect(await busy.getByRole('status').evaluate((el) => el.querySelector('[aria-hidden="true"]')?.textContent)).toMatch(/^ \d+ s\.$/);
+  await busy.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Finding routes cancelled.')).toBeVisible();
   await page.getByRole('button', { name: 'Ask again' }).click();
   await expect(page.getByRole('heading', { name: '2 plans found' })).toBeVisible();
@@ -74,7 +76,7 @@ test('compare: the planner busy (503), then cancelled', async ({ page }) => {
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('The planner is busy or being updated, so it cannot compare the trains right now. Try again now.');
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await page.getByRole('status').filter({ hasText: 'Comparing 2 trains' }).getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('.busy').filter({ hasText: 'Comparing 2 trains' }).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Comparison cancelled.')).toBeVisible();
 });
 
@@ -90,7 +92,7 @@ test('network view: rate limited, then cancelled while checking', async ({ page 
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('The planner is getting more requests than it can take. Try again in a minute.');
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await page.getByRole('status').filter({ hasText: 'Checking the network in view' }).getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('.busy').filter({ hasText: 'Checking the network in view' }).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Checking the network cancelled.')).toBeVisible();
 });
 
