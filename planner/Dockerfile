@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.15-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PROMETHEUS_MULTIPROC_DIR=/tmp/rr-metrics
 # --proxy-headers trusts X-Forwarded-For only from these addresses (uvicorn reads the variable):
 # loopback and the private ranges Docker networks use, where the web container's nginx is (#289).
