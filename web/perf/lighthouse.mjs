@@ -48,6 +48,8 @@ const chrome = await chromeLauncher.launch({ chromePath, chromeFlags: ['--headle
 const median = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 out.push('### Lighthouse, mobile (median of ' + RUNS + ' runs)', '', '| Screen | Score | LCP | TBT | CLS |', '| --- | ---: | ---: | ---: | ---: |');
 const b = budget.lighthouse;
+const broken = [];
+let env;
 try {
   for (const [name, path] of Object.entries(budget.screens)) {
     const runs = [];
@@ -58,8 +60,21 @@ try {
         blockedUrlPatterns: ['*.openstreetmap.org', '*.openrailwaymap.org'],
       });
       const a = r.lhr.audits;
+      // A run only counts when the app ran: Lighthouse saw no fatal error and the page asked the
+      // planner for /api/meta, which the app does first. Otherwise the numbers time an empty page.
+      const urls = (a['network-requests']?.details?.items ?? []).map((x) => x.url);
+      const consoleErrors = (a['errors-in-console']?.details?.items ?? []).map((x) => x.description);
+      if (i === 0) {
+        env ??= `${r.lhr.environment.hostUserAgent}; benchmark index ${r.lhr.environment.benchmarkIndex}; throttling ${r.lhr.configSettings.throttlingMethod}`;
+        console.error(`[perf] ${name}: ${urls.length} requests, ${consoleErrors.length} console errors${consoleErrors.length ? `: ${consoleErrors.join(' | ')}` : ''}`);
+      }
+      if (r.lhr.runtimeError || !urls.some((u) => new URL(u).pathname === '/api/meta')) {
+        broken.push(`${name}: ${r.lhr.runtimeError ? `${r.lhr.runtimeError.code} ${r.lhr.runtimeError.message}` : `the app did not run (${urls.length} requests: ${urls.slice(0, 8).join(', ')}; console: ${consoleErrors.join(' | ') || 'none'})`}`);
+        break;
+      }
       runs.push({ score: r.lhr.categories.performance.score * 100, lcp: a['largest-contentful-paint'].numericValue, tbt: a['total-blocking-time'].numericValue, cls: a['cumulative-layout-shift'].numericValue });
     }
+    if (!runs.length) { over++; out.push(`| ${name} | not measured ❌ | | | |`); continue; }
     const m = Object.fromEntries(['score', 'lcp', 'tbt', 'cls'].map((k) => [k, median(runs.map((x) => x[k]))]));
     out.push(`| ${name} | ${Math.round(m.score)}${ok(m.score >= b.minScore)} | ${(m.lcp / 1000).toFixed(1)} s${ok(m.lcp <= b.maxLcpMs)} | ${Math.round(m.tbt)} ms${ok(m.tbt <= b.maxTbtMs)} | ${m.cls.toFixed(3)}${ok(m.cls <= b.maxCls)} |`);
   }
@@ -67,6 +82,8 @@ try {
   await chrome.kill();
   server.close();
 }
+if (broken.length) out.push('', '**Lighthouse did not measure the app:**', '', ...broken.map((x) => `- ${x}`));
+out.push('', `Measured with ${env}.`);
 out.push('', `Budget: score ≥ ${b.minScore}, LCP ≤ ${(b.maxLcpMs / 1000).toFixed(1)} s, TBT ≤ ${b.maxTbtMs} ms, CLS ≤ ${b.maxCls} (perf/budget.json).`);
 const text = out.join('\n');
 console.log(text);
