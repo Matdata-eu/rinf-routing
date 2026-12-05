@@ -1,0 +1,16 @@
+id: FX-21
+title: With max_handovers 0 no staged plan is made, even where a traction change would work
+milestone: M3
+# Same journey as FX-19; each train alone fails on the other side's power supply (#217).
+request:
+  origin: FXJ
+  destination: FXL
+  train: e-freight-600
+  alternatives: [dc-freight-600]
+  options: {allowTractionChange: true, maxHandovers: 0}
+expect:
+  max_handovers_in_any_plan: 0
+  best: {level: E, handovers: []}
+  findings:
+    - {rule: energySupplySystem, result: fail, derogable: false}
+  max_seconds: 5
