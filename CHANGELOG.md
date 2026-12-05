@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
+  train current and regenerative brake are not applicable with the reason "No contact line",
+  instead of a pass or unknown; they stay unknown where the data is missing (#142).
+
 ### Added
 - Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
   horizontal curve radius, temperature range (T1, T2, T3, TRX) and automatic dropping device.
@@ -38,6 +43,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Journeys: segments name their operational points and infrastructure manager
+  (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
+  name the vehicles by label; `set_by` keeps the ids (#153).
 - Rules: a train with one raised pantograph and no count is checked as raising one
   (`rr:vehicleDefault`), instead of not checked, so an electric train can reach level A (#154).
 - Network: the PROD network build no longer runs out of memory. It copied every parameter each

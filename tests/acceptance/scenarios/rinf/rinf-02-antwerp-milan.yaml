@@ -6,7 +6,7 @@ request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: f
 expect:
   plans_min: 1
   best:
-    network_level: section-of-line
+    network_level: sol          # NetworkLevel.SECTION_OF_LINE
     countries_include: [BEL, CHE, ITA]
     level_in: [A, B, C, D]
     length_km: [950, 1300]

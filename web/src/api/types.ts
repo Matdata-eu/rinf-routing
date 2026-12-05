@@ -338,9 +338,15 @@ export interface Segment {
   level: Level;
   network_level: NetworkLevel;
   from_place?: string | null;
+  /** The operational point's name (era:opName) */
+  from_place_label?: string | null;
   to_place?: string | null;
+  /** The operational point's name (era:opName) */
+  to_place_label?: string | null;
   country?: string | null;
   infrastructure_manager?: string | null;
+  /** The infrastructure manager's name */
+  infrastructure_manager_label?: string | null;
   elements?: string[];
   findings?: Finding[];
   /** Best resulting level first */

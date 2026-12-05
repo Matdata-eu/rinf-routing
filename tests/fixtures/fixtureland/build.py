@@ -56,6 +56,8 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "eddyCurrentBraking": f"<{ERA}concepts/eddy-current-braking/10>",
     "magneticBraking": f"<{ERA}concepts/magnetic-braking/10>",
     "safeConsistLengthInformationNecessary": f"<{ERA}concepts/safe-consist-length/00>",
+    "maximumPermittedSpeed": 100,  # km/h; at 0.8 m/s² a train needs 482 m to stop
+    "maximumBrakingDistance": 1200,
 }
 CONTACT_LINE_FULL = {  # on every contact line with an energy supply
     "maxTrainCurrent": 1000,

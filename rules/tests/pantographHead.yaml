@@ -23,13 +23,13 @@ cases:
     track: |
       <urn:track> era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> .
     train: {}
-  - expect: pass
-    why: a bi-mode train on a track stated as not electrified (rr:noneFrom)
+  - expect: not_applicable
+    why: a bi-mode train on a track stated as not electrified (no contact line)
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
     train: {"pantographHead": ["http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
-  - expect: unknown
-    why: an electric-only train on a track stated as not electrified
+  - expect: not_applicable
+    why: an electric-only train on a track stated as not electrified (No contact line; the power supply rule fails)
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
     train: {"pantographHead": ["http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
@@ -38,3 +38,8 @@ cases:
     track: |
       <urn:track> era:trackId "1" .
     train: {"pantographHead": ["http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+  - expect: not_applicable
+    why: as RINF publishes "not electrified", the contact line's type /40 without an energy supply system
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"pantographHead": ["http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}

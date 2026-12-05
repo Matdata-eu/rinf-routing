@@ -230,9 +230,11 @@ evaluator:
   but TripleTrail routes it (level 0 is among the train's values).
 
 `rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
-`compat:noneValue` says the system is absent: a track without a value passes when the train has
-that none value (it also runs without a contact line) and the track states that value on that
-rule's path ("not electrified"). A track that says nothing there is unknown, as missing data is. Only the planner's evaluator reads it.
+`compat:noneValue` says the system is absent: a track without a value that states that none value
+on that rule's path ("not electrified") makes the rule not applicable, with the reason in
+`rr:missingReason` ("No contact line, so the rule does not apply"), whatever the train
+(#142). A track that says nothing there is unknown, as missing data is. Only the planner's
+evaluator reads it.
 
 ### Linked features
 

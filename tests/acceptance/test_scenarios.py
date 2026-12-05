@@ -224,6 +224,12 @@ def _not_handover(ans, want, _):
     assert not at & set(want), f"handover at {at & set(want)}, which has no facility"
 
 
+def _border_links_used(ans, want, _):
+    """A route across a border uses a derived border link (ADR 0009), and says so."""
+    used = "border" in best(ans).network_levels
+    assert used == want, f"border links used: {used}, expected {want}; network levels {best(ans).network_levels}"
+
+
 def _plans(ans, want, _):
     assert len(ans.plans) == want, f"{len(ans.plans)} plans, expected {want}"
 
@@ -259,6 +265,7 @@ CHECKS = {
     "suggestions_include": _suggestions,
     "segment_suggestions": lambda ans, w, _: check_segment_suggestions(best(ans), w),
     "not_handover_at": _not_handover,
+    "border_links_used": _border_links_used,
     "plans": _plans,
     "plans_min": _plans_min,
     "every_finding_has": _every_finding_has,
