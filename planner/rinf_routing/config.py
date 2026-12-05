@@ -28,6 +28,10 @@ class Settings:
     # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.
     network_watch_s: float = field(default_factory=lambda: float(_env("RR_NETWORK_WATCH_S", "300")))
     network_lock_path: str = field(default_factory=lambda: _env("RR_NETWORK_LOCK", "/tmp/rinf-routing-network.lock"))
+    # Fixed costs of a handover in km-equivalent: planning weights, not timetable times (ADR 0015).
+    cost_traction_change_km: float = field(default_factory=lambda: float(_env("RR_COST_TRACTION_CHANGE_KM", "50")))
+    cost_transloading_km: float = field(default_factory=lambda: float(_env("RR_COST_TRANSLOADING_KM", "300")))
+    cost_change_of_trains_km: float = field(default_factory=lambda: float(_env("RR_COST_CHANGE_OF_TRAINS_KM", "20")))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
 
     def describe_url(self, env: str) -> str | None:

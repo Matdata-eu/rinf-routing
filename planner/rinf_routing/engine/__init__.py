@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from ..models import Diagnosis, Finding, NetworkLevel, PlaceRef, Train
+from ..models import Diagnosis, Finding, HandoverKind, JourneyOptions, NetworkLevel, PlaceRef, Train
 
 
 @dataclass
@@ -117,4 +117,62 @@ class Diagnoser(Protocol):
         avoid: Avoid = Avoid(),
     ) -> Diagnosis:
         """Where and why the network is cut between consecutive stops under ``tier``."""
+        ...
+
+
+@dataclass(frozen=True)
+class HandoverPlace:
+    """A place where trains may hand over (ADR 0015): its snapped vertices and the handover
+    kinds it allows (``facility`` names the facility that allows them, if any)."""
+
+    place: Snapped
+    kinds: frozenset[HandoverKind]
+    facility: str | None = None
+
+
+@dataclass(frozen=True)
+class StagedLeg:
+    train: str  # Train.id
+    origin: str  # place IRI, as in Snapped.place_iri (else the reference's IRI)
+    destination: str
+    km: float
+
+
+@dataclass(frozen=True)
+class StagedHandover:
+    place: str
+    kind: HandoverKind
+    from_train: str
+    to_train: str
+    cost_km: float
+    after_leg: int
+    facility: str | None = None
+
+
+@dataclass(frozen=True)
+class StagedSequence:
+    """One sequence of trains from origin to destination: its legs, the handovers between them,
+    and its cost in km-equivalent (the legs' length plus the handovers' fixed costs)."""
+
+    legs: tuple[StagedLeg, ...]
+    handovers: tuple[StagedHandover, ...]
+    cost_km: float
+
+
+class StagedSearch(Protocol):
+    async def sequences(
+        self,
+        env: str,
+        origin: Snapped,
+        destination: Snapped,
+        trains: Sequence[Train],
+        places: Sequence[HandoverPlace],
+        tier: int,
+        options: JourneyOptions,
+        date: str | None,
+        avoid: Avoid = Avoid(),
+    ) -> list[StagedSequence]:
+        """The best sequences of trains with at least one handover, cheapest first: the best for
+        each handover count and each set of handover places, at most ``options.max_plans``. Each
+        leg is routed under its train's rules at ``tier``; the Router then fetches each leg."""
         ...

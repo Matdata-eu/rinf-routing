@@ -242,6 +242,18 @@ a routed track never shows a failure the router did not see. Each rule's four ca
 `compat:` (#58) are added to it, and to TripleTrail, together. When TripleTrail's report ships,
 a `tt_reporter.py` asks for it and the stopgap module is deleted; the cases stay as the test.
 
+### Staged journeys until TripleTrail searches layers
+
+TripleTrail has no layered search yet (tripletrail#947). Until it does,
+`engine/stopgap/staged.py` is the StagedSearch (ADR 0015). It makes one
+`pgr_dijkstraCostMatrix` call per train, under that train's vehicle profile and the tier's
+rules, between the origin, the destination and the handover places. Spike #201 measured about
+3 ms warm on PROD for 40 places. A label-setting Dijkstra then runs in memory over
+(place, train, handovers used). The handover kind comes from the trains' groups, and its fixed
+cost from `RR_COST_*_KM`. The search keeps the cheapest sequence for each handover count and
+each set of handover places. A sequence alternates one matrix hop and one handover, because a
+matrix entry is already a shortest path. The Router then fetches each leg in full.
+
 ## Workstreams for parallel builders
 
 To keep three builders from colliding, issues are cut along these lanes. A PR stays inside one

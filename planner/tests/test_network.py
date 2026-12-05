@@ -8,7 +8,7 @@ from rdflib.plugins.sparql import prepareQuery
 
 from rinf_routing.config import Settings
 from rinf_routing.network import build, gate, materialise, sync
-from rinf_routing.network.links import DeadEnd, Link, Op, coords, haversine, infer
+from rinf_routing.network.links import DeadEnd, Link, Op, coords, haversine, infer, position
 from rinf_routing.network.queries import HYBRID, NET_EDGE_QUERY, query, source_edge_query
 from rinf_routing.network.tracks import TrackAssignment, assign, turtle
 from rinf_routing.tripletrail import TripleTrail, TripleTrailError
@@ -51,6 +51,21 @@ def test_helper_queries_parse(name):
 
 def op(iri, graph, uopid, type_="10", lon=None, lat=None, micro=False):
     return Op(iri, graph, uopid, type_, lon, lat, micro)
+
+
+def test_a_point_is_placed_by_its_own_geometry_else_its_net_references():
+    # RINF mostly gives a point's position on its net reference (#170); never a line or a collection.
+    pt = "POINT (+4.421242 51.21686)"
+    assert position({"wkt": "POINT (1 2)", "wkt1": pt}) == (1.0, 2.0)
+    assert position({"wkt1": pt}) == (4.421242, 51.21686)
+    assert position(
+        {"wkt1": "LINESTRING (1 2, 3 4)", "wkt2": f"<http://www.opengis.net/def/crs/OGC/1.3/CRS84> {pt}"}
+    ) == (
+        4.421242,
+        51.21686,
+    )
+    assert position({"wkt2": "GEOMETRYCOLLECTION (POINT (1 2))"}) is None
+    assert position({}) is None
 
 
 def test_coords_accepts_signs_and_crs_prefix():

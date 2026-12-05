@@ -1,6 +1,67 @@
 {
  "components": {
   "schemas": {
+   "ChangeDate": {
+    "additionalProperties": false,
+    "properties": {
+     "date": {
+      "description": "YYYY-MM-DD: the first day the change applies",
+      "title": "Date",
+      "type": "string"
+     },
+     "ends": {
+      "description": "RINF entities no longer valid from that day (their last day was the day before)",
+      "title": "Ends",
+      "type": "integer"
+     },
+     "starts": {
+      "description": "RINF entities (tracks, points, elements, ...) valid from that day",
+      "title": "Starts",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "date",
+     "starts",
+     "ends"
+    ],
+    "title": "ChangeDate",
+    "type": "object"
+   },
+   "ChangeDates": {
+    "additionalProperties": false,
+    "properties": {
+     "dates": {
+      "items": {
+       "$ref": "#/components/schemas/ChangeDate"
+      },
+      "title": "Dates",
+      "type": "array"
+     },
+     "env": {
+      "title": "Env",
+      "type": "string"
+     },
+     "from": {
+      "description": "First date covered (default today, UTC)",
+      "title": "From",
+      "type": "string"
+     },
+     "until": {
+      "description": "Last date covered",
+      "title": "Until",
+      "type": "string"
+     }
+    },
+    "required": [
+     "env",
+     "from",
+     "until",
+     "dates"
+    ],
+    "title": "ChangeDates",
+    "type": "object"
+   },
    "CombinedTrain": {
     "additionalProperties": false,
     "properties": {
@@ -3154,6 +3215,76 @@
      }
     },
     "summary": "List Datasets"
+   }
+  },
+  "/api/datasets/{env}/change-dates": {
+   "get": {
+    "description": "The dates on which the network changes (an element, point or track becomes or stops being\nvalid), each with how many entities start and end: a date picker marks them (docs/api.md, #94).",
+    "operationId": "change_dates_api_datasets__env__change_dates_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "env",
+      "required": true,
+      "schema": {
+       "title": "Env",
+       "type": "string"
+      }
+     },
+     {
+      "description": "YYYY-MM-DD, default today (UTC)",
+      "in": "query",
+      "name": "from",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "YYYY-MM-DD, default today (UTC)",
+       "title": "From"
+      }
+     },
+     {
+      "description": "YYYY-MM-DD, last date covered",
+      "in": "query",
+      "name": "until",
+      "required": false,
+      "schema": {
+       "default": "2032-12-31",
+       "description": "YYYY-MM-DD, last date covered",
+       "title": "Until",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeDates"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Dates"
    }
   },
   "/api/drivers/cover": {
