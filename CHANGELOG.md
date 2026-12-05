@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- TripleTrail upgrades become a version bump: the two query workarounds for TripleTrail 0.3.4
+  (tripletrail#970, #987) each sit behind a setting, a weekly "TripleTrail edge" workflow runs
+  the planner's TripleTrail tests against TripleTrail's main with each one off, and
+  docs/operations.md has the upgrade checklist (#433).
 - Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
   and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
   journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.
