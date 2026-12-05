@@ -107,6 +107,21 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'plan, date chosen');
     });
 
+    test('a long request and a planner problem', async ({ page }) => {
+      let n = 0;
+      await page.route((u) => u.pathname === '/api/journeys', async (r) => {
+        if (n++ === 0) { await new Promise((res) => setTimeout(res, 3000)); return r.fulfill({ status: 429, json: {} }).catch(() => undefined); }
+        return r.fulfill({ status: 503, json: {}, headers: { 'Retry-After': '30' } });
+      });
+      await journey(page);
+      await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      await check(page, 'plans, finding routes');
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { name: 'Ask again' }).click();
+      await expect(page.getByRole('alert')).toContainText('busy');
+      await check(page, 'plans, planner busy');
+    });
+
     test('compare trains', async ({ page }) => {
       await compare(page);
       await check(page, 'compare');
@@ -133,6 +148,19 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'network, section findings');
     });
 
+    test('help and the first-run guide', async ({ page }) => {
+      await page.goto('/#screen=help&topic=levels');
+      await expect(page.locator('#help-levels-title')).toBeFocused();
+      await check(page, 'help');
+      await page.getByRole('button', { name: 'Show the first-run guide' }).click();
+      await expect(page.getByRole('dialog', { name: 'Where from, where to' })).toBeVisible();
+      await check(page, 'first-run guide, step 1');
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.getByRole('button', { name: 'Next' }).click();
+      await expect(page.getByRole('dialog', { name: 'Reading a plan' })).toBeVisible();
+      await check(page, 'first-run guide, step 3');
+    });
+
     test('datasets dialog', async ({ page }) => {
       await page.goto('/');
       await page.getByRole('button', { name: 'data 2026-11-28' }).click();
@@ -150,7 +178,7 @@ for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
     await page.setViewportSize(size);
     await mockPlanner(page);
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    for (const s of ['plan', 'trains', 'drivers', 'network']) {
+    for (const s of ['plan', 'trains', 'drivers', 'network', 'help']) {
       await page.goto(`/#screen=${s}`);
       await expect(page.locator('#screen-title')).toBeAttached();
       expect(await wide(), s).toBeLessThanOrEqual(0);
@@ -161,6 +189,13 @@ for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
     await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
     await expect(page.getByRole('tab', { name: /Findings/ })).toBeVisible();
     expect(await wide(), 'detail').toBeLessThanOrEqual(0);
+    await page.goto('/#screen=help');
+    await page.getByRole('button', { name: 'Show the first-run guide' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await wide(), 'guide').toBeLessThanOrEqual(0);
+    const box = await page.getByRole('dialog').boundingBox();
+    expect(box!.x, 'guide fits').toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width, 'guide fits').toBeLessThanOrEqual(size.width);
   });
 
   test(`a11y reflow at ${size.width} px: compare`, async ({ page }) => {

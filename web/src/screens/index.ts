@@ -9,6 +9,7 @@ import { detailScreen } from './detail';
 import { driversScreen } from './drivers';
 import { compareScreen } from './compare';
 import { networkScreen } from './network';
+import { helpScreen } from './help';
 
 export interface ScreenContext {
   store: LinkStore;
@@ -17,7 +18,6 @@ export interface ScreenContext {
 
 export interface ScreenDef {
   id: Screen;
-  label: string;
   /** A sub-screen: left out of the navigation, which marks this screen as current instead. */
   navAs?: Screen;
   /** Renders into the side panel; returns a cleanup function or nothing. */
@@ -33,4 +33,5 @@ export const SCREEN_DEFS: ScreenDef[] = [
   networkScreen,
   trainsScreen,
   driversScreen,
+  helpScreen,
 ];

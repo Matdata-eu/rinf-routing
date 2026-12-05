@@ -4,9 +4,10 @@
 // identical vehicles with its count, traction or load, and roles, and the train's combined value
 // per rule with the vehicles that set it (POST /api/trains/combine). Reordering works by drag,
 // by buttons and with Alt+Arrow keys. Trains are kept in this browser (ADR 0007).
-import { api, lastMeta, PlannerError, type CombinedTrain, type CombinedValue, type Train, type Vehicle, type VehicleGroup } from '../api/client';
+import { api, lastMeta, type CombinedTrain, type CombinedValue, type Train, type Vehicle, type VehicleGroup } from '../api/client';
 import { asVehicle, exampleTrains, savedTrains, saveTrains, savedVehicles } from '../state/storage';
 import { h } from './dom';
+import { problemOf } from './problem';
 
 const DEFAULT_LENGTH = 20; // m, a vehicle without a length in the drawing
 const PX_PER_M = 4;
@@ -75,8 +76,7 @@ export function trainBuilder(): HTMLElement {
       (c) => { if (mine === combineRun) { combined = c; draw(); } },
       (e: unknown) => {
         if (mine !== combineRun) return;
-        const st = e instanceof PlannerError ? e.status : 0;
-        combined = { error: st === 422 ? 'The planner did not accept this train: a value has the wrong shape.' : st ? `The combined values could not be computed (error ${st}).` : 'The planner cannot be reached, so the combined values are not shown.' };
+        combined = { error: problemOf(e, { doing: 'combine the train\'s values', status: { 422: 'The planner did not accept this train: a value has the wrong shape.' } })?.text ?? '' };
         draw();
       },
     );

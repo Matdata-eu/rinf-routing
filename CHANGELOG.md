@@ -7,6 +7,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - A border link or connector in a plan no longer gets the rules' findings as if it were a track
   (all unknown, level B): its edge id can look like an IRI (`urn:rr:link:prod:5#0`).
+- Web: a long request's seconds counter is no longer read out every second by screen readers,
+  only what is being done and the slow note; cancelling a journey on one screen no longer fails it
+  for another screen waiting on the same journey (#261 review).
 - Journeys: a TripleTrail error or timeout in the staged search no longer fails
   `POST /api/journeys`; the single-train plans are returned and `timings_ms` has `staged_failed`.
 - Web: buttons in the compare matrix are named starting with what they show, so speech input can
@@ -40,6 +43,21 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   into `net-{env}` only (graph `…/graph/curated`, `RR_CURATED_PATH`); every curated track carries
   the finding "Not in RINF: curated from public sources". **Release note for 0.3.0: the grain
   journey runs on RINF data plus this curated LHS segment, because RINF lacks the LHS.**
+- Web: the text of the top bar, Help, the first-run guide, the level names and the planner
+  problems comes from a message catalogue with English as the source, so other languages can be
+  added without code changes (#259, part 1; docs/i18n.md). The language follows the browser when
+  it is offered and falls back to English; Help has a language picker. Numbers and dates are
+  formatted for the language. A test fails on text written into the code.
+- Web: Help (#257): the five outcome levels, how routes are found, staged journeys, drivers,
+  where the data comes from and what stays in this browser; a "?" at the top opens the part about
+  the screen in view (`#screen=help&topic=…`). A three-step guide shows on the first visit and
+  can be opened again from Help.
+- Web: error, empty and loading states (#258, `docs/states.md`). Every screen words planner
+  problems the same way: offline, not reachable, rate limited (429, with the wait the planner
+  asks), busy (503), not built yet (501), too slow, failed, or refused, with "Try again" where it
+  helps and never the raw error or the request. Finding routes, comparing trains and checking the
+  network show how long they take and can be cancelled. A note at the top says when the browser is
+  offline and what still works.
 - Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
   change traction, transload or change trains at a facility or station near the route, ranked
   with each train's own plans; every train now gets its own tiered search.

@@ -7,6 +7,7 @@ import { placeName } from '../api/places';
 import { FACILITY_KINDS, savedFacilities, saveFacilities } from '../state/facilities';
 import { h } from './dom';
 import { placeField, type PlaceValue } from './place-field';
+import { t } from '../i18n';
 
 export interface Staged {
   /** Train ids besides the main train. */
@@ -21,7 +22,7 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
   const st = opts.staged;
   const on = () => st.alternatives.length > 0 || st.allow_traction_change || st.allow_transloading;
   const el = h('details', { class: 'staged', open: on() });
-  const summary = h('summary', {}, 'Change trains on the way');
+  const summary = h('summary', {}, t('staged.summary'));
   const body = h('div', { class: 'staged-body' });
   el.append(summary, body);
 
@@ -29,14 +30,14 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
     const focused = document.activeElement?.id;
     const others = opts.trains().filter((t) => t.id !== opts.main());
     st.alternatives = st.alternatives.filter((id) => others.some((t) => t.id === id));
-    const alts = h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, 'Other trains the journey may use'),
-      h('p', { class: 'help', id: 'alt-help' }, 'The planner may hand over to one of these where the main train cannot go on: the same load with another locomotive is a traction change, another load is transloading.'),
-      ...(others.length ? others.map((t, i) => {
+    const alts = h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, t('staged.others')),
+      h('p', { class: 'help', id: 'alt-help' }, t('staged.othersHelp')),
+      ...(others.length ? others.map((tr, i) => {
         const box = h('input', { type: 'checkbox', id: `alt-${i}`, 'aria-describedby': 'alt-help' }) as HTMLInputElement;
-        box.checked = st.alternatives.includes(t.id);
-        box.addEventListener('change', () => { st.alternatives = box.checked ? [...st.alternatives, t.id] : st.alternatives.filter((x) => x !== t.id); });
-        return h('div', { class: 'opt' }, box, h('label', { for: `alt-${i}` }, t.label));
-      }) : [h('p', { class: 'muted small' }, 'No other trains. Build them on the Trains screen, or derive them there from this train.')]));
+        box.checked = st.alternatives.includes(tr.id);
+        box.addEventListener('change', () => { st.alternatives = box.checked ? [...st.alternatives, tr.id] : st.alternatives.filter((x) => x !== tr.id); });
+        return h('div', { class: 'opt' }, box, h('label', { for: `alt-${i}`, translate: 'no' }, tr.label));
+      }) : [h('p', { class: 'muted small' }, t('staged.noOthers'))]));
 
     const check = (id: string, key: 'allow_traction_change' | 'allow_transloading' | 'handover_at_stations', label: string, help: string) => {
       const box = h('input', { type: 'checkbox', id, 'aria-describedby': `${id}-help` }) as HTMLInputElement;
@@ -44,15 +45,15 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
       box.addEventListener('change', () => { st[key] = box.checked; });
       return h('div', { class: 'opt' }, box, h('label', { for: id }, label), h('div', { class: 'help', id: `${id}-help` }, help));
     };
-    const max = h('select', { id: 'max-handovers', class: 'fld' }, ...[0, 1, 2, 3, 4].map((n) => h('option', { value: String(n) }, n === 0 ? 'None' : String(n)))) as HTMLSelectElement;
+    const max = h('select', { id: 'max-handovers', class: 'fld' }, ...[0, 1, 2, 3, 4].map((n) => h('option', { value: String(n) }, n === 0 ? t('staged.none') : String(n)))) as HTMLSelectElement;
     max.value = String(st.max_handovers);
     max.addEventListener('change', () => { st.max_handovers = Number(max.value); });
-    const kinds = h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, 'Handovers'),
-      check('allow-traction', 'allow_traction_change', 'Allow a traction change', 'Another locomotive takes the same load.'),
-      check('allow-transloading', 'allow_transloading', 'Allow transloading', 'The cargo moves to another train, at a transloading facility.'),
-      check('at-stations', 'handover_at_stations', 'Traction change at any station or border point', 'Not only at known facilities: locomotive changes at borders are routine.'),
-      h('div', { class: 'field' }, h('label', { for: 'max-handovers', class: 'lbl' }, 'At most'), max,
-        h('div', { class: 'help' }, 'Handovers in one plan. A change of trains for passengers counts too.')));
+    const kinds = h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, t('staged.handovers')),
+      check('allow-traction', 'allow_traction_change', t('staged.traction'), t('staged.tractionHelp')),
+      check('allow-transloading', 'allow_transloading', t('staged.transload'), t('staged.transloadHelp')),
+      check('at-stations', 'handover_at_stations', t('staged.atStations'), t('staged.atStationsHelp')),
+      h('div', { class: 'field' }, h('label', { for: 'max-handovers', class: 'lbl' }, t('staged.atMost')), max,
+        h('div', { class: 'help' }, t('staged.atMostHelp'))));
 
     body.replaceChildren(alts, kinds, facilitiesBox());
     if (focused) document.getElementById(focused)?.focus();
@@ -64,17 +65,17 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
   function facilitiesBox(): HTMLElement {
     pickOnMap = null;
     const list = savedFacilities();
-    const box = h('fieldset', { class: 'staged-fs', id: 'my-facilities' }, h('legend', { class: 'lbl' }, 'My handover places'),
-      h('p', { class: 'help' }, 'Sidings or terminals you use that RINF does not list. Kept in this browser and sent with a journey that may hand over.'));
+    const box = h('fieldset', { class: 'staged-fs', id: 'my-facilities' }, h('legend', { class: 'lbl' }, t('staged.mine')),
+      h('p', { class: 'help' }, t('staged.mineHelp')));
     if (list.length) {
-      box.append(h('ul', { class: 'fac-list', 'aria-label': 'My handover places' }, ...list.map((f, i) => {
-        const rm = h('button', { type: 'button', class: 'btn small', 'aria-label': `Remove ${f.label}` }, 'Remove');
+      box.append(h('ul', { class: 'fac-list', 'aria-label': t('staged.mine') }, ...list.map((f, i) => {
+        const rm = h('button', { type: 'button', class: 'btn small', 'aria-label': t('staged.remove', { name: f.label }) }, t('staged.removeShort'));
         rm.addEventListener('click', () => { saveFacilities(list.filter((_, j) => j !== i)); redraw(); document.getElementById('fac-add')?.focus(); });
-        return h('li', {}, h('span', {}, h('b', {}, f.label), h('span', { class: 'muted small' }, ` · ${f.kinds.map((k) => FACILITY_KINDS.find((x) => x.kind === k)?.label ?? k).join(', ')}`)), rm);
+        return h('li', {}, h('span', {}, h('b', { translate: 'no' }, f.label), h('span', { class: 'muted small' }, ` · ${f.kinds.map((k) => FACILITY_KINDS.find((x) => x.kind === k)?.label ?? k).join(', ')}`)), rm);
       })));
     }
     if (!adding) {
-      const add = h('button', { type: 'button', class: 'link', id: 'fac-add' }, '+ Add a handover place');
+      const add = h('button', { type: 'button', class: 'link', id: 'fac-add' }, t('staged.add'));
       add.addEventListener('click', () => { adding = { label: '', place: { place: null }, kinds: new Set(['traction_change']) }; redraw(); document.getElementById('fac-name')?.focus(); });
       box.append(add);
       return box;
@@ -84,7 +85,7 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
     name.value = a.label;
     name.addEventListener('input', () => { a.label = name.value; });
     const chosen = (v: PlaceValue) => { a.place = v; if (!a.label && v.place) { a.label = v.place.label || placeName(v.place); name.value = a.label; } };
-    const where = placeField({ label: 'Place', help: 'The operational point it belongs to. Type a name or code, or click an operational point on the map.', value: a.place, onChange: chosen });
+    const where = placeField({ label: t('staged.place'), help: t('staged.placeHelp'), value: a.place, onChange: chosen });
     pickOnMap = (lon, lat) => {
       where.set({ place: null, point: { lon, lat } });
       a.place = { place: null, point: { lon, lat } };
@@ -97,26 +98,26 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
       return h('div', { class: 'opt' }, c, h('label', { for: `fac-${kind}` }, label));
     });
     const err = h('div', { class: 'err', id: 'fac-err', role: 'alert' });
-    const save = h('button', { type: 'button', class: 'btn small pri' }, 'Add place');
-    const cancel = h('button', { type: 'button', class: 'btn small' }, 'Cancel');
+    const save = h('button', { type: 'button', class: 'btn small pri' }, t('staged.addPlace'));
+    const cancel = h('button', { type: 'button', class: 'btn small' }, t('common.cancel'));
     cancel.addEventListener('click', () => { adding = null; redraw(); document.getElementById('fac-add')?.focus(); });
     save.addEventListener('click', () => {
       const p: Place | null = a.place.place;
-      const problem = !a.label.trim() ? 'Give the place a name.' : !p && !a.place.point ? 'Choose where it is.' : !a.kinds.size ? 'Tick what can happen there.' : '';
+      const problem = !a.label.trim() ? t('staged.needName') : !p && !a.place.point ? t('staged.needWhere') : !a.kinds.size ? t('staged.needKind') : '';
       if (problem) { err.textContent = problem; return; }
       const f: Facility = {
         label: a.label.trim(), kinds: [...a.kinds], source: 'user',
         ...(p ? { place: { iri: p.iri, ...(p.lon != null && p.lat != null ? { lon: p.lon, lat: p.lat } : a.place.point ?? {}) }, ...(p.uopid ? { uopid: p.uopid } : {}) } : { place: { lon: a.place.point!.lon, lat: a.place.point!.lat } }),
       };
-      if (!saveFacilities([...savedFacilities(), f])) { err.textContent = 'This browser refused to store it.'; return; }
+      if (!saveFacilities([...savedFacilities(), f])) { err.textContent = t('staged.refused'); return; }
       adding = null;
       redraw();
       document.getElementById('fac-add')?.focus();
     });
     box.append(h('div', { class: 'fac-form' },
-      h('div', { class: 'field' }, h('label', { for: 'fac-name', class: 'lbl' }, 'Name'), name),
+      h('div', { class: 'field' }, h('label', { for: 'fac-name', class: 'lbl' }, t('staged.name')), name),
       where.el,
-      h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, 'What can happen there'), ...kindBoxes),
+      h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, t('staged.kinds')), ...kindBoxes),
       err, h('div', { class: 'row' }, save, cancel)));
     return box;
   }

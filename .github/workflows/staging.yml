@@ -18,6 +18,9 @@ on:
       sync_timeout:
         description: "Minutes to wait for the ERA sync (the first run needs hours)"
         default: "300"
+      milestone:
+        description: "Override vars.RR_MILESTONE for this run, e.g. M1 (empty: use the variable)"
+        default: ""
       datasets:
         description: "Environments to wait for and test, space separated (the worker syncs prod first)"
         default: "prod"
@@ -107,7 +110,7 @@ jobs:
         if: steps.token.outputs.present == 'true'
         env:
           RR_URL: http://127.0.0.1:8090
-          RR_MILESTONE: ${{ vars.RR_MILESTONE }}   # milestones not listed are expected failures (docs/qa)
+          RR_MILESTONE: ${{ inputs.milestone || vars.RR_MILESTONE }}   # milestones not listed are expected failures (docs/qa)
           RR_DATASETS: ${{ inputs.datasets || 'prod' }}
         run: |
           pip install -r tests/acceptance/requirements.txt
@@ -115,7 +118,7 @@ jobs:
           status=0
           for env in $RR_DATASETS; do
             data=rinf-$env
-            RR_DATA=$data pytest -q -rxX tests/acceptance/test_scenarios.py --junitxml=acceptance-$data.xml || status=1
+            RR_DATA=$data pytest -q -rxX --tb=short tests/acceptance/test_scenarios.py --junitxml=acceptance-$data.xml || status=1
           done
           exit $status
 

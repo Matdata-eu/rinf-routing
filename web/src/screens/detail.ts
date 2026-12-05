@@ -2,10 +2,11 @@
 // sentences, grouped by segment and worst first, with the place, both values and the vehicle that
 // sets the train's value; links to the element in RINF Describe and to the rule. A second tab
 // says which data the plan was computed on. Under the map, the strip along the route (#133).
-import { lastMeta, PlannerError, type Finding, type JourneyRequest, type JourneyResponse, type Level, type Plan, type Segment } from '../api/client';
+import { lastMeta, type Finding, type JourneyRequest, type JourneyResponse, type Level, type Plan, type Segment } from '../api/client';
 import { showPlans } from '../map/routes';
 import { loadJourney } from '../state/journey';
 import { h } from '../ui/dom';
+import { problemBox, problemOf } from '../ui/problem';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import { findingLevel, hm, km, NETWORK, placeOf, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
@@ -14,6 +15,7 @@ import { dayText } from '../ui/date-field';
 import { printSheet } from '../ui/print-sheet';
 import { download, exportName, planCsv, planGeoJson } from '../state/plan-export';
 import type { ScreenDef } from './index';
+import { helpLink } from './help';
 import { currentRequest, currentTitle } from './plan';
 
 export { findingLevel };
@@ -76,11 +78,10 @@ const SUMMARY: Record<Level, (n: string) => [string, string]> = {
 
 export const detailScreen: ScreenDef = {
   id: 'detail',
-  label: 'Plan detail',
   navAs: 'plans',
   render(panel, { store, map }) {
     const routes = showPlans(map);
-    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': 'Outcome levels', open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, 'Outcome levels'), levelLegend());
+    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': 'Outcome levels', open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, 'Outcome levels'), levelLegend(), h('p', { class: 'small' }, helpLink('levels', store, 'What the levels mean')));
     map.getContainer().append(legend);
     const back = h('a', { href: '#screen=plans', class: 'back' }, '← All plans');
     back.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plans', plan: '' }); });
@@ -124,6 +125,7 @@ export const detailScreen: ScreenDef = {
       return done;
     }
 
+    const load = () => {
     body.replaceChildren(h('p', { class: 'loading', role: 'status' }, 'Loading the plan…'));
     loadJourney(req).then(({ res, example }) => {
       if (!alive) return;
@@ -139,9 +141,13 @@ export const detailScreen: ScreenDef = {
       renderPlan(plan, res, example, req);
     }, (e: unknown) => {
       if (!alive) return;
-      const st = e instanceof PlannerError ? e.status : 0;
-      body.replaceChildren(h('div', { class: 'note err-box', role: 'alert' }, `The plan could not be loaded (${st ? `error ${st}` : 'the planner cannot be reached'}). Go back to `, back.cloneNode(true) as HTMLElement));
+      const p = problemOf(e, { doing: 'load this plan', status: { 404: 'One of the places is not on the RINF network.', 422: 'The planner did not accept this journey.' } });
+      const toPlans = h('a', { href: '#screen=plans' }, 'all plans');
+      toPlans.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plans', plan: '' }); });
+      if (p) body.replaceChildren(problemBox(p, load, [' Go back to ', toPlans, '.']));
     });
+    };
+    load();
 
     function renderPlan(plan: Plan, res: JourneyResponse, example: boolean, req: JourneyRequest) {
       const segs = plan.legs.flatMap((l) => l.segments.map((s) => ({ s, leg: l.train })));
