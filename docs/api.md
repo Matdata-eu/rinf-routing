@@ -23,7 +23,9 @@ describes behaviour. ADR 0008 governs changes.
 
 ## GET /api/places
 
-`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10). Answers
+`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
+default today: only points valid that day, as the journey on that date sees them; 422 when it is
+not a date). Answers
 `Place[]`, best first: an exact UOPID first, then names that start with `q`, then TripleTrail's
 full-text ranking (`tt:search` over `era:opName` and `era:uopid`, the last word as a prefix, so it
 works as you type). Every operational point of the environment is searchable, also one that is not
@@ -31,8 +33,9 @@ on the routing network; `POST /api/journeys` answers 404 for such a place.
 
 ## GET /api/places/nearest
 
-`lon`, `lat` (WGS84), `env`. Answers the `Place` a map click resolves to: of the ten nearest
-operational points, the nearest one on the routing network. 404 when none of them is.
+`lon`, `lat` (WGS84), `env`, `date` (as above). Answers the `Place` a map click resolves to: of
+the ten nearest operational points valid on the date, the nearest one on the routing network. 404
+when none of them is. A journey snaps its positions the same way, on its own `date`.
 
 ## Snapping
 
@@ -104,7 +107,11 @@ today): only elements valid on that date are routed over (ADR 0011).
 Response: `JourneyResponse` with 1 to `max_plans` plans, best first. The unconstrained shortest
 route is always included (`is_shortest: true`), even at level E. Each plan's level is the worst
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
-reaches the level the options accept.
+reaches the level the options accept. `date` is the day the plans were computed for (the
+request's, else today in UTC). `datasets` lists the RINF datasets that publish the operational
+points the plans pass, with their title and `published` (ERA's modification date) where RINF
+Atlas records them; without worker records the label is the graph's code and `published` is
+empty.
 
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
@@ -127,8 +134,8 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
-  with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
-  sentence. All results, passes included, come from `/api/journeys/explain`.
+  with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
+  and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.
 - A failed finding carries `passes_with` where the rule can say in one condition: the train
   values that would pass the track (`one_of` or `all_of` the IRIs or choices in `values`,
   `at_most`/`below`/`at_least`/`above` a number in the track's units, or `equipped`). Records,
@@ -144,6 +151,9 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - `segment.from_place` and `to_place` are the first and last operational point of the segment
   (the last point before, or the first after, when it starts or ends inside a micro element).
   `leg.places` lists every operational point the leg passes, in order, even inside one segment.
+  `from_place_label`, `to_place_label` and `infrastructure_manager_label` are their names
+  (`era:opName`, else `era:name`, `skos:prefLabel` or `rdfs:label`), read from the environment's
+  RINF dataset; null when it has none (#153).
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
 

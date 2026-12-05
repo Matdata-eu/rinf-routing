@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from ..engine import Diagnoser, Reporter, Route, Router, Snapped, Snapper
 from ..models import Diagnosis, JourneyOptions, JourneyRequest, JourneyResponse, Leg, Level, Plan, Train
+from ..network import validity
 from ..network.tiers import TIERS
 from . import report
 
@@ -82,7 +83,8 @@ def accepted_level(options: JourneyOptions) -> Level:
 
 
 def place_segments(leg: Leg, route: Route) -> None:
-    """Name each segment's first and last operational point, and the leg's points in order. A
+    """Name each segment's first and last operational point (with the names the router read), and
+    the leg's points in order. A
     segment that starts or ends inside a micro element takes the last point before it and the
     first point after it."""
     edges = route.edges
@@ -101,6 +103,9 @@ def place_segments(leg: Leg, route: Route) -> None:
         after = next((p for later in seen[n:] for p in later), None)
         seg.to_place = seen[n][-1] if seen[n] else after
         before = seg.to_place or before
+        seg.from_place_label = route.labels.get(seg.from_place or "")
+        seg.to_place_label = route.labels.get(seg.to_place or "")
+        seg.infrastructure_manager_label = route.labels.get(seg.infrastructure_manager or "")
     leg.places = list(signature(route))
 
 
@@ -142,7 +147,9 @@ def _ms(t0: float) -> float:
 
 async def _snap(req: JourneyRequest, snapper: Snapper) -> list[Snapped]:
     """Origin, destination, then the via points."""
-    return await asyncio.gather(*(snapper.snap(req.env, ref) for ref in [req.origin, req.destination, *req.via]))
+    return await asyncio.gather(
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, req.destination, *req.via])
+    )
 
 
 async def _plans(
@@ -197,6 +204,7 @@ async def search(
     timings["total"] = _ms(t0)
     return JourneyResponse(
         request_id=str(uuid.uuid4()),
+        date=req.date or validity.today(),
         plans=plans,
         diagnosis_available=_below(plans, req.options),
         timings_ms=timings,
@@ -213,7 +221,7 @@ async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) 
     Raises places.NotSnappable when a place is not on the routing network."""
     t0 = time.perf_counter()
     stops: list[Snapped] = await asyncio.gather(
-        *(snapper.snap(req.env, ref) for ref in [req.origin, *req.via, req.destination])
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, *req.via, req.destination])
     )
     snap = _ms(t0)
     d = await diagnoser.diagnose(req.env, stops, req.trains[0], accepted_tier(req.options), req.date)

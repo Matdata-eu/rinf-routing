@@ -83,12 +83,16 @@ fx:track-A-B a era:RunningTrack ; rdfs:label "A-B track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-A-B ;
     era:etcs fx:etcs-A-B ;
-    era:trainDetectionSystem fx:tds-A-B .
+    era:trainDetectionSystem fx:tds-A-B ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-A-B .
 fx:lc-A-B era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-A-B era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-A-B era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-A-B era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-A-B a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
@@ -116,12 +120,16 @@ fx:track-B-C a era:RunningTrack ; rdfs:label "B-C track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-B-C ;
     era:etcs fx:etcs-B-C ;
-    era:trainDetectionSystem fx:tds-B-C .
+    era:trainDetectionSystem fx:tds-B-C ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-C .
 fx:lc-B-C era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-B-C era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-C era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-B-C era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-C a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
@@ -151,12 +159,16 @@ fx:track-B-D a era:RunningTrack ; rdfs:label "B-D track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-B-D ;
     era:etcs fx:etcs-B-D ;
-    era:trainDetectionSystem fx:tds-B-D .
+    era:trainDetectionSystem fx:tds-B-D ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-D .
 fx:lc-B-D era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-B-D era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-D era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-B-D era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-D a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
@@ -184,12 +196,16 @@ fx:track-B-E a era:RunningTrack ; rdfs:label "B-E track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-B-E ;
     era:etcs fx:etcs-B-E ;
-    era:trainDetectionSystem fx:tds-B-E .
+    era:trainDetectionSystem fx:tds-B-E ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-E .
 fx:lc-B-E era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-B-E era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-E era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-B-E era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-E a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
@@ -219,12 +235,16 @@ fx:track-B-F a era:RunningTrack ; rdfs:label "B-F track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-B-F ;
     era:etcs fx:etcs-B-F ;
-    era:trainDetectionSystem fx:tds-B-F .
+    era:trainDetectionSystem fx:tds-B-F ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-F .
 fx:lc-B-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-B-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-B-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
@@ -254,12 +274,16 @@ fx:track-A-G a era:RunningTrack ; rdfs:label "A-G track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-A-G ;
     era:etcs fx:etcs-A-G ;
-    era:trainDetectionSystem fx:tds-A-G .
+    era:trainDetectionSystem fx:tds-A-G ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-A-G .
 fx:lc-A-G era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-A-G era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-A-G era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-A-G era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-A-G a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
@@ -289,12 +313,16 @@ fx:track-G-F a era:RunningTrack ; rdfs:label "G-F track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-G-F ;
     era:etcs fx:etcs-G-F ;
-    era:trainDetectionSystem fx:tds-G-F .
+    era:trainDetectionSystem fx:tds-G-F ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-G-F .
 fx:lc-G-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-G-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-G-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-G-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-G-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
@@ -324,12 +352,16 @@ fx:track-B-H a era:RunningTrack ; rdfs:label "B-H track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-B-H ;
     era:etcs fx:etcs-B-H ;
-    era:trainDetectionSystem fx:tds-B-H .
+    era:trainDetectionSystem fx:tds-B-H ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-H .
 fx:lc-B-H era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-B-H era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-H era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-B-H era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-H a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Alpha - India: no contact line data: unknown, B for electric
@@ -353,12 +385,16 @@ fx:track-A-I a era:RunningTrack ; rdfs:label "A-I track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-A-I ;
     era:etcs fx:etcs-A-I ;
-    era:trainDetectionSystem fx:tds-A-I .
+    era:trainDetectionSystem fx:tds-A-I ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-A-I .
 fx:lc-A-I era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-A-I era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-A-I era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-A-I era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 
 # Uniform - Victor: grain leg 1: 1520 mm to the transloading point
 fx:sol-U1-U2 a era:SectionOfLine ; rdfs:label "Uniform <-> Victor"@en ;
@@ -382,12 +418,16 @@ fx:track-U1-U2 a era:RunningTrack ; rdfs:label "U1-U2 track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-U1-U2 ;
     era:etcs fx:etcs-U1-U2 ;
-    era:trainDetectionSystem fx:tds-U1-U2 .
+    era:trainDetectionSystem fx:tds-U1-U2 ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-U1-U2 .
 fx:lc-U1-U2 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-U1-U2 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-U1-U2 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-U1-U2 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U1-U2 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Victor - Whiskey: grain leg 2: 1435 mm to the port
@@ -412,12 +452,16 @@ fx:track-U2-U3 a era:RunningTrack ; rdfs:label "U2-U3 track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-U2-U3 ;
     era:etcs fx:etcs-U2-U3 ;
-    era:trainDetectionSystem fx:tds-U2-U3 .
+    era:trainDetectionSystem fx:tds-U2-U3 ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-U2-U3 .
 fx:lc-U2-U3 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-U2-U3 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-U2-U3 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-U2-U3 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U2-U3 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Uniform - Yankee: the shorter 1520 mm way, to a place without facility
@@ -442,12 +486,16 @@ fx:track-U1-U4 a era:RunningTrack ; rdfs:label "U1-U4 track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-U1-U4 ;
     era:etcs fx:etcs-U1-U4 ;
-    era:trainDetectionSystem fx:tds-U1-U4 .
+    era:trainDetectionSystem fx:tds-U1-U4 ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-U1-U4 .
 fx:lc-U1-U4 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-U1-U4 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-U1-U4 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-U1-U4 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U1-U4 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Yankee - Whiskey: the shorter 1435 mm way from that place
@@ -472,12 +520,16 @@ fx:track-U4-U3 a era:RunningTrack ; rdfs:label "U4-U3 track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-U4-U3 ;
     era:etcs fx:etcs-U4-U3 ;
-    era:trainDetectionSystem fx:tds-U4-U3 .
+    era:trainDetectionSystem fx:tds-U4-U3 ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-U4-U3 .
 fx:lc-U4-U3 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-U4-U3 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-U4-U3 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-U4-U3 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U4-U3 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 # Charlie - Xray: planned: valid only from 2099-01-01, so Xray is not connected today (issue #91)
@@ -504,12 +556,16 @@ fx:track-C-X a era:RunningTrack ; rdfs:label "C-X track 1"@en ;
     era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
     era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
     era:trackLoadCapability fx:lc-C-X ;
     era:etcs fx:etcs-C-X ;
-    era:trainDetectionSystem fx:tds-C-X .
+    era:trainDetectionSystem fx:tds-C-X ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-C-X .
 fx:lc-C-X era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
 fx:etcs-C-X era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-C-X era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-C-X era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:validity-C-X a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
 fx:cls-C-X a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
