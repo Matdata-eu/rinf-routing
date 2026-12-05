@@ -30,10 +30,17 @@ cases:
       max_seconds: 4
   # Future date: Germany publishes a second full version valid from 2027-01-01 (ADR 0011), so
   # a journey through Germany in February 2027 reads it and lists what changed since today.
-  # (Antwerp to Milan runs through LUX and FRA, not DEU: no changes there on the first run.)
+  # (Antwerp to Milan runs through LUX and FRA, not DEU: no changes there on the first run.
+  # Staging run 2: Köln to Basel on 2027-02-01 found no plan and no diagnosis, 59 s cold.)
   - request: {origin: "Köln Hbf", destination: "Basel SBB RB", train: freight-multisystem-600, date: "2027-02-01"}
     expect:
       date: "2027-02-01"
       best: {countries_include: [DEU]}
       changes_min: 1
+      max_seconds: 5
+  # The same journey today, as the baseline for the dated one: if this passes and the 2027
+  # one finds no plan, the future-date network is what is missing.
+  - request: {origin: "Köln Hbf", destination: "Basel SBB RB", train: freight-multisystem-600}
+    expect:
+      best: {countries_include: [DEU]}
       max_seconds: 5
