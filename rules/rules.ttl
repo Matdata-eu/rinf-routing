@@ -494,6 +494,9 @@ rule:trainDetectionSystemType a compat:Rule ;
         rr:value <http://data.europa.eu/949/concepts/train-detection/eratv/axle-counters> ;
         rr:sameAs <http://data.europa.eu/949/concepts/train-detection/20> ;
     ] ;
+    # some infrastructure managers state ".../train-detection/N", which is not in ERA's list: it
+    # says nothing, as in RINF Atlas (rinf-routing#383)
+    rr:unknownValue <http://data.europa.eu/949/concepts/train-detection/N> ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:Transloading ;

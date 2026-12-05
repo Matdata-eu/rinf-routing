@@ -554,8 +554,8 @@ export interface ParamValue {
 
 /** What a train value must be to pass the track a rule failed on (issue #138). */
 export interface PassCondition {
-  /** one_of: any of values; all_of: every one of values; at_most/below/at_least/above: the number in values (track units); equipped: the equipment the track requires */
-  constraint: "one_of" | "all_of" | "at_most" | "below" | "at_least" | "above" | "equipped";
+  /** one_of: any of values; all_of: every one of values; at_most/below/at_least/above: the number in values (track units); equipped: the equipment the track requires; speed_at_most: the train passes when it runs at most this speed in km/h (a load capability only at a lower speed) */
+  constraint: "one_of" | "all_of" | "at_most" | "below" | "at_least" | "above" | "equipped" | "speed_at_most";
   /** IRIs, choice IRIs or a number, as strings */
   values?: string[];
 }
