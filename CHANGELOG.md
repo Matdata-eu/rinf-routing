@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
+  train current and regenerative brake are not applicable with the reason "No contact line",
+  instead of a pass or unknown; they stay unknown where the data is missing (#142).
+
 ### Added
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
