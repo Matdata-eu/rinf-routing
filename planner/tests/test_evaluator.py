@@ -424,6 +424,37 @@ def test_group_kinds_per_vehicle():
     }
 
 
+def test_the_braking_estimate_says_its_distance_and_the_speed_that_fits():
+    """rinf-atlas#164: a pass is compatible on this estimate, a failure names the speed at
+    which the train meets the track's distance."""
+    ok = _run(
+        "brakingDeceleration",
+        "<urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 .",
+        {"brakingDeceleration": 1.0},
+    )
+    assert ok.result is RuleResult.PASS
+    assert "1077 m (2 s response time): compatible on this estimate" in ok.message
+    bad = _run(
+        "brakingDeceleration",
+        '<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "-10.0(+1.0)" .',
+        {"brakingDeceleration": 1.0, "brakeResponseTime": 3},
+    )
+    assert bad.result is RuleResult.FAIL
+    # a' = 1 - 0.0981; v = 3.6·a'(√(t² + 2d/a') - t) = 143.5 km/h
+    assert "(3 s response time, 10 mm/m gradient). It meets the 1000 m at up to 143 km/h." in bad.message
+
+
+def test_a_negative_brake_response_time_is_the_trains_fault():
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    with pytest.raises(TrainValueError):
+        _run(
+            "brakingDeceleration",
+            "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .",
+            {"brakingDeceleration": 1.0, "brakeResponseTime": -1},
+        )
+
+
 @pytest.mark.parametrize(
     ("loco", "wagon", "category", "derogable", "set_by", "note"),
     [
@@ -511,7 +542,7 @@ def test_a_specific_check_leaves_a_failure_and_ignores_placeholders():
 def test_braking_requirements_false_ask_for_nothing():
     f = _run(
         "brakingDeceleration",
-        "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation false .",
+        "<urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation false .",
         {"brakingDeceleration": 1.0},
     )
     assert f.result is RuleResult.PASS

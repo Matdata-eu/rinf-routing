@@ -1,16 +1,17 @@
 # Braking distance: the results of rule brakingDeceleration (docs/qa/README.md, "Rule tests").
 # Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
 # train values use the units and keys of the planner's Vehicle.values: the mean braking
-# deceleration (m/s²), with the input maxSpeed (km/h). Distance: (v/3.6)²/2a.
+# deceleration (m/s²), with the inputs maxSpeed (km/h) and brakeResponseTime (s, 2 when empty).
+# Distance: v·t + v²/2a' (v in m/s), a' = a - 9.81·i/1000 on the steepest gradient i (mm/m).
 rule: brakingDeceleration
 cases:
   - expect: pass
-    why: from 160 km/h at 1.0 m/s² the train needs 988 m
+    why: from 160 km/h at 1.0 m/s² the train needs 89 m during the 2 s response and 988 m braking, 1077 m
     track: |
-      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
+      <urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 .
     train: {"brakingDeceleration": 1.0}
   - expect: fail
-    why: from 160 km/h at 0.8 m/s² the train needs 1235 m
+    why: from 160 km/h at 0.8 m/s² the train needs 89 + 1235 m
     track: |
       <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
     train: {"brakingDeceleration": 0.8}
@@ -25,14 +26,14 @@ cases:
       <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
     train: {}
   - expect: pass
-    why: the train runs at most 100 km/h, so 482 m at 0.8 m/s²
+    why: the train runs at most 100 km/h, so 56 + 482 m at 0.8 m/s²
     track: |
       <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
     train: {"brakingDeceleration": 0.8, "maxSpeed": 100}
   - expect: unknown
-    why: the infrastructure manager publishes more braking requirements
+    why: the train passes (1077 m), but the infrastructure manager publishes more braking requirements, a specific check
     track: |
-      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation true .
+      <urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation true .
     train: {"brakingDeceleration": 1.0}
   - expect: unknown
     why: neither the track nor the train gives a speed
@@ -40,7 +41,22 @@ cases:
       <urn:track> era:maximumBrakingDistance 1000 .
     train: {"brakingDeceleration": 1.0}
   - expect: fail
-    why: without a line speed the train's 200 km/h counts, so 1543 m at 1.0 m/s²
+    why: without a line speed the train's 200 km/h counts, so 111 + 1543 m at 1.0 m/s²
     track: |
       <urn:track> era:maximumBrakingDistance 1000 .
     train: {"brakingDeceleration": 1.0, "maxSpeed": 200}
+  - expect: fail
+    why: a 5 s response time adds 222 m, 1210 m in all
+    track: |
+      <urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 .
+    train: {"brakingDeceleration": 1.0, "brakeResponseTime": 5}
+  - expect: fail
+    why: a 20 mm/m gradient leaves 0.80 m/s², 89 + 1229 m (rinf-atlas#164)
+    track: |
+      <urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "+3.0(+10.2)", "-20.0(+12.3)" .
+    train: {"brakingDeceleration": 1.0}
+  - expect: pass
+    why: a 2 mm/m gradient leaves 0.98 m/s², 89 + 1008 m
+    track: |
+      <urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "+2.0(+10.2)" .
+    train: {"brakingDeceleration": 1.0}

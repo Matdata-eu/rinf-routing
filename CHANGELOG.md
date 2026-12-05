@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the braking distance adds the distance run during the brake response time (new input
+  `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
+  gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
+  a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
 - Rules: a track that asks for a specific check no longer passes plainly (rinf-atlas#162). Gauging
   check locations and transversal documents, a train detection system's specific check or French
   limitation, and structure check locations turn a pass into unknown (level B) with the new

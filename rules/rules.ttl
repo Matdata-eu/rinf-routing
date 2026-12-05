@@ -596,8 +596,9 @@ rule:maxSpeed a rr:Input ;
     rr:scope rr:AllVehicles .
 
 # The braking distance from the line speed (or the train's maximum speed, if lower) at the
-# train's mean deceleration must not exceed the track's maximum braking distance
-# (rr:brakingDistance, read by the planner's evaluator only).
+# train's mean deceleration, after the brake response time and on the track's steepest
+# gradient, must not exceed the track's maximum braking distance (rr:brakingDistance, read by
+# the planner's evaluator only). An estimate (rinf-atlas#164): a pass is "on this estimate".
 rule:brakingDeceleration a compat:Rule ;
     rdfs:label "Braking distance"@en ;
     rdfs:comment "The train's braking distance at its mean braking deceleration (m/s², entered for the whole train), from the line speed or its own maximum speed if lower, does not exceed the track's maximum braking distance."@en ;
@@ -615,6 +616,12 @@ rule:brakingDeceleration a compat:Rule ;
     rr:brakingDistance [
         rr:speedPath era:maximumPermittedSpeed ;
         rr:speedFrom rule:maxSpeed ;
+        # the train keeps its speed while the brakes apply: v·t is added (2 s when not entered,
+        # the low end for passenger brakes)
+        rr:responseFrom rule:brakeResponseTime ;
+        rr:responseDefault 2.0 ;
+        # RINF 1.1.1.1.3.6: the steepest gradient lowers the deceleration by g·i/1000
+        rr:gradientPath era:gradientProfile ;
     ] ;
     rr:combineBy rr:Min ;
     rr:category rr:Operational ;
@@ -624,8 +631,22 @@ rule:brakingDeceleration a compat:Rule ;
     rr:checkPath era:hasAdditionalBrakingInformation ;
     rr:checkIgnore false ;
     rr:checkMessage "Specific check needed: the infrastructure manager publishes more braking requirements."@en ;
-    sh:message "The track allows a braking distance of {edge} m and the train, braking at {vehicle} m/s², needs more, set by {setBy}."@en ;
+    sh:message "The track allows a braking distance of {edge} m and the train, braking at {vehicle} m/s², needs more on this estimate, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no maximum braking distance for this track, or no speed to compute the train's from."@en .
+
+# An input: not checked on its own, read by the braking distance (rr:responseFrom).
+rule:brakeResponseTime a rr:Input ;
+    rdfs:label "Brake response time"@en ;
+    rdfs:comment "The equivalent response time of the train's brakes (s), entered for the whole train: it keeps its speed this long before the mean deceleration applies. Read by the braking distance; 2 s when empty, the low end for passenger trains (long freight trains in G mode take far more)."@en ;
+    rr:key "brakeResponseTime" ;
+    rr:order 215 ;
+    rr:paramGroup "Speed and braking"@en ;
+    rr:unit "s" ;
+    rr:datatype xsd:double ;
+    rr:group "speed" ;
+    compat:vehiclePath rr:brakeResponseTime ;  # ERA has no vehicle type property for it
+    rr:combineBy rr:Max ;
+    rr:scope rr:WholeTrain .
 
 rule:maxDeceleration a compat:Rule ;
     rdfs:label "Maximum deceleration"@en ;
