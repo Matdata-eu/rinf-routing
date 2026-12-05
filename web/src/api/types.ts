@@ -441,6 +441,27 @@ export interface Meta {
 
 export type Mitigation = "other_route" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data";
 
+export interface NetworkEdge {
+  id: string;
+  /** The level of a plan's segment over this edge alone; none without a track */
+  level: Level | null;
+  /** The RINF track behind the edge */
+  track?: string | null;
+  /** The issues, as a plan's segment shows them (fail, unknown, not checked) */
+  findings: Finding[];
+}
+
+/** One edge of the Network view, explained for a train (#222). */
+export interface NetworkEdgeRequest {
+  /** RINF environment (ADR 0011) */
+  env?: "prod" | "uat";
+  /** ISO date (YYYY-MM-DD) of the network; empty means today */
+  date?: string | null;
+  /** The edge's id: EdgeFeature.id from POST /api/network/levels */
+  id: string;
+  train: Train;
+}
+
 export type NetworkLevel = "micro" | "sol" | "border" | "connector";
 
 /** GeoJSON FeatureCollection, worst level first so the best track of a section draws on top. */
