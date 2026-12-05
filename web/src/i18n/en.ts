@@ -144,7 +144,7 @@ export const en = {
   'help.data.1': 'The network and its values come from <b>RINF</b>, the EU register of railway infrastructure, as published by ERA. Each country\'s infrastructure manager publishes its part; the data button at the top lists every dataset and when it was published.',
   'help.data.prod': '<b>PROD</b> is the published register: use it to plan.',
   'help.data.uat': '<b>UAT</b> is ERA\'s acceptance data: use it to test. The switch is part of the link.',
-  'help.data.2': 'Plans use the network as it is today. Pick another date on the Plan screen to plan for a day in the past or the future; the days on which RINF data changes are offered as choices.',
+  'help.data.2': 'Plans use the network as it is today. Pick another date on the Plan screen to plan for a day in the past or the future; the days on which RINF data changes are offered as choices. A plan for another day lists what differs from today along it: new sections and tracks, and values that change. Sections of today\'s shortest route that are gone on that day are dashed red on the map.',
   'help.data.3': 'Where RINF publishes single tracks, the route follows them; elsewhere it follows sections of line between operational points. A plan says how much of it is which.',
   'help.data.4': 'Some data is not in RINF: the handover facilities (from public sources, marked as curated), and the infrastructure managers\' operating languages. They are listed in the app\'s repository with their sources.',
   'help.data.5': 'Vehicle values can come from <b>ERATV</b>, ERA\'s register of authorised vehicle types, or be typed in.',
@@ -689,6 +689,16 @@ export const en = {
   'link.train': 'Train {n}',
 
   // Network view (src/screens/network.ts)
+  // What differs from today on a plan for another date (src/ui/changes.ts)
+  'changes.title': 'What differs on {day} from today',
+  'changes.alongPlan': 'Changes along this plan',
+  'changes.noneAlong': 'Nothing along this plan differs from today.',
+  'changes.new': 'New: {element}, valid from {day}.',
+  'changes.changed': '{rule} changes on {element}: today {today} ({todayResult}), on that date {value} ({result}).',
+  'changes.closedIntro': '{n, plural, one {One element} other {# elements}} of today\'s shortest route {n, plural, one {is} other {are}} gone on that date, so no plan can use {n, plural, one {it} other {them}}. Sections of line are dashed red on the map.',
+  'changes.closedList': 'Gone on that date',
+  'changes.closed': '{element}, valid until {day}.',
+  'changes.card': '{n, plural, one {# change} other {# changes}} since today',
   'result.pass': 'Passes',
   'result.fail': 'Fails',
   'result.unknown': 'No value in RINF',

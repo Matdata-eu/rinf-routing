@@ -215,6 +215,17 @@ value a vehicle type states there (`era:hasMagneticBrake true`), so that RINF At
 that value, maps it to the option. The fire category options are ERATV's own concepts
 (`rolling-stock-fire/eratv/20` for B).
 
+The three brake rules are operational: a train whose vehicles can switch the brake off where the
+track does not allow it runs there under that condition (TSI OPE Appendix D1). Each has a boolean
+`rr:Input` for it, `magneticBrakePrevention`, `eddyCurrentBrakePrevention` and
+`regenerativeBrakePrevention` (ERATV 4.7.4.x.2, `era:has...BrakePrevention`), named by the rule's
+`rr:technicalUnless`. Only the vehicles fitted with the brake (a choice other than "Not fitted")
+count for it. When one of them says false, the rule's failure is technical and not derogable
+(level E), set by that vehicle; with true it stays operational (level C); without a value it stays
+operational and the finding says that brake isolation is not stated (rinf-atlas#156). TripleTrail's
+tier filters keep the declared category, so tiers 3 and 4 let these tracks through and the
+Reporter gives the exact level.
+
 A vehicle without the system at all picks the rule's `rr:withoutValue`, labelled by
 `rr:withoutLabel` ("No ETCS installed", `etcs-levels/10`, level N). The evaluator and the train
 profile then compare it as if it also had the `rr:withoutMatches` values, the track values a
@@ -320,13 +331,23 @@ The usable length of platforms and sidings, TSI OPE Appendix D1's own check, is 
 ### Braking distance
 
 `rule:brakingDeceleration` takes the train's mean braking deceleration *a* (m/s², entered for
-the whole train) and computes its braking distance (v/3.6)²/2a. *v* is the lower of the track's
-line speed (`rr:speedPath era:maximumPermittedSpeed`, its highest value) and the train's
-maximum speed (`rr:speedFrom rule:maxSpeed`), or whichever of the two is known. The distance
-must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the track
-has no maximum braking distance, when neither speed is known, or when the infrastructure
+the whole train) and estimates its braking distance v·t + v²/2a′ (v in m/s). *v* is the lower of
+the track's line speed (`rr:speedPath era:maximumPermittedSpeed`, its highest value) and the
+train's maximum speed (`rr:speedFrom rule:maxSpeed`), or whichever of the two is known. *t* is
+the brake response time, during which the train keeps its speed: the input `brakeResponseTime`
+(`rr:responseFrom`, entered for the whole train), else 2 s (`rr:responseDefault`), the low end
+for passenger brakes. *a′* is *a* less g·i/1000 for *i* the steepest gradient in the track's
+gradient profile (`rr:gradientPath era:gradientProfile`, RINF 1.1.1.1.3.6, mm/m). A track does
+not say which way a train runs over it, so the steepest gradient of either sign counts. The
+distance must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the
+track has no maximum braking distance, when neither speed is known, or when the infrastructure
 manager publishes more braking requirements (`rr:caveatPath era:hasAdditionalBrakingInformation`
 is true).
+
+It stays an estimate (rinf-atlas#164). A pass reads "compatible on this estimate" with the
+computed distance. A failure names the speed at which the train would meet the distance, since
+the usual answer is a lower speed. The vehicle's declared stopping distances (ERATV 4.7.5 and
+4.7.7) are not used yet.
 
 `compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
 the train profile writes nothing for the rule and TripleTrail does not filter on it. A route

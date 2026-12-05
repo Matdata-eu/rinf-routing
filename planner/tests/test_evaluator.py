@@ -446,3 +446,78 @@ def test_a_passenger_train_is_not_concerned_by_the_freight_length():
     assert bad.result is RuleResult.FAIL
     assert bad.mitigation[:2] == [Mitigation.OTHER_ROUTE, Mitigation.SPECIAL_PERMISSION]
     assert "needs a special permission" in bad.message
+
+
+def test_the_braking_estimate_says_its_distance_and_the_speed_that_fits():
+    """rinf-atlas#164: a pass is compatible on this estimate, a failure names the speed at
+    which the train meets the track's distance."""
+    ok = _run(
+        "brakingDeceleration",
+        "<urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 .",
+        {"brakingDeceleration": 1.0},
+    )
+    assert ok.result is RuleResult.PASS
+    assert "1077 m (2 s response time): compatible on this estimate" in ok.message
+    bad = _run(
+        "brakingDeceleration",
+        '<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "-10.0(+1.0)" .',
+        {"brakingDeceleration": 1.0, "brakeResponseTime": 3},
+    )
+    assert bad.result is RuleResult.FAIL
+    # a' = 1 - 0.0981; v = 3.6·a'(√(t² + 2d/a') - t) = 143.5 km/h
+    assert "(3 s response time, 10 mm/m gradient). It meets the 1000 m at up to 143 km/h." in bad.message
+
+
+def test_a_negative_brake_response_time_is_the_trains_fault():
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    with pytest.raises(TrainValueError):
+        _run(
+            "brakingDeceleration",
+            "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .",
+            {"brakingDeceleration": 1.0, "brakeResponseTime": -1},
+        )
+
+
+@pytest.mark.parametrize(
+    ("loco", "wagon", "category", "derogable", "set_by", "note"),
+    [
+        ({"magneticBrakePrevention": False}, {}, "technical", False, ["loco"], False),
+        # operational: set by the brake rule's own value (both vehicles state theirs)
+        ({"magneticBrakePrevention": True}, {}, "operational", False, ["loco", "wagon"], False),
+        ({}, {}, "operational", False, ["loco", "wagon"], True),
+        # the wagon has no magnetic brake: its "cannot switch off" does not count
+        (
+            {"magneticBrakePrevention": True},
+            {"magneticBrakePrevention": False},
+            "operational",
+            False,
+            ["loco", "wagon"],
+            False,
+        ),
+    ],
+)
+def test_a_brake_the_train_cannot_switch_off_fails_technically(loco, wagon, category, derogable, set_by, note):
+    """rinf-atlas#156: magnetic brake used where the track forbids it is operational when the
+    vehicles can switch it off, technical (level E) when a fitted one cannot."""
+    service = "http://w3id.org/rinf-routing/ns#BrakeService"
+    fitted = Vehicle(id="loco", label="Loco", values={"magneticBrake": [service], **loco})
+    plain = Vehicle(
+        id="wagon", label="Wagon", values={"magneticBrake": ["http://w3id.org/rinf-routing/ns#BrakeNotFitted"], **wagon}
+    )
+    train = Train(
+        id="t",
+        label="T",
+        vehicles=[fitted, plain],
+        groups=[VehicleGroup(vehicle="loco", count=1), VehicleGroup(vehicle="wagon", count=1)],
+    )
+    rules = [r for r in ALL if r.key == "magneticBrake"]
+    data = Graph().parse(
+        data=PREFIXES + "<urn:track> era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/50> .",
+        format="turtle",
+    )
+    f = Evaluator(RULES, rules).evaluate(data, "urn:track", combine(ALL, train))[0]
+    assert f.result is RuleResult.FAIL
+    assert (f.category.value, f.derogable, f.set_by) == (category, derogable, set_by)
+    assert ("Brake isolation not stated" in f.message) is note
+    assert level_of([f]) is (Level.E if category == "technical" else Level.C)
