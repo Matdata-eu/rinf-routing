@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from ..models import NetworkLevel, Place
 from ..tripletrail import TripleTrail
 from . import validity
-from .links import coords
+from .links import position
 from .queries import PREFIXES, RR, is_iri, net_dataset
 
 TT_FN = "http://w3id.org/tripletrail/fn#"
@@ -69,11 +69,7 @@ def _country(iri: str | None) -> str | None:
 
 
 def _place(r: dict) -> Place:
-    lon = lat = None
-    if r.get("wkt"):
-        pts = coords(r["wkt"])
-        if pts:
-            lon, lat = pts[0]
+    lon, lat = position(r) or (None, None)
     return Place(
         iri=r["op"],
         label=r.get("label") or r.get("uopid") or r["op"],
@@ -87,8 +83,15 @@ def _place(r: dict) -> Place:
 _DETAILS = """  OPTIONAL { ?op era:opName ?name }
   OPTIONAL { ?op era:uopid ?u }
   OPTIONAL { ?op era:inCountry ?c }
-  OPTIONAL { ?op geo:hasGeometry/geo:asWKT ?w }"""
-_AGG = "(SAMPLE(?name) AS ?label) (SAMPLE(?u) AS ?uopid) (SAMPLE(?c) AS ?country) (SAMPLE(?w) AS ?wkt)"
+  OPTIONAL { ?op geo:hasGeometry/geo:asWKT ?w0 }
+  OPTIONAL { ?op era:primaryLocation/era:netReference/geo:hasGeometry/geo:asWKT ?w1 }
+  OPTIONAL { ?op era:netReference/geo:hasGeometry/geo:asWKT ?w2 }"""
+# Most points have their position on their net reference, not on themselves (#170). STR():
+# TripleTrail 0.3.4 drops the rows of a SAMPLE over geometry literals in a GRAPH block.
+_AGG = (
+    "(SAMPLE(?name) AS ?label) (SAMPLE(?u) AS ?uopid) (SAMPLE(?c) AS ?country) "
+    "(SAMPLE(STR(?w0)) AS ?wkt) (SAMPLE(STR(?w1)) AS ?wkt1) (SAMPLE(STR(?w2)) AS ?wkt2)"
+)
 
 
 async def search(tt: TripleTrail, env: str, q: str, limit: int = 10, day: str | None = None) -> list[Place]:
