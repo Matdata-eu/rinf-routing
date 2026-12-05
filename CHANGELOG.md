@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web in German, French and Dutch (#448): the language picker in the top bar (in Help on a phone)
+  and the browser's language choose it. A first machine draft that waits for a native railway
+  reviewer; legal text stays in English. docs/i18n.md has a glossary of the railway terms, and a
+  parity test fails CI on a missing or extra key, parameter or markup in any language.
 - Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
   and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
   journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.

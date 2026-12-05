@@ -165,7 +165,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
      environment, the screens. */
   .top > .theme-btn { order: 1; }
   .top > .theme-btn:first-of-type { margin-left: auto; }
-  .env, .lang-pick { order: 2; }
+  .env { order: 2; }
+  /* No room for the language picker in the bar on a phone: Help has it too. */
+  .top > .lang-pick { display: none; }
   .spacer { display: none; }
 }
 /* Short and narrow, as at 200 % zoom and more (WCAG 1.4.10): the page scrolls as a whole, the
