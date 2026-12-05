@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
+  level, and the rules whose result differs between them; places are snapped and the unfiltered
+  tier routed once for all (#160).
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).

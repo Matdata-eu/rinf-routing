@@ -295,6 +295,46 @@ class JourneyResponse(_Model):
     timings_ms: dict[str, float] = Field(default_factory=dict)
 
 
+# --- Vehicle alternatives (POST /api/journeys/compare, #160) ------------------------------
+
+
+class CompareRequest(JourneyRequest):
+    trains: list[Train] = Field(min_length=1, max_length=5, description="The trains to compare, up to 5")
+
+    @field_validator("trains")
+    @classmethod
+    def _distinct_ids(cls, v: list[Train]) -> list[Train]:
+        if len({t.id for t in v}) != len(v):
+            raise ValueError("each train needs its own id")
+        return v
+
+
+class CompareTrain(_Model):
+    train: str = Field(description="Train.id")
+    level: Level | None = Field(description="The best plan's level; null when no route was found")
+    plan: Plan | None = Field(default=None, description="The train's best plan (rank 1 of its search)")
+    diagnosis_available: bool = Field(
+        default=False, description="True when no plan reaches the accepted level; diagnose with this train first"
+    )
+
+
+class CompareRule(_Model):
+    rule: str = Field(description="Rule IRI")
+    key: str = Field(description="Rule characteristic key; the web names it from RuleInfo")
+    results: dict[str, RuleResult] = Field(
+        description="Per Train.id, the rule's worst result on that train's best plan (pass when it found nothing)"
+    )
+
+
+class CompareResponse(_Model):
+    request_id: str
+    trains: list[CompareTrain] = Field(description="In the order of the request")
+    rules: list[CompareRule] = Field(
+        description="Only the rules whose result differs between the trains, in rules order of first appearance"
+    )
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
 # --- Diagnosis (POST /api/journeys/diagnose, ADR 0014; stopgap until tripletrail#945) ------
 
 

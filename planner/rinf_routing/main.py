@@ -16,10 +16,12 @@ from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
 from .engine.stopgap.reporter import StopgapReporter, TrainValueError
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
-from .journeys import search
+from .journeys import compare, search
 from .meta import MetaBuilder, etag
 from .models import (
     CombinedTrain,
+    CompareRequest,
+    CompareResponse,
     DatasetList,
     Diagnosis,
     Environment,
@@ -147,6 +149,22 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     except DateOutOfRange as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+@app.post("/api/journeys/compare", response_model=CompareResponse)
+async def journeys_compare(req: CompareRequest) -> CompareResponse:
+    """One journey for up to five trains: each train's best plan and level, and the rules whose
+    result differs between them (docs/api.md, #160)."""
+    try:
+        return await compare.compare(req, *_engine())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
