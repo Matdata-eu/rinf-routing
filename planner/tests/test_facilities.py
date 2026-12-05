@@ -129,3 +129,13 @@ async def test_no_network_yet_lists_no_facilities():
 def test_the_endpoint_refuses_an_unknown_environment():
     with TestClient(app) as c:
         assert c.get("/api/facilities", params={"env": "nope"}).status_code == 422
+
+
+def test_uopids_are_compared_without_spaces_and_case():
+    assert facilities.normal(" pl 06596 ") == "PL06596"
+    g = Graph().parse(
+        data='<urn:f> a <http://w3id.org/rinf-routing/ns#Facility> ; <http://w3id.org/rinf-routing/ns#uopid> "si 44351" .',
+        format="turtle",
+    )
+    assert set(facilities.uopids(g)) == {"SI44351"}
+    assert 'UCASE(REPLACE(STR(?raw), "\\\\s", ""))' in facilities.match_query(["SI44351"])

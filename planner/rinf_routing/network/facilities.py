@@ -60,13 +60,23 @@ def uopids(g: Graph) -> dict[str, list[URIRef]]:
     out: dict[str, list[URIRef]] = {}
     for f in g.subjects(RDF.type, RR.Facility):
         for u in g.objects(f, RR.uopid):
-            out.setdefault(str(u), []).append(f)
+            out.setdefault(normal(str(u)), []).append(f)
     return out
 
 
+def normal(uopid: str) -> str:
+    """A UOPID as the links compare them (links.load_ops): no spaces, upper case."""
+    return "".join(uopid.split()).upper()
+
+
 def match_query(codes: list[str]) -> str:
-    values = " ".join(Literal(c).n3() for c in sorted(codes))
-    return f"SELECT DISTINCT ?u ?op WHERE {{ VALUES ?u {{ {values} }} GRAPH ?g {{ ?op <{ERA_UOPID}> ?u }} }}"
+    """The operational points whose UOPID, normalised like ``normal``, is one of ``codes``
+    (normalised already): RINF writes some with spaces or in lower case."""
+    values = ", ".join(Literal(c).n3() for c in sorted(codes))
+    return (
+        f"SELECT DISTINCT ?u ?op WHERE {{ GRAPH ?g {{ ?op <{ERA_UOPID}> ?raw }} "
+        f'BIND(UCASE(REPLACE(STR(?raw), "\\\\s", "")) AS ?u) FILTER(?u IN ({values})) }}'
+    )
 
 
 async def load(tt: TripleTrail, env: str, path: Path | None = None, timeout: float | None = None) -> dict:
