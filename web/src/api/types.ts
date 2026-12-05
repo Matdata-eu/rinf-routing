@@ -1,6 +1,34 @@
 // Generated from the planner's pydantic models (planner/rinf_routing/models.py).
 // Do not edit: run `npm run gen:api` in web/ (ADR 0008).
 
+/** What differs from today along a plan for another date (#294). */
+export interface Change {
+  /** new: not valid today in any version; changed: another version is valid today and a rule reads another value or gives another result; closed: on today's shortest route, not valid on the date */
+  kind: "new" | "changed" | "closed";
+  /** The track or section of line on the plan's date (closed: today's) */
+  element: string;
+  /** changed: the version valid today */
+  today_element?: string | null;
+  /** Index of the plan's leg; none for closed */
+  leg?: number | null;
+  /** Segment.index within the leg; none for closed */
+  segment?: number | null;
+  /** changed: the rule's key */
+  key?: string | null;
+  /** changed: the infrastructure value on the date */
+  value?: string | null;
+  /** changed: the infrastructure value today */
+  today_value?: string | null;
+  /** changed: the rule's result on the date */
+  result?: string | null;
+  /** changed: the rule's result today */
+  today_result?: string | null;
+  /** First day the element is valid (inclusive) */
+  valid_from?: string | null;
+  /** closed: last day the element is valid (inclusive) */
+  valid_until?: string | null;
+}
+
 export interface ChangeDate {
   /** YYYY-MM-DD: the first day the change applies */
   date: string;
@@ -378,7 +406,7 @@ export interface JourneyRequest {
   avoid?: PlaceRef[];
   /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
   date?: string | null;
-  /** trains[0] is the main train; others are alternatives */
+  /** trains[0] is the main train; others are alternatives. At most 8 (#260) */
   trains: Train[];
   options?: JourneyOptions;
   /** The user's own facilities (ADR 0015) */
@@ -395,6 +423,10 @@ export interface JourneyResponse {
   /** True when no plan reaches the requested level; call /api/journeys/diagnose */
   diagnosis_available?: boolean;
   timings_ms?: Record<string, number>;
+  /** For a date other than today: elements of today's shortest route that are not valid on the date (#294) */
+  closed_today?: Change[];
+  /** Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their plans are the main train's candidate routes reported for them, not routes of their own */
+  trains_not_searched?: string[];
 }
 
 export interface LanguageSkill {
@@ -490,6 +522,21 @@ export interface NetworkLevelsRequest {
   limit?: number;
 }
 
+export interface NetworkReady {
+  env: string;
+  /** A routing network is built for this environment */
+  built: boolean;
+  data_version?: string | null;
+  /** The build's SCHEMA_VERSION */
+  schema_version?: number | null;
+  /** Built by this planner's SCHEMA_VERSION; else a rebuild is due */
+  current_schema?: boolean;
+  built_at?: string | null;
+  build_seconds?: number | null;
+  /** Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data TripleTrail holds now; false while a rebuild is due or running */
+  up_to_date?: boolean | null;
+}
+
 /** One value a vehicle parameter can take (a concept of the ERA code list). */
 export interface ParamValue {
   iri: string;
@@ -542,6 +589,16 @@ export interface Plan {
   network_levels?: NetworkLevel[];
   /** Set when the request's via or avoid places make this plan worse than the best without them */
   constraint_cost?: ConstraintCost | null;
+  /** For a date other than today: what along the plan is new or changed since today (#294) */
+  changes?: Change[];
+}
+
+/** GET /readyz (#288): ready when TripleTrail answers and every environment has a network. */
+export interface Ready {
+  status: "ready" | "not_ready";
+  version: string;
+  tripletrail: boolean;
+  networks?: NetworkReady[];
 }
 
 export interface RouteKnowledge {

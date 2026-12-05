@@ -88,6 +88,10 @@ with an axe accessibility check on each screen and a fail on any console error.
 | No-route diagnosis | 3 s | RINF-04 |
 | EU section view for one train | 1 s | nightly |
 
+Budgets are steady state. Each scenario with `max_seconds` first sends one untimed warm-up
+request; its cold time is listed at the end of the pytest output under "cold first request" and
+in the JUnit XML as `cold_seconds`. It is information, not a failure.
+
 A budget missed twice in a row is an issue with the label `perf`.
 
 ## Definition of done (what QA checks on a closed issue)

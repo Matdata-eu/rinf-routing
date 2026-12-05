@@ -22,6 +22,12 @@ describes behaviour. ADR 0008 governs changes.
 | `/api/eratv/...` | done | RINF Atlas's ERATV lookups, unchanged |
 | `POST /api/exports` | planned (phase 2) | PDF, CSV, GeoJSON, Turtle |
 
+**Limits on every endpoint** (#289, docs/operations.md): 413 for a body over the size limit, 422
+for a field past its bound, 429 with `Retry-After` when rate limiting is on and the client is over
+it, and 503 with `Retry-After` when the heavy endpoints (journeys, compare, diagnose, network levels
+and edge, driver cover) are all busy for longer than the wait. Liveness, readiness and metrics
+(`/healthz`, `/readyz`, `/metrics`) are described in docs/operations.md.
+
 ## GET /api/places
 
 `q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
@@ -114,6 +120,21 @@ points the plans pass, with their title and `published` (ERA's modification date
 Atlas records them; without worker records the label is the graph's code and `published` is
 empty.
 
+**What differs from today** (#294). For a `date` other than today, each plan's `changes` lists
+what along it differs from today's network, by leg and segment:
+- `new`: an element (track or section of line) that is not valid today in any version, with
+  `valid_from`.
+- `changed`: another version of the element, sharing its `era:canonicalURI`, is valid today
+  (`today_element`), and a rule reads another value or gives another result on the two
+  versions. The change has the rule `key`, `value` and `today_value`, and `result` and
+  `today_result`. A new version with the same values (Germany's yearly republication) is not
+  listed.
+
+`closed_today` lists the elements of today's shortest route (tier 5, the main train) that are not
+valid on the date in any version, with `valid_until`. The plans cannot show them because they
+avoid them. Both lists are empty for today. If TripleTrail fails while they are read, they stay
+empty and `timings_ms` has `changes_failed`. `timings_ms.changes` is their time.
+
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
 
@@ -152,6 +173,14 @@ A handover adds a fixed planning weight to the plan's cost (`handover.cost_km`, 
 `RR_COST_*_KM`). The plan's level is the worst leg's level. `timings_ms` adds `handover_places`,
 `staged_search` and `staged_legs`. If TripleTrail fails or times out during the staged search,
 the response holds only the single-train plans and `timings_ms` has `staged_failed`.
+
+**How many trains get their own search** (#260). The first `RR_MAX_TRAINS_FULL_SEARCH` trains
+(default 3: the main train and two alternatives) each get a full tiered search. Every further
+train is only reported along the main train's candidate routes: its plans show how it fares on
+those routes, and a route that only it could take is not found. `trains_not_searched` lists the
+ids of those trains, empty when the cap did not apply. The staged search (above) still uses
+every train. A request carries at most 8 trains (`MAX_TRAINS`); more is refused with a 422
+by validation.
 
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by

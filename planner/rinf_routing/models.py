@@ -16,6 +16,20 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+# Request bounds (#289): every list and string a client sends has a ceiling, so one request cannot
+# make the planner build an unbounded query or hold an unbounded body; above it is a 422.
+Short = Annotated[str, Field(max_length=200)]  # ids, labels, keys, codes
+Iri = Annotated[str, Field(max_length=2000)]
+Value = Annotated[str, Field(max_length=2000)]
+MAX_VIA = 10
+MAX_AVOID = 50
+MAX_FACILITIES = 100
+MAX_VEHICLES = 50  # vehicle types in one train
+MAX_GROUPS = 100  # groups in one train, front to back
+MAX_VALUES = 300  # values of one vehicle or train
+MAX_LIST = 100  # items of one list value
+MAX_DRIVERS = 200
+
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -82,26 +96,34 @@ class Vehicle(_Model):
     """One vehicle type: an era:VehicleType as JSON. `values` maps a rule characteristic key
     (the rr:key of a rule, e.g. "wheelSetGauge") to the vehicle's value(s)."""
 
-    id: str = Field(description="Client id, stable within a request")
-    label: str
-    eratv: str | None = Field(default=None, description="ERATV type id when loaded from ERATV")
-    values: dict[str, str | float | int | bool | list[str] | list[float]] = Field(default_factory=dict)
+    id: Short = Field(description="Client id, stable within a request")
+    label: Short
+    eratv: Short | None = Field(default=None, description="ERATV type id when loaded from ERATV")
+    values: dict[
+        Short,
+        Value
+        | float
+        | int
+        | bool
+        | Annotated[list[Value], Field(max_length=MAX_LIST)]
+        | Annotated[list[float], Field(max_length=MAX_LIST)],
+    ] = Field(default_factory=dict, max_length=MAX_VALUES)
 
 
 class VehicleGroup(_Model):
-    vehicle: str = Field(description="Vehicle.id")
-    count: Annotated[int, Field(ge=1)] = 1
+    vehicle: Short = Field(description="Vehicle.id")
+    count: Annotated[int, Field(ge=1, le=200)] = 1
     kind: GroupKind = GroupKind.LOAD
-    roles: list[VehicleRole] = Field(default_factory=list)
+    roles: list[VehicleRole] = Field(default_factory=list, max_length=10)
 
 
 class Train(_Model):
-    id: str
-    label: str
-    vehicles: list[Vehicle]
-    groups: list[VehicleGroup] = Field(description="Front to back")
-    values: dict[str, str | float | int | bool] = Field(
-        default_factory=dict, description="Train-level values (e.g. maximum speed planned)"
+    id: Short
+    label: Short
+    vehicles: list[Vehicle] = Field(max_length=MAX_VEHICLES)
+    groups: list[VehicleGroup] = Field(max_length=MAX_GROUPS, description="Front to back")
+    values: dict[Short, Value | float | int | bool] = Field(
+        default_factory=dict, max_length=MAX_VALUES, description="Train-level values (e.g. maximum speed planned)"
     )
 
 
@@ -134,9 +156,9 @@ class Place(_Model):
 class PlaceRef(_Model):
     """An endpoint or via point: an operational point IRI, or a map position."""
 
-    iri: str | None = None
-    lon: float | None = None
-    lat: float | None = None
+    iri: Iri | None = None
+    lon: float | None = Field(default=None, ge=-180, le=180)
+    lat: float | None = Field(default=None, ge=-90, le=90)
 
 
 class FacilityKind(StrEnum):
@@ -148,12 +170,12 @@ class FacilityKind(StrEnum):
 class Facility(_Model):
     """A place where a handover can happen (ADR 0015): curated, or the user's own."""
 
-    iri: str | None = Field(default=None, description="rr:Facility IRI; empty for a user facility")
-    label: str
-    uopid: str | None = Field(default=None, description="Primary location code of its operational point")
+    iri: Iri | None = Field(default=None, description="rr:Facility IRI; empty for a user facility")
+    label: Short
+    uopid: Short | None = Field(default=None, description="Primary location code of its operational point")
     place: PlaceRef | None = Field(default=None, description="The operational point, when known")
-    kinds: list[FacilityKind] = Field(min_length=1)
-    gauges: list[str] = Field(default_factory=list, description="Track gauge concept IRIs it serves")
+    kinds: list[FacilityKind] = Field(min_length=1, max_length=3)
+    gauges: list[Iri] = Field(default_factory=list, max_length=20, description="Track gauge concept IRIs it serves")
     source: Literal["curated", "user"] = "user"
 
 
@@ -170,12 +192,17 @@ class JourneyOptions(_Model):
     max_plans: Annotated[int, Field(ge=1, le=8)] = 5
 
 
+# The most trains one journey request may carry (#260): past RR_MAX_TRAINS_FULL_SEARCH they are only
+# reported along the main train's routes, and above this the request is refused with a 422.
+MAX_TRAINS = 8
+
+
 class JourneyRequest(_Model):
     env: Literal["prod", "uat"] = Field(default="prod", description="RINF environment (ADR 0011)")
     origin: PlaceRef
     destination: PlaceRef
-    via: list[PlaceRef] = Field(default_factory=list)
-    avoid: list[PlaceRef] = Field(default_factory=list)
+    via: list[PlaceRef] = Field(default_factory=list, max_length=MAX_VIA)
+    avoid: list[PlaceRef] = Field(default_factory=list, max_length=MAX_AVOID)
     date: str | None = Field(
         default=None,
         pattern=r"^\d{4}-\d{2}-\d{2}$",
@@ -189,9 +216,15 @@ class JourneyRequest(_Model):
             date_type.fromisoformat(v)  # 2026-02-30 is a ValueError: a 422
         return v
 
-    trains: list[Train] = Field(min_length=1, description="trains[0] is the main train; others are alternatives")
+    trains: list[Train] = Field(
+        min_length=1,
+        max_length=MAX_TRAINS,
+        description=f"trains[0] is the main train; others are alternatives. At most {MAX_TRAINS} (#260)",
+    )
     options: JourneyOptions = Field(default_factory=JourneyOptions)
-    facilities: list[Facility] = Field(default_factory=list, description="The user's own facilities (ADR 0015)")
+    facilities: list[Facility] = Field(
+        default_factory=list, max_length=MAX_FACILITIES, description="The user's own facilities (ADR 0015)"
+    )
 
 
 # --- Plans ------------------------------------------------------------------------------
@@ -303,6 +336,26 @@ class ConstraintCost(_Model):
     message: str
 
 
+class Change(_Model):
+    """What differs from today along a plan for another date (#294)."""
+
+    kind: Literal["new", "changed", "closed"] = Field(
+        description="new: not valid today in any version; changed: another version is valid today and a rule "
+        "reads another value or gives another result; closed: on today's shortest route, not valid on the date"
+    )
+    element: str = Field(description="The track or section of line on the plan's date (closed: today's)")
+    today_element: str | None = Field(default=None, description="changed: the version valid today")
+    leg: int | None = Field(default=None, description="Index of the plan's leg; none for closed")
+    segment: int | None = Field(default=None, description="Segment.index within the leg; none for closed")
+    key: str | None = Field(default=None, description="changed: the rule's key")
+    value: str | None = Field(default=None, description="changed: the infrastructure value on the date")
+    today_value: str | None = Field(default=None, description="changed: the infrastructure value today")
+    result: str | None = Field(default=None, description="changed: the rule's result on the date")
+    today_result: str | None = Field(default=None, description="changed: the rule's result today")
+    valid_from: str | None = Field(default=None, description="First day the element is valid (inclusive)")
+    valid_until: str | None = Field(default=None, description="closed: last day the element is valid (inclusive)")
+
+
 class Plan(_Model):
     id: str
     rank: int
@@ -319,6 +372,10 @@ class Plan(_Model):
     constraint_cost: ConstraintCost | None = Field(
         default=None,
         description="Set when the request's via or avoid places make this plan worse than the best without them",
+    )
+    changes: list[Change] = Field(
+        default_factory=list,
+        description="For a date other than today: what along the plan is new or changed since today (#294)",
     )
 
 
@@ -342,6 +399,16 @@ class JourneyResponse(_Model):
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
     timings_ms: dict[str, float] = Field(default_factory=dict)
+    closed_today: list[Change] = Field(
+        default_factory=list,
+        description="For a date other than today: elements of today's shortest route that are not valid on the "
+        "date (#294)",
+    )
+    trains_not_searched: list[str] = Field(
+        default_factory=list,
+        description="Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their "
+        "plans are the main train's candidate routes reported for them, not routes of their own",
+    )
 
 
 # --- Vehicle alternatives (POST /api/journeys/compare, #160) ------------------------------
@@ -534,6 +601,15 @@ class NetworkLevelsRequest(_Model):
         return v
 
     bbox: list[float] = Field(min_length=4, max_length=4, description="[west, south, east, north] in degrees (WGS 84)")
+
+    @field_validator("bbox")
+    @classmethod
+    def _real_bbox(cls, v: list[float]) -> list[float]:
+        w, s, e, n = v
+        if not (-180 <= w < e <= 180 and -90 <= s < n <= 90):
+            raise ValueError("bbox must be [west, south, east, north] with west < east and south < north, in degrees")
+        return v
+
     train: Train | None = Field(default=None, description="The train the levels are for; without one, no levels")
     limit: int = Field(default=20_000, ge=1, le=20_000, description="Most edges returned; more sets truncated")
 
@@ -602,7 +678,9 @@ class NetworkEdgeRequest(_Model):
             date_type.fromisoformat(v)
         return v
 
-    id: str = Field(min_length=1, description="The edge's id: EdgeFeature.id from POST /api/network/levels")
+    id: str = Field(
+        min_length=1, max_length=500, description="The edge's id: EdgeFeature.id from POST /api/network/levels"
+    )
     train: Train
 
 
@@ -690,55 +768,79 @@ class Health(_Model):
     tripletrail: bool
 
 
+class NetworkReady(_Model):
+    env: str
+    built: bool = Field(description="A routing network is built for this environment")
+    data_version: str | None = None
+    schema_version: int | None = Field(None, description="The build's SCHEMA_VERSION")
+    current_schema: bool = Field(False, description="Built by this planner's SCHEMA_VERSION; else a rebuild is due")
+    built_at: str | None = None
+    build_seconds: float | None = None
+    up_to_date: bool | None = Field(
+        None,
+        description="Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data "
+        "TripleTrail holds now; false while a rebuild is due or running",
+    )
+
+
+class Ready(_Model):
+    """GET /readyz (#288): ready when TripleTrail answers and every environment has a network."""
+
+    status: Literal["ready", "not_ready"]
+    version: str
+    tripletrail: bool
+    networks: list[NetworkReady] = Field(default_factory=list)
+
+
 # --- Drivers (ADR 0016) -----------------------------------------------------------------
 # Personal data: browser only, sent for one analysis, never stored, logged or linked.
 
 
 class VehicleCompetence(_Model):
-    vehicle: str | None = Field(default=None, description="Vehicle.id from the user's vehicles")
-    eratv: str | None = Field(default=None, description="ERATV type id")
-    series: str | None = Field(default=None, description="Free text, matched against Vehicle.label")
+    vehicle: Short | None = Field(default=None, description="Vehicle.id from the user's vehicles")
+    eratv: Short | None = Field(default=None, description="ERATV type id")
+    series: Short | None = Field(default=None, description="Free text, matched against Vehicle.label")
     valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class RouteKnowledge(_Model):
     kind: Literal["section", "line", "between"]
-    section: str | None = Field(default=None, description="sectionOfLine IRI (kind section)")
-    line_id: str | None = Field(default=None, description="National line number (kind line)")
-    country: str | None = Field(default=None, description="ISO 3166 alpha-2 (kind line)")
-    from_op: str | None = Field(default=None, description="Operational point IRI (kind between)")
-    to_op: str | None = Field(default=None, description="Operational point IRI (kind between)")
+    section: Iri | None = Field(default=None, description="sectionOfLine IRI (kind section)")
+    line_id: Short | None = Field(default=None, description="National line number (kind line)")
+    country: Short | None = Field(default=None, description="ISO 3166 alpha-2 (kind line)")
+    from_op: Iri | None = Field(default=None, description="Operational point IRI (kind between)")
+    to_op: Iri | None = Field(default=None, description="Operational point IRI (kind between)")
     valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class SystemCompetence(_Model):
-    system: str = Field(description="Train protection or signalling system IRI (an option of the rule's values)")
+    system: Iri = Field(description="Train protection or signalling system IRI (an option of the rule's values)")
     valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class LanguageSkill(_Model):
-    lang: str = Field(description="ISO 639-1")
+    lang: Short = Field(description="ISO 639-1")
     level: Literal["A1", "A2", "B1", "B2", "C1", "C2", "native"]
 
 
 class Driver(_Model):
-    id: str
-    code: str
-    name: str | None = None
+    id: Short
+    code: Short
+    name: Short | None = None
     category: Literal["A", "B"] = "B"
-    pool: str | None = None
-    vehicles: list[VehicleCompetence] = Field(default_factory=list)
-    routes: list[RouteKnowledge] = Field(default_factory=list)
-    systems: list[SystemCompetence] = Field(default_factory=list)
-    languages: list[LanguageSkill] = Field(default_factory=list)
+    pool: Short | None = None
+    vehicles: list[VehicleCompetence] = Field(default_factory=list, max_length=200)
+    routes: list[RouteKnowledge] = Field(default_factory=list, max_length=2000)
+    systems: list[SystemCompetence] = Field(default_factory=list, max_length=50)
+    languages: list[LanguageSkill] = Field(default_factory=list, max_length=20)
 
 
 class CoverRequest(_Model):
     env: Literal["prod", "uat"] = "prod"
     date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     plan: Plan
-    trains: list[Train] = Field(min_length=1)
-    drivers: list[Driver]
+    trains: list[Train] = Field(min_length=1, max_length=MAX_TRAINS)
+    drivers: list[Driver] = Field(max_length=MAX_DRIVERS)
 
 
 class Stretch(_Model):

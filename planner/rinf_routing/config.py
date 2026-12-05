@@ -29,6 +29,9 @@ class Settings:
     curated_path: str = field(default_factory=lambda: _env("RR_CURATED_PATH", "/app/data/curated"))
     # Operating languages of the IMs (ADR 0016, #234), for the driver cover.
     im_languages_path: str = field(default_factory=lambda: _env("RR_IM_LANGUAGES_PATH", "/app/data/im-languages.ttl"))
+    # Logs (#288): "json" (one object per line, with a request id) or "text"; and the level.
+    log_format: str = field(default_factory=lambda: _env("RR_LOG_FORMAT", "json"))
+    log_level: str = field(default_factory=lambda: _env("RR_LOG_LEVEL", "INFO"))
     # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.
     network_watch_s: float = field(default_factory=lambda: float(_env("RR_NETWORK_WATCH_S", "300")))
     network_lock_path: str = field(default_factory=lambda: _env("RR_NETWORK_LOCK", "/tmp/rinf-routing-network.lock"))
@@ -38,7 +41,23 @@ class Settings:
     cost_change_of_trains_km: float = field(default_factory=lambda: float(_env("RR_COST_CHANGE_OF_TRAINS_KM", "20")))
     # Handover candidates for staged journeys lie within this distance of the tier-5 route (ADR 0015).
     handover_corridor_km: float = field(default_factory=lambda: float(_env("RR_HANDOVER_CORRIDOR_KM", "200")))
+    # Trains of a journey request that each get their own full tiered search (#260); the rest are
+    # reported along the main train's candidate routes only.
+    max_trains_full_search: int = field(default_factory=lambda: max(1, int(_env("RR_MAX_TRAINS_FULL_SEARCH", "3"))))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
+    # TripleTrail client (#289): connect timeout and the most connections open at once (per worker).
+    tripletrail_connect_timeout_s: float = field(
+        default_factory=lambda: float(_env("RR_TRIPLETRAIL_CONNECT_TIMEOUT_S", "5"))
+    )
+    tripletrail_max_connections: int = field(default_factory=lambda: int(_env("RR_TRIPLETRAIL_MAX_CONNECTIONS", "32")))
+    # Limits on the public API (#289, docs/operations.md); every number is per uvicorn worker.
+    max_body_bytes: int = field(default_factory=lambda: int(_env("RR_MAX_BODY_BYTES", "1000000")))
+    max_cover_body_bytes: int = field(default_factory=lambda: int(_env("RR_MAX_COVER_BODY_BYTES", "16000000")))
+    max_upload_body_bytes: int = field(default_factory=lambda: int(_env("RR_MAX_UPLOAD_BODY_BYTES", "6000000")))
+    rate_limit_per_min: float = field(default_factory=lambda: float(_env("RR_RATE_LIMIT_PER_MIN", "0")))
+    rate_limit_burst: int = field(default_factory=lambda: int(_env("RR_RATE_LIMIT_BURST", "20")))
+    max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "4")))
+    heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
 
     def describe_url(self, env: str) -> str | None:
         """RINF Describe's base URL for an environment (RR_DESCRIBE_URL_PROD, RR_DESCRIBE_URL_UAT);

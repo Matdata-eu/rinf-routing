@@ -1,6 +1,153 @@
 {
  "components": {
   "schemas": {
+   "Change": {
+    "additionalProperties": false,
+    "description": "What differs from today along a plan for another date (#294).",
+    "properties": {
+     "element": {
+      "description": "The track or section of line on the plan's date (closed: today's)",
+      "title": "Element",
+      "type": "string"
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the rule's key",
+      "title": "Key"
+     },
+     "kind": {
+      "description": "new: not valid today in any version; changed: another version is valid today and a rule reads another value or gives another result; closed: on today's shortest route, not valid on the date",
+      "enum": [
+       "new",
+       "changed",
+       "closed"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "leg": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Index of the plan's leg; none for closed",
+      "title": "Leg"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the rule's result on the date",
+      "title": "Result"
+     },
+     "segment": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Segment.index within the leg; none for closed",
+      "title": "Segment"
+     },
+     "today_element": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the version valid today",
+      "title": "Today Element"
+     },
+     "today_result": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the rule's result today",
+      "title": "Today Result"
+     },
+     "today_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the infrastructure value today",
+      "title": "Today Value"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "First day the element is valid (inclusive)",
+      "title": "Valid From"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "closed: last day the element is valid (inclusive)",
+      "title": "Valid Until"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the infrastructure value on the date",
+      "title": "Value"
+     }
+    },
+    "required": [
+     "kind",
+     "element"
+    ],
+    "title": "Change",
+    "type": "object"
+   },
    "ChangeDate": {
     "additionalProperties": false,
     "properties": {
@@ -152,6 +299,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 50,
       "title": "Avoid",
       "type": "array"
      },
@@ -186,6 +334,7 @@
       "items": {
        "$ref": "#/components/schemas/Facility"
       },
+      "maxItems": 100,
       "title": "Facilities",
       "type": "array"
      },
@@ -209,6 +358,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 10,
       "title": "Via",
       "type": "array"
      }
@@ -403,6 +553,7 @@
       "items": {
        "$ref": "#/components/schemas/Driver"
       },
+      "maxItems": 200,
       "title": "Drivers",
       "type": "array"
      },
@@ -422,6 +573,7 @@
       "items": {
        "$ref": "#/components/schemas/Train"
       },
+      "maxItems": 8,
       "minItems": 1,
       "title": "Trains",
       "type": "array"
@@ -909,10 +1061,12 @@
       "type": "string"
      },
      "code": {
+      "maxLength": 200,
       "title": "Code",
       "type": "string"
      },
      "id": {
+      "maxLength": 200,
       "title": "Id",
       "type": "string"
      },
@@ -920,12 +1074,14 @@
       "items": {
        "$ref": "#/components/schemas/LanguageSkill"
       },
+      "maxItems": 20,
       "title": "Languages",
       "type": "array"
      },
      "name": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -937,6 +1093,7 @@
      "pool": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -949,6 +1106,7 @@
       "items": {
        "$ref": "#/components/schemas/RouteKnowledge"
       },
+      "maxItems": 2000,
       "title": "Routes",
       "type": "array"
      },
@@ -956,6 +1114,7 @@
       "items": {
        "$ref": "#/components/schemas/SystemCompetence"
       },
+      "maxItems": 50,
       "title": "Systems",
       "type": "array"
      },
@@ -963,6 +1122,7 @@
       "items": {
        "$ref": "#/components/schemas/VehicleCompetence"
       },
+      "maxItems": 200,
       "title": "Vehicles",
       "type": "array"
      }
@@ -1406,14 +1566,17 @@
      "gauges": {
       "description": "Track gauge concept IRIs it serves",
       "items": {
+       "maxLength": 2000,
        "type": "string"
       },
+      "maxItems": 20,
       "title": "Gauges",
       "type": "array"
      },
      "iri": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -1427,11 +1590,13 @@
       "items": {
        "$ref": "#/components/schemas/FacilityKind"
       },
+      "maxItems": 3,
       "minItems": 1,
       "title": "Kinds",
       "type": "array"
      },
      "label": {
+      "maxLength": 200,
       "title": "Label",
       "type": "string"
      },
@@ -1458,6 +1623,7 @@
      "uopid": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -1774,6 +1940,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 50,
       "title": "Avoid",
       "type": "array"
      },
@@ -1808,6 +1975,7 @@
       "items": {
        "$ref": "#/components/schemas/Facility"
       },
+      "maxItems": 100,
       "title": "Facilities",
       "type": "array"
      },
@@ -1818,10 +1986,11 @@
       "$ref": "#/components/schemas/PlaceRef"
      },
      "trains": {
-      "description": "trains[0] is the main train; others are alternatives",
+      "description": "trains[0] is the main train; others are alternatives. At most 8 (#260)",
       "items": {
        "$ref": "#/components/schemas/Train"
       },
+      "maxItems": 8,
       "minItems": 1,
       "title": "Trains",
       "type": "array"
@@ -1830,6 +1999,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 10,
       "title": "Via",
       "type": "array"
      }
@@ -1845,6 +2015,14 @@
    "JourneyResponse": {
     "additionalProperties": false,
     "properties": {
+     "closed_today": {
+      "description": "For a date other than today: elements of today's shortest route that are not valid on the date (#294)",
+      "items": {
+       "$ref": "#/components/schemas/Change"
+      },
+      "title": "Closed Today",
+      "type": "array"
+     },
      "datasets": {
       "description": "The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
       "items": {
@@ -1888,6 +2066,14 @@
       },
       "title": "Timings Ms",
       "type": "object"
+     },
+     "trains_not_searched": {
+      "description": "Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their plans are the main train's candidate routes reported for them, not routes of their own",
+      "items": {
+       "type": "string"
+      },
+      "title": "Trains Not Searched",
+      "type": "array"
      }
     },
     "required": [
@@ -1902,6 +2088,7 @@
     "properties": {
      "lang": {
       "description": "ISO 639-1",
+      "maxLength": 200,
       "title": "Lang",
       "type": "string"
      },
@@ -2194,6 +2381,7 @@
      },
      "id": {
       "description": "The edge's id: EdgeFeature.id from POST /api/network/levels",
+      "maxLength": 500,
       "minLength": 1,
       "title": "Id",
       "type": "string"
@@ -2329,6 +2517,89 @@
      "bbox"
     ],
     "title": "NetworkLevelsRequest",
+    "type": "object"
+   },
+   "NetworkReady": {
+    "additionalProperties": false,
+    "properties": {
+     "build_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Build Seconds"
+     },
+     "built": {
+      "description": "A routing network is built for this environment",
+      "title": "Built",
+      "type": "boolean"
+     },
+     "built_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Built At"
+     },
+     "current_schema": {
+      "default": false,
+      "description": "Built by this planner's SCHEMA_VERSION; else a rebuild is due",
+      "title": "Current Schema",
+      "type": "boolean"
+     },
+     "data_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Version"
+     },
+     "env": {
+      "title": "Env",
+      "type": "string"
+     },
+     "schema_version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The build's SCHEMA_VERSION",
+      "title": "Schema Version"
+     },
+     "up_to_date": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data TripleTrail holds now; false while a rebuild is due or running",
+      "title": "Up To Date"
+     }
+    },
+    "required": [
+     "env",
+     "built"
+    ],
+    "title": "NetworkReady",
     "type": "object"
    },
    "ParamValue": {
@@ -2477,6 +2748,7 @@
      "iri": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -2488,6 +2760,8 @@
      "lat": {
       "anyOf": [
        {
+        "maximum": 90.0,
+        "minimum": -90.0,
         "type": "number"
        },
        {
@@ -2499,6 +2773,8 @@
      "lon": {
       "anyOf": [
        {
+        "maximum": 180.0,
+        "minimum": -180.0,
         "type": "number"
        },
        {
@@ -2514,6 +2790,14 @@
    "Plan": {
     "additionalProperties": false,
     "properties": {
+     "changes": {
+      "description": "For a date other than today: what along the plan is new or changed since today (#294)",
+      "items": {
+       "$ref": "#/components/schemas/Change"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
      "constraint_cost": {
       "anyOf": [
        {
@@ -2611,12 +2895,49 @@
     "title": "Plan",
     "type": "object"
    },
+   "Ready": {
+    "additionalProperties": false,
+    "description": "GET /readyz (#288): ready when TripleTrail answers and every environment has a network.",
+    "properties": {
+     "networks": {
+      "items": {
+       "$ref": "#/components/schemas/NetworkReady"
+      },
+      "title": "Networks",
+      "type": "array"
+     },
+     "status": {
+      "enum": [
+       "ready",
+       "not_ready"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "tripletrail": {
+      "title": "Tripletrail",
+      "type": "boolean"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "version",
+     "tripletrail"
+    ],
+    "title": "Ready",
+    "type": "object"
+   },
    "RouteKnowledge": {
     "additionalProperties": false,
     "properties": {
      "country": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -2629,6 +2950,7 @@
      "from_op": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -2650,6 +2972,7 @@
      "line_id": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -2662,6 +2985,7 @@
      "section": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -2674,6 +2998,7 @@
      "to_op": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -3102,6 +3427,7 @@
     "properties": {
      "system": {
       "description": "Train protection or signalling system IRI (an option of the rule's values)",
+      "maxLength": 2000,
       "title": "System",
       "type": "string"
      },
@@ -3132,14 +3458,17 @@
       "items": {
        "$ref": "#/components/schemas/VehicleGroup"
       },
+      "maxItems": 100,
       "title": "Groups",
       "type": "array"
      },
      "id": {
+      "maxLength": 200,
       "title": "Id",
       "type": "string"
      },
      "label": {
+      "maxLength": 200,
       "title": "Label",
       "type": "string"
      },
@@ -3147,6 +3476,7 @@
       "additionalProperties": {
        "anyOf": [
         {
+         "maxLength": 2000,
          "type": "string"
         },
         {
@@ -3161,6 +3491,10 @@
        ]
       },
       "description": "Train-level values (e.g. maximum speed planned)",
+      "maxProperties": 300,
+      "propertyNames": {
+       "maxLength": 200
+      },
       "title": "Values",
       "type": "object"
      },
@@ -3168,6 +3502,7 @@
       "items": {
        "$ref": "#/components/schemas/Vehicle"
       },
+      "maxItems": 50,
       "title": "Vehicles",
       "type": "array"
      }
@@ -3228,6 +3563,7 @@
      "eratv": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3239,10 +3575,12 @@
      },
      "id": {
       "description": "Client id, stable within a request",
+      "maxLength": 200,
       "title": "Id",
       "type": "string"
      },
      "label": {
+      "maxLength": 200,
       "title": "Label",
       "type": "string"
      },
@@ -3250,6 +3588,7 @@
       "additionalProperties": {
        "anyOf": [
         {
+         "maxLength": 2000,
          "type": "string"
         },
         {
@@ -3263,17 +3602,24 @@
         },
         {
          "items": {
+          "maxLength": 2000,
           "type": "string"
          },
+         "maxItems": 100,
          "type": "array"
         },
         {
          "items": {
           "type": "number"
          },
+         "maxItems": 100,
          "type": "array"
         }
        ]
+      },
+      "maxProperties": 300,
+      "propertyNames": {
+       "maxLength": 200
       },
       "title": "Values",
       "type": "object"
@@ -3292,6 +3638,7 @@
      "eratv": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3304,6 +3651,7 @@
      "series": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3328,6 +3676,7 @@
      "vehicle": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3346,6 +3695,7 @@
     "properties": {
      "count": {
       "default": 1,
+      "maximum": 200.0,
       "minimum": 1.0,
       "title": "Count",
       "type": "integer"
@@ -3358,11 +3708,13 @@
       "items": {
        "$ref": "#/components/schemas/VehicleRole"
       },
+      "maxItems": 10,
       "title": "Roles",
       "type": "array"
      },
      "vehicle": {
       "description": "Vehicle.id",
+      "maxLength": 200,
       "title": "Vehicle",
       "type": "string"
      }
@@ -3708,6 +4060,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 100,
        "title": "Q",
        "type": "string"
       }
@@ -4377,6 +4730,88 @@
      }
     },
     "summary": "Trains Combine"
+   }
+  },
+  "/healthz": {
+   "get": {
+    "description": "Liveness (#288): the process answers. TripleTrail is not asked; see /readyz.",
+    "operationId": "healthz_healthz_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Healthz Healthz Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Healthz",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/readyz": {
+   "get": {
+    "description": "Readiness (#288): TripleTrail answers and every environment has a routing network, with\nthe versions it was built from. 503 when not ready.",
+    "operationId": "readyz_readyz_get",
+    "parameters": [
+     {
+      "description": "Also require every network to be built by this planner's code from the data TripleTrail holds now, i.e. no rebuild is due or running (#299). Costs a data version query per environment, so leave it off for frequent health checks.",
+      "in": "query",
+      "name": "fresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "description": "Also require every network to be built by this planner's code from the data TripleTrail holds now, i.e. no rebuild is due or running (#299). Costs a data version query per environment, so leave it off for frequent health checks.",
+       "title": "Fresh",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ready"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ready"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Readyz",
+    "tags": [
+     "operations"
+    ]
    }
   }
  }

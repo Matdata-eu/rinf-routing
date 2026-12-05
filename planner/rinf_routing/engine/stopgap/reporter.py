@@ -29,15 +29,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from rdflib import Graph, Literal, Namespace, URIRef
+from rdflib import BNode, Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
+from rdflib.plugins.parsers.ntriples import unquote
 
 from ...models import (
     CombinedTrain,
@@ -696,7 +698,44 @@ def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) ->
     return f"CONSTRUCT {{ {' '.join(template)} }} WHERE {{ VALUES ?f {{ {focus} }} {' UNION '.join(branches)} }}"
 
 
+# One N-Triples term: an IRI, a blank node, or a literal with its language or datatype.
+_NT_TERM = re.compile(r'<([^>]*)>|_:(\S+)|"((?:[^"\\]|\\.)*)"(?:@([A-Za-z0-9-]+)|\^\^<([^>]*)>)?')
+
+
+def parse_nt(text: str, graph: Graph, iris: dict[str, URIRef] | None = None) -> None:
+    """Add the N-Triples ``text`` (TripleTrail's CONSTRUCT answers) to ``graph``. About five
+    times faster than rdflib's parser on the Reporter's data (#285: 9 MB in 0.2 s, not 1.1 s);
+    blank node labels are scoped to this ``text``."""
+    iris = {} if iris is None else iris
+    bnodes: dict[str, BNode] = {}
+
+    def term(m: re.Match):
+        iri, bn, lit, lang, dt = m.groups()
+        if iri is not None:
+            u = iris.get(iri)
+            if u is None:
+                u = iris[iri] = URIRef(unquote(iri) if "\\" in iri else iri)
+            return u
+        if bn is not None:
+            return bnodes.setdefault(bn, BNode())
+        if "\\" in lit:
+            lit = unquote(lit)
+        return Literal(lit, lang=lang, datatype=URIRef(dt) if dt else None)
+
+    def triples():
+        for line in text.split("\n"):
+            if not line or line.lstrip().startswith("#"):
+                continue
+            ts = [term(m) for m in _NT_TERM.finditer(line)]
+            if len(ts) != 3:
+                raise ValueError(f"not an N-Triples line: {line[:200]}")
+            yield ts[0], ts[1], ts[2], graph
+
+    graph.addN(triples())
+
+
 BATCH = 500  # elements per CONSTRUCT
+MAX_LABELS = 50_000  # concept labels kept between requests
 # Queries in flight per report. TripleTrail 0.3.4 does not push the VALUES of the focus into a
 # UNION of the chains: one CONSTRUCT with every chain took 1.7 s on PROD whatever the number of
 # tracks (even none), one CONSTRUCT per chain about 5 ms, so the chains go one per query.
@@ -771,6 +810,11 @@ class StopgapReporter:
             for elements, tracks in per_route
         ]
 
+    async def findings(self, env: str, tracks: Sequence[str], train: Train) -> dict[str, list[Finding]]:
+        """Every rule's findings on each of ``tracks`` (#294: two versions of a track compared)."""
+        focus = [t for t in dict.fromkeys(tracks) if is_iri(t)]
+        return await self._findings(env, focus, train) if focus else {}
+
     async def _findings(self, env: str, focus: list[str], train: Train) -> dict[str, list[Finding]]:
         """Every rule's findings on each track of ``focus``."""
         combined = combine(self.rules, train)
@@ -790,14 +834,16 @@ class StopgapReporter:
             ),
             self._curated(env, focus),
         )
-        data = Graph()
+        # SimpleMemory: a third of the default store's time to fill, no slower to read here (#285)
+        data = Graph(store="SimpleMemory")
         # chains sharing a first step return its triples again: parse each line once (#275). Blank
         # node labels are scoped to their document, so a part with one is parsed on its own.
+        iris: dict[str, URIRef] = {}
         plain = [nt for nt in parts if "_:" not in nt]
-        data.parse(data="\n".join(dict.fromkeys(line for nt in plain for line in nt.splitlines() if line)), format="nt")
+        parse_nt("\n".join(dict.fromkeys(line for nt in plain for line in nt.splitlines() if line)), data, iris)
         for nt in parts:
             if "_:" in nt:
-                data.parse(data=nt, format="nt")
+                parse_nt(nt, data, iris)
         labels = await self._labels_of(env, data, combined)
         vehicles = {v.id: v.label for v in train.vehicles}
         kinds = group_kinds(train)
@@ -839,6 +885,8 @@ class StopgapReporter:
         for v in combined.values:
             iris |= {x for x in _list(v.value) if isinstance(x, str) and is_iri(x)}
         todo = sorted(i for i in iris if i not in self.labels and is_iri(i))
+        if len(self.labels) + len(todo) > MAX_LABELS:  # IRIs a client sends are kept too: bounded (#289)
+            self.labels.clear()
         try:
             for i in range(0, len(todo), BATCH):
                 chunk = todo[i : i + BATCH]

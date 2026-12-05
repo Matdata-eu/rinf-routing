@@ -26,6 +26,23 @@ test('find a place by name or by code, keyboard only', async ({ page }) => {
   await expect(page.getByText('No operational point matches "zzz"')).toBeVisible();
 });
 
+test('Enter before the suggestions arrive takes the first match once they do', async ({ page }) => {
+  await open(page);
+  // A slow planner: the answer comes 800 ms after the typing.
+  await page.route((u) => u.pathname === '/api/places', async (r) => { await new Promise((res) => setTimeout(res, 800)); await r.fallback(); });
+  await from(page).fill('Antwerpen');
+  await from(page).press('Enter');
+  await expect(from(page)).toHaveValue(/^Antwerpen.+/); // the place's full name, not what was typed
+  await expect(page.getByRole('listbox', { name: 'From suggestions' })).toBeHidden();
+  // Not sent meanwhile: the form is still on the Plan screen.
+  await expect(page).not.toHaveURL(/screen=plans/);
+  // No match: the note says so and nothing is picked.
+  await to(page).fill('Xyzzy');
+  await to(page).press('Enter');
+  await expect(page.getByText(/No operational point matches "Xyzzy"/)).toBeVisible();
+  await expect(to(page)).toHaveValue('Xyzzy');
+});
+
 test('missing fields are named, and focus goes to the first', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Find routes' }).click();
