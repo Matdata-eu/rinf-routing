@@ -8,6 +8,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
   (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
   (rinf-atlas#212).
+- Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
+  is not a placeholder asks for a specific check; the rule never fails (rinf-atlas#212).
+- Every rule is not applicable where the track or its contact line states `era:notApplicable`
+  for the property the rule reads; the network build copies those statements (ADR 0004).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).

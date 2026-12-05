@@ -84,6 +84,7 @@ class _Terms:
 
 COMPAT = _Terms("http://w3id.org/tripletrail/compat#")
 RR = _Terms("http://w3id.org/rinf-routing/ns#")
+ERA_NOT_APPLICABLE = URIRef(rule_data.NOT_APPLICABLE)
 SKOS_PREF = "http://www.w3.org/2004/02/skos/core#prefLabel"
 RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
 log = logging.getLogger(__name__)
@@ -572,6 +573,11 @@ class Evaluator:
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if g.value(node, RR.checkOnly) == Literal(True):
+            # nothing RINF gives can be compared (free text): a track with a value passes, and
+            # rr:checkPath turns a value worth a look into unknown (architect, rinf-atlas#212)
+            edge = self._edge(node, data, focus, path)
+            return Outcome(PASS, edge) if edge else self._missing(node, data, focus, fail_missing)
         # rr:valueAlias: a vehicle value that stands for a track value (axle counters, wheel detector)
         have = {str(v) for v in train}
         train += [s for a, s in rule_data.value_aliases(g, node) if a in have and s not in have]
@@ -651,6 +657,8 @@ class Evaluator:
         g = self.g
         if g.value(node, RR.whenMissing) == RR.NotApplicable:
             return Outcome(NOT_APPLICABLE, [], _en(g, node, RR.missingReason) or "RINF publishes no value here")
+        if self._stated_not_applicable(node, data, focus):
+            return Outcome(NOT_APPLICABLE, [], "RINF states this parameter does not apply here")
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
             # the other rule's track values, its rr:impliedValue too (contact line type /40)
@@ -659,6 +667,31 @@ class Evaluator:
                 reason = _en(g, node, RR.missingReason) or "The system is absent on this track"
                 return Outcome(NOT_APPLICABLE, [], reason)
         return Outcome(FAIL if fail_missing else UNKNOWN, [])
+
+    def _stated_not_applicable(self, node, data: Graph, focus) -> bool:
+        """The track, or the node the rule's path reads its value from (the contact line), states
+        era:notApplicable for the path's last property: RINF's own statement, not missing data
+        (architect, rinf-atlas#212). An rr:impliedValue for that case is read first, in _edge."""
+        path = self.g.value(node, COMPAT.edgePath)
+        if path is None:
+            return False
+        for chain in rule_data._alternatives(self.g, path):
+            if not chain or chain[-1].inverse:
+                continue
+            nodes = [focus]
+            for step in chain[:-1]:
+                nodes = [
+                    o
+                    for n in nodes
+                    for o in (
+                        data.subjects(URIRef(step.predicate), n)
+                        if step.inverse
+                        else data.objects(n, URIRef(step.predicate))
+                    )
+                ]
+            if any((n, ERA_NOT_APPLICABLE, URIRef(chain[-1].predicate)) in data for n in nodes):
+                return True
+        return False
 
     def _linked(self, link, data: Graph, focus) -> list:
         """rr:linked: the features of rr:featureClass linked to the track by rr:path (its tunnels)."""

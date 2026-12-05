@@ -22,7 +22,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from rdflib import RDF, Graph, Namespace, URIRef
+from rdflib import RDF, Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
 
 from ..config import get_settings
@@ -56,6 +56,9 @@ class Step:
 
 
 Chain = tuple[Step, ...]
+
+# era:notApplicable: a RINF feature names the parameters that do not apply to it
+NOT_APPLICABLE = "http://data.europa.eu/949/notApplicable"
 
 
 def rules_path() -> Path:
@@ -138,6 +141,9 @@ def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
+        for c in here:  # RINF's own "does not apply here" for the parameter (architect, rinf-atlas#212)
+            if c and not c[-1].inverse:
+                implied.setdefault(c[:-1] + (Step(NOT_APPLICABLE),), set()).add(f"<{c[-1].predicate}>")
         for b in g.objects(rule, RR.brakingDistance):  # speed and gradient, read beside the rule's path
             for p in (RR.speedPath, RR.gradientPath):
                 if (extra := g.value(b, p)) is not None:
@@ -337,6 +343,8 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
         key = g.value(rule, RR.key)
         if key is None or rule in subs or (rule, RR.brakingDistance, None) in g:
             continue  # a braking distance rule is the evaluator's alone: compat cannot compute it
+        if g.value(rule, RR.checkOnly) == Literal(True):
+            continue  # nothing to compare: only the evaluator's specific check (rinf-atlas#212)
         vp = _vehicle_path(g, rule)
         fields = list(g.objects(rule, COMPAT.field))
         own = [f for f in fields if g.value(f, RR.key) is None]  # a field with rr:key reads an input

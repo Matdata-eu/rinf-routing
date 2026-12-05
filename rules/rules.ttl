@@ -312,8 +312,8 @@ rule:maxTrainCurrent a compat:Rule ;
 
 # ERATV 4.10.4 against RINF 1.1.1.2.2.3, TSI OPE Appendix D1 (rinf-atlas#212). Both are per
 # pantograph, so the highest value of a raised pantograph counts, not the sum. A contact line
-# that states era:notApplicable for it (PROD 2026-12-05: 18,287 electrified running tracks)
-# stays unknown, as a missing value does (69,387; 27,964 have a value).
+# that states era:notApplicable for it (PROD 2026-12-05: 18,287 electrified running tracks) is
+# not applicable, as for every rule; a missing value is unknown (69,387; 27,964 have a value).
 rule:standstillCurrent a compat:Rule ;
     rdfs:label "Maximum current at standstill per pantograph"@en ;
     rdfs:comment "The contact line's maximum current at standstill per pantograph is not below the current each raised pantograph of the train draws at standstill (A), for heating and air conditioning."@en ;
@@ -334,6 +334,36 @@ rule:standstillCurrent a compat:Rule ;
     rr:mitigation rr:ReplanTrain, rr:TractionChange, rr:OtherRoute ;
     sh:message "The contact line allows {edge} A per pantograph at standstill and the train draws {vehicle} A, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no maximum current at standstill per pantograph for this contact line."@en .
+
+# ERATV 4.10.15 against RINF 1.1.1.2.5.2 (rinf-atlas#212). RINF gives the permitted contact force
+# as free text (formulas, ranges, prose; 190 distinct values on PROD 2026-12-05), so nothing is
+# compared: a train with a mean contact force passes where the track has a value, and a value
+# that is not a placeholder asks for a specific check (architect). "N/A" (CH, 22,841 running
+# tracks) and "NOT APPLICABLE" (HU, 1,619) are placeholders. DB's "AC C" (26,628) stays a check:
+# what it means could not be confirmed from free ERA material.
+rule:contactForce a compat:Rule ;
+    rdfs:label "Mean contact force"@en ;
+    rdfs:comment "The contact force the track permits is published as text, so it is not compared: a train with a stated mean contact force passes where RINF gives a value, and needs a specific check where that value is more than a placeholder. It never fails."@en ;
+    rr:key "contactForce" ;
+    rr:order 71 ;
+    rr:paramGroup "Energy"@en ;
+    rr:unit "N" ;
+    rr:group "energy" ;
+    compat:vehiclePath ( era:configDependentParameter era:vehicleContactForce ) ;
+    compat:edgePath era:permittedContactForce ;
+    compat:constraint sh:hasValue ;
+    rr:checkOnly true ;
+    rr:checkPath era:permittedContactForce ;
+    rr:checkIgnore "N/A", "NOT APPLICABLE" ;
+    rr:checkMessage "Specific check needed: the track permits a contact force of {check}, which RINF gives as text."@en ;
+    rr:noneFrom rule:energySupplySystem ;
+    rr:missingReason "No contact line"@en ;
+    rr:combineBy rr:Max ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:ReplanTrain, rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track permits a contact force of {edge} and the train's pantographs press with {vehicle} N, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no permitted contact force for this track."@en .
 
 # The track's requirement for raised pantographs is a table: per speed, how many may be raised
 # and how far apart they must be at least. Only the rows at the train's maximum speed or above

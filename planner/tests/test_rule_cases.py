@@ -45,6 +45,8 @@ def test_four_cases(key):
     want = RESULTS
     if RULES.value(_rule(key), RR.whenMissing) == RR.NotApplicable:
         want = (RESULTS - {"unknown"}) | {"not_applicable"}
+    if RULES.value(_rule(key), RR.checkOnly) is not None:  # never fails: text to check (#212)
+        want = want - {"fail"}
     assert {c["expect"] for c in doc["cases"]} >= want
     for c in doc["cases"]:
         track = Graph().parse(data=TRACK_PREFIXES + c["track"], format="turtle")
