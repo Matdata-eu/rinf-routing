@@ -30,6 +30,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
+  tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
+  failure step prints the planner's error-level lines.
 - Driver cover: where the driver changes, a border link or a run inside a station just before
   the change goes to the next driver, so the change is at the border point of the first driver's
   network (Gouvy-Frontière, not Troisvierges across the border) (#237).
