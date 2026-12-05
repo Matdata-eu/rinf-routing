@@ -1,31 +1,10 @@
 // Drivers kept in this browser (#196, ADR 0016). Personal data (ADR 0007): stored in
 // localStorage only, never in a link, and sent to the planner only for one cover analysis.
-// The shape mirrors Driver of ADR 0016 (PR 206); switch to the generated types once it is on main.
+// The shape is Driver of ADR 0016, generated in api/types.ts.
+import type { Driver, LanguageSkill, RouteKnowledge, SystemCompetence, VehicleCompetence } from '../api/types';
 
-export interface VehicleCompetence { vehicle?: string | null; eratv?: string | null; series?: string | null; valid_until?: string | null }
-export interface RouteKnowledge {
-  kind: 'section' | 'line' | 'between';
-  section?: string | null;
-  line_id?: string | null;
-  country?: string | null;
-  from_op?: string | null;
-  to_op?: string | null;
-  valid_until?: string | null;
-}
-export interface SystemCompetence { system: string; valid_until?: string | null }
-export type LanguageLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'native';
-export interface LanguageSkill { lang: string; level: LanguageLevel }
-export interface Driver {
-  id: string;
-  code: string;
-  name?: string | null;
-  category?: 'A' | 'B';
-  pool?: string | null;
-  vehicles?: VehicleCompetence[];
-  routes?: RouteKnowledge[];
-  systems?: SystemCompetence[];
-  languages?: LanguageSkill[];
-}
+export type { Driver, LanguageSkill, RouteKnowledge, SystemCompetence, VehicleCompetence };
+export type LanguageLevel = LanguageSkill['level'];
 /** Labels the browser keeps beside a driver for IRIs it shows (sections, places, systems); never sent. */
 export interface SavedDriver extends Driver { labels?: Record<string, string> }
 
