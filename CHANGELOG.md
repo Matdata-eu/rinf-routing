@@ -7,6 +7,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Diagnosis: a staged request (alternatives, transloading allowed) cut by a gauge break says
   when no transloading or gauge change facility is listed at the break (#307, ADR 0015).
+- Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
+  longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
+  require them (rinf-atlas#158). Network schema 9.
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
