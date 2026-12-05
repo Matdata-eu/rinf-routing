@@ -147,3 +147,11 @@ def test_meta_has_an_etag(client):
     assert {x["key"] for x in r.json()["rules"]} >= {"wheelSetGauge", "axleLoad"}
     again = client.get("/api/meta", headers={"If-None-Match": r.headers["etag"]})
     assert again.status_code == 304 and again.headers["etag"] == r.headers["etag"]
+
+
+async def test_rules_come_in_their_shared_order():
+    """rr:order (rinf-atlas#176): the vehicle editor lists the rules as RINF Atlas does."""
+    _, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))
+    orders = [i.order for i in infos.values()]
+    assert None not in orders and orders == sorted(orders)
+    assert list(infos)[:2] == ["wheelSetGauge", "gaugingProfile"]
