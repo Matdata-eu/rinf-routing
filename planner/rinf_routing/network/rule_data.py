@@ -251,6 +251,14 @@ class VehiclePath:
     # rr:anyOf (ETCS or class B): the group's name; the profile writes the values of all the
     # group's rules at the group's predicate (network/tiers.py), with a withoutValue's matches too.
     any_of: str | None = None
+    # rr:valueAlias: a vehicle value that stands for a track value (ERATV's axle counters is RINF's
+    # wheel detector), so the profile writes the track value too.
+    aliases: tuple[tuple[str, str], ...] = ()
+
+    def with_aliases(self, values: list) -> list:
+        """The train's values plus the track value each rr:valueAlias stands for."""
+        have = {str(v) for v in values}
+        return values + sorted({same for alias, same in self.aliases if alias in have} - have)
 
     def with_without(self, values: list) -> list:
         """The train's values plus rr:withoutMatches when they include the rule's withoutValue."""
@@ -298,6 +306,13 @@ def _vehicle_path(g: Graph, node) -> VehiclePath | None:
     return VehiclePath(predicates, float(factor) if factor is not None else None)
 
 
+def value_aliases(g: Graph, rule) -> tuple[tuple[str, str], ...]:
+    """A rule's rr:valueAlias pairs: (the vehicle value, the track value it stands for)."""
+    return tuple(
+        sorted((str(g.value(a, RR.value)), str(g.value(a, RR.sameAs))) for a in g.objects(rule, RR.valueAlias))
+    )
+
+
 def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
     """Rule key to where the rule reads the vehicle's value (profiles, ADR 0013).
 
@@ -329,6 +344,7 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
                 without=str(w) if (w := g.value(rule, RR.withoutValue)) is not None else None,
                 without_matches=frozenset(str(v) for v in g.objects(rule, RR.withoutMatches)),
                 any_of=str(a) if (a := g.value(rule, RR.anyOf)) is not None else None,
+                aliases=value_aliases(g, rule),
             )
     return out
 

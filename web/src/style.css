@@ -153,11 +153,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .layer-ctrl label { display: block; white-space: nowrap; cursor: pointer; }
 
 @media (max-width: 720px) {
-  .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  #panel { overflow-wrap: anywhere; }
   #panel { border-right: 0; border-bottom: 1px solid var(--border); max-height: 40vh; padding: 14px 16px; }
   .top { padding-top: 8px; }
   .screens { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; min-height: 44px; }
   .spacer { display: none; }
+}
+/* Short and narrow, as at 200 % zoom and more (WCAG 1.4.10): the page scrolls as a whole, the
+   panel at its full height and the map below it tall enough for its strip and legend. */
+@media (max-width: 720px) and (max-height: 560px) {
+  #app { height: auto; min-height: 100%; }
+  .body { grid-template-rows: auto auto; }
+  #panel { max-height: none; overflow: visible; }
+  #map { height: max(320px, 80vh); }
 }
 
 /* Plan screen */
@@ -210,7 +219,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pin-avoid { background: #fff; color: #b3261e; border: 3px solid #b3261e; font-size: 13px; }
 
 /* Plans screen */
-.plans { display: grid; gap: 12px; margin-top: 8px; }
+.plans { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 8px; }
 .plans h3 { margin: 4px 0 0; font-size: 16px; }
 .journey { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
 .note { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
@@ -235,6 +244,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lv-D { background: var(--lv-D-bg); color: var(--lv-D-ink); }
 .lv-E { background: var(--lv-E-bg); color: var(--lv-E-ink); }
 .lv-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px 3px 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+/* A long level name wraps on a narrow screen rather than widen the page (WCAG 1.4.10). */
+.plan-head .lv-badge, .strip-info .lv-badge { white-space: normal; min-width: 0; }
 .map-legend { color: var(--text); position: absolute; left: 12px; bottom: 28px; z-index: 2; background: var(--surface); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; box-shadow: var(--shadow); max-width: 320px; }
 .lv-legend { display: grid; gap: 2px; }
 .lv-legend summary { display: flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -305,6 +316,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .train-strip { display: flex; gap: 3px; align-items: flex-end; width: max-content; }
 .tv { position: relative; height: 30px; border-radius: 4px; background: var(--accent-soft); border: 1.5px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text); box-sizing: border-box; }
 .tv.cab { border-top-left-radius: 14px; background: var(--accent); color: var(--on-accent); }
+.tv.traction:not(.cab) { background: color-mix(in srgb, var(--accent) 38%, var(--surface)); }
 .tv.tail::after { content: ''; position: absolute; right: -4px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--lv-E-ink); }
 .tv.no-length { border-style: dashed; }
 .tv.fold { background: none; border: 1.5px dashed var(--border); color: var(--muted); padding: 0 6px; width: auto; }
@@ -489,6 +501,62 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .fac-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .fac-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .fac-form { display: grid; gap: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 6px; }
+
+/* Staged plans: legs and handovers (#215). */
+.legs { display: grid; gap: 6px; }
+.leg-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.leg-bar-part { color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; min-width: 16px; }
+.leg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.leg-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.leg-handover { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--text-2); }
+@media (max-width: 420px) { .leg-item { grid-template-columns: 20px minmax(0, 1fr); } .leg-item .lv-badge { grid-column: 2; justify-self: start; } }
+.leg-no, .ho-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ho-mark { border-radius: 5px; background: var(--text); color: var(--surface); }
+
+/* Derive trains (#213). */
+.derive { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.derive summary { cursor: pointer; font-weight: 600; }
+.derive[open] { display: grid; gap: 8px; }
+.derive-list { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+
+/* Drivers (#196). */
+.drivers { display: grid; gap: 12px; margin-top: 12px; }
+.drv-actions { flex-wrap: wrap; }
+.drv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.drv-card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.drv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.drv-head h3 { margin: 0; font-size: 15px; }
+.drv-card p { margin: 2px 0 0; }
+.drv-files { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.drv-files h3 { margin: 0; font-size: 15px; }
+.drv-form { display: grid; gap: 14px; }
+.drv-form > h3 { margin: 4px 0 0; font-size: 17px; }
+.drv-form > h3:focus { outline: none; }
+.drv-fs { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.drv-fs .help { margin: 0; }
+.drv-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.drv-row { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; background: var(--bg); }
+.drv-row > .btn.small { justify-self: start; }
+.drv-row .field.small .fld { max-width: 12rem; }
+.drv-status:empty { display: none; }
+.drv-status { margin-top: 8px; font-size: 13px; }
+
+/* Compare trains on one journey (#181). */
+.cmp-pick { display: grid; gap: 8px; margin-bottom: 12px; }
+.cmp-pick fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+.cmp-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.cmp-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cmp-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.cmp-table caption { text-align: left; padding: 6px 8px; font-weight: 600; }
+.cmp-table th, .cmp-table td { padding: 4px 6px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
+.cmp-table thead th { background: var(--surface-2); font-size: 12.5px; min-width: 7em; }
+.cmp-table tbody th { font-weight: 500; min-width: 9em; }
+.cmp-best th, .cmp-best td { background: var(--surface-2); }
+.cmp-cell { display: grid; gap: 2px; justify-items: start; width: 100%; background: none; border: 0; padding: 2px; border-radius: 6px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cmp-cell:hover { background: var(--accent-soft); }
+.cmp-cell .lv-badge { font-size: 11.5px; padding: 2px 8px 2px 4px; }
+.cmp-text { font-size: 12px; color: var(--muted); }
+.cmp-na { color: var(--muted); font-weight: 700; padding: 0 6px; }
 
 /* Handover places on the map (#216). */
 .maplibregl-popup-content { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
