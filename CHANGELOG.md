@@ -17,6 +17,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: the Network view (#159). Every section in the map view coloured by the level a chosen
+  train reaches on it on a chosen date (`POST /api/network/levels`), with a filter and a count
+  per level, and a note when the planner sends only part of the view. Clicking a section shows its
+  findings, worst first (`POST /api/network/edge`), and says why its level can be lower than the
+  map's; two clicks on empty map start a journey
+  between them on the Plan screen. Light and dark.
 - `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
   their kinds, gauges and operational point, for the map layer and the journey form.
 - Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
