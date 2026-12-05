@@ -28,6 +28,25 @@ it, and 503 with `Retry-After` when the heavy endpoints (journeys, compare, diag
 and edge, driver cover) are all busy for longer than the wait. Liveness, readiness and metrics
 (`/healthz`, `/readyz`, `/metrics`) are described in docs/operations.md.
 
+## Errors
+
+Errors answer `{"detail": "…"}`. Those a client should tell apart also carry a stable,
+machine-readable `reason` (#411), so a client maps them to its own message without matching
+text:
+
+| Status | `reason` | When | `Retry-After` |
+|---|---|---|---|
+| 429 | `rate_limited` | The client is over the rate limit (`RR_RATE_LIMIT_PER_MIN`) | yes |
+| 503 | `busy` | Every slot for heavy requests stayed taken for `RR_HEAVY_WAIT_S` | yes |
+| 503 | `tripletrail` | TripleTrail does not answer | 10 s |
+| 503 | `not_built` | The environment has no routing network yet (a new stack before its first build, #299): a journey, compare or diagnose that would otherwise answer 404 for a place or 422 for a date | 60 s |
+
+While a network is rebuilt after a sync or a deploy, the old one keeps answering: `/api/meta`
+says `rebuilding: true` for that environment (see below), and answers may be slower or from the
+previous data. A planner worker only takes requests once it has warmed up (#394), so a client
+never sees a cold worker. `GET /api/meta` also says `demo: true` on a public demo instance
+(`RR_DEMO`).
+
 ## GET /api/places
 
 `q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,

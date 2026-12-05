@@ -58,6 +58,8 @@ class Settings:
     rate_limit_burst: int = field(default_factory=lambda: int(_env("RR_RATE_LIMIT_BURST", "20")))
     max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "2")))
     heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
+    # A public demo instance (#411): the web shows a notice; /api/meta says so.
+    demo: bool = field(default_factory=lambda: _env("RR_DEMO", "0").strip().lower() in ("1", "true", "yes", "on"))
 
     def routebook_url(self, env: str) -> str | None:
         """RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's "Open in Routebook"

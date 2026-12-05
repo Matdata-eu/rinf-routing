@@ -794,6 +794,11 @@ class Environment(_Model):
     id: str
     label: str
     data_version: str | None = None
+    rebuilding: bool = Field(
+        default=False,
+        description="The routing network is not built yet, or not from the data TripleTrail holds now: a rebuild is "
+        "due or running (#299), so answers may be slow or from the previous data for a while (#411)",
+    )
     describe_url: str | None = Field(
         default=None,
         description="RINF Describe's base URL for this environment, to link an element's page; none when not configured",
@@ -807,6 +812,7 @@ class Environment(_Model):
 
 class Meta(_Model):
     version: str
+    demo: bool = Field(default=False, description="A public demo instance on public RINF data (RR_DEMO, #411)")
     environments: list[Environment]
     rules: list[RuleInfo]
     inputs: list[VehicleParam] = Field(
@@ -814,6 +820,13 @@ class Meta(_Model):
         description="Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, "
         "braked mass percentage, brake position, service (#349). A choice lists its rr:option values.",
     )
+
+
+class ErrorBody(_Model):
+    """An error answer. ``reason`` is set on the errors a client should tell apart (docs/api.md, Errors)."""
+
+    detail: str
+    reason: Literal["busy", "tripletrail", "not_built", "rate_limited"] | None = None
 
 
 class Health(_Model):
