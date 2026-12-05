@@ -21,10 +21,10 @@ export const PSEUDO = 'en-XA';
 const LOADERS: Record<string, () => Promise<{ default: Messages }>> = typeof import.meta.glob === 'function' ? import.meta.glob<{ default: Messages }>('./locales/*.ts') : {};
 const codeOf = (path: string) => path.replace(/^.*\/([^/]+)\.ts$/, '$1');
 
-/** The languages offered: English, every file in ./locales/, and the pseudo-locale in development. */
 /** Real languages only: the language picker goes in the top bar once there are two. */
 export const translated = () => [SOURCE, ...Object.keys(LOADERS).map(codeOf)];
 
+/** The languages offered: English, every file in ./locales/, and the pseudo-locale in development. */
 export function languages(): string[] {
   const codes = [SOURCE, ...Object.keys(LOADERS).map(codeOf).sort()];
   if (import.meta.env?.DEV) codes.push(PSEUDO);
@@ -185,6 +185,9 @@ export function num(n: number, digits = 0): string {
   if (!nf.has(k)) nf.set(k, new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }));
   return nf.get(k)!.format(n);
 }
+
+/** A number with exactly `digits` decimals ("50.8500"), for coordinates. */
+export const fixed = (n: number, digits: number) => new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(n);
 
 /** Whole kilometres ("1,234"); the unit is part of the message. */
 export const km = (n: number) => num(Math.round(n));

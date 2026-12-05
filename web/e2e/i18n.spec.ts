@@ -17,27 +17,22 @@ const NOT_YET = [
   'src/screens/detail.ts',
   'src/screens/drivers.ts',
   'src/screens/network.ts',
-  'src/screens/plan.ts',
   'src/screens/plans.ts',
   'src/screens/trains.ts',
   'src/state/drivers.ts',
   'src/state/eratv-values.ts',
-  'src/state/facilities.ts',
   'src/state/plan-export.ts',
   'src/state/train-link.ts',
   'src/state/transfer.ts',
   'src/ui/datasets.ts',
-  'src/ui/date-field.ts',
   'src/ui/diagnosis.ts',
   'src/ui/driver-cover.ts',
   'src/ui/files.ts',
   'src/ui/legs.ts',
-  'src/ui/place-field.ts',
   'src/ui/plan-text.ts',
   'src/ui/print-sheet.ts',
   'src/ui/route-strip.ts',
   'src/ui/share.ts',
-  'src/ui/staged-options.ts',
   'src/ui/train-builder.ts',
   'src/ui/vehicle-editor.ts',
 ];
@@ -95,6 +90,18 @@ test('pseudo-locale: the top bar, Help and the guide only show catalogue text', 
   expect(await untranslated(page.getByRole('dialog'))).toEqual([]);
   // The page still says it is English: the pseudo-locale is English, disguised.
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('pseudo-locale: the Plan screen, its errors and the handover form', async ({ page }) => {
+  await pseudo(page);
+  await page.goto('/');
+  await expect(page.locator('#screen-title')).toHaveText(/^⟦.*⟧$/);
+  await page.locator('form.plan button[type=submit]').click();
+  await expect(page.locator('.err-summary')).toBeVisible();
+  await page.locator('details.staged > summary').click();
+  await page.locator('#fac-add').click();
+  await page.locator('form.plan .endpoints > .row button.link').click();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
 });
 
 test('language: the browser\'s, else English; the picker in Help draws the app again', async ({ browser }) => {

@@ -30,7 +30,7 @@ test('date: today by default, the change dates as choices, and the date in the r
   await expect(page.getByText('Plans use the network as it is today.')).toBeVisible();
   const chips = page.getByRole('list', { name: 'The data changes on' }).getByRole('button');
   await expect(chips).toHaveText(['1 Jan 2027', '1 Mar 2027', '13 Jun 2027', '12 Dec 2027', '1 Jan 2028', '10 Dec 2028']);
-  await expect(chips.first()).toHaveAttribute('title', '1 element start');
+  await expect(chips.first()).toHaveAttribute('title', '1 element starts');
   await page.getByRole('button', { name: 'Show all 8' }).click();
   await expect(chips).toHaveCount(8);
 

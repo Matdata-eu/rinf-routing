@@ -2,6 +2,7 @@
 import { placeName, searchPlaces } from '../api/places';
 import type { Place } from '../api/types';
 import { h } from './dom';
+import { fixed, t } from '../i18n';
 
 export interface PlaceValue {
   place: Place | null;
@@ -11,7 +12,7 @@ export interface PlaceValue {
 
 export function valueText(v: PlaceValue): string {
   if (v.place) return placeName(v.place);
-  if (v.point) return `Map point ${v.point.lat.toFixed(4)}, ${v.point.lon.toFixed(4)}`;
+  if (v.point) return t('place.mapPoint', { lat: fixed(v.point.lat, 4), lon: fixed(v.point.lon, 4) });
   return '';
 }
 
@@ -22,10 +23,10 @@ export function placeField(opts: { label: string; help: string; value: PlaceValu
   const input = h('input', {
     id, class: 'fld', type: 'text', role: 'combobox', autocomplete: 'off', 'aria-autocomplete': 'list',
     'aria-expanded': 'false', 'aria-controls': `${id}-list`, 'aria-describedby': `${id}-help ${id}-err`,
-    placeholder: 'Name or code',
+    placeholder: t('place.placeholder'),
   }) as HTMLInputElement;
   input.value = valueText(opts.value);
-  const list = h('ul', { id: `${id}-list`, role: 'listbox', class: 'suggest', 'aria-label': `${opts.label} suggestions`, hidden: true });
+  const list = h('ul', { id: `${id}-list`, role: 'listbox', class: 'suggest', 'aria-label': t('place.suggestions', { label: opts.label }), hidden: true });
   const note = h('div', { class: 'suggest-note', role: 'status' });
   const err = h('div', { id: `${id}-err`, class: 'err' });
   let options: Place[] = [];
@@ -59,20 +60,20 @@ export function placeField(opts: { label: string; help: string; value: PlaceValu
       note.textContent = '';
       return;
     }
-    note.textContent = 'Searching…';
+    note.textContent = t('place.searching');
     let found: Place[];
     try {
       found = await searchPlaces(q);
     } catch {
-      if (mine === query) note.textContent = 'Places cannot be searched right now. Try again, or click the map.';
+      if (mine === query) note.textContent = t('place.searchFailed');
       return;
     }
     if (mine !== query) return;
     options = found;
-    note.textContent = found.length ? '' : `No operational point matches "${q}". Try another name, a code, or click the map.`;
+    note.textContent = found.length ? '' : t('place.noMatch', { q });
     list.replaceChildren(
       ...found.map((p, i) => {
-        const li = h('li', { id: `${id}-opt-${i}`, role: 'option', 'aria-selected': 'false' }, h('span', {}, p.label), h('span', { class: 'mono' }, [p.country, p.uopid].filter(Boolean).join(' · ')));
+        const li = h('li', { id: `${id}-opt-${i}`, role: 'option', 'aria-selected': 'false', translate: 'no' }, h('span', {}, p.label), h('span', { class: 'mono' }, [p.country, p.uopid].filter(Boolean).join(' · ')));
         li.addEventListener('mousedown', (ev) => {
           ev.preventDefault();
           pick(p);

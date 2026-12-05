@@ -66,21 +66,25 @@ export function literals(src: string): Literal[] {
 const CODE_BEFORE = [
   /\b(?:t|rich)\(\s*$/, /\bimport\s*\(?\s*$/, /\bfrom\s*$/, /\bimport\s+[^;]*$/,
   /(?:querySelector(?:All)?|closest|getElementById|matches|addEventListener|removeEventListener|createElement(?:NS)?|setAttribute|getAttribute|removeAttribute|hasAttribute|toggleAttribute|dispatchEvent|getItem|setItem|removeItem|matchMedia|Event|getLayer|getSource|addLayer|addSource|setPaintProperty|setLayoutProperty|setFilter|on|off|once)\(\s*$/,
-  /(?:class|className|id|href|type|role|rel|name|value|for|lang|accept|autocomplete|inputmode|pattern|download|src|method|key|kind|tabindex|'aria-(?:describedby|labelledby|controls|haspopup|live|current|expanded|selected|hidden|pressed|modal|invalid|required|sort|owns|activedescendant|autocomplete|atomic)'|'data-[\w-]+')\s*:\s*$/,
+  /(?:class|className|style|id|href|type|role|rel|name|value|for|lang|accept|autocomplete|inputmode|pattern|download|src|method|key|kind|tabindex|'aria-(?:describedby|labelledby|controls|haspopup|live|current|expanded|selected|hidden|pressed|modal|invalid|required|sort|owns|activedescendant|autocomplete|atomic)'|'data-[\w-]+')\s*:\s*$/,
   /console\.\w+\(\s*$/, /(?:===|!==|==|!=|case)\s*$/, /\bnew URL\(\s*$/, /\bfetch\(\s*$/,
 ];
 
 /** Reads as text for people: two words, a capitalised word, or a sentence end. */
 export function looksLikeText(s: string): boolean {
   const plain = s.replace(/\{\}/g, ' ').trim();
+  // A template that puts a word next to a value: "{} suggestions", "{} km".
+  const parts = s.split('{}');
+  if (parts.length > 1 && !/^[#./]|^--|:\/\//.test(s) && parts.some((part, i) => !/[=&?]/.test(part)
+    && ((i > 0 && /^\s+[A-Za-z]{2,}/.test(part)) || (i < parts.length - 1 && /[A-Za-z]{2,}\s+$/.test(part))))) return true;
   if (!/[A-Za-z]{2,}/.test(plain)) return false;
   if (/^</.test(plain)) return false; // fixed markup (icons)
   if (/^(?:https?:|mailto:|data:|#|\.|\/|[\w-]+:\/\/)/.test(plain)) return false; // URLs, selectors, paths
-  if (/^[\w.-]+$/.test(plain) && !/^[A-Z][a-z]{2,}$/.test(plain)) return false; // keys, ids, classes
+  if (/^[\w.-]+$/.test(plain) && !/^[A-Z][a-z]+$/.test(plain)) return false; // keys, ids, classes
   if (/^[a-z][\w-]*(?:\s+[a-z][\w-]*)*$/.test(plain) && /-/.test(plain)) return false; // class lists
   if (/^[\d\s.,%a-z()-]+$/.test(plain) && /\d/.test(plain)) return false; // CSS values ("1px solid")
   if (/^[A-Z]{2,}(?:\s|$)/.test(plain) && plain.length <= 5) return false; // codes: PROD, UAT, CSV
-  return /[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(plain) || /^[A-Z][a-z]{2,}/.test(plain) || /[.:?!…]$/.test(plain);
+  return /[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(plain) || /^[A-Z][a-z]+/.test(plain) || /[.:?!…]$/.test(plain);
 }
 
 export interface Finding { file: string; line: number; text: string }
@@ -91,7 +95,7 @@ export function scan(file: string): Finding[] {
   return literals(src)
     .filter((l) => looksLikeText(l.text))
     .filter((l) => !CODE_BEFORE.some((re) => re.test(l.before)))
-    .filter((l) => !/^\s*:/.test(l.after)) // object keys: 'Key': …
+    .filter((l) => !(/^\s*:/.test(l.after) && /[{,]\s*$/.test(l.before))) // object keys: { 'Key': … }
     .filter((l) => !/i18n-ok/.test(lines[l.line - 1] ?? ''))
     .map((l) => ({ file, line: l.line, text: l.text }));
 }

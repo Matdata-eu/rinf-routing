@@ -4,13 +4,14 @@
 // out and the field still works.
 import { api } from '../api/client';
 import { h } from './dom';
+import { day, t } from '../i18n';
 
 export interface ChangeDate { date: string; starts?: number; ends?: number }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Date().toISOString().slice(0, 10);
 /** "1 Mar 2027" for an ISO date, read in UTC so the day never shifts. */
-export const dayText = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+export const dayText = (iso: string) => day(iso);
 
 /** Accepts `{dates: [{date, starts, ends}]}`, a bare list of those, or a list of ISO strings. */
 export function readChangeDates(body: unknown): ChangeDate[] {
@@ -38,13 +39,13 @@ export function dateField(opts: { value: string; env: string; onChange(v: string
   const input = h('input', { id: 'journey-date', class: 'fld', type: 'date', 'aria-describedby': 'journey-date-help journey-date-err' }) as HTMLInputElement;
   input.value = opts.value;
   const err = h('div', { id: 'journey-date-err', class: 'err' });
-  const todayBtn = h('button', { type: 'button', class: 'link' }, 'Today');
+  const todayBtn = h('button', { type: 'button', class: 'link' }, t('date.today'));
   const help = h('div', { id: 'journey-date-help', class: 'help' });
   const changes = h('div', { class: 'change-dates' });
   let all = false;
   let dates: ChangeDate[] = [];
 
-  const sayHelp = () => { help.textContent = input.value ? `Plans use the network as RINF says it is on ${dayText(input.value)}.` : 'Plans use the network as it is today. Pick a past or future date to plan on another day.'; };
+  const sayHelp = () => { help.textContent = input.value ? t('date.helpOn', { day: dayText(input.value) }) : t('date.helpToday'); };
   const set = (v: string, from?: HTMLElement) => {
     input.value = v;
     err.textContent = '';
@@ -55,7 +56,7 @@ export function dateField(opts: { value: string; env: string; onChange(v: string
     (from && document.contains(from) ? from : input).focus();
   };
   input.addEventListener('change', () => {
-    if (input.value && !ISO.test(input.value)) { err.textContent = 'Write the date as year-month-day, for example 2027-03-01.'; input.setAttribute('aria-invalid', 'true'); return; }
+    if (input.value && !ISO.test(input.value)) { err.textContent = t('date.format'); input.setAttribute('aria-invalid', 'true'); return; }
     set(input.value, input);
   });
   todayBtn.addEventListener('click', () => set('', todayBtn));
@@ -63,13 +64,13 @@ export function dateField(opts: { value: string; env: string; onChange(v: string
   function draw() {
     if (!dates.length) { changes.replaceChildren(); return; }
     const shown = all ? dates : dates.slice(0, SHOWN);
-    const more = dates.length > SHOWN ? h('button', { type: 'button', class: 'link' }, all ? 'Show fewer' : `Show all ${dates.length}`) : null;
+    const more = dates.length > SHOWN ? h('button', { type: 'button', class: 'link' }, all ? t('date.showFewer') : t('date.showAll', { n: dates.length })) : null;
     more?.addEventListener('click', () => { all = !all; draw(); (changes.querySelector('button.link:last-child') as HTMLElement | null)?.focus(); });
     changes.replaceChildren(
-      h('div', { class: 'lbl', id: 'change-dates-title' }, 'The data changes on'),
+      h('div', { class: 'lbl', id: 'change-dates-title' }, t('date.changesOn')),
       h('ul', { class: 'chips', 'aria-labelledby': 'change-dates-title' }, ...shown.map((c) => {
-        const what = [c.starts ? `${c.starts} element${c.starts === 1 ? '' : 's'} start` : '', c.ends ? `${c.ends} end` : ''].filter(Boolean).join(', ');
-        const b = h('button', { type: 'button', class: `chip date-chip${c.date === input.value ? ' on' : ''}`, 'aria-pressed': String(c.date === input.value), title: what || 'RINF data changes on this day' }, dayText(c.date));
+        const what = [c.starts ? t('date.starts', { n: c.starts }) : '', c.ends ? t('date.ends', { n: c.ends }) : ''].filter(Boolean).join(', ');
+        const b = h('button', { type: 'button', class: `chip date-chip${c.date === input.value ? ' on' : ''}`, 'aria-pressed': String(c.date === input.value), title: what || t('date.changes') }, dayText(c.date));
         b.addEventListener('click', () => set(c.date, b));
         return h('li', {}, b);
       })),
@@ -81,7 +82,7 @@ export function dateField(opts: { value: string; env: string; onChange(v: string
   changeDates(opts.env).then((d) => { dates = d; draw(); });
 
   const el = h('div', { class: 'date' },
-    h('div', { class: 'row' }, h('label', { class: 'lbl', for: 'journey-date' }, 'On'), h('span', { class: 'spacer' }), todayBtn),
+    h('div', { class: 'row' }, h('label', { class: 'lbl', for: 'journey-date' }, t('date.on')), h('span', { class: 'spacer' }), todayBtn),
     input, help, err, changes);
   return { el, input, set: (v: string) => { input.value = v; sayHelp(); draw(); } };
 }
