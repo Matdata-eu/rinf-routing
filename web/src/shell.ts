@@ -7,8 +7,13 @@ import { openDatasets } from './ui/datasets';
 import { setTheme, themePref, type ThemePref } from './state/theme';
 import { SHARED_TRAIN } from './state/journey-link';
 import { linkTrainCached, readLinkTrain } from './state/train-link';
-import { JOURNEY_KEYS, type LinkStore } from './state/url';
+import { JOURNEY_KEYS, type LinkStore, type Screen } from './state/url';
 import { h } from './ui/dom';
+import { guideOnFirstVisit } from './ui/guide';
+import { helpTitle } from './screens/help';
+
+/** The help section for each screen, for the "?" at the top (#257). */
+const HELP_FOR: Partial<Record<Screen, string>> = { plan: 'search', plans: 'levels', detail: 'levels', compare: 'levels', network: 'levels', trains: 'data', drivers: 'drivers' };
 
 export function envLabel(e: Environment): string {
   return e.data_version ? `${e.label} · data ${e.data_version}` : `${e.label} · data version unknown`;
@@ -63,6 +68,17 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   const uatNotice = h('div', { class: 'uat-notice', role: 'status', hidden: true });
 
   const banner = h('div', { id: 'banner', role: 'alert', hidden: true });
+  // "?": help about the screen in view (#257).
+  const helpButton = h('a', { class: 'help-link top-help', href: '#screen=help' }, '?');
+  const setHelp = () => {
+    const topic = HELP_FOR[store.get().screen] ?? '';
+    helpButton.setAttribute('href', `#screen=help${topic ? `&topic=${topic}` : ''}`);
+    helpButton.setAttribute('aria-label', topic ? `Help: ${helpTitle(topic)}` : 'Help');
+    helpButton.title = helpButton.getAttribute('aria-label')!;
+    helpButton.hidden = store.get().screen === 'help';
+  };
+  helpButton.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'help', topic: HELP_FOR[store.get().screen] ?? '' }); });
+  setHelp();
   const panel = h('aside', { id: 'panel', 'aria-label': 'Screen' });
   const mapEl = h('main', { id: 'map', 'aria-label': 'Map' });
 
@@ -75,7 +91,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
 
   root.replaceChildren(
     skip,
-    h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox, themeButton()),
+    h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox, helpButton, themeButton()),
     uatNotice,
     banner,
     h('div', { class: 'body' }, panel, mapEl),
@@ -163,6 +179,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const wanted = store.get().env;
     store.set({ env: envs.some((e) => e.id === wanted) ? wanted : envs[0].id }, { replace: true });
     applyEnv();
+    guideOnFirstVisit(store);
   }
 
   store.subscribe((s, prev) => {
@@ -170,6 +187,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const journey = JOURNEY_KEYS.some((k) => s[k] !== prev[k]) && ['plan', 'plans', 'detail'].includes(s.screen);
     if (s.screen !== prev.screen || (s.screen === 'detail' && s.plan !== prev.plan) || journey) showScreen();
     if (s.env !== prev.env) applyEnv();
+    if (s.screen !== prev.screen) setHelp();
   });
   let map: RRMap | undefined;
   return {

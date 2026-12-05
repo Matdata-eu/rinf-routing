@@ -12,6 +12,7 @@ import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import type { ScreenDef } from './index';
 import { currentRequest, currentTitle, missingTrain } from './plan';
+import { helpLink } from './help';
 import { shareButton } from '../ui/share';
 
 function card(p: Plan, name: string, selected: boolean, onPick: () => void, detail: HTMLElement, trains: Train[]): HTMLElement {
@@ -52,7 +53,7 @@ export const plansScreen: ScreenDef = {
   render(panel, { store, map }) {
     const routes = showPlans(map);
     // Open on wide screens; folded on a phone, where it would cover the map.
-    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': 'Outcome levels', open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, 'Outcome levels'), levelLegend());
+    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': 'Outcome levels', open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, 'Outcome levels'), levelLegend(), h('p', { class: 'small' }, helpLink('levels', store, 'What the levels mean')));
     map.getContainer().append(legend);
     const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, 'Plans');
     const body = h('div', { class: 'plans', 'aria-live': 'polite' });

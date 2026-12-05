@@ -14,6 +14,7 @@ import { dayText } from '../ui/date-field';
 import { printSheet } from '../ui/print-sheet';
 import { download, exportName, planCsv, planGeoJson } from '../state/plan-export';
 import type { ScreenDef } from './index';
+import { helpLink } from './help';
 import { currentRequest, currentTitle } from './plan';
 
 export { findingLevel };
@@ -80,7 +81,7 @@ export const detailScreen: ScreenDef = {
   navAs: 'plans',
   render(panel, { store, map }) {
     const routes = showPlans(map);
-    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': 'Outcome levels', open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, 'Outcome levels'), levelLegend());
+    const legend = h('details', { class: 'map-legend', role: 'region', 'aria-label': 'Outcome levels', open: !matchMedia('(max-width: 720px)').matches }, h('summary', { class: 'lbl' }, 'Outcome levels'), levelLegend(), h('p', { class: 'small' }, helpLink('levels', store, 'What the levels mean')));
     map.getContainer().append(legend);
     const back = h('a', { href: '#screen=plans', class: 'back' }, '← All plans');
     back.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plans', plan: '' }); });

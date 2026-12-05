@@ -599,3 +599,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .maplibregl-popup-tip { border-top-color: var(--border) !important; border-bottom-color: var(--border) !important; }
 .maplibregl-popup-close-button { color: var(--text); font-size: 18px; width: 28px; height: 28px; }
 .fac-pop { display: grid; gap: 3px; font-size: 13px; padding-right: 18px; }
+
+/* Help and the first-run guide (#257). */
+.help-toc ul { margin: 6px 0 14px; padding-left: 20px; display: grid; gap: 3px; }
+.help-section { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 14px; }
+.help-section h3 { margin: 0 0 6px; font-size: 16px; }
+.help-section h3:focus { outline: none; }
+.help-section p, .help-section li { line-height: 1.5; }
+.help-link { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); font-size: 13px; font-weight: 700; text-decoration: none; color: var(--accent); background: var(--surface); }
+.help-link:hover { background: var(--accent-soft); }
+.guide { max-width: 460px; width: calc(100vw - 32px); box-sizing: border-box; max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); padding: 16px 20px; box-shadow: var(--shadow); }
+.guide::backdrop { background: rgb(0 0 0 / 0.35); }
+.guide h2 { margin: 2px 0 8px; font-size: 19px; }
+.guide h2:focus { outline: none; }
+.guide-head { display: flex; justify-content: space-between; align-items: center; }
+.guide-head p { margin: 0; }
+.guide-nav { justify-content: space-between; margin-top: 12px; }
