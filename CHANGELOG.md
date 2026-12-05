@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
+  `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
+  `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
+  network build is now 503 `not_built` instead of a 404 for the place.
 - CI can run on a self-hosted runner (#422): repository variables `RR_RUNNER`, `RR_RUNNER_STAGING`
   and `RR_RUNNER_LIGHT` choose the runner (unset: `ubuntu-latest`); jobs clean up their compose
   stacks, images and packages, and heavy jobs queue one at a time. docs/operations.md, CI runners.

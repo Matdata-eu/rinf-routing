@@ -91,6 +91,7 @@ services:
       RR_DESCRIBE_URL_PROD: ${RR_DESCRIBE_URL_PROD:-}
       RR_DESCRIBE_URL_UAT: ${RR_DESCRIBE_URL_UAT:-}
       RR_ROUTEBOOK_URL: ${RR_ROUTEBOOK_URL:-}
+      RR_DEMO: ${RR_DEMO:-0}
     ports:
       - "127.0.0.1:${RR_PLANNER_PORT:-8000}:8000"
     # The image's HEALTHCHECK asks /healthz.
