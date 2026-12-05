@@ -77,8 +77,8 @@ effective rate limit and heavy-request cap are double what is set.
 | Driver cover body (`RR_MAX_COVER_BODY_BYTES`), which carries a whole plan | 16 MB | 413 |
 | ERATV upload body (`RR_MAX_UPLOAD_BODY_BYTES`). The endpoint also checks its own 5 MB. | 6 MB | 413 |
 | Request fields | see below | 422 by validation |
-| Rate limit per client address on `/api/` (`RR_RATE_LIMIT_PER_MIN`, `RR_RATE_LIMIT_BURST`) | off (0), burst 20 | 429 with `Retry-After` |
-| Heavy requests at once: journeys, compare, diagnose, network levels and edge, driver cover (`RR_MAX_HEAVY_REQUESTS`) | 4 | A request waits up to `RR_HEAVY_WAIT_S` (10 s) for a slot, then gets 503 with `Retry-After`. |
+| Rate limit per client address on `/api/` (`RR_RATE_LIMIT_PER_MIN`, `RR_RATE_LIMIT_BURST`) | off (0) in the planner, 30 in `docker-compose.yml`; burst 20 | 429 with `Retry-After` |
+| Heavy requests at once: journeys, compare, diagnose, network levels and edge, driver cover (`RR_MAX_HEAVY_REQUESTS`) | 2 | A request waits up to `RR_HEAVY_WAIT_S` (10 s) for a slot, then gets 503 with `Retry-After`. |
 | TripleTrail calls: timeout (`RR_TIMEOUT_S`) and connect timeout (`RR_TRIPLETRAIL_CONNECT_TIMEOUT_S`) | 30 s, 5 s | 503 or 500 on the request. A network build uses its own, longer timeouts. |
 | TripleTrail connections open at once (`RR_TRIPLETRAIL_MAX_CONNECTIONS`) | 32 | Further calls wait for a free connection. |
 | TripleTrail's own timeout (`deploy/tripletrail-limits.json`) | 120 s for a request that asks for none, at most 1800 s | Every planner call asks for its own timeout (`?timeout=`): `RR_TIMEOUT_S` for API requests, 900 s for a network build, whose final MOVE takes minutes on PROD. |
@@ -154,10 +154,10 @@ get 503. Throughput stops at about 3 requests a second.
 
 ### What follows from it
 
-- **Heavy requests: `RR_MAX_HEAVY_REQUESTS=2`** per worker. A worker has one core, so four
+- **Heavy requests: `RR_MAX_HEAVY_REQUESTS=2`** per worker, now the default. A worker has one core, so four
   heavy requests at once only share it and all finish late. With two, the others wait their turn
   and the ones that run finish in their single-user time.
-- **Rate limit: `RR_RATE_LIMIT_PER_MIN=30`, burst 20,** for a public demo. A simulated user here
+- **Rate limit: `RR_RATE_LIMIT_PER_MIN=30`, burst 20,** for a public demo. `docker-compose.yml` sets it; staging turns it off, because all its requests come from one runner. A simulated user here
   sends about 30 requests a minute, which is more than a person clicking. Each worker keeps its
   own buckets, so a client can get up to twice that.
 - **Planner workers.** Two workers use two of eight vCPU. A third and fourth worker would add
