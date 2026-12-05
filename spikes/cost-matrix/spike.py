@@ -43,7 +43,7 @@ SERVICE = "http://w3id.org/tripletrail/pgr"
 
 
 def train(energy: str) -> Train:
-    """An electric 1435 mm locomotive with a raised pantograph: the common case on PROD."""
+    """An electric 1435 mm locomotive with a raised pantograph."""
     loco = Vehicle(
         id="v",
         label="Electric 1435",
