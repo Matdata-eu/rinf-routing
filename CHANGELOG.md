@@ -33,6 +33,11 @@ and M4 (driver analysis, #237) pass on the Fixtureland test network but are not 
 real data; that is part of 1.0.0.
 
 ### Added
+- Accessibility: a screen opened from inside the side panel (Find routes, a plan, Back) now puts
+  keyboard focus on its title instead of losing it. Every screen, staged plans and the print sheet
+  are checked with axe in both themes, and every Tab stop for a focus ring and a name.
+  docs/accessibility.md says what was checked, the known limits and how to report a problem; About
+  links to it (#395).
 - Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
   plan's via points, in a new tab. Only the route and the environment go along. Shown when
   `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of
