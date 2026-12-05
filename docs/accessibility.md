@@ -19,6 +19,7 @@ The checks are automated in `web/e2e/a11y.spec.ts`, so CI fails when a change br
 ## Known limits
 
 - **The map.** The map is a picture of the route. Everything it shows is also in the side panel as text: plans, segments, findings and handover places, each with "Show on the map". Points can be typed instead of clicked. The map itself can be moved and zoomed with the keyboard, but a screen reader cannot read its lines.
+- **Network screen.** "Sections in view" lists the sections on the map as buttons, one per track, lowest level first, ten at a time. Each opens the same findings as a click on the map, and focus returns to it when the findings close (#397). Picking a journey's start and end still needs the map; type the places on the Plan screen instead.
 - **Translations.** Machine translations of the interface may read awkwardly in a screen reader until a native speaker has reviewed them.
 
 ## Reporting a problem

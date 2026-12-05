@@ -122,11 +122,43 @@ process (one worker) peaked at 340 MB and ended at 290 MB. Without the bounds it
 With `RR_WORKERS=4`, plan on about 1.4 GB for the planner.
 
 Because the cache belongs to each worker, a journey is fast only on a worker that has already
-reported it. After a restart or a rebuild, the first long journey on each worker costs what it
-did without the cache (Antwerp to Milan: about 4 s of server time on staging, #371). A timed test
-of steady state must therefore warm every worker first: send at least `RR_WORKERS` untimed
-requests, each on a new connection, because uvicorn's workers share one listening socket and a
-reused connection stays on one worker.
+reported it. Without a warm-up, the first long journey on each worker after a restart or a
+rebuild costs what it did without the cache (Antwerp to Milan: about 4 s of server time on
+staging, #371). The warm-up below takes that cost before users do.
+
+## Warm-up
+
+Each uvicorn worker plans the journeys in `data/warmup.json` (`RR_WARMUP_PATH`) before it takes
+requests (#394). That reads the network's pages into TripleTrail's memory and fills the worker's
+Reporter cache, so the first user after a restart gets steady-state times. The file lists
+`{env, origin, destination, train}`; the places are names, found with the planner's own place
+search (an exact label first). Keep it to the journeys users run most: today Oslo S to Bergen
+(electric) and Antwerp-Noord to Milano Smistamento (multi-system freight).
+
+- **Before readiness.** uvicorn hands a worker connections only once its startup has finished,
+  and the warm-up runs inside the startup. A cold worker therefore stays out of rotation, and the
+  container's health check (`/healthz`) only passes once a worker is warm. The image allows
+  180 s for that (`HEALTHCHECK --start-period`).
+- **Bounded.** The warm-up stops after `RR_WARMUP_TIMEOUT_S` (default 120 s, 0 turns it off) and
+  never stops the planner from starting: a journey that fails is logged (`"warmup"` in the JSON
+  log) and the next one runs. Environments whose network is not built yet are skipped, so a new
+  stack starts at once and builds its network as before.
+- **After a rebuild.** Every `RR_NETWORK_WATCH_S`, each worker reads the build time of each
+  network and warms up again when one changed. The worker keeps answering meanwhile, so requests
+  in the first seconds after a rebuild can still be slow.
+
+Staging restarts the planner after the scenarios' network wait and reports how long it took to
+be ready and the time of the first journeys on new connections, `RR_WORKERS + 2` per warm-up
+journey, measured inside the planner container (step "First requests after a restart"). It fails
+when one takes longer than `RR_FIRST_REQUEST_BUDGET_S` (repository variable, default 10 s).
+To time the first requests on another server:
+
+```sh
+docker compose exec planner python -m rinf_routing.warmup --repeat 6 --budget 10
+```
+
+A timed test of steady state no longer needs untimed requests per worker first, but the
+acceptance scenarios keep theirs: they also run against stacks started without a warm-up file.
 
 ## Load test
 
@@ -200,8 +232,8 @@ Budget per server class, for one user with a warm TripleTrail, measured from out
 | cpx42, 8 shared vCPU (staging) | 2 s | 5 s | between 5 and 10 |
 | Dedicated vCPU (CCX line) or a laptop | 1 s | 3.5 s | not measured |
 
-The first request after TripleTrail starts is not in the budget: the acceptance scenarios send
-an untimed warm-up first.
+The first request after a restart is in the budget once the warm-up has run (see Warm-up); the
+acceptance scenarios still send an untimed warm-up first.
 
 ## Public instance (#393)
 
@@ -267,6 +299,65 @@ The volume name is `<project>_tripletrail`; the project is `rinf-routing` unless
 says otherwise (`docker volume ls`). A store from an older TripleTrail can be brought up to the
 running version with `tripletrail store`, and the planner rebuilds a network whose
 `SCHEMA_VERSION` is older than its own after it starts.
+
+## CI runners
+
+A private repository has only a few thousand GitHub-hosted runner minutes a month, and this
+repository's workflows use about 2,600 a day. So CI can run on a self-hosted runner, the NUC that
+also runs RINF Atlas's jobs (#422). Three repository variables (Settings → Secrets and variables
+→ Actions → Variables) choose the runner. Each holds a JSON string or list of labels. When a
+variable is unset, its jobs run on `ubuntu-latest`.
+
+| Variable | Jobs | NUC value |
+| --- | --- | --- |
+| `RR_RUNNER` | CI (planner, rules, web with Playwright, compose build, commit messages), Acceptance (scenario files, fixture stack), Publish images | `["self-hosted","linux","nuc"]` |
+| `RR_RUNNER_STAGING` | Staging and its sweep: they rent a Hetzner server and mostly wait for it, up to almost 6 hours | `["self-hosted","linux","staging"]` (a second runner instance, below) or unset |
+| `RR_RUNNER_LIGHT` | Board, Issue type, PR issue link, Project, Release notes: seconds each | unset (hosted; GitHub bills each at least a minute, roughly 50 a day) |
+
+**Falling back.** Delete `RR_RUNNER` (or one of the others) and the next run is on GitHub's
+runners again. Nothing else changes.
+
+**Registering the runner.** On the NUC, as a user in the `docker` group, follow Settings →
+Actions → Runners → New self-hosted runner (Linux x64). Give it the labels `nuc` and run
+`./svc.sh install && ./svc.sh start` so that it survives a reboot. Register it for this
+repository, or for the organisation if RINF Atlas shares the same runner. One runner instance
+runs one job at a time. That is what keeps RINF Routing's and RINF Atlas's heavy jobs from
+running together, because concurrency groups only work within one repository. If Staging should
+run on the NUC as well, register a second instance with the label `staging`. That instance only
+waits and runs SSH, so it doesn't load the NUC, and a long staging run then doesn't block CI.
+
+**What the NUC needs.** Ubuntu 24.04 (or another glibc Linux on x64). The jobs install what they
+need with actions/setup-python and actions/setup-node, into the runner's tool cache. The NUC
+itself needs:
+- Docker Engine with the compose plugin (v2.24 or later, for `!override` and `!reset`), and the
+  runner user in the `docker` group.
+- git, curl, tar, jq, ssh, and python3-venv.
+- Chromium's system libraries for Playwright, installed once with
+  `sudo npx playwright install-deps chromium`. The jobs pass `--with-deps` only on GitHub's
+  runners, because it needs sudo.
+- Free ports 17879, 18000 and 18090, used by the acceptance stack on 127.0.0.1, and 18090 and
+  18091, used by Staging's SSH tunnels.
+- About 40 GB of free disk for images, build cache and the tool cache.
+
+**State left behind.** The runner keeps its disk between jobs, so every job cleans up after
+itself:
+- The acceptance stack runs under its own compose project and image names per run. It is
+  removed afterwards with its volumes, also after a failure.
+- The compose build job removes its images and prunes build cache unused for three days. That
+  prune is daemon-wide, so it also drops RINF Atlas's cache older than three days.
+- Python packages go into a venv in the job's temporary folder, not into the tool cache's Python.
+- Staging's hcloud CLI, SSH key and known hosts live in the job's temporary folder. The runner
+  ends the SSH tunnels with the job.
+
+**One heavy job at a time.** On the self-hosted runner, the fixture stack (`self-hosted-compose`),
+the Playwright job (`self-hosted-browser`) and the image builds (`self-hosted-docker`) each have
+a job-level concurrency group with `queue: max`. So waiting jobs queue up instead of the newest
+one replacing them. On GitHub's runners, each job gets a group of its own, so nothing waits.
+
+**Security.** Once the repository is private, only its members can start workflows. Pull
+requests from forks of a private repository don't run unless that is turned on, so a self-hosted
+runner is acceptable. No workflow uses `pull_request_target`; keep it that way. The runner sees
+the repository's secrets (`HCLOUD_TOKEN`, `PROJECT_TOKEN`) while it runs a job that uses them.
 
 ## Threat model
 

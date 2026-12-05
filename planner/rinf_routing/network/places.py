@@ -22,10 +22,10 @@ import re
 from dataclasses import dataclass, field
 
 from ..models import NetworkLevel, Place
-from ..tripletrail import TripleTrail
+from ..tripletrail import TripleTrail, TripleTrailError
 from . import validity
 from .links import position
-from .queries import PREFIXES, RR, is_iri, net_dataset
+from .queries import CURATED_GRAPH, PREFIXES, RR, is_iri, net_dataset
 
 TT_FN = "http://w3id.org/tripletrail/fn#"
 GEO = """PREFIX geo: <http://www.opengis.net/ont/geosparql#>
@@ -119,12 +119,41 @@ SELECT ?op {_AGG} (MAX(?score) AS ?best) WHERE {{
 }} GROUP BY ?op ORDER BY DESC(?best) LIMIT {limit * 2}""",
     )
     code = q.strip().upper()
-    places = await _valid_on(tt, env, [_place(r) for r in rows], day)
+    found = [_place(r) for r in rows]
+    seen = {p.iri for p in found}
+    found += [p for p in await _curated(tt, env) if p.iri not in seen and _matches(p, q)]
+    places = await _valid_on(tt, env, found, day)
     # An exact code first, then the exact name, then names that start with the query, then the
     # search's order.
     start = q.strip().casefold()
     places.sort(key=lambda p: (p.uopid != code, p.label.casefold() != start, not p.label.casefold().startswith(start)))
     return places[:limit]
+
+
+async def _curated(tt: TripleTrail, env: str) -> list[Place]:
+    """The operational points of the curated data RINF lacks (#225), which the network build
+    loads into net-{env} only, so the search over the RINF graphs does not see them (#403). A
+    handful of points: read whole, matched here."""
+    try:
+        rows = await tt.select(
+            net_dataset(env),
+            PREFIXES
+            + GEO
+            + f"""SELECT ?op {_AGG} WHERE {{ GRAPH <{CURATED_GRAPH}> {{
+  ?op a era:OperationalPoint .
+{_DETAILS}
+}} }} GROUP BY ?op""",
+        )
+    except TripleTrailError:  # no network built yet
+        return []
+    return [_place(r) for r in rows]
+
+
+def _matches(place: Place, q: str) -> bool:
+    """Every word of the query in the point's name or code, ignoring case."""
+    text = f"{place.label} {place.uopid or ''}".casefold()
+    words = q.casefold().split()
+    return bool(words) and all(w in text for w in words)
 
 
 async def details(tt: TripleTrail, env: str, op: str) -> Place | None:
@@ -140,7 +169,9 @@ async def details(tt: TripleTrail, env: str, op: str) -> Place | None:
 {_DETAILS}
 }} GROUP BY ?op""",
     )
-    return _place(rows[0]) if rows else None
+    if rows:
+        return _place(rows[0])
+    return next((p for p in await _curated(tt, env) if p.iri == op), None)
 
 
 async def nearest(
@@ -211,6 +242,28 @@ async def snap_point(tt: TripleTrail, env: str, op: str, place: Place | None = N
     if op in found:
         return Snap(place=place, network_level=NetworkLevel.SECTION_OF_LINE, depart=[op], arrive=[op], method="sol")
     raise NotSnappable(f"{place.label} ({op}) is not on the routing network of {env}")
+
+
+async def version_on(tt: TripleTrail, env: str, op: str, day: str | None) -> str:
+    """The version of operational point ``op`` valid on ``day``. RINF republishes a country as
+    a new version under new IRIs that share ``era:canonicalURI`` (Germany 2026/2027), and a place
+    found today names today's version, which the network of a later date does not hold
+    (#403). ``day`` defaults to today. ``op`` itself when it is valid on the day, or when no
+    other version is."""
+    if not is_iri(op):
+        return op
+    day = validity.iso_day(day) if day else validity.today()
+    rows = await tt.select(
+        env,
+        PREFIXES + f"SELECT DISTINCT ?v WHERE {{ <{op}> era:canonicalURI ?c . ?v era:canonicalURI ?c }}",
+    )
+    versions = sorted({r["v"] for r in rows} - {op})
+    if not versions:
+        return op
+    periods = await validity.load(tt, env, [op, *versions])
+    if periods.get(op, validity.ALWAYS).contains(day):
+        return op
+    return next((v for v in versions if periods.get(v, validity.ALWAYS).contains(day)), op)
 
 
 async def snap_position(tt: TripleTrail, env: str, lon: float, lat: float, day: str | None = None) -> Snap:

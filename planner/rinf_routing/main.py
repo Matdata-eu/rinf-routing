@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,7 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import __version__, datasets, drivers, eratv, limits, ops
+from . import __version__, api, datasets, drivers, eratv, limits, ops, warmup
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
@@ -56,6 +57,8 @@ from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail, TripleTrailError
 
+log = logging.getLogger("rinf_routing")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -79,11 +82,16 @@ async def lifespan(app: FastAPI):
                 routing_dataset=settings.app_dataset,
             )
         )
+    # Warm up before taking requests (#394): uvicorn only hands a worker connections once this
+    # startup has returned, so a cold worker stays out of rotation.
+    app.state.warm = await _warm_up()
+    rewarm = asyncio.create_task(_rewarm()) if settings.network_watch_s > 0 else None
     yield
-    if watcher:
-        watcher.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await watcher
+    for task in (watcher, rewarm):
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
     if lock:
         lock.close()
     await app.state.tt.aclose()
@@ -96,6 +104,16 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     docs_url="/api/docs",
 )
+
+
+def _openapi() -> dict:
+    """The OpenAPI document, versioned and marked by the API contract (#404, api.py)."""
+    if app.openapi_schema is None:
+        app.openapi_schema = api.mark(FastAPI.openapi(app))
+    return app.openapi_schema
+
+
+app.openapi = _openapi
 app.include_router(eratv.router)
 
 
@@ -274,6 +292,7 @@ async def meta(request: Request, response: Response) -> Meta | Response:
     rebuilding = await _rebuilding()
     out = Meta(
         version=__version__,
+        api_version=api.API_VERSION,
         demo=s.demo,
         environments=[
             Environment(
@@ -341,6 +360,43 @@ def _engine() -> tuple[NetworkSnapper, TripleTrailRouter, StopgapReporter]:
             StopgapReporter(s.tt, rules_ttl, s.settings.app_dataset),
         )
     return s.engine
+
+
+async def _warm_up() -> dict[str, str | None]:
+    """Plan the warm-up journeys (#394) on every environment whose network is built. Returns the
+    build time of each environment warmed, so that ``_rewarm`` sees the next build."""
+    s = app.state.settings
+    entries = warmup.read(s.warmup_path)
+    if not entries or s.warmup_timeout_s <= 0:
+        return {}
+    try:
+        built = {n.env: n.built_at for n in await _networks() if n.built}
+    except (TripleTrailError, httpx.HTTPError) as e:
+        log.warning("warm-up skipped: %s", e)
+        return {}
+
+    async def find(env: str, name: str) -> list[Place]:
+        return await places.search(app.state.tt, env, name, 10)
+
+    async def journey(req: JourneyRequest) -> object:
+        return await search.search(req, *_engine(), staging=_staging(), changes=search.Changes(app.state.tt))
+
+    await warmup.run(entries, built, find, journey, s.warmup_timeout_s)
+    return built
+
+
+async def _rewarm() -> None:
+    """Warm up again after a network build (#394): the build changes the network that
+    TripleTrail pages in and drops the Reporter cache (#365). Every worker checks for itself,
+    every RR_NETWORK_WATCH_S."""
+    while True:
+        await asyncio.sleep(app.state.settings.network_watch_s)
+        try:
+            built = {n.env: n.built_at for n in await _networks() if n.built}
+        except (TripleTrailError, httpx.HTTPError):
+            continue
+        if any(at != app.state.warm.get(env) for env, at in built.items()):
+            app.state.warm = await _warm_up()
 
 
 @app.post("/api/journeys", response_model=JourneyResponse, dependencies=[HEAVY], responses=UNAVAILABLE)

@@ -381,18 +381,25 @@ export const planScreen: ScreenDef = {
 
     // A first visit (#411): one click shows a worked example's result, so the levels and the
     // findings are seen before anything is typed.
-    const WORKED = EXAMPLES.find((e) => e.origin === 'NO00OSL' && e.destination === 'NO00BRG');
+    // The diesel train reaches A or B on PROD; the electric one fails on the power supply, which
+    // shows the explanations (PM, 2026-12-05).
+    const WORKED = EXAMPLES.find((e) => e.train === 'example-dmu');
+    const FAILS = EXAMPLES.find((e) => e.train === 'example-emu' && e.origin === 'NO00OSL');
     const firstVisit = !recent.length && !isSet(draft.origin) && !isSet(draft.destination);
     let worked: HTMLElement | null = null;
     if (WORKED && firstVisit) {
+      const run = (e: Example, btn: HTMLElement) => async () => {
+        (btn as HTMLButtonElement).disabled = true;
+        if (await fillExample(e)) form.requestSubmit(submit as HTMLButtonElement);
+      };
       const go = h('button', { type: 'button', class: 'btn' }, t('plan.worked.go'));
-      go.addEventListener('click', async () => {
-        (go as HTMLButtonElement).disabled = true;
-        if (await fillExample(WORKED)) form.requestSubmit(submit as HTMLButtonElement);
-      });
+      go.addEventListener('click', run(WORKED, go));
+      const fails = FAILS ? h('button', { type: 'button', class: 'link' }, t('plan.worked.fails')) : null;
+      if (FAILS) fails!.addEventListener('click', run(FAILS, fails!));
       worked = h('section', { class: 'worked', 'aria-labelledby': 'worked-title' },
         h('h3', { id: 'worked-title' }, t('plan.worked.title')),
-        h('p', { class: 'help' }, t('plan.worked.text')), go);
+        h('p', { class: 'help' }, t('plan.worked.text')), go,
+        fails ? h('p', { class: 'help' }, ...rich('plan.worked.failsText', { link: fails })) : '');
     }
 
     panel.replaceChildren(

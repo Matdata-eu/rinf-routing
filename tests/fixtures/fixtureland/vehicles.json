@@ -85,7 +85,9 @@
       ],
       "contactLineSystemType": [
         "http://data.europa.eu/949/concepts/contact-line-systems/10"
-      ]
+      ],
+      "standstillCurrent": 200,
+      "contactForce": 90
     }
   },
   "loco-e3dc": {
@@ -174,7 +176,9 @@
       ],
       "contactLineSystemType": [
         "http://data.europa.eu/949/concepts/contact-line-systems/10"
-      ]
+      ],
+      "standstillCurrent": 200,
+      "contactForce": 90
     }
   },
   "loco-diesel-1435": {

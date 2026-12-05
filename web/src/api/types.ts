@@ -480,7 +480,10 @@ export interface LevelCount {
 }
 
 export interface Meta {
+  /** The planner's release version */
   version: string;
+  /** The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version */
+  api_version: string;
   /** A public demo instance on public RINF data (RR_DEMO, #411) */
   demo?: boolean;
   environments: Environment[];

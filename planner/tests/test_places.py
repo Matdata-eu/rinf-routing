@@ -147,3 +147,57 @@ async def test_a_crafted_iri_is_refused_before_any_query(iri):
     with pytest.raises(places.NotSnappable):
         await NetworkSnapper(tt).snap("test", PlaceRef(iri=iri))
     assert await places.details(tt, "test", iri) is None
+
+
+def _versions_tt(validities: dict[str, tuple[str | None, str | None]]):
+    """A TripleTrail where every op in ``validities`` shares one era:canonicalURI."""
+
+    def h(request):
+        q = dict(httpx.QueryParams(request.content.decode()))["query"]
+        if "era:canonicalURI" in q:
+            rows = [b(v=op) for op in validities] if any(f"<{op}>" in q for op in validities) else []
+        else:  # validity.query
+            rows = [
+                b(s=op, v="_:v" + op[-1], start=start, end=end)
+                for op, (start, end) in validities.items()
+                if f"<{op}>" in q and (start or end)
+            ]
+        return httpx.Response(200, json={"results": {"bindings": rows}})
+
+    return TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(h)))
+
+
+async def test_a_point_snaps_to_its_version_valid_on_the_date():
+    """#403: RINF republishes Germany's points for 2027 under new IRIs sharing
+    era:canonicalURI; a place found today names today's version."""
+    t = _versions_tt({EX + "T": (None, "2098-12-31"), EX + "U": ("2099-01-01", None)})
+    assert await places.version_on(t, "test", EX + "T", "2099-06-01") == EX + "U"
+    assert await places.version_on(t, "test", EX + "U", "2026-12-05") == EX + "T"
+    assert await places.version_on(t, "test", EX + "T", "2026-12-05") == EX + "T"
+
+
+async def test_a_point_without_other_versions_stays_itself():
+    t = _versions_tt({})
+    assert await places.version_on(t, "test", EX + "A", "2099-06-01") == EX + "A"
+    assert await places.version_on(t, "test", "not an iri", "2099-06-01") == "not an iri"
+
+
+async def test_search_finds_curated_points_of_the_network():
+    """#403: curated points (the LHS, #225) live in net-{env} only, not in the RINF graphs."""
+    lhs = "http://w3id.org/rinf-routing/curated/lhs/op-hrubieszow"
+
+    def h(request):
+        q = dict(httpx.QueryParams(request.content.decode()))["query"]
+        ds = request.url.path.split("/")[1]
+        rows = []
+        if ds == "net-test" and "graph/curated" in q:
+            rows = [b(op=lhs, label="Hrubieszów LHS", uopid="PL-LHS-HR", wkt="POINT (23.9 50.8)")]
+        elif "tt:search" in q and "rubiesz" in q:
+            rows = [b(op=EX + "H", label="Hrubieszów Towarowy", uopid="PL06610", wkt="POINT (23.9 50.8)", best="1")]
+        return httpx.Response(200, json={"results": {"bindings": rows}})
+
+    t = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(h)))
+    assert [p.label for p in await places.search(t, "test", "hrubieszów")] == ["Hrubieszów Towarowy", "Hrubieszów LHS"]
+    assert [p.uopid for p in await places.search(t, "test", "pl-lhs")] == ["PL-LHS-HR"]
+    assert await places.search(t, "test", "zamość") == []
+    assert (await places.details(t, "test", lhs)).label == "Hrubieszów LHS"

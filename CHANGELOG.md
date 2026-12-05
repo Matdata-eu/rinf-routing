@@ -4,10 +4,44 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
+  `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
+  `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
+  network build is now 503 `not_built` instead of a 404 for the place.
+- CI can run on a self-hosted runner (#422): repository variables `RR_RUNNER`, `RR_RUNNER_STAGING`
+  and `RR_RUNNER_LIGHT` choose the runner (unset: `ubuntu-latest`); jobs clean up their compose
+  stacks, images and packages, and heavy jobs queue one at a time. docs/operations.md, CI runners.
+- API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
+  marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
+  the stability promise and deprecation rules, and CI fails on a breaking change to a stable
+  endpoint without a major version bump (#404).
+- Acceptance: driver cover in the scenario runner (FX-13, M4): the drivers go to
+  /api/drivers/cover for the best plan; checks for the cover, unqualified drivers and privacy (no
+  driver data in errors or in the planner log, `RR_LOG_CMD`) (#237). RINF-08 does the same on
+  PROD (Oslo S to Bergen), with the staging planner log.
+
 ### Fixed
+- Driver cover: where the driver changes, a border link or a run inside a station just before
+  the change goes to the next driver, so the change is at the border point of the first driver's
+  network (Gouvy-Frontière, not Troisvierges across the border) (#237).
+- A journey on a later date through a country RINF republishes under new IRIs (Germany 2027)
+  found no route when a place was picked today: the planner now takes the point's version valid
+  on the journey date (#403).
 - Planner problems read in plain words with what to do: a network still loading after an RINF
   update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
   example journeys find their places in the planner by code, so they work on real data (#411).
+- The example trains carry ERA concept values (gauge, power supply, gauging) and the planner's
+  `trainLength` key: before, their plain values ("1435", "AC 15kV-16.7Hz") matched nothing in
+  real RINF data. New example: a diesel multiple unit, which the worked example uses; the
+  electric EMU stays as "why a route can fail" (#411).
+- Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
+  taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
+  id together with their values (#403).
+- Place search finds the curated points RINF lacks, such as "Hrubieszów LHS" (#225), which
+  were only in the routing network (#403).
+- Network view: a section's findings can be opened without a mouse. "Sections in view" lists the
+  sections on the map, lowest level first, and opens the same findings (#397).
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
@@ -15,7 +49,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ### Added
 - A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
-  example train and shows the result (#411).
+  example diesel train and shows the result, and the electric one shows why a route can fail (#411).
+- Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on
+  1520 mm only, so a grain journey can start where only broad gauge runs (#218).
+- Every rule is not applicable where the track or its contact line states `era:notApplicable`
+  for the property the rule reads; the network build copies those statements (ADR 0004).
+- Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
+  is not a placeholder asks for a specific check; the rule never fails (rinf-atlas#212).
+- Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
+  (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
+  (rinf-atlas#212).
 - A demo instance (`RR_DEMO`) says so in a dismissible notice: public RINF data, no accounts,
   data stays in the browser, with a link to About. While new RINF data is loaded into an
   environment's network, a line under the top bar says answers may be slow or from the previous
@@ -28,16 +71,15 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
   needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
   `rr:matches` may now be a boolean (rinf-atlas#213).
-- API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
-  `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
-  `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
-  network build is now 503 `not_built` instead of a 404 for the place.
 - Axle load is not applicable on a track where the line category rule gives pass or fail
   ("The train's line category is checked instead"); where the line category is unknown, axle
   load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
   (rinf-atlas#166).
 
 ### Changed
+- Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
+  again after a network build, so the first user after a restart gets steady-state times. Bounded
+  by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
 - About says RINF Routing is offered for evaluation only, not for production use, and no longer
   links to the source repository. The accessibility statement is a Help topic, linked from
   About (#421).
