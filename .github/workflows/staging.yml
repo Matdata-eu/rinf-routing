@@ -53,7 +53,35 @@ env:
   RR_SERVER: rinf-routing-staging-${{ github.run_id }}
 
 jobs:
+  # The nightly run rents a server for about half an hour: only when main has changed since the
+  # last green run (#446). A manual run always goes ahead.
+  changed:
+    name: Main changed since the last green run
+    if: github.event_name == 'schedule'
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.last.outputs.run }}
+    steps:
+      - id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green="$(gh api "repos/${{ github.repository }}/actions/workflows/staging.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""')"
+          if [ "$green" = "${{ github.sha }}" ]; then
+            echo "::notice::main is still at $green, which staging passed: no run tonight"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   staging:
+    needs: changed
+    # always(): `changed` is skipped on a manual run, and a skipped need would skip this job too.
+    # If the check itself fails, the night runs anyway.
+    if: always() && (github.event_name != 'schedule' || needs.changed.outputs.run != 'false')
     runs-on: ${{ vars.RR_RUNNER_STAGING && fromJSON(vars.RR_RUNNER_STAGING) || 'ubuntu-latest' }}
     timeout-minutes: 350
     steps:
@@ -334,7 +362,8 @@ jobs:
 
   # Safety net: delete any staging server older than 8 hours that a crashed run left behind.
   sweep:
-    if: always()
+    # Nothing to sweep when the night's run was skipped (#446).
+    if: always() && needs.staging.result != 'skipped'
     needs: staging
     runs-on: ${{ vars.RR_RUNNER_STAGING && fromJSON(vars.RR_RUNNER_STAGING) || 'ubuntu-latest' }}
     env:

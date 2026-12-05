@@ -21,6 +21,11 @@ on:
 permissions:
   pull-requests: read
 
+# A newer event on the same pull request (an edit, a label, a push) replaces a waiting run (#446).
+concurrency:
+  group: pr-issue-link-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   link:
     name: PR links an issue

@@ -129,6 +129,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- CI uses about 40 % fewer runner minutes per pull request (#446): jobs run only for the parts a
+  change touches (scripts/ci-changes.sh), small jobs merged, older pull request runs cancelled,
+  Playwright browsers cached, staging nightly only when main changed.
 - Help and About open as dialogs over the screen, from icons at the top right, as in RINF Atlas;
   they are no longer in the screen navigation. Their links still work.
 - Trains and Drivers use the whole width of the window, with the map hidden.

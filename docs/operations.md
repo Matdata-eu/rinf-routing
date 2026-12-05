@@ -500,6 +500,54 @@ requests from forks of a private repository don't run unless that is turned on, 
 runner is acceptable. No workflow uses `pull_request_target`; keep it that way. The runner sees
 the repository's secrets (`HCLOUD_TOKEN`, `PROJECT_TOKEN`) while it runs a job that uses them.
 
+### Runner minutes (#446)
+
+Measured over 24 hours on 2026-12-04/05, from the Actions API (billed minutes: each job is
+rounded up to a whole minute):
+
+| Job | Runs | Minutes per run | Billed minutes |
+|---|---:|---:|---:|
+| CI: Web (typecheck, build, e2e, perf) | 204 | 8.4 | 1,821 |
+| Staging (mostly started by hand) | 14 | 26.2 | 374 |
+| PR links an issue | 263 | 0.1 | 263 |
+| Acceptance: scenario files | 210 | 0.3 | 220 |
+| CI: compose file and images build | 204 | 0.5 | 220 |
+| CI: rules and vocabulary parse | 204 | 0.2 | 211 |
+| CI: planner | 204 | 0.6 | 206 |
+| Acceptance: fixture scenarios | 209 | 0.7 | 193 |
+| CI: commit messages | 147 | 0.2 | 157 |
+| Board, project and issue type helpers | | | about 170 |
+| **All** | | | **3,866** |
+
+The Web job's e2e suite (desktop and phone, 426 tests) took 638 s of a run. What changed:
+
+- **Only what a change can affect runs.** `scripts/ci-changes.sh` sorts the changed files into
+  `web`, `planner` and `stack`, and the CI jobs and the fixture scenarios run only for their
+  part. A job skipped this way reports success, so a required check never waits; if the
+  detection fails, or the workflow or the script changed, everything runs. Of the pull request
+  runs measured, about half didn't touch `web/`, and about a quarter didn't touch the stack.
+- **Fewer small jobs.** Each job bills at least a minute: the commit check and the path
+  detection are one job, the rules parse is a step of the planner job, and the scenario file
+  checks are steps of the fixture job.
+- **A newer push cancels a pull request's older run** (CI, acceptance, PR links an issue).
+  Runs on main always finish.
+- **Caches:** pip (planner, acceptance), npm, and Playwright's browser per version. Docker
+  layers: the self-hosted runner keeps its own build cache; on GitHub's runners the image
+  builds take under half a minute, so they don't use a cache.
+- **Not done: e2e on every core.** Four Playwright workers instead of two took the suite from
+  8.6 to 6.7 min on a local 4 vCPU machine, but on GitHub's runner only from 13.1 to 11.9 min,
+  and one a11y test that relies on a 3 s request ("a long request and a planner problem")
+  failed under the load. Left at Playwright's default.
+- **Staging nightly only when main changed** since the last green run on main. A manual run
+  always goes ahead.
+
+Expected per day at the same pace: Web about 100 runs × 9 min (900), the light jobs about 210 + 150 +
+160 (changes, planner, compose), acceptance about 210, PR links an issue under 263: about 1,900 of the 3,290 that
+pull requests and pushes to main used, about 40 % less. The rest of the target needs a shorter e2e suite (the
+Web job is still half of what is left); see #446. Staging runs started by hand are not
+counted: they follow QA's gates, not pull requests. Measure again with the Actions API a day
+after this merges (runs, jobs, `completed_at - started_at` rounded up per job).
+
 ## TripleTrail upgrades
 
 The planner works around four TripleTrail 0.3.4 issues that are fixed upstream but not
