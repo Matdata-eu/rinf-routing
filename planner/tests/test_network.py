@@ -184,6 +184,7 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/derived"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/facilities"),
+        ("net-prod", "http://w3id.org/rinf-routing/graph/curated"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-1"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-3"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-4"),

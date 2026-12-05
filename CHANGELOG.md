@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Places: a name whose last word is short ("Oslo S") is found again: the search also matches the
+  whole words, not only the last one as a prefix, and an exact name ranks first (#268).
+- A border link or connector in a plan no longer gets the rules' findings as if it were a track
+  (all unknown, level B): its edge id can look like an IRI (`urn:rr:link:prod:5#0`).
 - Web: a long request's seconds counter is no longer read out every second by screen readers,
   only what is being done and the slow note; cancelling a journey on one screen no longer fails it
   for another screen waiting on the same journey (#261 review).
@@ -34,6 +38,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Curated LHS (#225): RINF PROD does not publish the LHS broad-gauge line (1520 mm,
+  Hrubieszów to Sławków), so `data/curated/lhs.ttl` adds its three sections of line from public
+  sources (kilometre posts, gauge, not electrified; drawn as straight lines between the points),
+  with transfer links to the PKP PLK stations of the same places. Each network build loads it
+  into `net-{env}` only (graph `…/graph/curated`, `RR_CURATED_PATH`); every curated track carries
+  the finding "Not in RINF: curated from public sources". **Release note for 0.3.0: the grain
+  journey runs on RINF data plus this curated LHS segment, because RINF lacks the LHS.**
 - Web: the text of the top bar, Help, the first-run guide, the level names and the planner
   problems comes from a message catalogue with English as the source, so other languages can be
   added without code changes (#259, part 1; docs/i18n.md). The language follows the browser when

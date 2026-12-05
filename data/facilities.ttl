@@ -6,8 +6,8 @@
 # build warning. After a change here, bump build.SCHEMA_VERSION so deployed networks rebuild.
 #
 # The LHS terminals (Biłgoraj LHS, Sławków LHS) are not in RINF (checked on PROD 2026-12-05,
-# #208 and #225). They are matched to the PKP PLK station of the same place until the LHS is
-# published or curated.
+# #208 and #225). They are matched to the PKP PLK station of the same place; the curated LHS
+# (data/curated/lhs.ttl) links each of its points to that station.
 
 @prefix rr:   <http://w3id.org/rinf-routing/ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .

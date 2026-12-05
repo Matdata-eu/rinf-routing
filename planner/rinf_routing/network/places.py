@@ -64,6 +64,11 @@ def _words(q: str) -> str:
     return " ".join(words[:-1] + [words[-1] + "*"]) if words else ""
 
 
+def _exact(q: str) -> str:
+    """The query as whole words for tt:search."""
+    return " ".join(re.findall(r"\w+", q, flags=re.UNICODE))
+
+
 def _country(iri: str | None) -> str | None:
     return iri.rstrip("/").rsplit("/", 1)[-1] if iri else None
 
@@ -95,6 +100,9 @@ _AGG = (
 
 
 async def search(tt: TripleTrail, env: str, q: str, limit: int = 10, day: str | None = None) -> list[Place]:
+    """Operational points by name or code. The words are searched as typed and with the last
+    one as a prefix: a short last word ("Oslo S") as a prefix matches so many terms that the
+    whole-word hit falls outside the search's candidates (#268)."""
     words = _words(q)
     if not words:
         return []
@@ -104,16 +112,18 @@ async def search(tt: TripleTrail, env: str, q: str, limit: int = 10, day: str | 
         + GEO
         + f"""PREFIX tt: <{TT_FN}>
 SELECT ?op {_AGG} (MAX(?score) AS ?best) WHERE {{
-  ?op tt:search ({json.dumps(words)} ?score ?lit {limit * 5}) .
+  {{ ?op tt:search ({json.dumps(_exact(q))} ?score ?lit {limit * 5}) }}
+  UNION {{ ?op tt:search ({json.dumps(words)} ?score ?lit {limit * 5}) }}
   ?op a era:OperationalPoint .
 {_DETAILS}
 }} GROUP BY ?op ORDER BY DESC(?best) LIMIT {limit * 2}""",
     )
     code = q.strip().upper()
     places = await _valid_on(tt, env, [_place(r) for r in rows], day)
-    # An exact code first, then names that start with the query, then the search's order.
+    # An exact code first, then the exact name, then names that start with the query, then the
+    # search's order.
     start = q.strip().casefold()
-    places.sort(key=lambda p: (p.uopid != code, not p.label.casefold().startswith(start)))
+    places.sort(key=lambda p: (p.uopid != code, p.label.casefold() != start, not p.label.casefold().startswith(start)))
     return places[:limit]
 
 
