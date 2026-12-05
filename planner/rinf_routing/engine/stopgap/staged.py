@@ -25,9 +25,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from ...config import Settings
-from ...models import GroupKind, HandoverKind, JourneyOptions, Train
+from ...models import HandoverKind, JourneyOptions, Train
 from ...network import build, tiers, validity
 from ...network.queries import PGR, net_dataset
+from ...train import classify
 from ...tripletrail import TripleTrail
 from .. import Avoid, HandoverPlace, Snapped, StagedHandover, StagedLeg, StagedSequence
 from ..tt_router import DateOutOfRange, TripleTrailRouter, avoid_constraint
@@ -35,22 +36,6 @@ from ..tt_router import DateOutOfRange, TripleTrailRouter, avoid_constraint
 TIMEOUT_S = 60.0
 
 Matrix = Mapping[tuple[str, str], float]  # (from place, to place) → km
-
-
-def classify(a: Train, b: Train) -> HandoverKind | None:
-    """The kind of handover from train ``a`` to train ``b`` (ADR 0015): the same load behind other
-    traction is a traction change; another load is transloading; trains without load (passenger
-    trains) change. None when the two trains are the same."""
-
-    def groups(t: Train, kind: GroupKind) -> list[tuple[str, int]]:
-        return [(g.vehicle, g.count) for g in t.groups if g.kind is kind]
-
-    load_a, load_b = groups(a, GroupKind.LOAD), groups(b, GroupKind.LOAD)
-    if not load_a and not load_b:
-        return HandoverKind.CHANGE_OF_TRAINS if a.id != b.id else None
-    if load_a != load_b:
-        return HandoverKind.TRANSLOADING
-    return HandoverKind.TRACTION_CHANGE if groups(a, GroupKind.TRACTION) != groups(b, GroupKind.TRACTION) else None
 
 
 def allowed(kind: HandoverKind, options: JourneyOptions) -> bool:
