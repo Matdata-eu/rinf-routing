@@ -4,11 +4,12 @@
 import * as maplibregl from 'maplibre-gl';
 import { api, type NetworkEdge as EdgeResponse, type NetworkLevels as LevelsResponse } from '../api/client';
 import { findingLevel } from '../ui/plan-text';
-import { getEnv, PlannerError, type Level, type RuleResult, type Train } from '../api/client';
+import { getEnv, type Level, type RuleResult, type Train } from '../api/client';
 import { showLevels, NET_LEVELS, type NetLevel } from '../map/levels-layer';
 import { placeItem } from '../state/link-codec';
 import { dateField } from '../ui/date-field';
 import { h } from '../ui/dom';
+import { busyBox, cancelledBox, problemBox, problemOf } from '../ui/problem';
 import { LEVEL_TEXT, LEVELS, levelBadge } from '../ui/levels';
 import type { ScreenDef } from './index';
 import { allTrains, currentRequest } from './plan';
@@ -116,8 +117,9 @@ export const networkScreen: ScreenDef = {
       edgeBox.replaceChildren(head, props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, 'Checking this section…'));
       api.networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) edgeBox.replaceChildren(head, ...edgeDetails(res, props?.level)); }, (e: unknown) => {
         if (!alive || run !== edgeRun) return;
-        const st = e instanceof PlannerError ? e.status : 0;
-        edgeBox.replaceChildren(head, h('p', { class: 'note err-box', role: 'alert' }, st === 404 || st === 501 ? 'The planner cannot explain a section yet.' : `The section could not be checked (${st ? `error ${st}` : 'the planner cannot be reached'}).`));
+        // 404: an edge id the planner no longer has (the network was rebuilt): ask the view again.
+        const p = problemOf(e, { doing: 'check this section', notYet: 'The planner cannot explain a section yet.', status: { 404: 'This section is no longer in the planner\'s network. Move the map to load it again.' } });
+        if (p) edgeBox.replaceChildren(head, problemBox(p, () => openEdge(id, geom)));
       });
     }
 
@@ -147,6 +149,7 @@ export const networkScreen: ScreenDef = {
     let current: LevelsResponse | null = null;
     let run = 0;
     let timer = 0;
+    let levelsCtl: AbortController | null = null;
     function load() {
       clearTimeout(timer);
       if (!train) { status.replaceChildren(h('p', {}, 'Add a train on the Trains screen to colour the network.')); return; }
@@ -156,12 +159,15 @@ export const networkScreen: ScreenDef = {
         const b = map.getBounds();
         const mine = ++run;
         const t = train!;
-        status.replaceChildren(h('p', { class: 'loading' }, 'Checking the network in view…'));
+        levelsCtl?.abort();
+        const ctl = levelsCtl = new AbortController();
+        const busy = busyBox('Checking the network in view', () => ctl.abort(), { slowText: 'Zoom in to check fewer sections.' });
+        status.replaceChildren(busy.el);
         // Country zoom and wider: fewer edges, so the answer stays small (~0.5 kB an edge).
         const limit = map.getZoom() < 7 ? 8000 : 20000;
         const clamp = (x: number, m: number) => Math.max(-m, Math.min(m, x));
         const bbox: [number, number, number, number] = [clamp(b.getWest(), 180), clamp(b.getSouth(), 90), clamp(b.getEast(), 180), clamp(b.getNorth(), 90)];
-        api.networkLevels({ bbox, train: t, limit, ...(date ? { date } : {}) }).then((res) => {
+        api.networkLevels({ bbox, train: t, limit, ...(date ? { date } : {}) }, ctl.signal).finally(() => busy.stop()).then((res) => {
           if (!alive || mine !== run) return;
           current = res;
           status.removeAttribute('data-drawn');
@@ -179,10 +185,8 @@ export const networkScreen: ScreenDef = {
           );
         }, (e: unknown) => {
           if (!alive || mine !== run) return;
-          const st = e instanceof PlannerError ? e.status : 0;
-          const retry = h('button', { type: 'button', class: 'btn small' }, 'Try again');
-          retry.addEventListener('click', load);
-          status.replaceChildren(h('div', { class: 'note err-box', role: 'alert' }, st === 404 || st === 501 ? 'The planner cannot colour the network yet.' : `The network could not be checked (${st ? `error ${st}` : 'the planner cannot be reached'}). `, st === 404 || st === 501 ? '' : retry));
+          const p = problemOf(e, { doing: 'colour the network', notYet: 'The planner cannot colour the network yet.', status: { 404: 'The planner cannot colour the network yet.' } });
+          status.replaceChildren(p ? problemBox(p, load) : cancelledBox('Checking the network', load));
         });
       }, 300);
     }
@@ -192,6 +196,7 @@ export const networkScreen: ScreenDef = {
 
     return () => {
       alive = false;
+      levelsCtl?.abort();
       clearTimeout(timer);
       map.off('moveend', onMove);
       pins.forEach((m) => m.remove());

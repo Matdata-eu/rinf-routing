@@ -60,7 +60,7 @@ test('no route: networks that do not touch are said so, with their datasets', as
 test('no route: when the diagnosis fails, it says so and can be asked again', async ({ page }) => {
   let n = 0;
   await ask(page, 'fx09', () => (n++ ? { status: 200, json: data('fx09-diagnose') } : { status: 500 }));
-  await expect(page.getByRole('alert')).toContainText('The planner could not say why.');
+  await expect(page.getByRole('alert')).toContainText('The planner failed to say why no plan reaches your levels (error 500).');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('region', { name: 'These networks don’t touch' })).toBeVisible();
 });

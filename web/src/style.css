@@ -599,3 +599,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .maplibregl-popup-tip { border-top-color: var(--border) !important; border-bottom-color: var(--border) !important; }
 .maplibregl-popup-close-button { color: var(--text); font-size: 18px; width: 28px; height: 28px; }
 .fac-pop { display: grid; gap: 3px; font-size: 13px; padding-right: 18px; }
+
+/* Long requests and problems (#258). */
+.busy { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--border); } }
+.err-box .btn { margin-top: 6px; }
+.offline-banner { background: var(--lv-C-bg); color: var(--lv-C-ink); padding: 6px 16px; font-size: 13px; }

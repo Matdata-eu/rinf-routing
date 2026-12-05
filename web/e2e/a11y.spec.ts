@@ -107,6 +107,21 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'plan, date chosen');
     });
 
+    test('a long request and a planner problem', async ({ page }) => {
+      let n = 0;
+      await page.route((u) => u.pathname === '/api/journeys', async (r) => {
+        if (n++ === 0) { await new Promise((res) => setTimeout(res, 3000)); return r.fulfill({ status: 429, json: {} }).catch(() => undefined); }
+        return r.fulfill({ status: 503, json: {}, headers: { 'Retry-After': '30' } });
+      });
+      await journey(page);
+      await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      await check(page, 'plans, finding routes');
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { name: 'Ask again' }).click();
+      await expect(page.getByRole('alert')).toContainText('busy');
+      await check(page, 'plans, planner busy');
+    });
+
     test('compare trains', async ({ page }) => {
       await compare(page);
       await check(page, 'compare');
