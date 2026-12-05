@@ -201,6 +201,14 @@ export function day(iso: string): string {
   return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined });
 }
 
+/** A day as a <time> element: the date in the language's format, the ISO date for machines. */
+export function dayEl(iso: string): HTMLTimeElement {
+  const el = document.createElement('time');
+  el.dateTime = iso;
+  el.textContent = day(iso);
+  return el;
+}
+
 /** A moment, with date and time. */
 export const dateTime = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 

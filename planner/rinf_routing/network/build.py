@@ -14,7 +14,8 @@ writes there:
    the rules as the named graph ``rule_data.RULES_GRAPH`` of ``net-{env}``;
 5. add tracks and link arcs to the kept rows, and materialise the edges, the copied rule data,
    the ``pgr:Network`` ``rr:net-hybrid`` (the build date) and one network per validity window
-   (``network_for``) into the default graph of ``net-{env}`` in one step (materialise.py);
+   (``network_for``) into the default graph of ``net-{env}`` in one step (materialise.py), with
+   the curated data RINF lacks, its edges and its transfer links (curated.py, #225);
 6. ask TripleTrail for ``pgr:networkInfo`` on ``net-{env}``, which builds and caches the graph and
    reports its size and build times.
 
@@ -31,7 +32,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import facilities, gate, links, materialise, rule_data, tiers, tracks, validity
+from . import curated, facilities, gate, links, materialise, rule_data, tiers, tracks, validity
 from .queries import (
     DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
@@ -56,7 +57,7 @@ ROUTING_DATASET = "routing"
 # a network that was built by the previous code even if the RINF data did not change (#171).
 # 2: #174 rr:unknownValue left out of the rule data; 3: #170 edge geometries;
 # 4: #175 ETCS and radio rule data; 5: #205 facilities;
-# 6: #193 vehicle paths aligned with RINF Atlas; 7: #225 curated data; 8: #269 border-op links
+# 6: #193 vehicle paths aligned with RINF Atlas; 7: #225 curated LHS; 8: #269 border-op links
 SCHEMA_VERSION = 8
 
 
@@ -73,6 +74,7 @@ class BuildReport:
     tracks: dict = field(default_factory=dict)
     rule_data: dict = field(default_factory=dict)  # what the rules read, copied into net-{env}
     facilities: dict = field(default_factory=dict)  # curated facilities matched by UOPID (#205)
+    curated: dict = field(default_factory=dict)  # curated network data RINF lacks (#225)
     network: dict = field(default_factory=dict)  # pgr:networkInfo
     schema_version: int = SCHEMA_VERSION
 
@@ -210,6 +212,14 @@ async def build(
         found, {i: links.link_node(env, i) for i in range(len(found))}, dict(enumerate(link_periods))
     )
     rules_ttl = rule_data.read_rules()
+    # What RINF lacks, from public sources (#225): its edges, transfer links to RINF points, and
+    # its triples for the default graph (the router and the rules) and the curated graph.
+    extra = curated.read()
+    extra = curated.with_implied(extra, rules_ttl) if len(extra) else extra
+    curated_edges = curated.edges(extra)
+    transfer_edges, untransferred = curated.transfers(extra, ops)
+    edges += curated_edges + transfer_edges
+    report.curated = curated.summary(extra, curated_edges, transfer_edges, untransferred)
     copied: list[rule_data.RuleData] = []
 
     async def fill(add) -> None:  # the rule data goes straight into the build graph (#136)
@@ -219,7 +229,9 @@ async def build(
     for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
         await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
     report.facilities = await facilities.load(tt, env, timeout=BUILD_TIMEOUT_S)  # ADR 0015
-    nets = network_turtle(report) + windows_turtle(windows)
+    curated_nt = extra.serialize(format="nt")
+    await tt.put_graph(net, curated.CURATED_GRAPH, curated_nt, timeout=BUILD_TIMEOUT_S)
+    nets = network_turtle(report) + windows_turtle(windows) + curated_nt
     await materialise.publish(tt, net, materialise.subgraph(edges, nets), timeout=BUILD_TIMEOUT_S, fill=fill)
     report.rule_data = copied[0].stats
     # The record of the implied values the build added (#126); they also go to the default graph.

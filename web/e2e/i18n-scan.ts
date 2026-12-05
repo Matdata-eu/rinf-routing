@@ -38,11 +38,25 @@ export function literals(src: string): Literal[] {
     }
   }
   const pending: { start: number; text: string }[] = [];
+  /** A regular expression literal: skipped, quotes inside it are not strings. */
+  function skipRegex() {
+    i++;
+    let inClass = false;
+    while (i < src.length && src[i] !== '\n') {
+      const ch = src[i];
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === '[') inClass = true;
+      else if (ch === ']') inClass = false;
+      else if (ch === '/' && !inClass) { i++; break; }
+      i++;
+    }
+  }
   while (i < src.length) {
     const c = src[i];
     if (c === '\n') { line++; i++; continue; }
     if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
     if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 2; continue; }
+    if (c === '/' && /[(,=:[!&|?{};]\s*$|^\s*$|\breturn\s*$/.test(src.slice(Math.max(0, i - 20), i))) { skipRegex(); continue; }
     if (c === '\'' || c === '"') { readQuoted(c); continue; }
     if (c === '`') { const start = i; i++; readTemplate(start, ''); continue; }
     if (c === '{') { depth++; i++; continue; }
@@ -66,7 +80,8 @@ export function literals(src: string): Literal[] {
 const CODE_BEFORE = [
   /\b(?:t|rich)\(\s*$/, /\bimport\s*\(?\s*$/, /\bfrom\s*$/, /\bimport\s+[^;]*$/,
   /(?:querySelector(?:All)?|closest|getElementById|matches|addEventListener|removeEventListener|createElement(?:NS)?|setAttribute|getAttribute|removeAttribute|hasAttribute|toggleAttribute|dispatchEvent|getItem|setItem|removeItem|matchMedia|Event|getLayer|getSource|addLayer|addSource|setPaintProperty|setLayoutProperty|setFilter|on|off|once)\(\s*$/,
-  /(?:class|className|style|id|href|type|role|rel|name|value|for|lang|accept|autocomplete|inputmode|pattern|download|src|method|key|kind|tabindex|'aria-(?:describedby|labelledby|controls|haspopup|live|current|expanded|selected|hidden|pressed|modal|invalid|required|sort|owns|activedescendant|autocomplete|atomic)'|'data-[\w-]+')\s*:\s*$/,
+  /(?:class|className|style|id|href|type|role|rel|name|value|for|lang|accept|autocomplete|inputmode|pattern|download|src|method|key|kind|tabindex|'aria-(?:describedby|labelledby|controls|haspopup|live|current|expanded|selected|hidden|pressed|modal|invalid|required|sort|owns|activedescendant|autocomplete|atomic)'|'data-[\w-]+')\s*:\s*[^,{}]*$/,
+  /\.(?:value|className|id|dataset\.\w+)\s*=\s*[^;]*$/,
   /console\.\w+\(\s*$/, /(?:===|!==|==|!=|case)\s*$/, /\bnew URL\(\s*$/, /\bfetch\(\s*$/,
 ];
 

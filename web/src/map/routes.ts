@@ -90,7 +90,7 @@ function handoverImage(k: HandoverKind): ImageData {
   g.fill();
   g.stroke();
   g.fillStyle = '#ffffff';
-  g.font = `bold ${14 * px}px system-ui, sans-serif`;
+  g.font = `bold ${14 * px}px system-ui, sans-serif`; // i18n-ok: a canvas font
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(HANDOVER_TEXT[k].letter, size / 2, size / 2 + px);

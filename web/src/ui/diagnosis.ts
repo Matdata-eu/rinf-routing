@@ -7,6 +7,7 @@ import { lastMeta, type Cut, type Diagnosis, type Level, type Place } from '../a
 import { h } from './dom';
 import { LEVELS, levelBadge } from './levels';
 import { uniq } from './plan-text';
+import { dayEl, list, rich, t } from '../i18n';
 
 /** The level a cut sets on its own (as a finding, ADR 0004). */
 export function cutLevel(c: Cut): Level {
@@ -14,55 +15,49 @@ export function cutLevel(c: Cut): Level {
   return 'B';
 }
 
-const HELP: Record<string, string> = {
-  other_route: 'Try other via points, or avoid this place.',
-  traction_change: 'Change the locomotive here.',
-  transloading: 'Transload to another train here.',
-  exceptional_transport: 'Ask the infrastructure manager for an exceptional transport, and accept level D.',
-  replan_train: 'Plan the train differently: shorter, slower or with another stop.',
-  complete_data: 'Complete the missing values, or accept level B.',
-};
+const MITIGATIONS = ['other_route', 'traction_change', 'transloading', 'exceptional_transport', 'replan_train', 'complete_data'] as const;
+const helpFor = (m: string) => ((MITIGATIONS as readonly string[]).includes(m) ? t(`mitigation.${m as (typeof MITIGATIONS)[number]}`) : '');
 
 const ruleLabel = (c: Cut) => lastMeta()?.rules.find((r) => r.key === c.key || r.iri === c.rule)?.label ?? c.key;
 const names = (ps: Place[]) => {
   const l = uniq(ps.map((p) => p.label));
-  return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] ?? '';
+  return l.length ? list(l) : '';
 };
 
 /** "These networks don't touch" or one card per rule, worst first as the planner sends them. */
 export function diagnosisBox(d: Diagnosis, opts: { onShow: (c: Cut) => void; legs: number }): HTMLElement {
-  const leg = opts.legs > 1 && d.leg != null ? ` Between stop ${d.leg + 1} and stop ${d.leg + 2} of the journey.` : '';
+  const leg = opts.legs > 1 && d.leg != null ? ` ${t('diag.leg', { a: d.leg + 1, b: d.leg + 2 })}` : '';
   if (d.kind === 'connected') {
-    return h('div', { class: 'note diag', role: 'status' }, 'A route reaches the levels you accept. Ask again to see it.');
+    return h('div', { class: 'note diag', role: 'status' }, t('diag.connected'));
   }
   if (d.kind === 'not-connected') {
     const ds = d.datasets ?? [];
     return h('section', { class: 'diag', 'aria-labelledby': 'diag-title' },
-      h('h3', { id: 'diag-title' }, 'These networks don’t touch'),
+      h('h3', { id: 'diag-title' }, t('diag.notConnected')),
       h('p', {}, d.message, leg),
-      ds.length ? h('div', {}, h('b', {}, ds.length > 1 ? 'Datasets of the two places' : 'Dataset of both places'),
-        h('ul', { class: 'plain' }, ...ds.map((x) => h('li', {}, x.label, x.published ? h('span', { class: 'muted' }, ` · published ${x.published}`) : null)))) : null,
-      h('p', { class: 'muted small' }, 'No train can make this journey on the published network. Try other places, or another date when a line opens.'),
+      ds.length ? h('div', {}, h('b', {}, ds.length > 1 ? t('diag.datasetsTwo') : t('diag.datasetsOne')),
+        h('ul', { class: 'plain' }, ...ds.map((x) => h('li', {}, h('span', { translate: 'no' }, x.label), x.published ? h('span', { class: 'muted' }, ' · ', ...rich('diag.published', { date: dayEl(x.published) })) : null)))) : null,
+      h('p', { class: 'muted small' }, t('diag.noTrain')),
     );
   }
   const cuts = d.cuts ?? [];
   // The user's own via or avoid places leave no route (#155): say so first, then any rule cuts.
   const kind = d.kind;
-  const own = kind === 'cut-by-avoid' ? 'The places you avoid leave no route' : kind === 'cut-by-via' ? 'A via point leaves no route' : null;
+  const own = kind === 'cut-by-avoid' ? t('diag.byAvoid') : kind === 'cut-by-via' ? t('diag.byVia') : null;
   return h('section', { class: 'diag', 'aria-labelledby': 'diag-title' },
-    h('h3', { id: 'diag-title' }, own ?? (cuts.length === 1 ? 'One rule cuts the network' : `${cuts.length} rules cut the network`)),
+    h('h3', { id: 'diag-title' }, own ?? t('diag.cuts', { n: cuts.length })),
     own
-      ? h('p', {}, d.message, leg, ' ', kind === 'cut-by-avoid' ? 'Avoid fewer places, or other ones.' : 'Try another via point, or none.')
-      : h('p', { class: 'muted small' }, `The tracks join these places, but no way through passes the rules at the levels you accept.${leg}`),
+      ? h('p', {}, d.message, leg, ' ', kind === 'cut-by-avoid' ? t('diag.avoidFewer') : t('diag.otherVia'))
+      : h('p', { class: 'muted small' }, `${t('diag.noWay')}${leg}`),
     ...cuts.map((c) => {
-      const show = h('button', { type: 'button', class: 'link' }, 'Show on the map');
+      const show = h('button', { type: 'button', class: 'link' }, t('diag.show'));
       show.addEventListener('click', () => opts.onShow(c));
-      const help = (lastMeta()?.rules.find((r) => r.key === c.key)?.mitigation ?? []).map((m) => HELP[m]).filter(Boolean);
+      const help = (lastMeta()?.rules.find((r) => r.key === c.key)?.mitigation ?? []).map(helpFor).filter(Boolean);
       return h('article', { class: 'finding cut' },
-        h('div', { class: 'plan-head' }, levelBadge(cutLevel(c), { short: true }), h('b', {}, ruleLabel(c)),
-          h('span', { class: 'muted small' }, `${c.edges} track${c.edges === 1 ? '' : 's'} left out`)),
-        h('p', { class: 'msg' }, c.message.replace(/\.$/, ''), c.places.length ? ` at ${names(c.places)}.` : '.'),
-        help.length ? h('ul', { class: 'acts', 'aria-label': 'What you can do' }, ...help.map((x) => h('li', {}, x))) : null,
+        h('div', { class: 'plan-head' }, levelBadge(cutLevel(c), { short: true }), h('b', { translate: 'no' }, ruleLabel(c)),
+          h('span', { class: 'muted small' }, t('diag.leftOut', { n: c.edges }))),
+        h('p', { class: 'msg', translate: 'no' }, c.places.length ? t('diag.at', { message: c.message.replace(/\.$/, ''), places: names(c.places) }) : `${c.message.replace(/\.$/, '')}.`),
+        help.length ? h('ul', { class: 'acts', 'aria-label': t('diag.whatToDo') }, ...help.map((x) => h('li', {}, x))) : null,
         c.places.length ? h('div', { class: 'row' }, show) : null,
       );
     }),
@@ -76,7 +71,7 @@ export function showCuts(map: maplibregl.Map, d: Diagnosis) {
     const lv = cutLevel(c);
     for (const p of c.places) {
       if (p.lon == null || p.lat == null) continue;
-      const el = h('div', { class: `cut-marker lv-${lv}`, 'aria-hidden': 'true', title: `${ruleLabel(c)} at ${p.label}` }, h('span', { class: 'cut-dot', style: `--cut:${LEVELS[lv].colour};--cut-edge:${LEVELS[lv].edge}` }), h('span', { class: 'cut-name' }, p.label));
+      const el = h('div', { class: `cut-marker lv-${lv}`, 'aria-hidden': 'true', title: t('diag.ruleAt', { rule: ruleLabel(c), place: p.label }) }, h('span', { class: 'cut-dot', style: `--cut:${LEVELS[lv].colour};--cut-edge:${LEVELS[lv].edge}` }), h('span', { class: 'cut-name' }, p.label));
       markers.push(new maplibregl.Marker({ element: el, anchor: 'left', offset: [-8, 0] }).setLngLat([p.lon, p.lat]).addTo(map));
     }
   }

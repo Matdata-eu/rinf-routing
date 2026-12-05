@@ -1,5 +1,6 @@
 import { globSync } from 'node:fs';
-import { expect, mockPlanner, test } from './fixtures';
+import { expect, META, mockPlanner, test } from './fixtures';
+import type { Meta } from '../src/api/types';
 import { scan } from './i18n-scan';
 import type { Locator, Page } from '@playwright/test';
 
@@ -9,32 +10,14 @@ import type { Locator, Page } from '@playwright/test';
  *  done when the list is empty. A file listed here that has no text left fails the test, so the
  *  list only shrinks. */
 const NOT_YET = [
-  'src/api/client.ts',
   'src/map/facilities-layer.ts',
   'src/map/index.ts',
-  'src/map/routes.ts',
   'src/screens/compare.ts',
-  'src/screens/detail.ts',
   'src/screens/drivers.ts',
   'src/screens/network.ts',
-  'src/screens/plans.ts',
-  'src/screens/trains.ts',
   'src/state/drivers.ts',
-  'src/state/eratv-values.ts',
-  'src/state/plan-export.ts',
-  'src/state/train-link.ts',
-  'src/state/transfer.ts',
   'src/ui/datasets.ts',
-  'src/ui/diagnosis.ts',
   'src/ui/driver-cover.ts',
-  'src/ui/files.ts',
-  'src/ui/legs.ts',
-  'src/ui/plan-text.ts',
-  'src/ui/print-sheet.ts',
-  'src/ui/route-strip.ts',
-  'src/ui/share.ts',
-  'src/ui/train-builder.ts',
-  'src/ui/vehicle-editor.ts',
 ];
 
 const SOURCES = globSync('src/**/*.ts').filter((f) => !f.startsWith('src/i18n/') && f !== 'src/api/types.ts' && !f.endsWith('.d.ts')).sort();
@@ -47,10 +30,11 @@ test('no user-facing text in the code outside the message catalogue', () => {
 });
 
 /** Text and accessible names in `root` that did not come through the catalogue: under the
- *  pseudo-locale every message is ⟦bracketed⟧, so whatever is left outside brackets, and outside
- *  data marked translate="no", was written into the code. */
-async function untranslated(root: Locator): Promise<string[]> {
-  return root.evaluateAll((els) => {
+ *  pseudo-locale every message is ⟦bracketed⟧, so whatever is left outside brackets, outside
+ *  data marked translate="no" and outside <time> (dates formatted for the language), was
+ *  written into the code. */
+async function untranslated(root: Locator, skip = ''): Promise<string[]> {
+  return root.evaluateAll((els, skipSel) => {
     const strip = (s: string) => {
       let prev;
       do { prev = s; s = s.replace(/⟦[^⟦⟧]*⟧/g, ' '); } while (s !== prev);
@@ -59,11 +43,11 @@ async function untranslated(root: Locator): Promise<string[]> {
     const bad: string[] = [];
     for (const el of els) {
       const copy = el.cloneNode(true) as HTMLElement;
-      copy.querySelectorAll('[translate="no"], svg, style, script').forEach((n) => n.replaceWith(' '));
+      copy.querySelectorAll(`[translate="no"], time, svg, style, script${skipSel ? `, ${skipSel}` : ''}`).forEach((n) => n.replaceWith(' '));
       const rest = strip(copy.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (/[A-Za-z]{2,}/.test(rest)) bad.push(`text: ${rest}`);
       for (const n of [el, ...el.querySelectorAll('*')]) {
-        if (n.closest('[translate="no"]')) continue;
+        if (n.closest('[translate="no"]') || (skipSel && n.closest(skipSel))) continue;
         for (const a of ['aria-label', 'title', 'placeholder', 'alt']) {
           const v = n.getAttribute(a);
           if (v && /[A-Za-z]{2,}/.test(strip(v))) bad.push(`${a}: ${v}`);
@@ -71,7 +55,7 @@ async function untranslated(root: Locator): Promise<string[]> {
       }
     }
     return bad;
-  });
+  }, skip);
 }
 
 async function pseudo(page: Page) {
@@ -101,6 +85,42 @@ test('pseudo-locale: the Plan screen, its errors and the handover form', async (
   await page.locator('details.staged > summary').click();
   await page.locator('#fac-add').click();
   await page.locator('form.plan .endpoints > .row button.link').click();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
+});
+
+test('pseudo-locale: Plans, the diagnosis and Plan detail', async ({ page }) => {
+  await pseudo(page);
+  await page.goto('/#screen=plans&env=uat&from=op:BE00ANR&to=op:IT00MIS&acc=B,C&trn=Container+train+600+m+(example)');
+  await expect(page.locator('.plan-card').first()).toBeVisible();
+  expect(await untranslated(page.locator('#panel, .map-legend'))).toEqual([]);
+  await page.locator('.plan-card a.more').nth(1).click();
+  await expect(page.locator('[role=tab]').first()).toBeVisible();
+  await page.locator('.finding-more summary').first().click();
+  // The Drivers tab is converted with the drivers screen.
+  expect(await untranslated(page.locator('#panel, .route-strip'), '#detail-tab-2-panel')).toEqual([]);
+});
+
+test('pseudo-locale: Trains, the vehicle editor, the train builder and Files', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('rr.lang', 'en-XA'));
+  const ESS = 'http://data.europa.eu/949/concepts/energy-supply-systems/';
+  await mockPlanner(page, {
+    ...META,
+    rules: [
+      { iri: 'http://w3id.org/rinf-routing/rules#axleLoad', key: 'axleLoad', label: 'Axle load', category: 'technical', derogable: true, help: 'Load help.',
+        vehicle: [{ key: 'axleLoad', path: 'http://data.europa.eu/949/staticAxleLoadNormalPayload', label: 'Axle load', datatype: 'decimal', unit: 't', multiple: false, group: 'Load', comment: 'Static axle load.' }] },
+      { iri: 'http://w3id.org/rinf-routing/rules#energySupplySystem', key: 'energySupplySystem', label: 'Power supply', category: 'technical', derogable: false, help: 'Energy help.',
+        vehicle: [{ key: 'energySupplySystem', path: 'http://data.europa.eu/949/energySupplySystem', label: 'Power supply', datatype: 'concept', multiple: true, group: 'Energy',
+          values: [{ iri: `${ESS}AC10`, label: 'AC 25 kV 50 Hz' }, { iri: `${ESS}AC20`, label: 'AC 15 kV 16.7 Hz' }] }] },
+    ],
+  } as Meta);
+  await page.goto('/#screen=trains');
+  await expect(page.locator('#screen-title')).toHaveText(/^⟦.*⟧$/);
+  await page.locator('#new-vehicle').click();
+  for (const s of await page.locator('.vehicle-editor details.vcard > summary').all()) await s.click();
+  await page.locator('.vehicle-editor details.how > summary').first().click();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
+  await page.getByRole('button', { name: '⟦Ñéw tráíñ⟧' }).click();
+  await expect(page.locator('#train-name')).toBeVisible();
   expect(await untranslated(page.locator('#panel'))).toEqual([]);
 });
 

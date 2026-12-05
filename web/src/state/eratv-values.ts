@@ -3,6 +3,7 @@
 // (RuleInfo.vehicle[].path) is looked up on the era:VehicleType, then on the parameter sets of
 // the chosen configuration (era:configDependentParameter).
 import { fromEra, parseTurtle, type ParamPath } from './transfer';
+import { t } from '../i18n';
 
 const ERA = 'http://data.europa.eu/949/';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
@@ -21,7 +22,7 @@ export function eratvValues(ttl: string, params: ParamPath[], configuration: str
   for (const tr of triples) index.set(key(tr[0]), [...(index.get(key(tr[0])) ?? []), tr]);
   const objs = (s: Term, p: string) => (index.get(key(s)) ?? []).filter((tr) => tr[1].v === p).map((tr) => tr[2]);
   const vt = triples.find((tr) => tr[1].v === RDF_TYPE && tr[2].v === `${ERA}VehicleType`)?.[0];
-  if (!vt) throw new Error('the ERATV type has no era:VehicleType');
+  if (!vt) throw new Error(t('file.eratvNoType'));
 
   // Parameter sets and the configuration each one is for. ERATV gives some for part of a
   // configuration ("AC 15kV-16.7Hz"); a full one ("1435mm / AC 15kV-16.7Hz / PZB 90") takes
