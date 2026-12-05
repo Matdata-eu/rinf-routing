@@ -1,7 +1,7 @@
 // Link state: everything that shapes the view lives in the address after `#` (docs/urls.md).
 // Keys are added, never renamed, so old links keep working.
 
-export const SCREENS = ['plan', 'plans', 'detail', 'compare', 'network', 'trains', 'drivers', 'help'] as const;
+export const SCREENS = ['plan', 'plans', 'detail', 'compare', 'network', 'trains', 'drivers', 'help', 'about'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export interface LinkState {

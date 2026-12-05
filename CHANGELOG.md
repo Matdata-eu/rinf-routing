@@ -13,6 +13,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- Web: an About page (what the app is, who makes it, data sources and the loaded data versions,
+  links, a licence placeholder) with What's new from CHANGELOG.md, and a dot on About after an
+  update. A disclaimer to acknowledge on the first visit says the plans do not replace an RU's
+  route compatibility check (#338).
 - Web: the vehicle editor marks a value as an estimate while the value it needs as well is
   missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
 - Web: the train editor has a brake response time (s) for the whole train, used by the braking
