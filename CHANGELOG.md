@@ -10,6 +10,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: strip along the route under the map on Plan detail: the plan's segments to scale,
+  coloured by level with the route outline, places and countries; pointing at or focusing a
+  segment marks it on the map and shows its findings, what changes there and what would help
+  (from the findings' mitigations). Arrow keys move, Enter zooms. Light and dark.
 - Web: shareable journeys. A planned journey goes into the link (places, options, date and the
   whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
   plans in another browser, with a shared train that can be saved. **Copy link** on the Plans
