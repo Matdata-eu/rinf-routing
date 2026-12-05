@@ -13,6 +13,7 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
+| `POST /api/journeys/compare` | done | Up to five trains on one journey: each one's best plan and level, the rules that differ |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
 | `POST /api/journeys/diagnose` | done (stopgap, tripletrail#945) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
@@ -164,6 +165,21 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
 
+## POST /api/journeys/compare
+
+The vehicle alternatives matrix (#160): the body of `POST /api/journeys` with up to five
+`trains` (distinct ids), all compared as main trains.
+
+- `trains[]`, in the request's order: `level` and `plan` are the train's best plan (rank 1 of
+  its own search, as `/api/journeys` would rank it), null when no route was found;
+  `diagnosis_available` as in `/api/journeys`, for that train.
+- `rules[]`: only the rules whose result differs between the trains that have a plan, with
+  `results` per train id: the rule's worst result over the segments of that train's best plan,
+  `pass` when it found nothing there. The web names a rule from `RuleInfo` by `key`.
+- Shared work runs once: the places are snapped once and tier 5 (no rule filter) is routed once
+  for all trains; tiers 1 to 4 and the reports run per train, side by side. `timings_ms` gives
+  each train's as `<train id>.route`, `<train id>.report`, ...
+
 ## POST /api/journeys/diagnose
 
 Request: the same `JourneyRequest` as `/api/journeys`. Call it when `diagnosis_available` is
@@ -185,6 +201,15 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
   does.
 
 Avoided places are left out of every search and reach, also for `cut-by-rule`.
+
+For a map (#173), each cut has `geometry`, the GeoJSON line of its cut edges (`rr:geom`, a
+LineString or MultiLineString). `cut-by-rule` and `not-connected` also give `origin_area` and
+`destination_area`: GeoJSON outlines of the network the origin reaches and of the network joined
+to the destination, under the tier's rules (`cut-by-rule`) or for any train (`not-connected`).
+Each is the concave hull of the 0.05° grid cells (about 5 km) that the part's edges end in,
+simplified to the grid and rounded to 3 decimals, usually a Polygon; null when the part holds no edge (the train can use no track at
+that place). The outlines are left out (null, `timings_ms.areas_failed` counts them) when
+their query fails or takes more than 15 s; the rest of the diagnosis still comes.
 
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the

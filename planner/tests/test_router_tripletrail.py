@@ -26,7 +26,7 @@ ERA = "http://data.europa.eu/949/"
 GRAPH = ERA + "graph/9100"
 FX = "http://example.org/fixtureland/"
 G1435 = ERA + "concepts/nominal-track-gauges/30"
-AC25 = ERA + "concepts/energy-supply-systems/AC25"
+AC25 = ERA + "concepts/energy-supply-systems/AC10"  # 25 kV 50 Hz, as Fixtureland states it (#182)
 
 pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
 
