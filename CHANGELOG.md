@@ -12,6 +12,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
+- Rules, aligned with RINF Atlas (rinf-atlas#176): the brake, fire category and braking
+  deceleration rules read ERA's vehicle type properties (`era:hasMagneticBrake`,
+  `era:fireSafetyCategory`, `era:maximumAverageDeceleration`, ...); fire category options are
+  ERATV's concepts, so a saved train with `rr:FireCategoryA/B/None` needs its value mapped;
+  options carry `rr:pathValue`. Load capabilities and raised pantographs are selected at the
+  lower of the train's and the track's maximum speed (`rr:capPath`, evaluator only). The brakes
+  are grouped under "Brakes" and the automatic dropping device under "Energy".
 
 ### Added
 - Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
