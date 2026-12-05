@@ -1,0 +1,130 @@
+name: Publish images
+
+# Builds the planner and web images and pushes them to GitHub Container Registry (#417):
+# - every push to main: `edge` and `sha-<short>`;
+# - a version tag (v1.2.3): `1.2.3`, `1.2` and `latest`; a pre-release (v1.2.3-rc.1) only its
+#   own `1.2.3-rc.1`.
+# So a host that runs `latest`, or a fixed RR_VERSION with docker-compose.release.yml, gets
+# released versions only. The worker image is RINF Atlas's own (ADR 0002) and TripleTrail's is
+# TripleTrail's; neither is built here.
+#
+# A tag that existed before this workflow (v0.4.0) has no copy of it, so "Run workflow" on the
+# tag can't start it. Run it from main instead with the tag as input: it checks out the tag and
+# publishes it as if the tag had been pushed (docs/operations.md, Releases).
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+    paths: [".github/workflows/publish.yml"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to publish, like v0.4.0 (empty: the branch you run it on, as edge)"
+        required: false
+        default: ""
+      latest:
+        description: "Also move latest to this tag (leave on, unless you republish an older version)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: ${{ matrix.service }}
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
+    # One image build at a time on the self-hosted runner (#422); no limit on GitHub's runners.
+    concurrency:
+      group: ${{ vars.RR_RUNNER && 'self-hosted-docker' || format('{0}-{1}-{2}', github.run_id, github.job, matrix.service) }}
+      queue: max
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: planner
+            context: .
+            dockerfile: planner/Dockerfile
+            contexts: ""
+          - service: web
+            context: web
+            dockerfile: web/Dockerfile
+            # What's new on the About page comes from CHANGELOG.md (#338), as in docker-compose.yml.
+            contexts: repo=.
+    steps:
+      - name: Release
+        id: release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_LATEST: ${{ inputs.latest }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ] && [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; fi
+          if [ -n "$tag" ]; then
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::not a version tag: $tag"; exit 1; }
+            version="${tag#v}"
+            latest=true
+            [[ "$version" == *-* ]] && latest=false
+            [ "$INPUT_LATEST" = false ] && latest=false
+            echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+          else
+            version="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}-${GITHUB_SHA::7}"; version="${version//\//-}"
+            latest=false
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.release.outputs.ref }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.release.outputs.image }}
+          flavor: |
+            latest=false
+          tags: |
+            type=edge,branch=main,enable=${{ steps.release.outputs.tag == '' }}
+            type=sha,enable=${{ steps.release.outputs.tag == '' }}
+            type=semver,pattern={{version}},value=${{ steps.release.outputs.tag }},enable=${{ steps.release.outputs.tag != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.release.outputs.tag }},enable=${{ steps.release.outputs.latest == 'true' }}
+            type=raw,value=latest,enable=${{ steps.release.outputs.latest == 'true' }}
+            type=ref,event=pr
+          labels: |
+            org.opencontainers.image.title=rinf-routing-${{ matrix.service }}
+            org.opencontainers.image.version=${{ steps.release.outputs.version }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          build-contexts: ${{ matrix.contexts }}
+          # linux/amd64 only: the hosts are amd64 (Hetzner), and arm64 under QEMU would triple
+          # the build time of the planner's wheels.
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ steps.release.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - name: Summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          PUSHED: ${{ github.event_name != 'pull_request' }}
+        run: |
+          { echo "### ${{ matrix.service }} (pushed: $PUSHED)"; echo '```'; echo "$TAGS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

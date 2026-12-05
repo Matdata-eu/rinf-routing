@@ -96,4 +96,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose config -q
+      # The release override (#417) parses and builds nothing.
+      - run: |
+          cfg=$(RR_VERSION=0.0.0 RR_ATLAS_VERSION=0.0.0 docker compose -f docker-compose.yml -f docker-compose.release.yml config)
+          ! grep -q '^ *build:' <<<"$cfg"
       - run: docker compose build planner web

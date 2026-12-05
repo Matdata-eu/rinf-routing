@@ -12,6 +12,9 @@ COPY data/facilities.ttl /app/data/facilities.ttl
 COPY data/curated /app/data/curated
 COPY data/im-languages.ttl /app/data/im-languages.ttl
 COPY data/warmup.json /app/data/warmup.json
+# The release this image is (#417): X.Y.Z from a tag, main-<sha> from main; /api/meta shows it.
+ARG APP_VERSION=0.0.0
+ENV RR_APP_VERSION=$APP_VERSION
 EXPOSE 8000
 # Each worker plans the warm-up journeys before it answers (#394, at most RR_WARMUP_TIMEOUT_S).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --start-interval=5s \

@@ -35,6 +35,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Published images (#417): main pushes `edge` and `sha-<short>` of the planner and web images to
+  GHCR, a `vX.Y.Z` tag pushes `X.Y.Z`, `X.Y` and `latest`. `docker-compose.release.yml` runs
+  released images at `RR_VERSION` without building; docs/operations.md, Releases, covers updates
+  and roll-backs. The planner reports the image's version in `/api/meta`.
 - A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
   example diesel train and shows the result, and the electric one shows why a route can fail (#411).
 - Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on
