@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
+  and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
+  (`load_test`). See docs/operations.md (#323).
+
 ### Fixed
 - Rules: the braking distance adds the distance run during the brake response time (new input
   `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest

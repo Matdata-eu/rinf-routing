@@ -24,6 +24,13 @@ on:
       datasets:
         description: "Environments to wait for and test, space separated (the worker syncs prod first)"
         default: "prod"
+      load_test:
+        description: "Also load test the planner on PROD at 1, 5, 10 and 25 users (#323, about 15 minutes)"
+        type: boolean
+        default: false
+      load_stage:
+        description: "Length of each load test stage, e.g. 3m"
+        default: "3m"
 
 permissions:
   contents: read
@@ -132,6 +139,27 @@ jobs:
             RR_DATA=$data pytest -q -rxX --tb=short tests/acceptance/test_scenarios.py --junitxml=acceptance-$data.xml || status=1
           done
           exit $status
+
+      # On request only: it adds about 15 minutes of server time (#323, docs/operations.md). Locust
+      # runs on the runner through an SSH tunnel, so every time includes the runner's round trip
+      # to the server.
+      - name: Load test
+        if: always() && steps.token.outputs.present == 'true' && inputs.load_test && steps.server.outputs.ip != ''
+        env:
+          LOAD_STAGE: ${{ inputs.load_stage || '3m' }}
+          LOAD_OUT: load-results
+        run: |
+          pip install -r tests/load/requirements.txt
+          ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8091:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          SSH_KEY=$HOME/.ssh/staging tests/load/run.sh http://127.0.0.1:8091 root@${{ steps.server.outputs.ip }}
+          cat load-results/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.token.outputs.present == 'true' && inputs.load_test
+        with:
+          name: staging-load-test
+          path: load-results/
+          retention-days: 90
 
       - uses: actions/upload-artifact@v7
         if: always() && steps.token.outputs.present == 'true'

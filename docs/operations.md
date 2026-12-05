@@ -102,6 +102,23 @@ does, because a caller inside a trusted range can set the header. The rate-limit
 planner is hosted, so set them for a public demo. 30 a minute with a burst of 20 lets a person
 plan freely.
 
+## Load test
+
+`tests/load/` holds a Locust script for the planner (#323). Each simulated user waits 1 to 3 s
+between requests and mixes, by weight: place search 6, network tiles 3, a single-train journey 4
+(Oslo to Bergen electric or diesel, Antwerp to Milan), a compare of 3 trains 1, and the staged
+grain train Hrubieszów to Koper 1. All requests use PROD.
+
+Run it against any planner with `tests/load/run.sh <url> [root@<server>]`. It steps through
+`LOAD_USERS` (default 1, 5, 10 and 25 users) for `LOAD_STAGE` each (default 3 minutes) and
+writes `load-results/report.md` with p50, p95 and errors per request and stage. With an SSH
+target it also samples `docker stats` on the server every 5 s, so the report shows peak memory
+and CPU of the planner and TripleTrail. The staging workflow runs it when started with
+`load_test` on. Locust then runs on the GitHub runner and reaches the planner through an SSH
+tunnel, so every time includes that round trip.
+
+The results and the defaults they lead to follow here once the first staging run is in.
+
 ## Threat model
 
 What the planner exposes and how it is protected. Reviewed for #289.
