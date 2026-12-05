@@ -1,5 +1,7 @@
 # Accessibility
 
+The app shows this statement as the Help topic "Accessibility" (`#screen=help&topic=accessibility`, linked from About), since the repository is private (#421). Change both together.
+
 RINF Routing aims at [WCAG 2.1](https://www.w3.org/TR/WCAG21/) level AA on every screen.
 
 ## What is checked
@@ -22,4 +24,4 @@ The checks are automated in `web/e2e/a11y.spec.ts`, so CI fails when a change br
 
 ## Reporting a problem
 
-Open an issue at <https://github.com/Matdata-eu/rinf-routing/issues> with the screen, what you tried to do, and your browser and assistive technology (for example NVDA with Firefox, VoiceOver with Safari). Accessibility problems are fixed with the same priority as other bugs.
+Tell Matdata, with the screen, what you tried to do, and your browser and assistive technology (for example NVDA with Firefox, VoiceOver with Safari). Accessibility problems are fixed with the same priority as other bugs.

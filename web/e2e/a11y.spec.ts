@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, isPlanner, mockPlanner, test } from './fixtures';
+import { expect, isPlanner, META, mockPlanner, test } from './fixtures';
 import DATASETS from '../src/api/fixtures/datasets-prod.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -199,6 +199,14 @@ for (const theme of ['light', 'dark'] as const) {
       await page.reload();
       await expect(page.getByRole('dialog', { name: 'Before you start' })).toBeVisible();
       await check(page, 'disclaimer');
+    });
+
+    test('demo notice and new data loading (#411)', async ({ page }) => {
+      await page.route((u) => u.pathname === '/api/meta', (r) => r.fulfill({ json: { ...META, demo: true, environments: META.environments.map((e) => ({ ...e, rebuilding: e.id === 'prod' })) } }));
+      await page.goto('/#env=prod');
+      await expect(page.getByRole('region', { name: 'This is a demo' })).toBeVisible();
+      await expect(page.getByText(/^New RINF data is being loaded/)).toBeVisible();
+      await check(page, 'demo notice');
     });
 
     test('datasets dialog', async ({ page }) => {

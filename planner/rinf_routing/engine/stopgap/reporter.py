@@ -42,6 +42,7 @@ from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 from rdflib.plugins.parsers.ntriples import unquote
 
+from ... import tt_compat
 from ...models import (
     CombinedTrain,
     CombinedValue,
@@ -1223,12 +1224,11 @@ class StopgapReporter:
             async with gate:
                 return await self.tt.construct(net_dataset(env), query)
 
-        parts = await asyncio.gather(  # one query per rule chain and batch of tracks, side by side
-            *(
-                one(data_query(focus[i : i + BATCH], [chain]))
-                for i in range(0, len(focus), BATCH)
-                for chain in self.chains
-            )
+        # one query per rule chain and batch of tracks, side by side (tripletrail#987), or one
+        # per batch with every chain when RR_TT_SPLIT_VALUES_UNION=0 (tt_compat.py)
+        chains = [[c] for c in self.chains] if tt_compat.split_values_union() else [list(self.chains)]
+        parts = await asyncio.gather(
+            *(one(data_query(focus[i : i + BATCH], group)) for i in range(0, len(focus), BATCH) for group in chains)
         )
         # chains sharing a first step return its triples again: parse each line once (#275). Blank
         # node labels are scoped to their document, so a part with one is parsed on its own.

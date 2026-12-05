@@ -5,7 +5,7 @@ test('help lists its topics, and a link opens one topic', async ({ page }) => {
   await page.goto('/#screen=help');
   await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
   const toc = page.getByRole('navigation', { name: 'Help topics' });
-  await expect(toc.getByRole('link')).toHaveCount(6);
+  await expect(toc.getByRole('link')).toHaveCount(7);
   await toc.getByRole('link', { name: /drivers/i }).click();
   await expect(page).toHaveURL(/topic=drivers/);
   await expect(page.locator('#help-drivers-title')).toBeFocused();
