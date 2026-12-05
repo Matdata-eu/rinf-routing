@@ -62,6 +62,10 @@ test('train builder: reorder with the keyboard and the buttons, reverse, and one
   await page.keyboard.press('Alt+ArrowUp');
   await expect(items.first()).toContainText('Container wagon');
   await expect(page.locator('li[data-group="0"]')).toBeFocused();
+  // The combined values come back later and redraw the builder: the focus stays on the row.
+  await page.waitForTimeout(600);
+  await expect(page.getByText('Combining the vehicles…')).toHaveCount(0);
+  await expect(page.locator('li[data-group="0"]')).toBeFocused();
   await expect(page.getByText('The leading cab is not at the front of the train.')).toBeVisible();
 
   await page.getByRole('button', { name: /Move Electric locomotive.* towards the front/ }).click();
