@@ -103,6 +103,22 @@ does, because a caller inside a trusted range can set the header. The rate-limit
 planner is hosted, so set them for a public demo. 30 a minute with a burst of 20 lets a person
 plan freely.
 
+## Reporter cache
+
+The Reporter keeps, per environment and until the network is rebuilt, the rule data of the tracks
+it has read, and the findings per train (#365). A repeated journey then skips both the reading
+and the evaluation. Each worker keeps its own cache, bounded in code (`engine/stopgap/reporter.py`):
+- **Rule data: 120,000 triples.** A triple takes about 870 bytes, so this is about 105 MB.
+  Antwerp to Milan reads 75,000 for 1,890 tracks. New tracks that would pass the bound start the
+  cache again.
+- **Findings: 120,000.** A kept finding takes about 1.5 kB, so this is about 180 MB. Antwerp to
+  Milan keeps 55,000 per train. Findings that would pass the bound start the findings again, but
+  keep the data.
+
+Measured on PROD with Antwerp to Milan for five trains, then Oslo to Bergen for two, the planner
+process (one worker) peaked at 340 MB and ended at 290 MB. Without the bounds it reached 614 MB.
+With `RR_WORKERS=4`, plan on about 1.4 GB for the planner.
+
 ## Load test
 
 `tests/load/` holds a Locust script for the planner (#323). Each simulated user waits 1 to 3 s

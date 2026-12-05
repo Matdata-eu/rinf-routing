@@ -942,10 +942,13 @@ def parse_nt(text: str, graph: Graph, iris: dict[str, URIRef] | None = None) -> 
 BATCH = 500  # elements per CONSTRUCT
 MAX_LABELS = 50_000  # concept labels kept between requests
 # Kept between requests per network build (#365): the rule data of the tracks read, each track's
-# signature, and the findings per signature and train. A cache that would pass a bound starts
-# again empty.
-MAX_TRACKS = 100_000
-MAX_FOUND = 100_000
+# signature, and the findings per signature and train. Data that would pass its bound starts the
+# cache again; findings that would pass theirs start the findings again.
+# Measured on PROD (#365): a triple of rule data takes about 870 bytes and a kept finding about
+# 1.5 kB, so these keep a worker's cache near 280 MB: 120,000 triples is some 3,000 tracks
+# (Antwerp to Milan reads 75,000), 120,000 findings are two trains on that route.
+MAX_TRIPLES = 120_000
+MAX_FINDINGS = 120_000
 # Queries in flight per report. TripleTrail 0.3.4 does not push the VALUES of the focus into a
 # UNION of the chains: one CONSTRUCT with every chain took 1.7 s on PROD whatever the number of
 # tracks (even none), one CONSTRUCT per chain about 5 ms, so the chains go one per query.
@@ -985,6 +988,12 @@ class _Cache:
     sig: dict[str, tuple] = field(default_factory=dict)  # track IRI to its signature
     rep: dict[tuple, str] = field(default_factory=dict)  # signature to the track evaluated for it
     found: dict[tuple, list[Finding]] = field(default_factory=dict)  # (signature, train) to findings
+    findings: int = 0  # in found
+
+
+def _per_track(cache: _Cache) -> int:
+    """Triples a track adds to the cache, on average so far (40 on PROD, #365)."""
+    return max(1, len(cache.graph) // len(cache.sig)) if cache.sig else 40
 
 
 def _objects(data: Graph, focus: URIRef) -> Iterable:
@@ -1078,27 +1087,34 @@ class StopgapReporter:
         and train, so a track is read from TripleTrail once and evaluated once per train (#365)."""
         combined = combine(self.rules, train)
         key = train.model_dump_json()
-        cache = await self._cache_of(env, focus, key)
+        cache = await self._cache_of(env, focus)
         todo = [t for t in focus if t not in cache.sig]
         _, curated = await asyncio.gather(self._read(env, todo, cache.graph), self._curated(env, focus))
         for t in todo:
             sig = cache.sig[t] = _signature(cache.graph, URIRef(t))
             cache.rep.setdefault(sig, t)
         sigs = {t: cache.sig[t] for t in focus}
-        todo_sigs = [sig for sig in dict.fromkeys(sigs.values()) if (sig, key) not in cache.found]
-        if todo_sigs:
-            labels = await self._labels_of(env, self._iris(cache, todo_sigs), combined)
+        used = list(dict.fromkeys(sigs.values()))
+        labels: Mapping[str, str] = {}
+        if any((sig, key) not in cache.found for sig in used):
+            labels = await self._labels_of(env, self._iris(cache, used), combined)
+        # From here on nothing waits, so no other request swaps cache.found under this one.
+        missing = [sig for sig in used if (sig, key) not in cache.found]
+        if missing:
+            if cache.findings + len(missing) * len(self.evaluator.rules) > MAX_FINDINGS:
+                cache.found, cache.findings = {}, 0  # a new dict: a request reading the old one keeps it
             vehicles = {v.id: v.label for v in train.vehicles}
             kinds = group_kinds(train)
-            for sig in todo_sigs:
-                cache.found[(sig, key)] = self.evaluator.evaluate(
-                    cache.graph, cache.rep[sig], combined, labels, vehicles, kinds
-                )
+            for sig in missing:
+                fs = self.evaluator.evaluate(cache.graph, cache.rep[sig], combined, labels, vehicles, kinds)
+                cache.found[(sig, key)] = fs
+                cache.findings += len(fs)
+        kept = cache.found
         found: dict[str, list[Finding]] = {}
         for t in focus:
             # Copies, also for the track evaluated: what is kept must not change when the caller
             # fills in a finding (its dataset) or joins findings (their elements).
-            found[t] = [_for_track(f, t) for f in cache.found[(sigs[t], key)]]
+            found[t] = [_for_track(f, t) for f in kept[(sigs[t], key)]]
         for t, sources in curated.items():  # #225
             found[t] = [*found[t], not_in_rinf(t, sources)]
         return found
@@ -1138,7 +1154,7 @@ class StopgapReporter:
             if "_:" in nt:
                 parse_nt(nt, data, iris)
 
-    async def _cache_of(self, env: str, focus: Sequence[str], key: str) -> _Cache:
+    async def _cache_of(self, env: str, focus: Sequence[str]) -> _Cache:
         """What is kept of ``env``'s network build, started again when the network was rebuilt or
         a bound would be passed. A request keeps the cache it started with, so starting again
         never changes it under a request that is waiting on TripleTrail. Without a build to name
@@ -1153,12 +1169,12 @@ class StopgapReporter:
             log.debug("network build of %s not read: %s", env, e)
             built = None
         cache = self._caches.get(env)
+        new = sum(t not in cache.sig for t in focus) if cache else 0
         if (
             built is None
             or cache is None
             or cache.built != built
-            or len(cache.sig) + len(focus) > MAX_TRACKS
-            or len(cache.found) + len(focus) > MAX_FOUND
+            or (new and len(cache.graph) + _per_track(cache) * new > MAX_TRIPLES)
         ):
             cache = _Cache(built)
             if built is not None:

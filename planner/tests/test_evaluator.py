@@ -275,6 +275,62 @@ async def test_the_reporter_keeps_tracks_and_findings_per_network_build():
     assert len(data_queries) == n + 2 * len(reporter.chains)
 
 
+async def test_the_reporter_cache_keeps_to_its_bounds(monkeypatch):
+    """#365: past its findings bound the reporter evaluates again without reading; past its data
+    bound it reads again."""
+    from urllib.parse import parse_qs
+
+    import httpx
+
+    from rinf_routing.config import Settings
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap import reporter as rep_mod
+    from rinf_routing.models import NetworkLevel, Train
+    from rinf_routing.tripletrail import TripleTrail
+
+    net = Graph().parse(
+        data=PREFIXES + "<urn:t1> era:wheelSetGauge 1435 . <urn:t2> era:wheelSetGauge 1668 .", format="turtle"
+    )
+    data_queries = []
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        q = parse_qs(request.content.decode())["query"][0]
+        if "builtAt" in q:
+            at = {"at": {"type": "literal", "value": "2026-12-05T10:00:00Z"}}
+            return httpx.Response(200, json={"head": {"vars": ["at"]}, "results": {"bindings": [at]}})
+        if CURATED_Q in q or request.url.path == "/prod/query":
+            return httpx.Response(200, json=NO_ROWS)
+        data_queries.append(q)
+        return httpx.Response(200, text=net.query(q).graph.serialize(format="nt"))
+
+    reporter = rep_mod.StopgapReporter(
+        TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake))),
+        (ROOT / "rules" / "rules.ttl").read_text(),
+    )
+    route = Route([RouteEdge(f"e{t}", f"urn:t{t}", 0, 1, NetworkLevel.MICRO) for t in (1, 2)], 1.0, 0)
+
+    def train(gauge):
+        values = {"wheelSetGauge": gauge}
+        return Train(
+            id="t", label="t", vehicles=[{"id": "v", "label": "V", "values": values}], groups=[{"vehicle": "v"}]
+        )
+
+    rules = len(reporter.evaluator.rules)
+    monkeypatch.setattr(rep_mod, "MAX_FINDINGS", 3 * rules)  # room for one train on two tracks
+    await reporter.report("prod", route, train(1435))
+    n = len(data_queries)
+    out = await reporter.report("prod", route, train(1668))
+    cache = reporter._caches["prod"]
+    assert len(data_queries) == n and len(cache.found) == 2  # the first train's findings let go
+    assert next(f.result.value for f in out["urn:t1"]["urn:t1"] if f.key == "wheelSetGauge") == "fail"
+    monkeypatch.setattr(rep_mod, "MAX_TRIPLES", 1)
+    await reporter.report("prod", Route(route.edges[:1], 1.0, 0), train(1668))
+    assert len(data_queries) == n  # nothing new to read: the bound is not passed
+    reporter._caches["prod"].sig.pop("urn:t2")
+    await reporter.report("prod", route, train(1668))
+    assert len(data_queries) > n and reporter._caches["prod"] is not cache  # started again
+
+
 async def test_reporter_reads_every_track_of_a_section():
     from urllib.parse import parse_qs
 
