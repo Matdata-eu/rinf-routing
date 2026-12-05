@@ -7,12 +7,15 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - Web: the vehicle editor marks a value as an estimate while the value it needs as well is
   missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
+- Web: the train editor has a brake response time (s) for the whole train, used by the braking
+  distance estimate; empty means the planner's 2 s (#315).
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and
   `/api/meta` names the pair (`estimate_without`, `estimate_note`) so the vehicle editor can warn
   (EN 15528, rinf-atlas#166).
 - Rules: the contact line type (overhead line, third rail, fourth rail) is compared with the
   types the vehicle collects current from, so a 750 V DC overhead vehicle no longer matches a
-  750 V DC third rail (rinf-atlas#155). Network schema 18.
+  750 V DC third rail (rinf-atlas#155). The vehicle's value is `rr:contactLineSystemType`: ERA
+  defines the property only for the track's contact line. Network schema 19.
 
 ### Fixed
 - Rules: a track that says its energy supply system or contact line does not apply
