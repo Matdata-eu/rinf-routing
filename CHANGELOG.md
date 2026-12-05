@@ -9,6 +9,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   and the browser's language choose it. A first machine draft that waits for a native railway
   reviewer; legal text stays in English. docs/i18n.md has a glossary of the railway terms, and a
   parity test fails CI on a missing or extra key, parameter or markup in any language.
+- Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
+  a point with the reasons that stop the drivers there, and opens into its stretches; the table
+  shows one cell per run of stretches with the same answer.
 - Network builds on a TripleTrail shared with RINF Atlas can wait for a build window
   (`RR_BUILD_WINDOW`, `RR_BUILD_TZ`) and pause between stages, backing off while TripleTrail
   answers slowly (`RR_BUILD_PAUSE_S`) (#436).
@@ -58,6 +61,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
+  tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
+  failure step prints the planner's error-level lines.
 - Local stack: docker-compose.yml pins the RINF Atlas worker to 2.1.0 (RR_ATLAS_VERSION) instead
   of `latest`, so a cached Atlas 1.x image no longer waits for a Postgres host `db`; RR_ENVS
   accepts spaces ("prod, uat"). The worker skips Atlas's SHACL quality pass, which rinf-routing

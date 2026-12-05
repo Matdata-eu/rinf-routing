@@ -1189,6 +1189,7 @@ class StopgapReporter:
         if missing:
             if cache.findings + len(missing) * len(self.evaluator.rules) > MAX_FINDINGS:
                 cache.found, cache.findings = {}, 0  # a new dict: a request reading the old one keeps it
+                missing = used  # the new dict has none of them, also those found before (#450)
             vehicles = {v.id: v.label for v in train.vehicles}
             kinds = group_kinds(train)
             for sig in missing:
