@@ -46,9 +46,14 @@ export function diagnosisBox(d: Diagnosis, opts: { onShow: (c: Cut) => void; leg
     );
   }
   const cuts = d.cuts ?? [];
+  // The user's own via or avoid places leave no route (#155): say so first, then any rule cuts.
+  const kind = d.kind as string;
+  const own = kind === 'cut-by-avoid' ? 'The places you avoid leave no route' : kind === 'cut-by-via' ? 'A via point leaves no route' : null;
   return h('section', { class: 'diag', 'aria-labelledby': 'diag-title' },
-    h('h3', { id: 'diag-title' }, cuts.length === 1 ? 'One rule cuts the network' : `${cuts.length} rules cut the network`),
-    h('p', { class: 'muted small' }, `The tracks join these places, but no way through passes the rules at the levels you accept.${leg}`),
+    h('h3', { id: 'diag-title' }, own ?? (cuts.length === 1 ? 'One rule cuts the network' : `${cuts.length} rules cut the network`)),
+    own
+      ? h('p', {}, d.message, leg, ' ', kind === 'cut-by-avoid' ? 'Avoid fewer places, or other ones.' : 'Try another via point, or none.')
+      : h('p', { class: 'muted small' }, `The tracks join these places, but no way through passes the rules at the levels you accept.${leg}`),
     ...cuts.map((c) => {
       const show = h('button', { type: 'button', class: 'link' }, 'Show on the map');
       show.addEventListener('click', () => opts.onShow(c));

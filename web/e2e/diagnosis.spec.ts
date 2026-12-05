@@ -64,3 +64,11 @@ test('no route: when the diagnosis fails, it says so and can be asked again', as
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('region', { name: 'These networks don’t touch' })).toBeVisible();
 });
+
+test('no route: the user\'s own avoid places are named as the reason', async ({ page }) => {
+  const diag = { kind: 'cut-by-avoid', tier: 2, message: 'Avoiding Bravo leaves no route from Alpha to Delta.', rule: null, frontier: [], cuts: [], datasets: [], leg: 0 };
+  await ask(page, 'fx09', () => ({ status: 200, json: diag }));
+  const box = page.getByRole('region', { name: 'The places you avoid leave no route' });
+  await expect(box).toContainText('Avoiding Bravo leaves no route from Alpha to Delta. Avoid fewer places, or other ones.');
+  await expect(box.locator('article.cut')).toHaveCount(0);
+});
