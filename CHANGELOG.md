@@ -15,6 +15,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- A journey on a later date through a country RINF republishes under new IRIs (Germany 2027)
+  found no route when a place was picked today: the planner now takes the point's version valid
+  on the journey date (#403).
 - Planner problems read in plain words with what to do: a network still loading after an RINF
   update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
   example journeys find their places in the planner by code, so they work on real data (#411).
