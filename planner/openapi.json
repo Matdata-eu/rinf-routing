@@ -515,6 +515,100 @@
     "title": "DiagnosisKind",
     "type": "string"
    },
+   "EdgeFeature": {
+    "additionalProperties": false,
+    "properties": {
+     "geometry": {
+      "$ref": "#/components/schemas/EdgeGeometry"
+     },
+     "id": {
+      "description": "rr:edgeId",
+      "title": "Id",
+      "type": "string"
+     },
+     "properties": {
+      "$ref": "#/components/schemas/EdgeProperties"
+     },
+     "type": {
+      "const": "Feature",
+      "default": "Feature",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "geometry",
+     "properties"
+    ],
+    "title": "EdgeFeature",
+    "type": "object"
+   },
+   "EdgeGeometry": {
+    "additionalProperties": false,
+    "properties": {
+     "coordinates": {
+      "description": "[longitude, latitude] pairs",
+      "items": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "title": "Coordinates",
+      "type": "array"
+     },
+     "type": {
+      "const": "LineString",
+      "default": "LineString",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "coordinates"
+    ],
+    "title": "EdgeGeometry",
+    "type": "object"
+   },
+   "EdgeProperties": {
+    "additionalProperties": false,
+    "properties": {
+     "level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Level"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The train's level on the track as the search tiers see it; none without a track or a train"
+     },
+     "network": {
+      "description": "micro or sol: the topology the edge belongs to (ADR 0009)",
+      "title": "Network",
+      "type": "string"
+     },
+     "track": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The RINF track behind the edge; none for a section of line without running tracks",
+      "title": "Track"
+     }
+    },
+    "required": [
+     "network"
+    ],
+    "title": "EdgeProperties",
+    "type": "object"
+   },
    "Environment": {
     "additionalProperties": false,
     "properties": {
@@ -1320,6 +1414,118 @@
     ],
     "title": "NetworkLevel",
     "type": "string"
+   },
+   "NetworkLevels": {
+    "additionalProperties": false,
+    "description": "GeoJSON FeatureCollection, worst level first so the best track of a section draws on top.",
+    "properties": {
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "env": {
+      "title": "Env",
+      "type": "string"
+     },
+     "features": {
+      "items": {
+       "$ref": "#/components/schemas/EdgeFeature"
+      },
+      "title": "Features",
+      "type": "array"
+     },
+     "levels": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Features per level A to E, and none",
+      "title": "Levels",
+      "type": "object"
+     },
+     "truncated": {
+      "description": "More edges meet the bbox than limit: zoom in",
+      "title": "Truncated",
+      "type": "boolean"
+     },
+     "type": {
+      "const": "FeatureCollection",
+      "default": "FeatureCollection",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "env",
+     "date",
+     "truncated",
+     "levels",
+     "features"
+    ],
+    "title": "NetworkLevels",
+    "type": "object"
+   },
+   "NetworkLevelsRequest": {
+    "additionalProperties": false,
+    "description": "The Network view (#158): the routed network in a bounding box, coloured by a train's level.",
+    "properties": {
+     "bbox": {
+      "description": "[west, south, east, north] in degrees (WGS 84)",
+      "items": {
+       "type": "number"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Bbox",
+      "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date (YYYY-MM-DD) of the network; empty means today",
+      "title": "Date"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "limit": {
+      "default": 20000,
+      "description": "Most edges returned; more sets truncated",
+      "maximum": 20000.0,
+      "minimum": 1.0,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "train": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Train"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The train the levels are for; without one, no levels"
+     }
+    },
+    "required": [
+     "bbox"
+    ],
+    "title": "NetworkLevelsRequest",
+    "type": "object"
    },
    "ParamValue": {
     "additionalProperties": false,
@@ -2593,6 +2799,45 @@
      }
     },
     "summary": "Meta"
+   }
+  },
+  "/api/network/levels": {
+   "post": {
+    "description": "The Network view (#158): the routed edges in a bbox on a date, each with the train's level\non its track (docs/api.md).",
+    "operationId": "network_levels_api_network_levels_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NetworkLevelsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkLevels"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Network Levels"
    }
   },
   "/api/places": {

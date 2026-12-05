@@ -5,6 +5,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- A plan no longer fails when TripleTrail cannot list the datasets it passes: the list is empty.
 - Web, checked against a real Fixtureland journey: place search asks the planner
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
@@ -14,6 +15,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
+  edge with the train's level (A to E) on its track, for the Network view.
 - Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
   and away from avoided points, sections of line, lines or tracks; a plan worse than the best
   route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or

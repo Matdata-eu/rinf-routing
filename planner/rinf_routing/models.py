@@ -436,6 +436,62 @@ class DatasetInfo(_Model):
     routing: DatasetRouting
 
 
+class NetworkLevelsRequest(_Model):
+    """The Network view (#158): the routed network in a bounding box, coloured by a train's level."""
+
+    env: Literal["prod", "uat"] = Field(default="prod", description="RINF environment (ADR 0011)")
+    date: str | None = Field(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="ISO date (YYYY-MM-DD) of the network; empty means today",
+    )
+
+    @field_validator("date")
+    @classmethod
+    def _real_date(cls, v: str | None) -> str | None:
+        if v is not None:
+            date_type.fromisoformat(v)
+        return v
+
+    bbox: list[float] = Field(min_length=4, max_length=4, description="[west, south, east, north] in degrees (WGS 84)")
+    train: Train | None = Field(default=None, description="The train the levels are for; without one, no levels")
+    limit: int = Field(default=20_000, ge=1, le=20_000, description="Most edges returned; more sets truncated")
+
+
+class EdgeGeometry(_Model):
+    type: Literal["LineString"] = "LineString"
+    coordinates: list[list[float]] = Field(description="[longitude, latitude] pairs")
+
+
+class EdgeProperties(_Model):
+    track: str | None = Field(
+        default=None, description="The RINF track behind the edge; none for a section of line without running tracks"
+    )
+    network: str = Field(description="micro or sol: the topology the edge belongs to (ADR 0009)")
+    level: Level | None = Field(
+        default=None,
+        description="The train's level on the track as the search tiers see it; none without a track or a train",
+    )
+
+
+class EdgeFeature(_Model):
+    type: Literal["Feature"] = "Feature"
+    id: str = Field(description="rr:edgeId")
+    geometry: EdgeGeometry
+    properties: EdgeProperties
+
+
+class NetworkLevels(_Model):
+    """GeoJSON FeatureCollection, worst level first so the best track of a section draws on top."""
+
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    env: str
+    date: str
+    truncated: bool = Field(description="More edges meet the bbox than limit: zoom in")
+    levels: dict[str, int] = Field(description="Features per level A to E, and none")
+    features: list[EdgeFeature]
+
+
 class DatasetList(_Model):
     env: str
     network_built_at: str | None = None
