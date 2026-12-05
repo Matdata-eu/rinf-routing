@@ -89,9 +89,14 @@ jobs:
 
       - name: Wait for the ERA sync
         if: steps.token.outputs.present == 'true'
+        env:
+          SYNC_TIMEOUT: ${{ inputs.sync_timeout || '300' }}
+          RR_DATASETS: ${{ inputs.datasets || 'prod' }}
         run: |
+          [[ "$SYNC_TIMEOUT" =~ ^[0-9]+$ ]] || { echo "sync_timeout must be a number" >&2; exit 1; }
+          [[ "$RR_DATASETS" =~ ^[a-z\ -]+$ ]] || { echo "datasets: lowercase names and spaces only" >&2; exit 1; }
           ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
-            "bash /opt/rinf-routing/deploy/staging/wait-for-sync.sh ${{ inputs.sync_timeout || '300' }} 15 '${{ inputs.datasets || 'prod' }}'"
+            "bash /opt/rinf-routing/deploy/staging/wait-for-sync.sh $SYNC_TIMEOUT 15 '$RR_DATASETS'"
 
       - uses: actions/setup-python@v7
         if: steps.token.outputs.present == 'true'
@@ -123,9 +128,12 @@ jobs:
 
       - name: Keep the server for a look
         if: always() && steps.token.outputs.present == 'true' && inputs.keep_minutes != '' && inputs.keep_minutes != '0'
+        env:
+          KEEP_MINUTES: ${{ inputs.keep_minutes }}
         run: |
-          echo "::notice::Server ${{ steps.server.outputs.ip }} stays up for ${{ inputs.keep_minutes }} minutes"
-          sleep $(( ${{ inputs.keep_minutes }} * 60 ))
+          [[ "$KEEP_MINUTES" =~ ^[0-9]+$ ]] || { echo "keep_minutes must be a number" >&2; exit 1; }
+          echo "::notice::Server ${{ steps.server.outputs.ip }} stays up for $KEEP_MINUTES minutes"
+          sleep $(( KEEP_MINUTES * 60 ))
 
       # Always runs, also after a failure or a cancel: a forgotten server costs money.
       - name: Delete the server

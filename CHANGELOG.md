@@ -20,6 +20,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
   change traction, transload or change trains at a facility or station near the route, ranked
   with each train's own plans; every train now gets its own tiered search.
+- Web: the Network view (#159). Every section in the map view coloured by the level a chosen
+  train reaches on it on a chosen date (`POST /api/network/levels`), with a filter and a count
+  per level, and a note when the planner sends only part of the view. Clicking a section shows its
+  findings, worst first (`POST /api/network/edge`), and says why its level can be lower than the
+  map's; two clicks on empty map start a journey
+  between them on the Plan screen. Light and dark.
 - Web: driver cover on Plan detail (#236). A Drivers tab sends my drivers (or one pool), without
   their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
   with its driver changes, the stretches no driver can take with the reasons, and a table of

@@ -579,6 +579,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cmp-text { font-size: 12px; color: var(--muted); }
 .cmp-na { color: var(--muted); font-weight: 700; padding: 0 6px; }
 
+/* Network view (#159). */
+.net-legend { border: 0; padding: 0; margin: 4px 0 10px; display: grid; gap: 4px; }
+.net-legend label { display: inline-flex; align-items: center; gap: 6px; }
+.net-swatch { width: 22px; height: 6px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1px var(--border); }
+.net-swatch.dash { background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 10px); }
+.net-status p { margin: 4px 0; }
+.net-edge { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid #f5b700; border-radius: 8px; background: var(--surface); }
+.net-edge-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.net-edge h3, .net-journey h3 { margin: 0; font-size: 15px; }
+.net-edge p { margin: 0; }
+.net-findings { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.net-journey { display: grid; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.net-journey .row { display: flex; gap: 8px; align-items: center; }
+.net-edge > span { justify-self: start; }
+
 /* Handover places on the map (#216). */
 .maplibregl-popup-content { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .maplibregl-popup-tip { border-top-color: var(--border) !important; border-bottom-color: var(--border) !important; }
