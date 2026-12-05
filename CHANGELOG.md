@@ -18,6 +18,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   GSM-R voice and data, class B radio and automatic dropping device rules, so a plain track and a
   complete train reach level A again. New versioned track Quebec - Romeo with scenarios FX-22 and
   FX-23 for `changed` on a future date (#298).
+- Diagnosis: a staged request (alternatives, transloading allowed) cut by a gauge break says
+  when no transloading or gauge change facility is listed at the break (#307, ADR 0015).
 - Journeys: a section of line takes only the tracks valid on the plan's date. Another version
   of the same section (Germany publishes 2026 and 2027 in full) no longer counts as a parallel
   track whose values can make the section pass (#303).

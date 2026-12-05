@@ -180,3 +180,43 @@ async def test_a_failing_area_query_leaves_the_outline_out_not_the_cuts(monkeypa
         assert d.cuts[0].geometry == {"type": "LineString", "coordinates": [[1, 1], [2, 2]]}
         assert d.origin_area is None and d.destination_area is None
         assert tt.areas == 2 and d.timings_ms["areas_failed"] == 2
+
+
+async def test_a_gauge_cut_says_when_no_facility_could_bridge_it(monkeypatch):
+    """#307 (FX-20): with alternatives and transloading allowed, a gauge break at a place
+    without a transloading or gauge change facility says so."""
+    from rinf_routing.models import Diagnosis, DiagnosisKind, Place
+
+    listed = [{"place": {"iri": "urn:op:far"}, "kinds": ["transloading"]}]
+
+    async def fake_listed(tt, env):
+        return listed
+
+    monkeypatch.setattr(search.facilities, "listed", fake_listed)
+
+    def req(**options):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(env="prod", trains=["a", "b"], options=JourneyOptions.model_validate(options))
+
+    def cut():
+        return Diagnosis(
+            kind=DiagnosisKind.CUT_BY_RULE,
+            tier=2,
+            rule="wheelSetGauge",
+            message="The gauge differs (at Oscar).",
+            frontier=[Place(iri="urn:op:o", label="Oscar")],
+        )
+
+    d = cut()
+    await search._missing_facility(None, req(allow_transloading=True, max_handovers=1), d)
+    assert d.message.endswith(
+        "No transloading or gauge change facility is listed at Oscar, so the trains cannot hand over there."
+    )
+    d = cut()
+    await search._missing_facility(None, req(allow_transloading=False), d)
+    assert d.message == "The gauge differs (at Oscar)."
+    listed.append({"place": {"iri": "urn:op:o"}, "kinds": ["gauge_change"]})
+    d = cut()
+    await search._missing_facility(None, req(allow_transloading=True, max_handovers=1), d)
+    assert d.message == "The gauge differs (at Oscar)."
