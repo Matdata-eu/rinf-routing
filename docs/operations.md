@@ -288,8 +288,10 @@ neither. `/api/meta` and `/healthz` report the planner's version: `X.Y.Z` from a
 workflow existed (v0.4.0) has no copy of it, so publish such a tag from main: Actions →
 "Publish images" → Run workflow on `main`, with `tag` = `v0.4.0`. The run checks out the tag and
 tags the images as if the tag had been pushed. To republish an older version without moving
-`latest` back, turn the `latest` input off. The first push creates the two GHCR packages; check
-once that they are public (they follow the repository's visibility when linked to it).
+`latest` back, turn the `latest` input off. The first push creates the two GHCR packages. They
+follow the repository's visibility, so they are private once the repository is (#420): a host
+logs in once with a token that can only read packages (`docker login ghcr.io`, a fine-grained or
+classic token with `read:packages`).
 
 **Running a release.** A host uses `docker-compose.release.yml` on top of `docker-compose.yml`. It
 drops the `build:` sections, so the host never builds, and it needs two versions in `.env`:
