@@ -284,6 +284,21 @@ rr:Finding a owl:Class ; rdfs:subClassOf sh:ValidationResult .
 rr:Facility a owl:Class .
 rr:Driver a owl:Class .
 
+# ---- operating languages of infrastructure managers (ADR 0016, #234) ----
+
+rr:OperatingLanguages a owl:Class ; rdfs:label "Operating languages" ;
+    rdfs:comment "The languages an infrastructure manager designates for safety communication with drivers (Directive 2007/59/EC Annex VI, as amended by Directive (EU) 2016/882). A driver needs one of them at rr:requiredLevel. Curated in data/im-languages.ttl, per country (rr:forCountry) or per IM (rr:infrastructureManager, which wins)." .
+rr:forCountry a owl:ObjectProperty ; rdfs:domain rr:OperatingLanguages ;
+    rdfs:comment "The country (EU authority table IRI) whose IMs the entry is for." .
+rr:infrastructureManager a owl:ObjectProperty ; rdfs:domain rr:OperatingLanguages ;
+    rdfs:comment "The IM the entry is for (era:infrastructureManager's value)." .
+rr:language a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguages ; rdfs:range xsd:string ;
+    rdfs:comment "An ISO 639-1 code; any one of the entry's languages is enough." .
+rr:requiredLevel a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguages ; rdfs:range xsd:string ;
+    rdfs:comment "CEFR level a driver needs (A1 to C2), B1 by law unless the IM says otherwise." .
+rr:checked a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguages ; rdfs:range xsd:boolean ;
+    rdfs:comment "True once the entry was checked against the IM's current Network Statement." .
+
 # ---- routing networks (planner/rinf_routing/network, ADR 0009, 0012 and 0013) ----
 
 rr:RoutingNetwork a owl:Class ; rdfs:comment "A pgr:Network the planner builds per environment, with the data version it was built from." .

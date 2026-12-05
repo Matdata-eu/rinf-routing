@@ -1,0 +1,212 @@
+# Operating languages of the infrastructure managers (ADR 0016, #234): what a driver needs to
+# talk to the IM about safety. Under Directive 2007/59/EC as amended by Directive (EU) 2016/882
+# (Annex VI), a driver needs at least one of the languages the IM designates, at CEFR level B1
+# unless an entry says otherwise. The IM publishes them in its Network Statement.
+#
+# Entries are per country (rr:forCountry): an IM takes the entry of the country its sections are in
+# (era:inCountry), unless an entry names the IM itself (rr:infrastructureManager), which wins.
+# rr:language holds ISO 639-1 codes; any one of them is enough. Where a country designates the
+# language by region, the entry lists them all and says so: the cover then accepts any of them.
+#
+# Status: the languages are each country's official railway operating languages. Every entry
+# should still be checked against the IM's current Network Statement (rr:checked false until
+# then); correct an entry and set rr:checked true with the Network Statement as dct:source.
+
+@prefix rr:   <http://w3id.org/rinf-routing/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix country: <http://publications.europa.eu/resource/authority/country/> .
+@prefix lang: <http://w3id.org/rinf-routing/im-language/> .
+
+
+lang:aut a rr:OperatingLanguages ;
+    rr:forCountry country:AUT ;
+    rr:language "de" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:bel a rr:OperatingLanguages ;
+    rr:forCountry country:BEL ;
+    rr:language "fr", "nl" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    rdfs:comment "Infrabel designates the language of the region the line runs in: French in Wallonia, Dutch in Flanders, both in Brussels."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:bgr a rr:OperatingLanguages ;
+    rr:forCountry country:BGR ;
+    rr:language "bg" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:che a rr:OperatingLanguages ;
+    rr:forCountry country:CHE ;
+    rr:language "de", "fr", "it" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    rdfs:comment "The language of the region the line runs in (German, French or Italian)."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:cze a rr:OperatingLanguages ;
+    rr:forCountry country:CZE ;
+    rr:language "cs" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:deu a rr:OperatingLanguages ;
+    rr:forCountry country:DEU ;
+    rr:language "de" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:dnk a rr:OperatingLanguages ;
+    rr:forCountry country:DNK ;
+    rr:language "da" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:esp a rr:OperatingLanguages ;
+    rr:forCountry country:ESP ;
+    rr:language "es" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:est a rr:OperatingLanguages ;
+    rr:forCountry country:EST ;
+    rr:language "et" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:fin a rr:OperatingLanguages ;
+    rr:forCountry country:FIN ;
+    rr:language "fi", "sv" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    rdfs:comment "Finland's two official languages; check which the line's area uses."@en ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:fra a rr:OperatingLanguages ;
+    rr:forCountry country:FRA ;
+    rr:language "fr" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:grc a rr:OperatingLanguages ;
+    rr:forCountry country:GRC ;
+    rr:language "el" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:hrv a rr:OperatingLanguages ;
+    rr:forCountry country:HRV ;
+    rr:language "hr" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:hun a rr:OperatingLanguages ;
+    rr:forCountry country:HUN ;
+    rr:language "hu" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:irl a rr:OperatingLanguages ;
+    rr:forCountry country:IRL ;
+    rr:language "en" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:ita a rr:OperatingLanguages ;
+    rr:forCountry country:ITA ;
+    rr:language "it" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:ltu a rr:OperatingLanguages ;
+    rr:forCountry country:LTU ;
+    rr:language "lt" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:lux a rr:OperatingLanguages ;
+    rr:forCountry country:LUX ;
+    rr:language "fr" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:lva a rr:OperatingLanguages ;
+    rr:forCountry country:LVA ;
+    rr:language "lv" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:nld a rr:OperatingLanguages ;
+    rr:forCountry country:NLD ;
+    rr:language "nl" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:nor a rr:OperatingLanguages ;
+    rr:forCountry country:NOR ;
+    rr:language "no" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:pol a rr:OperatingLanguages ;
+    rr:forCountry country:POL ;
+    rr:language "pl" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:prt a rr:OperatingLanguages ;
+    rr:forCountry country:PRT ;
+    rr:language "pt" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:rou a rr:OperatingLanguages ;
+    rr:forCountry country:ROU ;
+    rr:language "ro" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:svk a rr:OperatingLanguages ;
+    rr:forCountry country:SVK ;
+    rr:language "sk" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:svn a rr:OperatingLanguages ;
+    rr:forCountry country:SVN ;
+    rr:language "sl" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .
+
+lang:swe a rr:OperatingLanguages ;
+    rr:forCountry country:SWE ;
+    rr:language "sv" ;
+    rr:requiredLevel "B1" ;
+    rr:checked false ;
+    dct:source <https://eur-lex.europa.eu/eli/dir/2016/882/oj>, <https://www.era.europa.eu/era-railway-terminology-collection/operatinglanguage/term/infrastructure> .

@@ -17,6 +17,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Operating languages of the infrastructure managers (#234, ADR 0016): `data/im-languages.ttl`
+  per country (an entry per IM wins), any one language at CEFR B1, cited to Directive (EU)
+  2016/882, read by `rinf_routing.im_languages` for the driver cover (`RR_IM_LANGUAGES_PATH`).
+  Entries are not yet checked against each IM's Network Statement (`rr:checked false`).
 - Rules: `rr:alsoFits` on a rule says that a vehicle value implies others (a GA vehicle also
   fits GB and GC); the planner adds them before combining the train. The gauging rule nests
   G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
