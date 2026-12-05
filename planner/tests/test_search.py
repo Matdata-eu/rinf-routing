@@ -70,7 +70,7 @@ def test_signature_collapses_runs_inside_one_point():
     assert search.signature(r) == (OP + "A", OP + "B", OP + "C")
 
 
-def test_same_points_keep_the_shorter_then_the_stricter_tier():
+def test_same_points_keep_the_stricter_tier_then_the_shorter():
     found = {
         1: [route("A", "B", km=10.1, tier=1)],
         2: [route("A", "B", km=10.0, tier=2), route("A", "G", "B", tier=2)],
@@ -79,8 +79,9 @@ def test_same_points_keep_the_shorter_then_the_stricter_tier():
         5: [route("A", "B", km=10.0, tier=5), route("A", "G", "B", tier=5)],
     }
     out = search.distinct(found)
+    # #276: tier 1's route stays although tier 2 to 5 pass the same points 100 m shorter
     assert [(c.signature[-2], c.tier, c.route.length_km, c.is_shortest) for c in out] == [
-        (OP + "A", 2, 10.0, True),
+        (OP + "A", 1, 10.1, True),
         (OP + "G", 2, 20.0, False),
     ]
 

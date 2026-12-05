@@ -26,6 +26,8 @@ async function compare(page: Page) {
   await page.getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('table')).toBeVisible();
 }
+const COVER = JSON.parse(readFileSync(new URL('./data/cover-simplon.json', import.meta.url), 'utf8'));
+const COVER_DRIVERS = [{ id: 'd1', code: 'D-001', pool: 'Antwerp' }, { id: 'd2', code: 'D-002', pool: 'Basel' }, { id: 'd3', code: 'D-003', pool: 'Basel' }];
 const NET_LEVELS = JSON.parse(readFileSync(new URL('./data/network-levels.json', import.meta.url), 'utf8'));
 const NET_EDGE = JSON.parse(readFileSync(new URL('./data/network-edge.json', import.meta.url), 'utf8'));
 
@@ -83,6 +85,25 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'plan detail, findings');
       await page.getByRole('tab', { name: /Data/ }).click();
       await check(page, 'plan detail, data');
+    });
+
+    test('plan detail: who can drive it', async ({ page }) => {
+      await page.route((u) => u.pathname === '/api/drivers/cover', (r) => r.fulfill({ json: COVER }));
+      await page.addInitScript((d) => localStorage.setItem('rr.drivers', JSON.stringify(d)), COVER_DRIVERS);
+      await journey(page);
+      await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
+      await page.getByRole('tab', { name: 'Drivers' }).click();
+      await check(page, 'plan detail, drivers before the check');
+      await page.getByRole('button', { name: 'Check who can drive this plan' }).click();
+      await expect(page.getByText('Proposed cover').first()).toBeVisible();
+      await check(page, 'plan detail, driver cover');
+    });
+
+    test('plan screen: handover places for a staged journey', async ({ page }) => {
+      await page.goto('/#env=uat');
+      await page.locator('details.staged > summary').click();
+      await page.locator('#fac-add').click();
+      await check(page, 'plan screen, handover form');
     });
 
     test('trains: list, train builder and vehicle editor', async ({ page }) => {

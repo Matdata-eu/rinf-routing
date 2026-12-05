@@ -303,10 +303,6 @@ export const en = {
   'share.copy': 'Copy link',
   'share.copied': 'Link copied. It opens this journey with its train; your other trains and your drivers stay here.',
   'share.linkLabel': 'Link to this journey',
-  'export.allPass': 'Every rule passes on this segment.',
-  'export.wholeTrain': 'whole train',
-  'export.yes': 'yes',
-  'export.no': 'no',
 
   // Why no plan reaches the accepted levels (src/ui/diagnosis.ts)
   'mitigation.other_route': 'Try other via points, or avoid this place.',
@@ -726,9 +722,6 @@ export const en = {
   'net.checkingShort': 'Checking the network',
 
   // Compare trains (src/screens/compare.ts)
-  'cmp.csvLevel': 'Best plan level',
-  'cmp.csvLength': 'Best plan length km',
-  'cmp.csvNoRoute': 'no route',
   'cmp.back': '← Plans',
   'cmp.title': 'Compare trains',
   'cmp.planScreen': 'Plan screen',

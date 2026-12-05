@@ -3,7 +3,8 @@
 - The five search tiers (ADR 0004) run concurrently, each a Router call for ``k`` routes. Tier 5
   has no rule filter: its first route is the shortest route, always shown as reference.
 - Candidates with the same **signature**, the operational points they pass in order, differ only
-  inside stations: the shorter is kept (the stricter tier on a tie).
+  inside stations: the stricter tier's is kept (the shorter within a tier). A looser tier's route
+  is often a little shorter through a station track the train cannot use (#276).
 - Every distinct candidate is reported (journeys/report.py), then ranked by level, handovers,
   length and tier. Up to ``max_plans`` are returned, the reference always among them.
 
@@ -99,14 +100,18 @@ def signature(route: Route) -> tuple[str, ...]:
 
 
 def distinct(found: dict[int, list[Route]]) -> list[Candidate]:
-    """One candidate per signature: the shorter route, then the stricter tier. The first route of
-    tier 5 is the shortest route; the candidate standing for its signature is marked."""
+    """One candidate per signature: the stricter tier's route, then the shorter. The first route of
+    tier 5 is the shortest route; the candidate standing for its signature is marked.
+
+    Not the shorter first: on Oslo S to Bergen, tier 5 runs through non-electrified station tracks
+    (Evanger, Vaksdal, Hønefoss, ...) a few metres shorter than the electrified through tracks of
+    tier 2, with the same points passed, and the electric train got level E (#276)."""
     best: dict[tuple[str, ...], Candidate] = {}
     for tier in sorted(found):
         for route in found[tier]:
             c = Candidate(route, signature(route), tier)
             kept = best.get(c.signature)
-            if kept is None or route.length_km < kept.route.length_km - 1e-9:
+            if kept is None or (tier == kept.tier and route.length_km < kept.route.length_km - 1e-9):
                 best[c.signature] = c
     shortest = found.get(5) or []
     if shortest:
@@ -302,7 +307,11 @@ async def _plans(
     candidates = distinct(found)
 
     t1 = time.perf_counter()
-    reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
+    many = getattr(reporter, "report_many", None)  # one read of the tracks the candidates share (#275)
+    if many is not None:
+        reports = await many(req.env, [c.route for c in candidates], train)
+    else:
+        reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
     timings["report"] = _ms(t1)
 
     plans = rank([_plan(c, f, train.id) for c, f in zip(candidates, reports, strict=True)], req.options.max_plans)

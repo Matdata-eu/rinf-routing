@@ -10,6 +10,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   switch and data version (#279). The UAT notice no longer repeats the data version.
 - Web: Compare, Network, Trains, Drivers and Plan detail load when first shown, and nginx caches
   the hashed assets for a year (#279).
+- Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
+  A looser tier often runs a few metres shorter through a station track the train cannot use, and
+  the better route was dropped (Voss to Arna, electric: level E instead of B; #276).
+- Journeys: the Reporter reads and evaluates each track once for all the plans of a search, reads
+  the curated graph alone, and parses repeated rule data once. Antwerp to Milan on PROD: report
+  6.8 s to about 3.2 s. Finding datasets are read in batches, side by side with the datasets used,
+  and fail soft (#275).
+- Web: the CSV and GeoJSON exports keep stable codes and English column names whatever the
+  language of the screens (network `micro`/`sol`/`border`/`connector`, `yes`/`no`); the compare
+  CSV's first rows are `best_plan_level` and `best_plan_length_km` (#278; docs/exports.md).
 - Network: Switzerland is linked to France, Germany and Italy. A border point that the other
   side did not type as one now links to the nearest operational point of another graph within
   300 m (`border-op`); Switzerland types none of its points at those borders as border points,

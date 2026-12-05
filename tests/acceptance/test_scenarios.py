@@ -261,6 +261,13 @@ def _rules_not_failed(ans, want, _):
     assert not failed & set(want), f"{failed & set(want)} failed"
 
 
+def _failed_rules_only(ans, want, _):
+    """The best plan fails, but only on these rules (a known data cause, e.g. #276)."""
+    failed = {f.rule for f in best(ans).findings if f.result == "fail"}
+    assert failed, f"expected failures of {want}, got none"
+    assert failed <= set(want), f"failed rules {sorted(failed)}, expected only {want}"
+
+
 def _matrix(ans, want, _):
     got = ans.raw.get("matrix", {})
     for train_id, level in want.items():
@@ -283,5 +290,6 @@ CHECKS = {
     "plans_min": _plans_min,
     "every_finding_has": _every_finding_has,
     "findings_rules_not_failed": _rules_not_failed,
+    "failed_rules_only": _failed_rules_only,
     "matrix": _matrix,
 }
