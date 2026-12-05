@@ -21,7 +21,7 @@ rrsh:Rule a sh:NodeShape ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
         rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
         rrsh:paramGroup, rrsh:unit, rrsh:datatype, rrsh:requires, rrsh:impliedValue, rrsh:option,
-        rrsh:noneFrom, rrsh:linked .
+        rrsh:noneFrom, rrsh:linked, rrsh:withoutValue, rrsh:withoutMatches .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -143,6 +143,14 @@ rrsh:option sh:path rr:option ;
         sh:or ( [ sh:path rr:matches ; sh:minCount 1 ] [ sh:path rr:anyTrack ; sh:hasValue true ] ) ;
     ] ;
     sh:message "An rr:option has one IRI rr:choice, an English rdfs:label, one sh:order, and rr:matches values or rr:anyTrack true." .
+
+rrsh:withoutValue sh:path rr:withoutValue ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A rule has at most one IRI rr:withoutValue." .
+rrsh:withoutMatches sh:path rr:withoutMatches ;
+    sh:nodeKind sh:IRI ;
+    sh:message "rr:withoutMatches are IRIs: the track values a vehicle without the system runs on." .
 
 rrsh:noneFrom sh:path rr:noneFrom ;
     sh:maxCount 1 ;
