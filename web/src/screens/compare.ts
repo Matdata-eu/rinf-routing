@@ -1,8 +1,7 @@
 // Compare trains on one journey (#181): up to five trains, each one's best plan and level, and
 // the rules whose result differs between them (POST /api/journeys/compare). Trains are columns,
 // rules rows; a cell opens that train's plan detail. The compared trains go into the link (`cmp`).
-import { compareTrains, type CompareResponse } from '../api/compare';
-import { lastMeta, PlannerError, type JourneyRequest, type Level, type RuleResult, type Train } from '../api/client';
+import { api, lastMeta, PlannerError, type CompareRequest, type CompareResponse, type Level, type RuleResult, type Train } from '../api/client';
 import { journeyToLink } from '../state/journey-link';
 import { decodeTrains, encodeTrain, encodeTrains } from '../state/train-link';
 import { h } from '../ui/dom';
@@ -121,9 +120,9 @@ export const compareScreen: ScreenDef = {
     function compare(trains: Train[], out: HTMLElement) {
       // Distinct ids for the planner; labels stay the user's.
       const sent = trains.map((t, i) => ({ ...t, id: `t${i + 1}` }));
-      const q: JourneyRequest = { ...req!, trains: sent };
+      const q: CompareRequest = { ...req!, trains: sent };
       out.replaceChildren(h('p', { class: 'loading', role: 'status' }, `Comparing ${trains.length} trains…`));
-      compareTrains(q).then((res) => { if (alive) out.replaceChildren(matrix(res, sent)); }, (e: unknown) => {
+      api.compare(q).then((res) => { if (alive) out.replaceChildren(matrix(res, sent)); }, (e: unknown) => {
         if (!alive) return;
         const st = e instanceof PlannerError ? e.status : 0;
         const retry = h('button', { type: 'button', class: 'btn small' }, 'Try again');

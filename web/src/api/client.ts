@@ -1,6 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { CombinedTrain, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
+import type { CombinedTrain, CompareRequest, CompareResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
 
 export type * from './types';
 
@@ -68,6 +68,6 @@ export const api = {
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
   /** Where and why the network is cut, when no plan reaches the accepted level (docs/api.md). */
   diagnose: (req: JourneyRequest) => call<Diagnosis>('POST', '/journeys/diagnose', req as unknown as Record<string, unknown>),
-  /** Up to five trains on one journey (#160); typed in api/compare.ts. */
-  compare: (req: JourneyRequest) => call<unknown>('POST', '/journeys/compare', req as unknown as Record<string, unknown>),
+  /** Up to five trains on one journey, the rules whose result differs (#160). */
+  compare: (req: CompareRequest) => call<CompareResponse>('POST', '/journeys/compare', req as unknown as Record<string, unknown>),
 };
