@@ -4159,6 +4159,9 @@
  },
  "info": {
   "description": "Stable endpoints change only additively within a major version of this API; experimental (x-stability-level alpha) and internal (draft, x-internal) ones may change at any time. See docs/api.md, section Stability.",
+  "license": {
+   "name": "Proprietary. Copyright Matdata, all rights reserved."
+  },
   "title": "RINF Routing planner",
   "version": "1.0.0"
  },

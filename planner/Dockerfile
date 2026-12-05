@@ -7,6 +7,10 @@ WORKDIR /app
 COPY planner/pyproject.toml planner/pyproject.toml
 COPY planner/rinf_routing planner/rinf_routing
 RUN pip install ./planner
+# Licences of the Python packages in this image (#421).
+COPY scripts/third_party_python.py /tmp/third_party_python.py
+RUN python /tmp/third_party_python.py > /app/THIRD_PARTY_LICENSES.txt && rm /tmp/third_party_python.py
+COPY LICENSE /app/LICENSE
 COPY rules /app/rules
 COPY data/facilities.ttl /app/data/facilities.ttl
 COPY data/curated /app/data/curated

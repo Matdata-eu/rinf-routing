@@ -648,7 +648,7 @@ The largest risk is data, not software: most of Europe has no published micro to
 | Planner in Python or in TypeScript? | Python, to port RINF Atlas's evaluator, train combination and ERATV code unchanged. Routebook's TypeScript routing stays in Routebook |
 | Open or enterprise TripleTrail? | Open edition for the public app. Rule packs beyond public data belong in the enterprise rail pack |
 | Accounts and server-side storage? | None in 1.0. Reconsider for shared driver pools |
-| Licence and name? | MIT like RINF Atlas, name RINF Routing until decided otherwise |
+| Licence and name? | MIT like RINF Atlas, name RINF Routing until decided otherwise. **Superseded 2026-12-05:** closed source, repository private, a limited demo for evaluation (#420) |
 | Which TripleTrail issues to file, and in what order? | Filed as #941 to #948 and a note on #315. The app starts on its own side and switches when they ship |
 
 
