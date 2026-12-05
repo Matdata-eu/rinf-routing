@@ -32,7 +32,7 @@ import logging
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
@@ -56,7 +56,8 @@ from ...models import (
 )
 from ...network import rule_data, validity
 from ...network.curated import CURATED_GRAPH
-from ...network.queries import is_iri, net_dataset
+from ...network.queries import HYBRID, is_iri, net_dataset, network_graph
+from ...network.queries import RR as RR_NS
 from ...rules import Rule, parse_rules
 from ...train import combine
 from ...tripletrail import TripleTrail
@@ -940,6 +941,11 @@ def parse_nt(text: str, graph: Graph, iris: dict[str, URIRef] | None = None) -> 
 
 BATCH = 500  # elements per CONSTRUCT
 MAX_LABELS = 50_000  # concept labels kept between requests
+# Kept between requests per network build (#365): the rule data of the tracks read, each track's
+# signature, and the findings per signature and train. A cache that would pass a bound starts
+# again empty.
+MAX_TRACKS = 100_000
+MAX_FOUND = 100_000
 # Queries in flight per report. TripleTrail 0.3.4 does not push the VALUES of the focus into a
 # UNION of the chains: one CONSTRUCT with every chain took 1.7 s on PROD whatever the number of
 # tracks (even none), one CONSTRUCT per chain about 5 ms, so the chains go one per query.
@@ -965,12 +971,56 @@ def not_in_rinf(track: str, sources: Sequence[str] = ()) -> Finding:
     )
 
 
+_new, _set = object.__new__, object.__setattr__
+
+
+@dataclass
+class _Cache:
+    """What the reporter keeps of one environment's network build (#365)."""
+
+    built: str | None
+    # the rule data of every track read so far: SimpleMemory, a third of the default store's time
+    # to fill and no slower to read here (#285)
+    graph: Graph = field(default_factory=lambda: Graph(store="SimpleMemory"))
+    sig: dict[str, tuple] = field(default_factory=dict)  # track IRI to its signature
+    rep: dict[tuple, str] = field(default_factory=dict)  # signature to the track evaluated for it
+    found: dict[tuple, list[Finding]] = field(default_factory=dict)  # (signature, train) to findings
+
+
+def _objects(data: Graph, focus: URIRef) -> Iterable:
+    """Every object reachable from ``focus`` in ``data``, and of the features that point at it."""
+    seen, todo = {focus}, [focus, *data.subjects(None, focus)]
+    while todo:
+        n = todo.pop()
+        for o in data.objects(n):
+            yield o
+            if o not in seen and (o, None, None) in data:
+                seen.add(o)
+                todo.append(o)
+
+
+def _for_track(f: Finding, track: str) -> Finding:
+    """A copy of the validated finding ``f`` on ``track``, made the way pydantic's __copy__ makes
+    one (a shallow copy), in a fifth of its time: 68,000 copies on Antwerp to Milan (#365), where
+    model_copy took 1 s for fewer (#275)."""
+    g = _new(type(f))
+    d = f.__dict__.copy()
+    d["elements"] = [track]
+    _set(g, "__dict__", d)
+    _set(g, "__pydantic_fields_set__", f.__pydantic_fields_set__.copy())
+    _set(g, "__pydantic_extra__", None)
+    _set(g, "__pydantic_private__", None)
+    return g
+
+
 class StopgapReporter:
     """The Reporter (engine.Reporter) until rail:compatibilityReport: reads what the rules need of
     a route's elements from ``net-{env}`` in one query and evaluates them here."""
 
-    def __init__(self, tt: TripleTrail, rules_ttl: str):
+    def __init__(self, tt: TripleTrail, rules_ttl: str, routing_dataset: str = "routing"):
         self.tt = tt
+        self.routing_dataset = routing_dataset
+        self._caches: dict[str, _Cache] = {}
         self.graph = Graph().parse(data=rules_ttl, format="turtle")
         self.rules = parse_rules(self.graph)
         self.evaluator = Evaluator(self.graph, self.rules)
@@ -1022,26 +1072,63 @@ class StopgapReporter:
         return await self._findings(env, focus, train) if focus else {}
 
     async def _findings(self, env: str, focus: list[str], train: Train) -> dict[str, list[Finding]]:
-        """Every rule's findings on each track of ``focus``."""
+        """Every rule's findings on each track of ``focus``. Tracks with the same rule data (the
+        same signature) get the same findings. Between requests on the same network build, the
+        reporter keeps the tracks' data, each track's signature and the findings per signature
+        and train, so a track is read from TripleTrail once and evaluated once per train (#365)."""
         combined = combine(self.rules, train)
+        key = train.model_dump_json()
+        cache = await self._cache_of(env, focus, key)
+        todo = [t for t in focus if t not in cache.sig]
+        _, curated = await asyncio.gather(self._read(env, todo, cache.graph), self._curated(env, focus))
+        for t in todo:
+            sig = cache.sig[t] = _signature(cache.graph, URIRef(t))
+            cache.rep.setdefault(sig, t)
+        sigs = {t: cache.sig[t] for t in focus}
+        todo_sigs = [sig for sig in dict.fromkeys(sigs.values()) if (sig, key) not in cache.found]
+        if todo_sigs:
+            labels = await self._labels_of(env, self._iris(cache, todo_sigs), combined)
+            vehicles = {v.id: v.label for v in train.vehicles}
+            kinds = group_kinds(train)
+            for sig in todo_sigs:
+                cache.found[(sig, key)] = self.evaluator.evaluate(
+                    cache.graph, cache.rep[sig], combined, labels, vehicles, kinds
+                )
+        found: dict[str, list[Finding]] = {}
+        for t in focus:
+            # Copies, also for the track evaluated: what is kept must not change when the caller
+            # fills in a finding (its dataset) or joins findings (their elements).
+            found[t] = [_for_track(f, t) for f in cache.found[(sigs[t], key)]]
+        for t, sources in curated.items():  # #225
+            found[t] = [*found[t], not_in_rinf(t, sources)]
+        return found
+
+    def _iris(self, cache: _Cache, sigs: Sequence[tuple]) -> set[str]:
+        """The IRIs the data of these signatures' tracks names, for their labels."""
+        out: set[str] = set()
+        for sig in sigs:
+            for o in _objects(cache.graph, URIRef(cache.rep[sig])):
+                if isinstance(o, URIRef):
+                    out.add(str(o))
+        return out
+
+    async def _read(self, env: str, focus: list[str], data: Graph) -> None:
+        """Add what the rules read of the tracks of ``focus`` to ``data``."""
+        if not focus:
+            return
         gate = asyncio.Semaphore(PARALLEL)
 
         async def one(query: str) -> str:
             async with gate:
                 return await self.tt.construct(net_dataset(env), query)
 
-        parts, curated = await asyncio.gather(  # one query per rule chain and batch of tracks, side by side
-            asyncio.gather(
-                *(
-                    one(data_query(focus[i : i + BATCH], [chain]))
-                    for i in range(0, len(focus), BATCH)
-                    for chain in self.chains
-                )
-            ),
-            self._curated(env, focus),
+        parts = await asyncio.gather(  # one query per rule chain and batch of tracks, side by side
+            *(
+                one(data_query(focus[i : i + BATCH], [chain]))
+                for i in range(0, len(focus), BATCH)
+                for chain in self.chains
+            )
         )
-        # SimpleMemory: a third of the default store's time to fill, no slower to read here (#285)
-        data = Graph(store="SimpleMemory")
         # chains sharing a first step return its triples again: parse each line once (#275). Blank
         # node labels are scoped to their document, so a part with one is parsed on its own.
         iris: dict[str, URIRef] = {}
@@ -1050,21 +1137,33 @@ class StopgapReporter:
         for nt in parts:
             if "_:" in nt:
                 parse_nt(nt, data, iris)
-        labels = await self._labels_of(env, data, combined)
-        vehicles = {v.id: v.label for v in train.vehicles}
-        kinds = group_kinds(train)
-        found: dict[str, list[Finding]] = {}
-        same: dict[tuple, list[Finding]] = {}  # tracks with the same rule data get the same findings
-        for t in focus:
-            sig = _signature(data, URIRef(t))
-            if sig in same:
-                # model_construct: the copies are of validated findings, and model_copy took 1 s here (#275)
-                found[t] = [type(f).model_construct(**{**f.__dict__, "elements": [t]}) for f in same[sig]]
-            else:
-                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles, kinds)
-        for t, sources in curated.items():  # #225
-            found[t] = [*found[t], not_in_rinf(t, sources)]
-        return found
+
+    async def _cache_of(self, env: str, focus: Sequence[str], key: str) -> _Cache:
+        """What is kept of ``env``'s network build, started again when the network was rebuilt or
+        a bound would be passed. A request keeps the cache it started with, so starting again
+        never changes it under a request that is waiting on TripleTrail. Without a build to name
+        (no build report), nothing is kept."""
+        try:
+            rows = await self.tt.select(
+                self.routing_dataset,
+                f"""SELECT ?at WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> <{RR_NS}builtAt> ?at }} }}""",
+            )
+            built = rows[0].get("at") if rows else None
+        except Exception as e:  # no routing dataset yet (a test double, a fresh server): no cache
+            log.debug("network build of %s not read: %s", env, e)
+            built = None
+        cache = self._caches.get(env)
+        if (
+            built is None
+            or cache is None
+            or cache.built != built
+            or len(cache.sig) + len(focus) > MAX_TRACKS
+            or len(cache.found) + len(focus) > MAX_FOUND
+        ):
+            cache = _Cache(built)
+            if built is not None:
+                self._caches[env] = cache
+        return cache
 
     async def _curated(self, env: str, focus: Sequence[str]) -> dict[str, list[str]]:
         """The curated tracks among ``focus`` (network/curated.py), with their sources."""
@@ -1083,11 +1182,11 @@ class StopgapReporter:
                     out[r["t"]].append(r["s"])
         return {t: sorted(set(s)) for t, s in out.items()}
 
-    async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
+    async def _labels_of(self, env: str, iris: set[str], combined: CombinedTrain) -> dict[str, str]:
         """English labels (skos:prefLabel, else rdfs:label) of the concepts the findings show, read
         from the environment's dataset, where the ERA vocabulary is, and kept between requests. A
         concept without one, or a failed read, shows by its code."""
-        iris = {str(o) for o in data.objects() if isinstance(o, URIRef)}
+        iris = set(iris)
         for v in combined.values:
             iris |= {x for x in _list(v.value) if isinstance(x, str) and is_iri(x)}
         todo = sorted(i for i in iris if i not in self.labels and is_iri(i))

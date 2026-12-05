@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- The Reporter keeps what it has read and evaluated until the network is rebuilt: each track's
+  rule data is read from TripleTrail once, and evaluated once per train. A repeated Antwerp to
+  Milan takes 1.0 s instead of 3.7 s locally, with the same answer (#365).
+
 ### Fixed
 - Staging: "Create the server" waits up to 10 minutes for a cancelled run to free the data
   volume and retries a failed create; "Keep the server for a look" runs only when a server

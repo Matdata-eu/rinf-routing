@@ -207,6 +207,74 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     assert "track circuit" in tds.message
 
 
+async def test_the_reporter_keeps_tracks_and_findings_per_network_build():
+    """#365: a track is read once per network build and evaluated once per train; a rebuild
+    starts again."""
+    from urllib.parse import parse_qs
+
+    import httpx
+
+    from rinf_routing.config import Settings
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+    from rinf_routing.models import NetworkLevel, Train
+    from rinf_routing.tripletrail import TripleTrail
+
+    net = Graph().parse(
+        data=PREFIXES
+        + """<urn:t1> era:wheelSetGauge 1435 ; era:contactLineSystem [ era:energySupplySystem <urn:ac> ] .
+        <urn:t2> era:wheelSetGauge 1668 .
+        <urn:t3> era:wheelSetGauge 1435 ; era:contactLineSystem [ era:energySupplySystem <urn:ac> ] .""",
+        format="turtle",
+    )
+    built = ["2026-12-05T10:00:00Z"]
+    data_queries = []
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        q = parse_qs(request.content.decode())["query"][0]
+        if "builtAt" in q:
+            rows = {"head": {"vars": ["at"]}, "results": {"bindings": [{"at": {"type": "literal", "value": built[0]}}]}}
+            return httpx.Response(200, json=rows)
+        if CURATED_Q in q or request.url.path == "/prod/query":
+            return httpx.Response(200, json=NO_ROWS)
+        data_queries.append(q)
+        return httpx.Response(200, text=net.query(q).graph.serialize(format="nt"))
+
+    tt = TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake)))
+    reporter = StopgapReporter(tt, (ROOT / "rules" / "rules.ttl").read_text())
+
+    def route(*tracks):
+        return Route([RouteEdge(f"e{t}", f"urn:t{t}", 0, 1, NetworkLevel.MICRO) for t in tracks], 1.0, 0)
+
+    def train(gauge):
+        values = {"wheelSetGauge": gauge}
+        return Train(
+            id="t", label="t", vehicles=[{"id": "v", "label": "V", "values": values}], groups=[{"vehicle": "v"}]
+        )
+
+    def gauge(out, t):
+        return next(f.result.value for f in out[t][t] if f.key == "wheelSetGauge")
+
+    first = await reporter.report("prod", route(1, 2), train(1435))
+    n = len(data_queries)
+    assert n == len(reporter.chains)
+    again = await reporter.report("prod", route(1, 2), train(1435))
+    assert len(data_queries) == n  # nothing read again
+    assert again == first
+    other = await reporter.report("prod", route(1, 2), train(1668))  # another train: evaluated, not read
+    assert len(data_queries) == n
+    assert gauge(other, "urn:t1") == "fail" and gauge(other, "urn:t2") == "pass"
+    more = await reporter.report("prod", route(1, 3), train(1435))  # only the new track is read
+    assert len(data_queries) == n + len(reporter.chains)
+    assert all("urn:t1" not in q for q in data_queries[n:])
+    # urn:t3 has urn:t1's data: the same findings, naming its own track
+    assert [f.elements for f in more["urn:t3"]["urn:t3"]] == [["urn:t3"]] * len(more["urn:t3"]["urn:t3"])
+    assert gauge(more, "urn:t3") == "pass"
+    built[0] = "2026-12-05T11:00:00Z"  # a rebuild
+    await reporter.report("prod", route(1, 2), train(1435))
+    assert len(data_queries) == n + 2 * len(reporter.chains)
+
+
 async def test_reporter_reads_every_track_of_a_section():
     from urllib.parse import parse_qs
 
