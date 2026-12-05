@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -29,6 +31,8 @@ from .links import Link, coords
 from .queries import BUILD_GRAPH, PGR, RR, graph_list, query
 from .tracks import TrackAssignment
 from .validity import ALWAYS, Period, period_of, row_entities
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -276,4 +280,8 @@ async def publish(
             await tt.post_graph(net_dataset, BUILD_GRAPH, ntriples, "application/n-triples", timeout=timeout)
 
         await fill(add)
+    t0 = time.monotonic()
+    # One step, so routes never see half a network; on PROD it moves ~7M triples and takes
+    # minutes, hence the long timeout TripleTrail is asked for (#340)
     await tt.update(net_dataset, f"MOVE <{BUILD_GRAPH}> TO DEFAULT", timeout=timeout)
+    log.info("%s: build graph moved to the default graph in %.1f s", net_dataset, time.monotonic() - t0)

@@ -4,6 +4,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Network build: TripleTrail cut every request at 120 s, so a PROD rebuild on staging failed at
+  its final MOVE (about 7M triples, minutes long) and started again, for ever. Each planner call
+  now asks TripleTrail for its own timeout (API requests `RR_TIMEOUT_S`, the build 900 s), which
+  `deploy/tripletrail-limits.json` allows up to 1800 s; the map API keeps 120 s. The build logs
+  each stage with its duration (#340).
+
 ### Added
 - Web: the vehicle editor marks a value as an estimate while the value it needs as well is
   missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
