@@ -586,4 +586,3 @@ def test_axle_load_alone_is_an_estimate(train, track, note):
     lc = f"<urn:lc> era:loadCapabilityLineCategory {track} ; era:loadCapabilitySpeed 100 ." if track else ""
     f = _run("axleLoad", f"<urn:track> era:trackLoadCapability <urn:lc> . {lc}", train)
     assert ("only an estimate" in f.message) is note, f.message
-
