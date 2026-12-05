@@ -15,6 +15,7 @@ import { LEVELS } from '../ui/levels';
 import { dateField, dayText } from '../ui/date-field';
 import { placeField, valueText, type PlaceValue } from '../ui/place-field';
 import { stagedSection, type Staged } from '../ui/staged-options';
+import { onFacility } from '../map/facilities-layer';
 import { savedFacilities } from '../state/facilities';
 import type { ScreenDef } from './index';
 
@@ -373,6 +374,8 @@ export const planScreen: ScreenDef = {
     drawMarkers();
 
     const onClick = (ev: maplibregl.MapMouseEvent) => {
+      if (staged.mapPick(ev.lngLat.lng, ev.lngLat.lat)) return;
+      if (onFacility(map, ev.point)) return; // the handover place's popup
       const v: PlaceValue = { place: null, point: { lon: ev.lngLat.lng, lat: ev.lngLat.lat } };
       const key = focusKey ?? (!isSet(draft.origin) ? 'origin' : 'destination');
       if (typeof key === 'object') { if (key.i < draft[key.list].length) draft[key.list][key.i] = v; renderList(key.list); }

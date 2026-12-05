@@ -489,3 +489,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .fac-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .fac-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .fac-form { display: grid; gap: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 6px; }
+
+/* Handover places on the map (#216). */
+.maplibregl-popup-content { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.maplibregl-popup-tip { border-top-color: var(--border) !important; border-bottom-color: var(--border) !important; }
+.maplibregl-popup-close-button { color: var(--text); font-size: 18px; width: 28px; height: 28px; }
+.fac-pop { display: grid; gap: 3px; font-size: 13px; padding-right: 18px; }
