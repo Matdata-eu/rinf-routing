@@ -508,6 +508,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .maplibregl-popup-close-button { color: var(--text); font-size: 18px; width: 28px; height: 28px; }
 .fac-pop { display: grid; gap: 3px; font-size: 13px; padding-right: 18px; }
 
+/* Staged plans: legs and handovers (#215). */
+.legs { display: grid; gap: 6px; }
+.leg-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.leg-bar-part { color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; min-width: 16px; }
+.leg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.leg-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.leg-handover { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--text-2); }
+@media (max-width: 420px) { .leg-item { grid-template-columns: 20px minmax(0, 1fr); } .leg-item .lv-badge { grid-column: 2; justify-self: start; } }
+.leg-no, .ho-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ho-mark { border-radius: 5px; background: var(--text); color: var(--surface); }
+
 /* Derive trains (#213). */
 .derive { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
 .derive summary { cursor: pointer; font-weight: 600; }
