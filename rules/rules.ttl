@@ -76,6 +76,10 @@ rule:gaugingProfile a compat:Rule ;
           rr:fits <http://data.europa.eu/949/concepts/gaugings/20> ] ,  # "GB"
         [ rr:value <http://data.europa.eu/949/concepts/gaugings/20> ;   # "GB"
           rr:fits <http://data.europa.eu/949/concepts/gaugings/30> ] ;  # "GC"
+    # points that need a specific gauging check: a fitting profile is not
+    # enough there (rr:checkPath, rinf-atlas#162)
+    rr:checkPath era:gaugingCheckLocation, era:gaugingTransversalDocument ;
+    rr:checkMessage "Specific check needed: the infrastructure manager names gauging check locations or a transversal document here ({check})."@en ;
     sh:message "The track's gauging profiles are {edge} and the train fits {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no gauging profile for this track."@en .
 
@@ -463,6 +467,13 @@ rule:trainDetectionSystemType a compat:Rule ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:Transloading ;
+    # a train detection system that needs a specific check of the vehicle (and
+    # the French limitations), rinf-atlas#162
+    rr:checkPath ( era:trainDetectionSystem era:trainDetectionSystemSpecificCheck ),
+        ( era:trainDetectionSystem era:tdsFrenchTrainDetectionSystemLimitation ) ;
+    rr:checkIgnore <http://data.europa.eu/949/concepts/train-detection-specific-checks/NotApplicable>,
+        <http://data.europa.eu/949/trackside/frenchTrainDetectionSystemLimitation/N> ;
+    rr:checkMessage "Specific check needed: the train detection system asks for a specific check of the vehicle ({check})."@en ;
     sh:message "The track detects trains with {edge} and the train works with {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no train detection system for this track."@en .
 
@@ -497,6 +508,9 @@ rule:lineCategory a compat:Rule ;
     rr:category rr:Technical ; rr:derogable true ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
+    # structures that need a specific check, rinf-atlas#162
+    rr:checkPath era:structureCheckLocation ;
+    rr:checkMessage "Specific check needed: the infrastructure manager names structure check locations here ({check})."@en ;
     sh:message "The track allows line category {edge} and the train needs {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no load capability for this track."@en .
 
@@ -527,6 +541,9 @@ rule:axleLoad a compat:Rule ;
     rr:category rr:Technical ; rr:derogable true ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
+    # structures that need a specific check, rinf-atlas#162
+    rr:checkPath era:structureCheckLocation ;
+    rr:checkMessage "Specific check needed: the infrastructure manager names structure check locations here ({check})."@en ;
     sh:message "The track's line category {edge} allows less than the train's axle load of {vehicle} t, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no load capability for this track."@en .
 
@@ -556,6 +573,9 @@ rule:massPerMetre a compat:Rule ;
     rr:category rr:Technical ; rr:derogable true ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
+    # structures that need a specific check, rinf-atlas#162
+    rr:checkPath era:structureCheckLocation ;
+    rr:checkMessage "Specific check needed: the infrastructure manager names structure check locations here ({check})."@en ;
     sh:message "The track's line category {edge} allows less than the train's mass per metre of {vehicle} t/m, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no load capability for this track."@en .
 
@@ -659,14 +679,17 @@ rule:brakingDeceleration a compat:Rule ;
         rr:responseDefault 2.0 ;
         # RINF 1.1.1.1.3.6: the steepest gradient lowers the deceleration by g·i/1000
         rr:gradientPath era:gradientProfile ;
-        rr:caveatPath era:hasAdditionalBrakingInformation ;
     ] ;
     rr:combineBy rr:Min ;
     rr:category rr:Operational ;
     rr:scope rr:WholeTrain ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    # the infrastructure manager publishes more braking requirements
+    rr:checkPath era:hasAdditionalBrakingInformation ;
+    rr:checkIgnore false ;
+    rr:checkMessage "Specific check needed: the infrastructure manager publishes more braking requirements."@en ;
     sh:message "The track allows a braking distance of {edge} m and the train, braking at {vehicle} m/s², needs more on this estimate, set by {setBy}."@en ;
-    rr:messageWhenMissing "RINF has no maximum braking distance for this track, no speed to compute the train's from, or the infrastructure manager publishes more braking requirements."@en .
+    rr:messageWhenMissing "RINF has no maximum braking distance for this track, or no speed to compute the train's from."@en .
 
 # An input: not checked on its own, read by the braking distance (rr:responseFrom).
 rule:brakeResponseTime a rr:Input ;

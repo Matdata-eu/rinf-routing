@@ -471,7 +471,7 @@ export interface Meta {
   rules: RuleInfo[];
 }
 
-export type Mitigation = "other_route" | "special_permission" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data";
+export type Mitigation = "other_route" | "special_permission" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data" | "specific_check";
 
 export interface NetworkEdge {
   id: string;

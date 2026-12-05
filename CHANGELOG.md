@@ -14,6 +14,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
   gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
   a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
+- Rules: a track that asks for a specific check no longer passes plainly (rinf-atlas#162). Gauging
+  check locations and transversal documents, a train detection system's specific check or French
+  limitation, and structure check locations turn a pass into unknown (level B) with the new
+  mitigation `specific_check` and a "Specific check needed" message (`rr:checkPath`, replacing the
+  braking rule's `rr:caveatPath`). Network schema 16.
 - Rules: current limitation is not applicable to a train with own traction on a track without
   a contact line, like the other contact line rules, and a maximum train current of 0 A counts
   as no value (rinf-atlas#159). Network schema 11.

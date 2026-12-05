@@ -138,10 +138,12 @@ def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
-        for b in g.objects(rule, RR.brakingDistance):  # speed, caveat, gradient: read beside the rule's path
-            for p in (RR.speedPath, RR.caveatPath, RR.gradientPath):
+        for b in g.objects(rule, RR.brakingDistance):  # speed and gradient, read beside the rule's path
+            for p in (RR.speedPath, RR.gradientPath):
                 if (extra := g.value(b, p)) is not None:
                     out.update(prefix + c for c in _alternatives(g, extra))
+        for check in g.objects(rule, RR.checkPath):  # specific checks (rinf-atlas#162)
+            out.update(prefix + c for c in _alternatives(g, check))
         for imp in g.objects(rule, RR.impliedValue):
             imply([prefix + c for c in _alternatives(g, g.value(imp, RR.path))], imp)
         for sel in g.objects(rule, COMPAT.selectBy):  # the cap is read beside the rule's path

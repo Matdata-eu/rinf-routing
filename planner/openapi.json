@@ -2301,7 +2301,8 @@
      "transloading",
      "exceptional_transport",
      "replan_train",
-     "complete_data"
+     "complete_data",
+     "specific_check"
     ],
     "title": "Mitigation",
     "type": "string"
