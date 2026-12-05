@@ -186,6 +186,11 @@ says a track value another way: a track that declares the parameter not applicab
 require red tail lights. Only the planner's evaluator reads it; TripleTrail lets such a track
 pass as if it had no value, which gives the same route.
 
+Train integrity and safe consist length have one per ETCS level that cannot require them
+(rinf-atlas#158): only ETCS level 2 or 3 without trackside train detection can. A track whose
+ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, requires neither. A track
+with ETCS level 2 or 3 and no value, or with no ETCS data at all, stays unknown.
+
 ### Options the vehicle picks
 
 Some track values say how the track allows a piece of equipment ("magnetic brake allowed only
