@@ -25,6 +25,16 @@
       "axleLoad": 20,
       "redTailLights": true,
       "quiet": true,
+      "eddyCurrentBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "magneticBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "massPerMetre": 5.0,
+      "fireCategory": [
+        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
@@ -32,13 +42,19 @@
         "http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1"
       ],
       "trainIntegrity": true,
+      "safeConsistLength": [
+        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ],
       "pantographHead": [
         "http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"
       ],
       "maxTrainCurrent": 800,
       "maximumContactWireHeight": 6.5,
       "minimumContactWireHeight": 4.8,
-      "currentLimitation": true
+      "currentLimitation": true,
+      "regenerativeBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeService"
+      ]
     }
   },
   "loco-diesel-1435": {
@@ -67,13 +83,26 @@
       "axleLoad": 20,
       "redTailLights": true,
       "quiet": true,
+      "eddyCurrentBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "magneticBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "massPerMetre": 5.0,
+      "fireCategory": [
+        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
       "protectionLegacySystem": [
         "http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1"
       ],
-      "trainIntegrity": true
+      "trainIntegrity": true,
+      "safeConsistLength": [
+        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ]
     }
   },
   "wagon-1435": {
@@ -98,7 +127,17 @@
       ],
       "axleLoad": 20,
       "redTailLights": true,
-      "quiet": true
+      "quiet": true,
+      "eddyCurrentBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "magneticBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "massPerMetre": 5.0,
+      "fireCategory": [
+        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+      ]
     }
   },
   "wagon-1435-incomplete": {
@@ -137,13 +176,26 @@
       "axleLoad": 20,
       "redTailLights": true,
       "quiet": true,
+      "eddyCurrentBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "magneticBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "massPerMetre": 5.0,
+      "fireCategory": [
+        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
       "protectionLegacySystem": [
         "http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1"
       ],
-      "trainIntegrity": true
+      "trainIntegrity": true,
+      "safeConsistLength": [
+        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ]
     }
   },
   "hopper-1520": {
@@ -168,7 +220,17 @@
       ],
       "axleLoad": 20,
       "redTailLights": true,
-      "quiet": true
+      "quiet": true,
+      "eddyCurrentBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "magneticBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "massPerMetre": 5.0,
+      "fireCategory": [
+        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+      ]
     }
   },
   "hopper-1435": {
@@ -193,7 +255,17 @@
       ],
       "axleLoad": 20,
       "redTailLights": true,
-      "quiet": true
+      "quiet": true,
+      "eddyCurrentBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "magneticBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "massPerMetre": 5.0,
+      "fireCategory": [
+        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+      ]
     }
   }
 }

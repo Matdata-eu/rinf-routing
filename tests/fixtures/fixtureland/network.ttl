@@ -80,6 +80,9 @@ fx:track-A-B a era:RunningTrack ; rdfs:label "A-B track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-A-B ;
     era:etcs fx:etcs-A-B ;
     era:trainDetectionSystem fx:tds-A-B .
@@ -90,7 +93,8 @@ fx:cls-A-B a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 # Bravo - Charlie: level B: the gauging profile is not yet available
 fx:sol-B-C a era:SectionOfLine ; rdfs:label "Bravo <-> Charlie"@en ;
@@ -109,6 +113,9 @@ fx:track-B-C a era:RunningTrack ; rdfs:label "B-C track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-B-C ;
     era:etcs fx:etcs-B-C ;
     era:trainDetectionSystem fx:tds-B-C .
@@ -119,7 +126,8 @@ fx:cls-B-C a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 # Bravo - Delta: level C: maximum train length 400 m
 fx:sol-B-D a era:SectionOfLine ; rdfs:label "Bravo <-> Delta"@en ;
@@ -140,6 +148,9 @@ fx:track-B-D a era:RunningTrack ; rdfs:label "B-D track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-B-D ;
     era:etcs fx:etcs-B-D ;
     era:trainDetectionSystem fx:tds-B-D .
@@ -150,7 +161,8 @@ fx:cls-B-D a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 # Bravo - Echo: level D: only GA, a derogable technical rule
 fx:sol-B-E a era:SectionOfLine ; rdfs:label "Bravo <-> Echo"@en ;
@@ -169,6 +181,9 @@ fx:track-B-E a era:RunningTrack ; rdfs:label "B-E track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-B-E ;
     era:etcs fx:etcs-B-E ;
     era:trainDetectionSystem fx:tds-B-E .
@@ -179,7 +194,8 @@ fx:cls-B-E a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 # Bravo - Foxtrot: level E: 1520 mm, the short way to Foxtrot
 fx:sol-B-F a era:SectionOfLine ; rdfs:label "Bravo <-> Foxtrot"@en ;
@@ -200,6 +216,9 @@ fx:track-B-F a era:RunningTrack ; rdfs:label "B-F track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-B-F ;
     era:etcs fx:etcs-B-F ;
     era:trainDetectionSystem fx:tds-B-F .
@@ -210,7 +229,8 @@ fx:cls-B-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 # Alpha - Golf: level A: the long way to Foxtrot, first half
 fx:sol-A-G a era:SectionOfLine ; rdfs:label "Alpha <-> Golf"@en ;
@@ -231,6 +251,9 @@ fx:track-A-G a era:RunningTrack ; rdfs:label "A-G track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-A-G ;
     era:etcs fx:etcs-A-G ;
     era:trainDetectionSystem fx:tds-A-G .
@@ -241,7 +264,8 @@ fx:cls-A-G a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 # Golf - Foxtrot: level A: the long way to Foxtrot, second half
 fx:sol-G-F a era:SectionOfLine ; rdfs:label "Golf <-> Foxtrot"@en ;
@@ -262,6 +286,9 @@ fx:track-G-F a era:RunningTrack ; rdfs:label "G-F track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-G-F ;
     era:etcs fx:etcs-G-F ;
     era:trainDetectionSystem fx:tds-G-F .
@@ -272,7 +299,8 @@ fx:cls-G-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 # Bravo - Hotel: not electrified: E for electric, A for diesel
 fx:sol-B-H a era:SectionOfLine ; rdfs:label "Bravo <-> Hotel"@en ;
@@ -293,6 +321,9 @@ fx:track-B-H a era:RunningTrack ; rdfs:label "B-H track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-B-H ;
     era:etcs fx:etcs-B-H ;
     era:trainDetectionSystem fx:tds-B-H .
@@ -319,6 +350,9 @@ fx:track-A-I a era:RunningTrack ; rdfs:label "A-I track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-A-I ;
     era:etcs fx:etcs-A-I ;
     era:trainDetectionSystem fx:tds-A-I .
@@ -345,6 +379,9 @@ fx:track-U1-U2 a era:RunningTrack ; rdfs:label "U1-U2 track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-U1-U2 ;
     era:etcs fx:etcs-U1-U2 ;
     era:trainDetectionSystem fx:tds-U1-U2 .
@@ -372,6 +409,9 @@ fx:track-U2-U3 a era:RunningTrack ; rdfs:label "U2-U3 track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-U2-U3 ;
     era:etcs fx:etcs-U2-U3 ;
     era:trainDetectionSystem fx:tds-U2-U3 .
@@ -399,6 +439,9 @@ fx:track-U1-U4 a era:RunningTrack ; rdfs:label "U1-U4 track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-U1-U4 ;
     era:etcs fx:etcs-U1-U4 ;
     era:trainDetectionSystem fx:tds-U1-U4 .
@@ -426,6 +469,9 @@ fx:track-U4-U3 a era:RunningTrack ; rdfs:label "U4-U3 track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-U4-U3 ;
     era:etcs fx:etcs-U4-U3 ;
     era:trainDetectionSystem fx:tds-U4-U3 .
@@ -455,6 +501,9 @@ fx:track-C-X a era:RunningTrack ; rdfs:label "C-X track 1"@en ;
     era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
     era:redLightsRequired "false"^^xsd:boolean ;
     era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:trackLoadCapability fx:lc-C-X ;
     era:etcs fx:etcs-C-X ;
     era:trainDetectionSystem fx:tds-C-X .
@@ -466,6 +515,7 @@ fx:cls-C-X a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
-    era:currentLimitationRequired "false"^^xsd:boolean .
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 fx:im rdfs:label "Fixtureland Infrastructure"@en .

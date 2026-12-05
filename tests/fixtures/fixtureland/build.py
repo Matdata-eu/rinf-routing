@@ -45,6 +45,7 @@ ETCS_L1 = ERA + "concepts/etcs-levels/20"
 TBL1 = ERA + "concepts/protection-legacy-systems/rinf/TBL1"
 PANTO_1600 = ERA + "concepts/pantograph-heads/rinf/1600"
 TD = ERA + "concepts/train-detection/"
+RR = "http://w3id.org/rinf-routing/ns#"
 TRACK_FULL = {  # on every track: (property, value) pairs
     "minimumWheelDiameter": 330,
     "maximumTrainDeceleration": 1.2,
@@ -52,12 +53,16 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "tsiPantographHead": f"<{PANTO_1600}>",
     "redLightsRequired": False,
     "isQuietRoute": False,
+    "eddyCurrentBraking": f"<{ERA}concepts/eddy-current-braking/10>",
+    "magneticBraking": f"<{ERA}concepts/magnetic-braking/10>",
+    "safeConsistLengthInformationNecessary": f"<{ERA}concepts/safe-consist-length/00>",
 }
 CONTACT_LINE_FULL = {  # on every contact line with an energy supply
     "maxTrainCurrent": 1000,
     "maximumContactWireHeight": 6.2,
     "minimumContactWireHeight": 5.0,
     "currentLimitationRequired": False,
+    "conditionalRegenerativeBrake": f"<{ERA}concepts/regenerative-braking/10>",
 }
 ALL_VEHICLES_FULL = {  # rr:scope AllVehicles, TailVehicle and WholeTrain: every vehicle has them
     "minWheelDiameter": 840,
@@ -66,11 +71,16 @@ ALL_VEHICLES_FULL = {  # rr:scope AllVehicles, TailVehicle and WholeTrain: every
     "axleLoad": 20,
     "redTailLights": True,
     "quiet": True,
+    "eddyCurrentBrake": [RR + "BrakeNotFitted"],
+    "magneticBrake": [RR + "BrakeNotFitted"],
+    "massPerMetre": 5.0,
+    "fireCategory": [RR + "FireCategoryB"],
 }
 CAB_FULL = {  # rr:scope LeadingCab: the locomotives
     "etcsLevel": [ETCS_L1],
     "protectionLegacySystem": [TBL1],
     "trainIntegrity": True,
+    "safeConsistLength": [RR + "SafeConsistLengthSil4"],
 }
 PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "pantographHead": [PANTO_1600],
@@ -78,6 +88,7 @@ PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "maximumContactWireHeight": 6.5,
     "minimumContactWireHeight": 4.8,
     "currentLimitation": True,
+    "regenerativeBrake": [RR + "BrakeService"],
 }
 
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that
@@ -221,7 +232,9 @@ def network() -> str:
             out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
                        f"era:contactLineSystemType <{NOT_ELECTRIFIED[0]}> .")
         elif p.get("energy"):
-            extra = "".join(f" ;\n    era:{k} {lit(v)}" for k, v in CONTACT_LINE_FULL.items())
+            extra = "".join(
+                f" ;\n    era:{k} {v if isinstance(v, str) else lit(v)}" for k, v in CONTACT_LINE_FULL.items()
+            )
             out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
                        f"era:energySupplySystem <{p['energy'][0]}>{extra} .")
         out.append("")
