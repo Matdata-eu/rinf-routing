@@ -11,7 +11,9 @@ above the numbers measured when it was set.
 - **Bundle**, gzipped, from Vite's manifest:
   - the JavaScript the first page loads (the entry and its static imports);
   - MapLibre and the map code, which load after the first screen is drawn (#400);
-  - each screen loaded on demand;
+  - each screen loaded on demand (15 kB each);
+  - each language's messages (de, fr, nl), loaded only when that language is chosen (25 kB each:
+    a whole catalogue of about 1,000 messages, #448);
   - the CSS;
   - MapLibre's worker.
 - **Lighthouse** (mobile: Moto G Power, slow 4G, 4× CPU slowdown, simulated throttling) on

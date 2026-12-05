@@ -71,6 +71,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   planner sends with their IRIs (`from_place_label`, `infrastructure_manager_label`): on PROD
   plans were titled "Via 773be1c894 and 800e369b78". The staging web smoke test reads the
   plan cards only and accepts RINF's alpha-3 country codes.
+- The performance budget gives each language's messages their own limit (25 kB gzipped): the
+  German, French and Dutch catalogues (21-22 kB) failed the 15 kB limit for a screen, and every
+  Web job since #448.
 - Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
   tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
   failure step prints the planner's error-level lines.
