@@ -10,13 +10,16 @@ never a failed build.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from pathlib import Path
 
 from rdflib import RDF, Graph, Literal, URIRef
 
 from ..config import get_settings
-from ..tripletrail import TripleTrail
+from ..tripletrail import TripleTrail, TripleTrailError
+from . import places
 from .queries import net_dataset
 from .rule_data import RR
 
@@ -98,3 +101,62 @@ async def load(tt: TripleTrail, env: str, path: Path | None = None, timeout: flo
     n = len(set(g.subjects(RDF.type, RR.Facility)))
     matched = len({f for u in found for f in codes[u]})
     return {"facilities": n, "matched": matched, "unmatched": unmatched}
+
+
+_KINDS = {"Transloading": "transloading", "TractionChange": "traction_change", "GaugeChange": "gauge_change"}
+CACHE_S = 60.0
+_cache: dict[tuple, tuple[float, list[dict]]] = {}
+
+LIST_QUERY = f"""PREFIX rr: <{RR}>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?f (SAMPLE(?l) AS ?label) (SAMPLE(?u) AS ?uopid) (MIN(STR(?op)) AS ?place)
+       (GROUP_CONCAT(DISTINCT STR(?k); separator=" ") AS ?kinds)
+       (GROUP_CONCAT(DISTINCT STR(?gauge); separator=" ") AS ?gauges)
+WHERE {{ GRAPH <{FACILITIES_GRAPH}> {{
+  ?f a rr:Facility ; rr:kind ?k .
+  OPTIONAL {{ ?f rdfs:label ?l }} OPTIONAL {{ ?f rr:uopid ?u }}
+  OPTIONAL {{ ?f rr:atOperationalPoint ?op }} OPTIONAL {{ ?f rr:handlesGauge ?gauge }}
+}} }} GROUP BY ?f ORDER BY ?f"""
+
+
+async def listed(tt: TripleTrail, env: str, cache_s: float = CACHE_S) -> list[dict]:
+    """The curated facilities of ``env`` as the last build matched them (GET /api/facilities):
+    one dict per facility in the shape of models.Facility. A facility whose UOPID matched no
+    operational point has no ``place``. Kept for ``cache_s`` seconds."""
+    key = (id(tt), env)
+    hit = _cache.get(key)
+    if hit and time.monotonic() - hit[0] < cache_s:
+        return hit[1]
+    try:
+        rows = await tt.select(net_dataset(env), LIST_QUERY)
+    except TripleTrailError as e:
+        if e.status != 404:  # no net-{env} yet: no facilities
+            raise
+        rows = []
+    out = []
+    for r in rows:
+        kinds = [
+            _KINDS[k.rsplit("#", 1)[-1]]
+            for k in sorted((r.get("kinds") or "").split())
+            if k.rsplit("#", 1)[-1] in _KINDS
+        ]
+        if not kinds:
+            continue
+        out.append(
+            {
+                "iri": r["f"],
+                "label": r.get("label") or r["f"].rsplit("/", 1)[-1],
+                "uopid": r.get("uopid"),
+                "place": {"iri": r["place"]} if r.get("place") else None,
+                "kinds": kinds,
+                "gauges": sorted((r.get("gauges") or "").split()),
+                "source": "curated",
+            }
+        )
+    # The map layer needs a position: the operational point's, as /api/places gives it.
+    found = await asyncio.gather(*(places.details(tt, env, f["place"]["iri"]) for f in out if f["place"]))
+    for f, p in zip([f for f in out if f["place"]], found, strict=True):
+        if p is not None and p.lon is not None:
+            f["place"] |= {"lon": p.lon, "lat": p.lat}
+    _cache[key] = (time.monotonic(), out)
+    return out

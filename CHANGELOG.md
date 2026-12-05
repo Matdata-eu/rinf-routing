@@ -17,6 +17,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
+  their kinds, gauges and operational point, for the map layer and the journey form.
 - Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
   card: a bar to scale, then each leg with its train, length, time and level, and each handover
   between them ("Traction change at Bettembourg (Bettembourg marshalling yard): … takes over").
