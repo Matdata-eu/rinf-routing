@@ -158,8 +158,8 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     def fake(request: httpx.Request) -> httpx.Response:
         asked.append(request.url.path)
         q = parse_qs(request.content.decode())["query"][0]
-        if request.url.path == "/prod/query":
-            body = vocab.query(q).serialize(format="json")
+        if request.url.path == "/prod/query" or q.lstrip().startswith("SELECT"):
+            body = (vocab if request.url.path == "/prod/query" else net).query(q).serialize(format="json")
             return httpx.Response(200, content=body, headers={"Content-Type": "application/sparql-results+json"})
         return httpx.Response(200, text=net.query(q).graph.serialize(format="nt"))
 
@@ -183,7 +183,9 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
     assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"]
     data_q = [a for a in asked if a == "/net-prod/query"]
-    assert len(data_q) == len(reporter.chains) and asked[-1] == "/prod/query"  # one query per chain, then labels
+    # one query per chain, one for the curated tracks (#225), then labels
+    assert len(data_q) == len(reporter.chains) + 1 and asked[-1] == "/prod/query"
+    assert all(f.key != "notInRinf" for per in out.values() for fs in per.values() for f in fs)
     assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {}
     out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
     assert all(list(per) == [e] for e, per in out.items())  # micro: the element's own track

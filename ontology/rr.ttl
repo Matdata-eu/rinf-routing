@@ -303,6 +303,15 @@ rr:atOperationalPoint a owl:ObjectProperty ; rdfs:domain rr:Facility ; rdfs:rang
     rdfs:comment "An operational point of the environment with the facility's UOPID, written by the build (each version of the point)." .
 rr:handlesGauge a owl:ObjectProperty ; rdfs:domain rr:Facility ;
     rdfs:comment "A track gauge the facility serves (era:nominal-track-gauges concept)." .
+# ---- curated network data (#225): what RINF lacks, from public sources, in net-{env} only ----
+
+rr:curated a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:comment "True on an element of data/curated: not RINF data, curated from the public sources in its dct:source (network/curated.py)." .
+rr:transferTo a owl:DatatypeProperty ; rdfs:range xsd:string ;
+    rdfs:comment "On a curated operational point: the UOPID of the RINF operational point of the same place. The build links the two both ways at cost 0, so a leg can continue on the RINF network." .
+rr:NotInRinf a owl:Class ; rdfs:label "Not in RINF"@en ;
+    rdfs:comment "The rule of the finding the Reporter adds on a curated track: unknown, so the track is level B at best and the plan shows that part of the journey is not RINF data."@en .
+
 # ---- operating languages of infrastructure managers (ADR 0016, #234) ----
 
 rr:OperatingLanguages a owl:Class ; rdfs:label "Operating languages" ;

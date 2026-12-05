@@ -17,6 +17,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Curated LHS (#225): RINF PROD does not publish the LHS broad-gauge line (1520 mm,
+  Hrubieszów to Sławków), so `data/curated/lhs.ttl` adds its three sections of line from public
+  sources (kilometre posts, gauge, not electrified; geometry © OpenStreetMap contributors, ODbL),
+  with transfer links to the PKP PLK stations of the same places. Each network build loads it
+  into `net-{env}` only (graph `…/graph/curated`, `RR_CURATED_PATH`); every curated track carries
+  the finding "Not in RINF: curated from public sources". **Release note for 0.3.0: the grain
+  journey runs on RINF data plus this curated LHS segment, because RINF lacks the LHS.**
 - Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
   may use, traction change and transloading, handover at any station, and at most 0 to 4
   handovers. The user's own handover places (name, place, what can happen there) are kept in

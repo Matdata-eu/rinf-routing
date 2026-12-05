@@ -1,0 +1,154 @@
+# Curated LHS broad-gauge line (#225): Linia Hutnicza Szerokotorowa, PKP LHS line 65, 1520 mm.
+#
+# NOT RINF. RINF PROD has no data for the LHS (checked 2026-12-04, #208 and #225). This file adds
+# it from public sources only, so the 0.3.0 grain journey can route its 1520 mm leg on PROD. Delete
+# it when ERA publishes the LHS.
+#
+# Each network build loads it into net-{env} only, never into prod or uat: into the default graph,
+# where the router and the rules read it, and into the named graph
+# http://w3id.org/rinf-routing/graph/curated, where it can be listed and removed
+# (network/curated.py). Every element carries rr:curated true and dct:source (not rr:source,
+# which is an rr:Edge's source vertex in the same graph); the Reporter adds the finding
+# "Not in RINF: curated from public sources" on each curated track.
+#
+# Shape: the section-of-line level of ADR 0009, in RINF form. Four operational points with UOPIDs
+# of their own (with hyphens, which RINF never uses), three sections of line and one running track
+# each. Each point has rr:transferTo, the UOPID of the PKP PLK station of the same place: the
+# build adds a transfer link between them, as for a border link, so a 1435 mm leg can start there.
+#
+# Only what a public source states: route, gauge (1520 mm), not electrified, single track,
+# lengths from the line's kilometre posts (Hrubieszów LHS km 3.123, Zamość Bortatycze LHS km
+# 59.522, Biłgoraj LHS km 107.202, Sławków Południowy LHS km 394.650) and positions. Everything
+# else (speeds, loads, profiles, train protection) is left out: the rules answer unknown.
+#
+# Geometry: OpenStreetMap relation 318910, © OpenStreetMap contributors, ODbL
+# (https://www.openstreetmap.org/copyright), drawn with scripts/curate_lhs.py and simplified to
+# about 25 m. After a change here, bump build.SCHEMA_VERSION so deployed networks rebuild.
+
+@prefix era:  <http://data.europa.eu/949/> .
+@prefix rr:   <http://w3id.org/rinf-routing/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix geo:  <http://www.opengis.net/ont/geosparql#> .
+@prefix country: <http://publications.europa.eu/resource/authority/country/> .
+@prefix lhs:  <http://w3id.org/rinf-routing/curated/lhs/> .
+
+lhs:im a era:Body ;
+    rdfs:label "PKP Linia Hutnicza Szerokotorowa"@pl ;
+    rr:curated true ;
+    dct:source <https://www.lhs.com.pl/> .
+
+
+# ---- operational points ----
+
+lhs:op-hrubieszow a era:OperationalPoint ;
+    era:opName "Hrubieszów LHS" ; rdfs:label "Hrubieszów LHS"@pl ;
+    era:uopid "PL-LHS-HR" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-hrubieszow-geom ;
+    rr:transferTo "PL06610" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/node/9160298087> .
+lhs:op-hrubieszow-geom geo:asWKT "POINT(23.9171 50.79081)"^^geo:wktLiteral .
+
+lhs:op-zamosc-bortatycze a era:OperationalPoint ;
+    era:opName "Zamość Bortatycze LHS" ; rdfs:label "Zamość Bortatycze LHS"@pl ;
+    era:uopid "PL-LHS-ZB" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-zamosc-bortatycze-geom ;
+    rr:transferTo "PL06596" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/node/3497791323> .
+lhs:op-zamosc-bortatycze-geom geo:asWKT "POINT(23.18493 50.74089)"^^geo:wktLiteral .
+
+lhs:op-bilgoraj a era:OperationalPoint ;
+    era:opName "Biłgoraj LHS" ; rdfs:label "Biłgoraj LHS"@pl ;
+    era:uopid "PL-LHS-BG" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-bilgoraj-geom ;
+    rr:transferTo "PL06640" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/node/13149121221> .
+lhs:op-bilgoraj-geom geo:asWKT "POINT(22.73524 50.55162)"^^geo:wktLiteral .
+
+lhs:op-slawkow-poludniowy a era:OperationalPoint ;
+    era:opName "Sławków Południowy LHS" ; rdfs:label "Sławków Południowy LHS"@pl ;
+    era:uopid "PL-LHS-SL" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-slawkow-poludniowy-geom ;
+    rr:transferTo "PL07425" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/node/545089000> .
+lhs:op-slawkow-poludniowy-geom geo:asWKT "POINT(19.36624 50.2765)"^^geo:wktLiteral .
+
+
+# ---- sections of line, one running track each (single track) ----
+
+lhs:sol-hrubieszow--zamosc-bortatycze a era:SectionOfLine ;
+    rdfs:label "Hrubieszów LHS - Zamość Bortatycze LHS"@pl ;
+    era:opStart lhs:op-hrubieszow ; era:opEnd lhs:op-zamosc-bortatycze ;
+    era:lengthOfSectionOfLine "56.399"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:hasPart lhs:track-hrubieszow--zamosc-bortatycze ;
+    geo:hasGeometry lhs:sol-hrubieszow--zamosc-bortatycze-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/relation/318910> .
+lhs:sol-hrubieszow--zamosc-bortatycze-geom geo:asWKT "LINESTRING(23.91694 50.79079, 23.89960 50.78558, 23.89397 50.78242, 23.88645 50.77888, 23.87451 50.77482, 23.87181 50.77334, 23.86590 50.76901, 23.83385 50.75152, 23.83053 50.75025, 23.82081 50.74933, 23.81733 50.74938, 23.80008 50.75303, 23.79475 50.75327, 23.79178 50.75275, 23.78916 50.75177, 23.78361 50.74751, 23.77997 50.74595, 23.77326 50.74495, 23.75965 50.74606, 23.75537 50.74575, 23.75199 50.74467, 23.73952 50.73847, 23.73581 50.73747, 23.73285 50.73729, 23.73003 50.73759, 23.71694 50.74108, 23.71157 50.74103, 23.70845 50.74019, 23.69239 50.73381, 23.68676 50.73012, 23.68459 50.72914, 23.66269 50.72288, 23.65880 50.72224, 23.62951 50.72327, 23.58672 50.73452, 23.58294 50.73502, 23.56572 50.73355, 23.52218 50.73143, 23.51945 50.73096, 23.51418 50.72926, 23.51083 50.72885, 23.50158 50.72891, 23.47547 50.73166, 23.46759 50.73071, 23.46076 50.73052, 23.45792 50.73009, 23.45468 50.72888, 23.45009 50.72584, 23.44454 50.72390, 23.40083 50.71193, 23.39225 50.71186, 23.38593 50.71250, 23.38201 50.71342, 23.37847 50.71500, 23.37340 50.71867, 23.36987 50.72048, 23.33590 50.73042, 23.29668 50.73835, 23.28301 50.74235, 23.25329 50.74797, 23.24681 50.74847, 23.23945 50.74811, 23.20056 50.74295, 23.17871 50.73957)"^^geo:wktLiteral .
+lhs:track-hrubieszow--zamosc-bortatycze a era:RunningTrack ;
+    rdfs:label "Hrubieszów LHS - Zamość Bortatycze LHS, track 1"@pl ;
+    era:isPartOf lhs:sol-hrubieszow--zamosc-bortatycze ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:contactLineSystem lhs:cls-hrubieszow--zamosc-bortatycze ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/relation/318910> .
+lhs:cls-hrubieszow--zamosc-bortatycze a era:ContactLineSystem ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+
+lhs:sol-zamosc-bortatycze--bilgoraj a era:SectionOfLine ;
+    rdfs:label "Zamość Bortatycze LHS - Biłgoraj LHS"@pl ;
+    era:opStart lhs:op-zamosc-bortatycze ; era:opEnd lhs:op-bilgoraj ;
+    era:lengthOfSectionOfLine "47.68"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:hasPart lhs:track-zamosc-bortatycze--bilgoraj ;
+    geo:hasGeometry lhs:sol-zamosc-bortatycze--bilgoraj-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/relation/318910> .
+lhs:sol-zamosc-bortatycze--bilgoraj-geom geo:asWKT "LINESTRING(23.17871 50.73957, 23.16553 50.73733, 23.16001 50.73558, 23.13982 50.72529, 23.12330 50.71429, 23.11604 50.71182, 23.10280 50.70970, 23.08445 50.70830, 23.05060 50.69874, 23.01517 50.69608, 23.00765 50.69486, 23.00344 50.69265, 22.99984 50.68811, 22.99348 50.68297, 22.99124 50.68187, 22.98423 50.67965, 22.97953 50.67726, 22.97796 50.67558, 22.97445 50.66957, 22.97057 50.66087, 22.96770 50.65868, 22.96016 50.65550, 22.95836 50.65359, 22.95773 50.65139, 22.96008 50.64211, 22.96205 50.64001, 22.96849 50.63551, 22.96926 50.63387, 22.96981 50.62975, 22.97727 50.62049, 22.98046 50.61343, 22.98578 50.60788, 22.99255 50.60411, 22.99679 50.59836, 22.99688 50.59663, 22.99626 50.59520, 22.98562 50.58064, 22.98349 50.57854, 22.98028 50.57672, 22.97436 50.57520, 22.96773 50.57504, 22.96075 50.57610, 22.95341 50.57618, 22.94520 50.57808, 22.94021 50.57830, 22.92761 50.57633, 22.92414 50.57689, 22.91805 50.57904, 22.91379 50.57945, 22.90106 50.57725, 22.88938 50.57594, 22.88638 50.57490, 22.88141 50.57220, 22.87677 50.57117, 22.85446 50.57251, 22.82117 50.57247, 22.80898 50.57151, 22.77576 50.56530, 22.74354 50.55326, 22.73396 50.55151)"^^geo:wktLiteral .
+lhs:track-zamosc-bortatycze--bilgoraj a era:RunningTrack ;
+    rdfs:label "Zamość Bortatycze LHS - Biłgoraj LHS, track 1"@pl ;
+    era:isPartOf lhs:sol-zamosc-bortatycze--bilgoraj ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:contactLineSystem lhs:cls-zamosc-bortatycze--bilgoraj ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/relation/318910> .
+lhs:cls-zamosc-bortatycze--bilgoraj a era:ContactLineSystem ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+
+lhs:sol-bilgoraj--slawkow-poludniowy a era:SectionOfLine ;
+    rdfs:label "Biłgoraj LHS - Sławków Południowy LHS"@pl ;
+    era:opStart lhs:op-bilgoraj ; era:opEnd lhs:op-slawkow-poludniowy ;
+    era:lengthOfSectionOfLine "287.448"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:hasPart lhs:track-bilgoraj--slawkow-poludniowy ;
+    geo:hasGeometry lhs:sol-bilgoraj--slawkow-poludniowy-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/relation/318910> .
+lhs:sol-bilgoraj--slawkow-poludniowy-geom geo:asWKT "LINESTRING(22.73396 50.55151, 22.71339 50.54876, 22.69706 50.54809, 22.62061 50.53773, 22.60893 50.53759, 22.57889 50.54010, 22.56824 50.54025, 22.53032 50.53651, 22.50642 50.53246, 22.48610 50.53235, 22.40493 50.52730, 22.39317 50.52750, 22.31850 50.53477, 22.31134 50.53517, 22.30210 50.53483, 22.24497 50.52925, 22.24029 50.52807, 22.23626 50.52598, 22.22488 50.51397, 22.20305 50.49915, 22.18795 50.48099, 22.18405 50.47763, 22.18042 50.47555, 22.17663 50.47402, 22.15293 50.46723, 22.03828 50.44316, 21.99860 50.42786, 21.97466 50.42038, 21.96983 50.41926, 21.92012 50.41357, 21.90082 50.41316, 21.85511 50.40535, 21.85070 50.40516, 21.80631 50.40650, 21.80139 50.40628, 21.76814 50.40135, 21.75062 50.39720, 21.74424 50.39674, 21.73953 50.39720, 21.60957 50.42518, 21.58960 50.42869, 21.54405 50.43996, 21.50934 50.44645, 21.45913 50.45817, 21.44019 50.46380, 21.43518 50.46607, 21.43182 50.46861, 21.41856 50.48309, 21.41589 50.48540, 21.41187 50.48757, 21.37989 50.50077, 21.37578 50.50355, 21.36294 50.51533, 21.35937 50.51747, 21.35563 50.51906, 21.33680 50.52369, 21.32638 50.52731, 21.31532 50.52887, 21.29673 50.53441, 21.29234 50.53487, 21.25926 50.53610, 21.25383 50.53680, 21.23747 50.54215, 21.20475 50.54890, 21.19613 50.55190, 21.18139 50.55510, 21.17560 50.55535, 21.17162 50.55511, 21.16836 50.55447, 21.15292 50.54797, 21.13797 50.54300, 21.13541 50.54138, 21.13356 50.53939, 21.12967 50.53069, 21.12780 50.52899, 21.12536 50.52774, 21.12116 50.52680, 21.11492 50.52676, 21.11177 50.52635, 21.10869 50.52535, 21.09927 50.52056, 21.09440 50.51950, 21.08946 50.51940, 21.07767 50.52089, 21.07414 50.52170, 21.07211 50.52271, 21.06566 50.52737, 21.06166 50.52879, 21.00994 50.53470, 21.00508 50.53457, 20.98210 50.52865, 20.97776 50.52824, 20.97292 50.52910, 20.96214 50.53322, 20.95857 50.53418, 20.95443 50.53460, 20.94461 50.53437, 20.94090 50.53495, 20.93647 50.53708, 20.91314 50.55864, 20.90833 50.56167, 20.89410 50.56741, 20.88750 50.57074, 20.84551 50.58898, 20.84259 50.58970, 20.83975 50.58988, 20.82746 50.58823, 20.82208 50.58865, 20.80460 50.59642, 20.79473 50.60132, 20.79205 50.60215, 20.78777 50.60283, 20.78099 50.60305, 20.76547 50.60116, 20.76131 50.60116, 20.75697 50.60205, 20.74639 50.60623, 20.74221 50.60723, 20.71412 50.60773, 20.71068 50.60830, 20.70268 50.61086, 20.69710 50.61203, 20.67123 50.61430, 20.66814 50.61397, 20.66529 50.61318, 20.64097 50.60386, 20.63322 50.60041, 20.62923 50.59929, 20.62480 50.59886, 20.61588 50.59913, 20.60689 50.59784, 20.60240 50.59786, 20.59731 50.59886, 20.58534 50.60327, 20.58121 50.60385, 20.57749 50.60381, 20.57296 50.60302, 20.56599 50.60090, 20.54880 50.59406, 20.54431 50.59307, 20.53979 50.59284, 20.48938 50.59540, 20.48538 50.59640, 20.45758 50.60642, 20.45324 50.60748, 20.44986 50.60786, 20.36026 50.61399, 20.35551 50.61371, 20.32518 50.60904, 20.29554 50.60997, 20.29162 50.61068, 20.24243 50.62448, 20.23793 50.62523, 20.23317 50.62521, 20.22839 50.62438, 20.21808 50.62104, 20.21219 50.61997, 20.20068 50.61873, 20.19762 50.61775, 20.19358 50.61553, 20.17486 50.60961, 20.17149 50.60720, 20.17021 50.60479, 20.17019 50.60273, 20.17215 50.59757, 20.17123 50.59442, 20.16847 50.59196, 20.16043 50.58884, 20.15557 50.58789, 20.14648 50.58819, 20.14326 50.58785, 20.13480 50.58634, 20.12500 50.58336, 20.10924 50.58135, 20.08665 50.57700, 20.06726 50.57091, 20.05293 50.56483, 20.04570 50.56134, 20.04355 50.55894, 20.04266 50.55597, 20.04488 50.54299, 20.04459 50.54053, 20.04265 50.53772, 20.03660 50.53314, 20.03145 50.52687, 20.02962 50.52394, 20.01658 50.48392, 20.01689 50.48055, 20.02240 50.47143, 20.02242 50.46908, 20.02150 50.46714, 20.01846 50.46462, 20.01384 50.46317, 20.01048 50.46300, 19.99146 50.46392, 19.98788 50.46377, 19.96295 50.46030, 19.95836 50.45889, 19.95455 50.45674, 19.95199 50.45422, 19.94639 50.44625, 19.94478 50.44269, 19.94494 50.42817, 19.94269 50.42184, 19.94251 50.41994, 19.94619 50.41006, 19.94605 50.40721, 19.94493 50.40536, 19.94315 50.40383, 19.93273 50.39872, 19.91435 50.39196, 19.90996 50.39141, 19.90296 50.39164, 19.88363 50.39395, 19.87069 50.39612, 19.83684 50.40413, 19.83365 50.40438, 19.83049 50.40413, 19.81316 50.39910, 19.80311 50.39504, 19.79171 50.38756, 19.79003 50.38517, 19.78924 50.38112, 19.78832 50.37936, 19.78617 50.37743, 19.78314 50.37605, 19.77966 50.37538, 19.77584 50.37548, 19.76258 50.37956, 19.75867 50.37996, 19.75479 50.37968, 19.73527 50.37415, 19.72651 50.37061, 19.69930 50.36362, 19.69599 50.36172, 19.69345 50.35933, 19.68424 50.34258, 19.68184 50.34060, 19.67875 50.33932, 19.67403 50.33874, 19.66778 50.33948, 19.65398 50.34310, 19.63775 50.34649, 19.63298 50.34655, 19.62860 50.34562, 19.61905 50.34113, 19.61480 50.33834, 19.60938 50.33019, 19.60622 50.32379, 19.60324 50.30910, 19.60807 50.29732, 19.60820 50.29497, 19.60733 50.29248, 19.59462 50.27745, 19.59098 50.27525, 19.58539 50.27351, 19.58199 50.27313, 19.57750 50.27343, 19.54424 50.27845, 19.54008 50.27860, 19.48618 50.26887, 19.48349 50.26812, 19.47652 50.26508, 19.47293 50.26428, 19.46930 50.26415, 19.45377 50.26441, 19.44984 50.26484, 19.43317 50.26954, 19.42711 50.27227, 19.42362 50.27306, 19.41476 50.27321, 19.40726 50.27498, 19.39694 50.27532, 19.38894 50.27686, 19.37412 50.27600)"^^geo:wktLiteral .
+lhs:track-bilgoraj--slawkow-poludniowy a era:RunningTrack ;
+    rdfs:label "Biłgoraj LHS - Sławków Południowy LHS, track 1"@pl ;
+    era:isPartOf lhs:sol-bilgoraj--slawkow-poludniowy ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:contactLineSystem lhs:cls-bilgoraj--slawkow-poludniowy ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65>, <https://www.openstreetmap.org/relation/318910> .
+lhs:cls-bilgoraj--slawkow-poludniowy a era:ContactLineSystem ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
