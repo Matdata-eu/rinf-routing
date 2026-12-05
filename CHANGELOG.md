@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
+  plan's via points, in a new tab. Only the route and the environment go along. Shown when
+  `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of
+  rinf-routebook#55.
 - Journeys: legs give `place_uopids` next to `places`, and segments `from_place_uopid` and
   `to_place_uopid`, so the plan can link to RINF Routebook by UOPID (rinf-routebook#55).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare

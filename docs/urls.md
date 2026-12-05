@@ -96,3 +96,25 @@ Full IRIs are always accepted too.
 | `rr` | `http://w3id.org/rinf-routing/` |
 
 The code is `web/src/state/url.ts`, `link-codec.ts`, `journey-link.ts` and `train-link.ts`.
+
+## Outgoing links
+
+### Open in RINF Routebook
+
+The plan detail links the plan's route to RINF Routebook (rinf-routebook#55), which shows it as a
+driver's route book:
+
+```
+<routebook_url>?env=prod&from=NO00OSL&to=NO00BRG&via=NO00DRM,NO00HFS,NO00MYR
+```
+
+- `from` and `to` are the UOPIDs of the plan's first and last operational point; `via` lists, in
+  order, the UOPIDs where one segment ends and the next begins and the handover places between legs,
+  each once, at most 25 (thinned evenly, first and last kept). Routebook routes leg by leg through
+  them, so it follows this plan rather than its own shortest path. Points RINF gives no UOPID for
+  are left out.
+- Only the route and the environment travel: never the train, vehicles or drivers.
+- The link is shown only when `/api/meta` gives the environment a `routebook_url` (`RR_ROUTEBOOK_URL`,
+  or `RR_ROUTEBOOK_URL_<ENV>` for one environment; http(s) only) and both ends have a UOPID.
+
+The code is `web/src/state/routebook-link.ts`.

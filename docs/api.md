@@ -7,7 +7,7 @@ describes behaviour. ADR 0008 governs changes.
 | Method and path | Status | Purpose |
 |---|---|---|
 | `GET /api/health` | done | `ok` when TripleTrail answers |
-| `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
+| `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>` and RINF Routebook's from `RR_ROUTEBOOK_URL`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
 | `GET /api/facilities?env=` | done | Curated facilities matched to the environment's operational points |

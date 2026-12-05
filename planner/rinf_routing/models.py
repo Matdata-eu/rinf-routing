@@ -779,6 +779,11 @@ class Environment(_Model):
         default=None,
         description="RINF Describe's base URL for this environment, to link an element's page; none when not configured",
     )
+    routebook_url: str | None = Field(
+        default=None,
+        description="RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's \"Open in Routebook\" link; "
+        "none when not configured, and the link is hidden",
+    )
 
 
 class Meta(_Model):
