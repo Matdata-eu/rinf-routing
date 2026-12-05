@@ -222,10 +222,16 @@ def test_the_endpoint_never_logs_a_driver(caplog, monkeypatch):
     assert "ANN" not in logged and "ann" not in logged and "BO" not in logged
     # an invalid request answers without echoing driver fields
     bad = body.model_dump(mode="json")
-    bad["drivers"][0]["category"] = "Z"
+    bad["drivers"][0]["category"] = "Zorro-category"
+    bad["drivers"][0]["name"] = "Annemarie " * 30  # over 200 characters
+    bad["drivers"][0]["routes"][0]["valid_until"] = "31/12/2027"
     with TestClient(main.app) as c:
         r = c.post("/api/drivers/cover", json=bad)
     assert r.status_code == 422
+    # #381: where and why, never the value (ADR 0007, 0016)
+    assert all(set(e) <= {"type", "loc", "msg"} for e in r.json()["detail"])
+    assert "Zorro" not in r.text and "Annemarie" not in r.text and "31/12/2027" not in r.text
+    assert {e["loc"][-1] for e in r.json()["detail"]} >= {"category", "name", "valid_until"}
 
 
 def test_drivers_change_at_a_point_inside_a_merged_segment():
