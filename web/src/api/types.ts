@@ -395,6 +395,8 @@ export interface JourneyResponse {
   /** True when no plan reaches the requested level; call /api/journeys/diagnose */
   diagnosis_available?: boolean;
   timings_ms?: Record<string, number>;
+  /** Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their plans are the main train's candidate routes reported for them, not routes of their own */
+  trains_not_searched?: string[];
 }
 
 export interface LanguageSkill {

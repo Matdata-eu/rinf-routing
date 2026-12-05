@@ -418,3 +418,24 @@ async def test_a_staged_plan_reports_each_leg_with_its_own_train():
         "prod", [(route("A", "B"), broad), (route("B", "F", km=30), narrow)], [handover], 2, LegReporter()
     )
     assert other.id != p.id
+
+
+async def test_trains_past_the_cap_are_reported_along_the_main_trains_routes():
+    """#260: only the first max_full trains route on their own; the rest are checked along the
+    main train's candidate routes, and the response names them."""
+    loco = Vehicle(id="v", label="V")
+    req = request()
+    req.trains = [
+        Train(id=f"t{i}", label=f"T{i}", vehicles=[loco], groups=[VehicleGroup(vehicle="v")]) for i in range(4)
+    ]
+    router = FakeRouter()
+    res = await search.search(req, FakeSnapper(), router, FakeReporter(), max_full=2)
+    assert len(router.calls) == 2 * 5  # two trains, five tiers each
+    assert res.trains_not_searched == ["t2", "t3"]
+    assert {lg.train for p in res.plans for lg in p.legs} <= {"t0", "t1", "t2", "t3"}
+    everyone = await search.search(req, FakeSnapper(), FakeRouter(), FakeReporter(), max_full=4)
+    assert everyone.trains_not_searched == []
+    # a checked train gets the same candidate routes, so the same plans as a train searched in full
+    checked = await search.search(req, FakeSnapper(), FakeRouter(), FakeReporter(), max_full=1)
+    assert checked.trains_not_searched == ["t1", "t2", "t3"]
+    assert {(p.level, p.length_km) for p in checked.plans} == {(p.level, p.length_km) for p in everyone.plans}

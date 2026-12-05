@@ -342,6 +342,11 @@ class JourneyResponse(_Model):
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
     timings_ms: dict[str, float] = Field(default_factory=dict)
+    trains_not_searched: list[str] = Field(
+        default_factory=list,
+        description="Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their "
+        "plans are the main train's candidate routes reported for them, not routes of their own",
+    )
 
 
 # --- Vehicle alternatives (POST /api/journeys/compare, #160) ------------------------------

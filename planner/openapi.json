@@ -1888,6 +1888,14 @@
       },
       "title": "Timings Ms",
       "type": "object"
+     },
+     "trains_not_searched": {
+      "description": "Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their plans are the main train's candidate routes reported for them, not routes of their own",
+      "items": {
+       "type": "string"
+      },
+      "title": "Trains Not Searched",
+      "type": "array"
      }
     },
     "required": [

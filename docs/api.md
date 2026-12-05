@@ -153,6 +153,13 @@ A handover adds a fixed planning weight to the plan's cost (`handover.cost_km`, 
 `staged_search` and `staged_legs`. If TripleTrail fails or times out during the staged search,
 the response holds only the single-train plans and `timings_ms` has `staged_failed`.
 
+**How many trains get their own search** (#260). The first `RR_MAX_TRAINS_FULL_SEARCH` trains
+(default 3: the main train and two alternatives) each get a full tiered search. Every further
+train is only reported along the main train's candidate routes: its plans show how it fares on
+those routes, and a route that only it could take is not found. `trains_not_searched` lists the
+ids of those trains, empty when the cap did not apply. The staged search (above) still uses
+every train.
+
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
 IRI or position) leaves out every edge that passes it; any other IRI, such as a section of line,
