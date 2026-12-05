@@ -282,17 +282,29 @@ class Evaluator:
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
+        category, derogable, note, setters = rule.category, rule.derogable, "", None
+        if rule.technical_unless and out.result is FAIL:  # rinf-atlas#156
+            prevent = values.get(rule.technical_unless)
+            said = _list(prevent.value) if prevent is not None else []
+            if said == [False]:  # a fitted vehicle cannot switch the brake off
+                category, derogable, setters = RuleCategory.TECHNICAL, False, list(prevent.set_by)
+            elif not said:
+                note = " Brake isolation not stated: whether the vehicles can switch the brake off decides between operational and technical."
         return Finding(
             rule=rule.iri,
             key=rule.key,
             result=out.result,
-            category=rule.category,
-            derogable=rule.derogable,
+            category=category,
+            derogable=derogable,
             mitigation=self._mitigation(rule, out, cv),
-            message=self._message(node, rule, out, train_value, cv),
+            message=self._message(node, rule, out, train_value, cv) + note,
             infra_value=_show(out.edge, self._labels) or None,
             train_value=_show(train_value, self._labels) or None,
-            set_by=list(cv.set_by) if cv is not None and out.result is not NOT_CHECKED else [],
+            set_by=setters
+            if setters is not None
+            else list(cv.set_by)
+            if cv is not None and out.result is not NOT_CHECKED
+            else [],
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
