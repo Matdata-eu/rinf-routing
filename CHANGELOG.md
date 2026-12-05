@@ -102,6 +102,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the train editor has a brake response time (s) for the whole train, used by the braking
+  distance estimate; empty means the planner's 2 s (#315).
 - Web: the train editor has a Service field, passenger or freight, for the whole train. It
   starts as freight for a train with load groups and says so; trains stored without it keep
   working, and every rule then applies (#320).

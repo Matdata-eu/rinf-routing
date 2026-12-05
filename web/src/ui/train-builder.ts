@@ -329,6 +329,28 @@ export function trainBuilder(): HTMLElement {
       h('div', { class: 'help', id: 'train-service-help' }, guessed ? t('builder.serviceGuessed') : t('builder.serviceHelp')));
   }
 
+  /** The brake response time (rule brakeResponseTime, #315): seconds, empty means the planner's 2 s. */
+  function responseField(): HTMLElement {
+    const key = 'brakeResponseTime';
+    const v = current!.values?.[key];
+    const field = h('input', { id: 'train-response', class: 'fld num', type: 'number', min: '0', max: '120', step: '0.5', inputmode: 'decimal', value: v == null ? '' : String(v), 'aria-describedby': 'train-response-help train-response-err' }) as HTMLInputElement;
+    const err = h('div', { class: 'err', id: 'train-response-err' });
+    field.addEventListener('change', () => {
+      const raw = field.value.trim();
+      const n = Number(raw);
+      if (raw && (!Number.isFinite(n) || n < 0 || n > 120)) { err.textContent = t('builder.responseBad'); field.setAttribute('aria-invalid', 'true'); return; }
+      err.textContent = '';
+      field.removeAttribute('aria-invalid');
+      const values = { ...(current!.values ?? {}) };
+      if (raw) values[key] = n; else delete values[key];
+      current!.values = values;
+      changed();
+    });
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: 'train-response' }, t('builder.response')), h('span', { class: 'unit-row' }, field, ' ', t('builder.seconds')),
+      h('div', { class: 'help', id: 'train-response-help' }, t('builder.responseHelp')), err);
+  }
+
   // ---------- combined values ----------
   function combinedTable(): HTMLElement | null {
     if (!current?.groups.length) return null;
@@ -388,6 +410,7 @@ export function trainBuilder(): HTMLElement {
         h('div', { class: 'train-edit' },
           h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, t('builder.name')), nameField),
           serviceField(),
+          responseField(),
           current.groups.length ? drawing() : h('p', { class: 'muted small' }, t('builder.empty')),
           lead > 0 ? h('p', { class: 'err' }, t('builder.cabNotFront')) : null,
           current.groups.length && lead < 0 ? h('p', { class: 'help' }, t('builder.noCab')) : null,
