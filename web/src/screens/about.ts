@@ -35,7 +35,7 @@ export const aboutScreen: ScreenDef = {
   id: 'about',
   render(panel, { store }) {
     markNewsSeen();
-    const item = document.querySelector('.screens a[data-screen="about"]');
+    const item = document.querySelector('.top-about');
     item?.classList.remove('has-news');
     item?.querySelectorAll('.news-dot, .news-sr').forEach((x) => x.remove());
     const versions = h('ul', { class: 'about-versions' }, h('li', { class: 'muted' }, t('app.loading')));

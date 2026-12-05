@@ -63,10 +63,10 @@ async function pseudo(page: Page) {
 test('pseudo-locale: the top bar, Help and the guide only show catalogue text', async ({ page }) => {
   await pseudo(page);
   await page.goto('/#screen=help');
-  await expect(page.locator('#screen-title')).toHaveText(/^⟦.*⟧$/);
+  await expect(page.locator('#dialog-title')).toHaveText(/^⟦.*⟧$/);
   await expect(page.locator('.env-switch button')).toHaveCount(2);
-  expect(await untranslated(page.locator('header.top, .skip, #panel'))).toEqual([]);
-  await page.locator('#panel .row button').first().click();
+  expect(await untranslated(page.locator('header.top, .skip, #panel, dialog.screen-dialog'))).toEqual([]);
+  await page.locator('.screen-dialog .row button').first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await untranslated(page.getByRole('dialog'))).toEqual([]);
   // The page still says it is English: the pseudo-locale is English, disguised.
@@ -144,7 +144,7 @@ test('pseudo-locale: About, the disclaimer and the dot for What\'s new', async (
   await page.goto('/#screen=about');
   await expect(page.locator('#about-news')).toBeVisible();
   // The changes themselves are CHANGELOG.md's English text.
-  expect(await untranslated(page.locator('#panel'), '.news-release ul')).toEqual([]);
+  expect(await untranslated(page.locator('#panel, dialog.screen-dialog'), '.news-release ul')).toEqual([]);
 });
 
 test('pseudo-locale: the datasets dialog', async ({ page }) => {
@@ -205,7 +205,7 @@ test('language: the browser\'s, else English; the picker in Help draws the app a
   await expect(picker).toHaveValue('en');
   await expect(picker.getByRole('option')).toHaveText(['English', '[Pseudo]']);
   await picker.selectOption('en-XA');
-  await expect(page.locator('#screen-title')).toHaveText('⟦Hélp⟧');
+  await expect(page.locator('#dialog-title')).toHaveText('⟦Hélp⟧');
   await expect(page).toHaveURL(/screen=help/);
   expect(await page.evaluate(() => localStorage.getItem('rr.lang'))).toBe('en-XA');
   await context.close();

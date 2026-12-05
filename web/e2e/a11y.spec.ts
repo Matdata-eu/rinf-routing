@@ -241,8 +241,8 @@ for (const theme of ['light', 'dark'] as const) {
 // Keyboard (WCAG 2.1.1, 2.4.3, 2.4.7): every stop on every screen shows a focus ring and has a
 // name, and a screen opened from inside the panel puts focus on its title, not on the page.
 async function tabStops(page: Page) {
-  // Start at the top of the page: the skip link is the first stop.
-  await page.evaluate(() => { document.querySelectorAll('[data-tab-seen]').forEach((e) => e.removeAttribute('data-tab-seen')); (document.querySelector('a.skip') as HTMLElement).focus(); });
+  // Start at the top of the page, where the skip link is the first stop, or of an open dialog.
+  await page.evaluate(() => { document.querySelectorAll('[data-tab-seen]').forEach((e) => e.removeAttribute('data-tab-seen')); (document.querySelector<HTMLElement>('dialog[open] .dlg-close') ?? document.querySelector<HTMLElement>('a.skip'))!.focus(); });
   // …reached by keyboard, so :focus-visible applies to it too.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
@@ -274,7 +274,8 @@ test('a11y keyboard: focus is visible and named on every screen, and follows a s
   const bad: string[] = [];
   const audit = async (what: string) => {
     const stops = await tabStops(page);
-    expect(stops.length, what).toBeGreaterThan(10);
+    // Help and About are dialogs: their stops are the dialog's own.
+    expect(stops.length, what).toBeGreaterThan(['help', 'about'].includes(what) ? 3 : 10);
     for (const s of stops) {
       if (!s.ring) bad.push(`${what}: no focus ring on ${s.id}`);
       if (!s.named) bad.push(`${what}: no name on ${s.id}`);

@@ -371,6 +371,45 @@ told not to) the API rate limit. The acceptance and staging workflows run it.
 `/`, and the worker's whether it reaches TripleTrail. The planner and the worker start once
 TripleTrail is healthy. `docker compose ps` shows the health of each.
 
+## Build window
+
+On the demo host the planner shares one TripleTrail with RINF Atlas (#361). A PROD network
+build runs heavy queries for about ten minutes. Two settings keep it out of Atlas's way (#436,
+`network/pacing.py`). Both are off by default, so staging and the acceptance stack build at
+once and at full speed:
+
+| Setting | Default | What |
+|---|---|---|
+| `RR_BUILD_WINDOW` | empty (always) | `HH:MM-HH:MM`, may wrap midnight, e.g. `02:00-06:00`. A rebuild for new RINF data waits until the window opens. An environment with no network yet builds at once. A malformed value stops the planner at start. |
+| `RR_BUILD_TZ` | `UTC` | The window's time zone, e.g. `Europe/Brussels`. |
+| `RR_BUILD_PAUSE_S` | `0` (off) | A pause after each build stage. With it, the build also sends TripleTrail a tiny probe query after each pause, and waits longer while the probe is slow. |
+| `RR_BUILD_SLOW_MS` | `500` | A probe slower than this counts as slow. |
+| `RR_BUILD_BACKOFF_MAX_S` | `300` | The most the build waits on a slow TripleTrail per stage, before it goes on anyway. |
+
+**Caches are per dataset.** TripleTrail 0.3.4 keeps one engine per `--dataset`, each with its
+own store, network cache, result cache and spatial index. A write invalidates only the engine of
+the dataset written: the server's Graph Store and update handlers resolve the dataset's engine
+first (`tripletrail-server/src/lib.rs`, `Engine::invalidate` in `tripletrail/src/lib.rs`). A
+build writes only `net-{env}` and `routing`, so it never drops Atlas's caches on `prod`, `uat`
+or `atlas`. What it shares with Atlas is CPU, memory and disk, and those are what the window
+and the pauses bound. Nothing to file upstream.
+
+**Measured** (#436, 2026-12-05, locally on 4 vCPUs and 15 GB, TripleTrail 0.3.4 with PROD,
+UAT and Atlas's datasets). An Atlas-style client asked for one random map tile of `prod` at a time
+(zoom 9 to 12 over Europe, every 0.5 s) while the planner built `net-prod`:
+
+| | Tiles | p50 | p95 | Max | Build |
+|---|---|---|---|---|---|
+| Idle | 239 | 2.3 ms | 4.5 ms | 21 ms | — |
+| During a build, no pacing | 1,209 | 2.4 ms | 6.8 ms | 21 ms | 608 s |
+| During a build, `RR_BUILD_PAUSE_S=10` | 1,228 | 2.3 ms | 6.8 ms | 51 ms | 617 s |
+
+So tiles stay within 1.5× their idle p95 even without pacing: TripleTrail serves them from its
+own threads and caches, and the build is mostly the planner's work (streaming rule data). On
+this host neither setting is needed. On a smaller host, or when Atlas reports slow maps during a
+rebuild, set the window first (ERA publishes weekly, so a night's wait costs nothing), then a
+pause. Measure again on the demo host before it goes public (deploy/demo/README.md).
+
 ## Backup and restore
 
 The data lives in two volumes: `tripletrail` (every dataset: the ERA graphs, the routing

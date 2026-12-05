@@ -11,10 +11,11 @@ test('demo: a notice says what the demo is, links to About, and stays dismissed'
   await expect(notice).toContainText('for evaluation only, not for production use');
   await notice.getByRole('link', { name: 'About this app' }).click();
   await expect(page).toHaveURL(/screen=about/);
+  await page.keyboard.press('Escape');
   await notice.getByRole('button', { name: 'Got it' }).click();
   await expect(notice).toBeHidden();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'About' }).first()).toBeVisible();
+  await expect(page.locator('#screen-title')).toBeVisible();
   await expect(page.getByRole('region', { name: 'This is a demo' })).toHaveCount(0);
 });
 

@@ -52,7 +52,7 @@ from .models import (
     RejectedBuild,
     Train,
 )
-from .network import build, facilities, places, rule_data, sync, validity, view
+from .network import build, facilities, pacing, places, rule_data, sync, validity, view
 from .network.build import SCHEMA_VERSION
 from .network.queries import HYBRID, RR, net_dataset, network_graph, rejected_graph
 from .rules import load_rules
@@ -72,6 +72,7 @@ async def lifespan(app: FastAPI):
     app.state.tt = TripleTrail(settings)
     app.state.engine = None  # snapper, router and reporter, made on the first journey request
     watcher = lock = None
+    pacing.Pacing()  # a malformed RR_BUILD_WINDOW stops the start, not every rebuild (#436)
     if settings.network_watch_s > 0 and (lock := sync.single_watcher(settings.network_lock_path)):
         # Rebuild each environment's routing network after a data sync (network/sync.py); one
         # uvicorn worker only.

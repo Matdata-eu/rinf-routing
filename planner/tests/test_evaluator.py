@@ -362,6 +362,52 @@ async def test_the_reporter_cache_keeps_to_its_bounds(monkeypatch):
     assert len(data_queries) > n and reporter._caches["prod"] is not cache  # started again
 
 
+async def test_the_reporter_evaluates_all_again_when_it_lets_findings_go(monkeypatch):
+    """#450: a request that passes the findings bound starts a new dict; the tracks whose findings
+    the old dict held are evaluated again too, not looked up in the new one (a 500, KeyError)."""
+    from urllib.parse import parse_qs
+
+    import httpx
+
+    from rinf_routing.config import Settings
+    from rinf_routing.engine import Route, RouteEdge
+    from rinf_routing.engine.stopgap import reporter as rep_mod
+    from rinf_routing.models import NetworkLevel, Train
+    from rinf_routing.tripletrail import TripleTrail
+
+    net = Graph().parse(
+        data=PREFIXES + "<urn:t1> era:wheelSetGauge 1435 . <urn:t2> era:wheelSetGauge 1668 .", format="turtle"
+    )
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        q = parse_qs(request.content.decode())["query"][0]
+        if "builtAt" in q:
+            at = {"at": {"type": "literal", "value": "2026-12-05T10:00:00Z"}}
+            return httpx.Response(200, json={"head": {"vars": ["at"]}, "results": {"bindings": [at]}})
+        if CURATED_Q in q or request.url.path == "/prod/query":
+            return httpx.Response(200, json=NO_ROWS)
+        return httpx.Response(200, text=net.query(q).graph.serialize(format="nt"))
+
+    reporter = rep_mod.StopgapReporter(
+        TripleTrail(Settings(), httpx.AsyncClient(transport=httpx.MockTransport(fake))),
+        (ROOT / "rules" / "rules.ttl").read_text(),
+    )
+    edges = [RouteEdge(f"e{t}", f"urn:t{t}", 0, 1, NetworkLevel.MICRO) for t in (1, 2)]
+    train = Train(
+        id="t",
+        label="t",
+        vehicles=[{"id": "v", "label": "V", "values": {"wheelSetGauge": 1435}}],
+        groups=[{"vehicle": "v"}],
+    )
+    rules = len(reporter.evaluator.rules)
+    monkeypatch.setattr(rep_mod, "MAX_FINDINGS", rules + rules // 2)  # room for one track
+    await reporter.report("prod", Route(edges[:1], 1.0, 0), train)
+    out = await reporter.report("prod", Route(edges, 1.0, 0), train)  # urn:t1 kept, urn:t2 passes the bound
+    gauge = {t: next(f.result.value for f in out[t][t] if f.key == "wheelSetGauge") for t in ("urn:t1", "urn:t2")}
+    assert gauge == {"urn:t1": "pass", "urn:t2": "fail"}
+    assert len(reporter._caches["prod"].found) == 2
+
+
 async def test_reporter_reads_every_track_of_a_section():
     from urllib.parse import parse_qs
 
