@@ -38,6 +38,13 @@ services:
       # 120 s for a request that asks for no timeout (the map API through nginx), up to 1800 s
       # for one that asks: the planner always asks, a network build for its long steps (#340)
       - ./deploy/tripletrail-limits.json:/etc/tripletrail/limits.json:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/tripletrail", "health", "--url", "http://127.0.0.1:7878"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s  # opening a PROD store takes a while
+      start_interval: 3s
 
   # RINF Atlas's worker image, unchanged (ADR 0002): polls ERA, loads changed graphs,
   # validates them, runs ERATV lookups.
@@ -56,7 +63,14 @@ services:
       ATLAS_TMP: /data/tmp
     volumes:
       - worker:/data
-    depends_on: [tripletrail]
+    # The worker serves nothing; its health is whether it reaches the store it fills.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://tripletrail:7878/$$/ping', timeout=4)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      tripletrail: {condition: service_healthy}
 
   planner:
     image: ${RR_IMAGE:-ghcr.io/matdata-eu/rinf-routing}-planner:${RR_VERSION:-latest}
@@ -80,7 +94,9 @@ services:
       RR_DEMO: ${RR_DEMO:-0}
     ports:
       - "127.0.0.1:${RR_PLANNER_PORT:-8000}:8000"
-    depends_on: [tripletrail]
+    # The image's HEALTHCHECK asks /healthz.
+    depends_on:
+      tripletrail: {condition: service_healthy}
 
   web:
     image: ${RR_IMAGE:-ghcr.io/matdata-eu/rinf-routing}-web:${RR_VERSION:-latest}
@@ -90,6 +106,12 @@ services:
       additional_contexts:
         repo: .
     restart: unless-stopped
+    environment:
+      # Requests per second per client address through nginx (#393); see docs/operations.md.
+      RR_NGINX_API_RATE: ${RR_NGINX_API_RATE:-5}
+      RR_NGINX_TILE_RATE: ${RR_NGINX_TILE_RATE:-50}
+    # The only port open beyond this host. TripleTrail and the planner listen on 127.0.0.1, and
+    # the worker on nothing; nginx passes only /api/ and TripleTrail's read-only map API (#342).
     ports:
       - "${RR_PORT:-8090}:80"
     depends_on: [planner]

@@ -3,7 +3,8 @@
 // cut with its sentence and places; the places are marked on the map. The diagnosis has no
 // geometry of the reached area or of the cut tracks yet, so the map marks the cut places only.
 import { addMarker } from '../map/no-map';
-import * as maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
+import { boundsOf } from '../map/lib';
 import { lastMeta, type Cut, type Diagnosis, type Level, type Place } from '../api/client';
 import { h } from './dom';
 import { LEVELS, levelBadge } from './levels';
@@ -67,19 +68,20 @@ export function diagnosisBox(d: Diagnosis, opts: { onShow: (c: Cut) => void; leg
 
 /** Marks every cut place on the map in its cut's level colour, with the place's name. */
 export function showCuts(map: maplibregl.Map, d: Diagnosis) {
-  const markers: maplibregl.Marker[] = [];
+  const markers: { remove(): void }[] = [];
   for (const c of d.cuts ?? []) {
     const lv = cutLevel(c);
     for (const p of c.places) {
       if (p.lon == null || p.lat == null) continue;
       const el = h('div', { class: `cut-marker lv-${lv}`, 'aria-hidden': 'true', title: t('diag.ruleAt', { rule: ruleLabel(c), place: p.label }) }, h('span', { class: 'cut-dot', style: `--cut:${LEVELS[lv].colour};--cut-edge:${LEVELS[lv].edge}` }), h('span', { class: 'cut-name' }, p.label));
-      markers.push(addMarker(map, new maplibregl.Marker({ element: el, anchor: 'left', offset: [-8, 0] }).setLngLat([p.lon, p.lat])));
+      const ll: [number, number] = [p.lon, p.lat];
+      markers.push(addMarker(map, (ml) => new ml.Marker({ element: el, anchor: 'left', offset: [-8, 0] }).setLngLat(ll)));
     }
   }
   const fit = (ps: Place[]) => {
     const pts = ps.filter((p) => p.lon != null && p.lat != null).map((p) => [p.lon!, p.lat!] as [number, number]);
     if (!pts.length) return;
-    const b = pts.reduce((bb, x) => bb.extend(x), new maplibregl.LngLatBounds(pts[0], pts[0]));
+    const b = boundsOf(pts);
     map.fitBounds(b, { padding: matchMedia('(min-width: 721px)').matches ? { top: 80, right: 200, bottom: 80, left: 380 } : 60, maxZoom: 10, duration: 0 });
   };
   fit((d.cuts ?? []).flatMap((c) => c.places).concat(d.frontier ?? []));

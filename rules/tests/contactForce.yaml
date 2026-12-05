@@ -1,0 +1,24 @@
+# Mean contact force (rinf-atlas#212): RINF gives the permitted force as text, so nothing is
+# compared; a value that is not a placeholder asks for a specific check, and the rule never fails.
+rule: contactForce
+cases:
+  - expect: pass
+    why: the track gives a placeholder value, nothing to check
+    track: |
+      <urn:track> era:permittedContactForce "N/A" .
+    train: {"contactForce": 90}
+  - expect: unknown
+    why: the track gives a formula, which needs a specific check
+    track: |
+      <urn:track> era:permittedContactForce "60 N < Fm < 0.00047*v^2 + 90 N" .
+    train: {"contactForce": 90}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"contactForce": 90}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:permittedContactForce "N/A" .
+    train: {}
