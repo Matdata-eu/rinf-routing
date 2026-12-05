@@ -217,6 +217,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     demoNotice.replaceChildren(
       h('h2', { id: 'demo-title' }, t('demo.title')),
       h('p', {}, t('demo.text')),
+      h('p', {}, h('b', {}, t('legal.evaluation'))),
       h('div', { class: 'row' }, close, about),
     );
     demoNotice.hidden = false;

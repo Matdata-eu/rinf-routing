@@ -9,7 +9,6 @@ import { markNewsSeen, releases } from '../state/whats-new';
 import { helpLink } from './help';
 import type { ScreenDef } from './index';
 
-const REPO = 'https://github.com/Matdata-eu/rinf-routing';
 const ATLAS = 'https://rinf-atlas.matdata.eu';
 const MATDATA = 'https://matdata.eu';
 
@@ -28,7 +27,7 @@ function whatsNew(): HTMLElement[] {
     return h('div', { class: 'news-release' }, title,
       // The changes are written in English in CHANGELOG.md, as the code is.
       h('ul', { 'aria-labelledby': id, lang: 'en' }, ...r.items.map((x) => h('li', { 'data-kind': x.kind }, x.text))),
-      r.more ? h('p', { class: 'small' }, ...rich('about.news.more', { n: r.more, link: ext(`${REPO}/blob/main/CHANGELOG.md`, t('about.news.changelog')) })) : null);
+      r.more ? h('p', { class: 'small' }, t('about.news.more', { n: r.more })) : null);
   });
 }
 
@@ -59,10 +58,10 @@ export const aboutScreen: ScreenDef = {
         h('p', { class: 'small' }, ...rich('about.data.more', { help: helpLink('data', store, t('help.data.title')) }))),
       section('links', 'about.links', h('ul', {},
         h('li', {}, ...rich('about.links.atlas', { link: ext(ATLAS, 'RINF Atlas', true) })), // i18n-ok: the product's name
-        h('li', {}, ...rich('about.links.repo', { link: ext(REPO, t('about.links.repoName')) })),
         h('li', {}, ...rich('about.links.privacy', { link: helpLink('privacy', store, t('help.privacy.title')) })),
-        h('li', {}, ...rich('about.links.a11y', { link: ext(`${REPO}/blob/main/docs/accessibility.md`, t('about.links.a11yName')) }))),
-        p('about.licence')),
+        h('li', {}, t('about.links.a11y'))),
+        // The terms of use: one key, which Mathias's final wording replaces (#421).
+        h('p', { class: 'terms' }, t('legal.evaluation'))),
       section('news', 'about.news', ...whatsNew()),
     );
     return () => { gone = true; };

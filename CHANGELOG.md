@@ -38,6 +38,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- About says RINF Routing is offered for evaluation only, not for production use, and no longer
+  links to the source repository (#421).
 - The web app shows its panel before the map library has loaded: the first page loads 60 kB
   of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
   1.1 s instead of 2.7 s. The map follows when it is ready (#400).
