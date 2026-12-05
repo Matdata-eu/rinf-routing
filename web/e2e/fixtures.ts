@@ -67,3 +67,7 @@ export async function mapAt(page: import('@playwright/test').Page, fx: number, f
   const box = (await page.locator('#map canvas').boundingBox())!;
   return { x: Math.round(box.width * fx), y: Math.round(box.height * fy) };
 }
+
+/** The first place suggestion that shows. Scoped to the suggestion lists, since the options of a
+ *  <select> (the language picker in the top bar) also have role option. */
+export const suggestion = (page: Page) => page.locator('ul.suggest[role="listbox"]:visible [role="option"]').first();
