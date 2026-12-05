@@ -1,6 +1,24 @@
 // Generated from the planner's pydantic models (planner/rinf_routing/models.py).
 // Do not edit: run `npm run gen:api` in web/ (ADR 0008).
 
+export interface ChangeDate {
+  /** YYYY-MM-DD: the first day the change applies */
+  date: string;
+  /** RINF entities (tracks, points, elements, ...) valid from that day */
+  starts: number;
+  /** RINF entities no longer valid from that day (their last day was the day before) */
+  ends: number;
+}
+
+export interface ChangeDates {
+  env: string;
+  /** First date covered (default today, UTC) */
+  from: string;
+  /** Last date covered */
+  until: string;
+  dates: ChangeDate[];
+}
+
 export interface CombinedTrain {
   train: string;
   values: CombinedValue[];
@@ -103,6 +121,8 @@ export interface Cut {
   elements?: string[];
   /** How many cut edges this rule leaves out */
   edges: number;
+  /** GeoJSON LineString or MultiLineString of the cut edges (rr:geom) */
+  geometry?: Record<string, unknown> | null;
 }
 
 export interface DatasetInfo {
@@ -165,6 +185,10 @@ export interface Diagnosis {
   cuts?: Cut[];
   /** not-connected: the datasets of the origin and of the destination */
   datasets?: DatasetUsed[];
+  /** cut-by-rule and not-connected: GeoJSON outline (concave hull on a 5 km grid, usually a Polygon) of the network the origin reaches under the tier's rules (any train when not connected) */
+  origin_area?: Record<string, unknown> | null;
+  /** The same outline for the network joined to the destination */
+  destination_area?: Record<string, unknown> | null;
   /** With via points: the leg (from 0) that is cut */
   leg?: number;
   timings_ms?: Record<string, number>;
