@@ -238,12 +238,6 @@ rr:linked a owl:ObjectProperty ; rdfs:domain compat:Rule ;
 rr:featureClass a owl:ObjectProperty ; rdfs:label "feature class" ; rdfs:comment "The class of the linked features, for rr:linked." .
 rr:valuePath a owl:ObjectProperty ; rdfs:label "value path" ; rdfs:comment "A SHACL path from a linked feature to the compared value, for rr:linked." .
 
-rr:FireCategoryB a rr:Choice ; rdfs:label "Category B"@en .
-rr:FireCategoryA a rr:Choice ; rdfs:label "Category A"@en .
-rr:FireCategoryNone a rr:Choice ; rdfs:label "No category"@en .
-rr:tunnelFireCategories a owl:ObjectProperty ; rdfs:label "tunnel fire categories accepted" ;
-    rdfs:comment "The tunnel fire categories the train's fire safety category is good for (rule fireCategory). Written by the train profile from the rr:option picked." .
-
 rr:BrakeNotFitted a rr:Choice ; rdfs:label "Not fitted"@en .
 rr:BrakeEmergencyOnly a rr:Choice ; rdfs:label "Emergency brake only"@en .
 rr:BrakeService a rr:Choice ; rdfs:label "Service and emergency brake"@en .
@@ -254,12 +248,9 @@ rr:Choice a owl:Class ; rdfs:label "Choice" ; rdfs:comment "A value a vehicle ca
 
 rr:safeConsistLength a owl:ObjectProperty ; rdfs:label "safe consist length information on board" ;
     rdfs:comment "The track values the leading cab's safe consist length information is good for (rule safeConsistLength; ERA has no vehicle type property for it). Written by the train profile from the rr:option picked." .
-rr:magneticBrakeUse a owl:ObjectProperty ; rdfs:label "magnetic track brake use" ;
-    rdfs:comment "The track values the vehicles' use of a magnetic track brake is good for (rule magneticBrake). Written by the train profile from the rr:option picked." .
-rr:eddyCurrentBrakeUse a owl:ObjectProperty ; rdfs:label "eddy current brake use" ;
-    rdfs:comment "The track values the vehicles' use of an eddy current brake is good for (rule eddyCurrentBrake). Written by the train profile from the rr:option picked." .
-rr:regenerativeBrakeUse a owl:ObjectProperty ; rdfs:label "regenerative brake use" ;
-    rdfs:comment "The track values the raised-pantograph units' regenerative braking is good for (rule regenerativeBrake). Written by the train profile from the rr:option picked." .
+rr:pathValue a owl:AnnotationProperty ;
+    rdfs:label "path value" ;
+    rdfs:comment "The value a vehicle type states on the rule's compat:vehiclePath for this rr:option (era:hasMagneticBrake true or false), so that a consumer storing the vehicle path's own value (RINF Atlas) maps it to the option. The train profile still writes the option's rr:matches and rr:maybe (architect, rinf-atlas#176)." .
 
 rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "maximum deceleration" ;
@@ -273,9 +264,9 @@ rr:brakingDistance a owl:ObjectProperty ; rdfs:domain compat:Rule ;
 rr:speedPath a owl:ObjectProperty ; rdfs:label "speed path" ; rdfs:comment "A SHACL path from the track to its speed (km/h), for rr:brakingDistance." .
 rr:speedFrom a owl:ObjectProperty ; rdfs:label "speed from" ; rdfs:comment "The rr:Input holding the train's maximum speed, for rr:brakingDistance." .
 rr:caveatPath a owl:ObjectProperty ; rdfs:label "caveat path" ; rdfs:comment "A SHACL path from the track to a boolean: true makes the result unknown, for rr:brakingDistance." .
-rr:meanBrakingDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
-    rdfs:label "mean braking deceleration" ;
-    rdfs:comment "Mean deceleration of the train in a full service brake application, m/s², entered for the whole train (rule brakingDeceleration)." .
+rr:capPath a owl:ObjectProperty ;
+    rdfs:label "cap path" ;
+    rdfs:comment "On a compat:selectBy: a SHACL path from the track (the rule's focus, not the record) to a number that caps the train value the records are selected by. With the train's maximum speed and era:maximumPermittedSpeed, the records at the lower of the two apply: a train never runs faster than the track allows (architect, rinf-atlas#176). Read by the planner's evaluator; the TripleTrail rule graphs leave such a compat:selectBy out, so the filter compares every record and stays permissive." .
 
 # ---- trains, plans and the rest: classes only for now (see docs/architecture.md) ----
 

@@ -37,3 +37,10 @@ cases:
       <urn:d4> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
       <urn:c2> era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 .
     train: {"axleLoad": 22, "maxSpeed": 100}
+  - expect: pass
+    why: the track allows 100 km/h, so the train runs at most that and D4 applies (rr capPath)
+    track: |
+      <urn:track> era:maximumPermittedSpeed 100 ; era:trackLoadCapability <urn:d4>, <urn:c2> .
+      <urn:d4> era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 .
+      <urn:c2> era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 .
+    train: {"axleLoad": 22, "maxSpeed": 120}
