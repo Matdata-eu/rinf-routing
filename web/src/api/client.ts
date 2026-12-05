@@ -1,6 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { CombinedTrain, CompareRequest, CompareResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
+import type { CombinedTrain, CompareRequest, CompareResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, Facility, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
 
 export type * from './types';
 
@@ -50,6 +50,10 @@ export const api = {
   meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => { meta = m; metaWaiters.splice(0).forEach((ok) => ok(m)); return m; }),
   /** Operational points by name or code (GET /api/places), in the current environment. */
   places: (q: string, limit = 8) => call<Place[]>('GET', `/places?q=${encodeURIComponent(q)}&limit=${limit}`),
+  /** The operational point on the routing network nearest a map position (GET /api/places/nearest). */
+  nearest: (lon: number, lat: number) => call<Place>('GET', `/places/nearest?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`),
+  /** Curated handover facilities of the environment (GET /api/facilities, ADR 0015). */
+  facilities: (env: string) => call<Facility[]>('GET', `/facilities?env=${encodeURIComponent(env)}`, undefined, { withEnv: false }),
   /** The dates on which RINF elements start or end in an environment (#94; shape in ui/date-field.ts). */
   changeDates: (env: string) => call<unknown>('GET', `/datasets/${encodeURIComponent(env)}/change-dates`, undefined, { withEnv: false }),
   /** The environment's datasets with the routing column (docs/api.md). */

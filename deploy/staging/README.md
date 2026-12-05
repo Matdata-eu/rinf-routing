@@ -8,7 +8,7 @@ for benchmarks (ADR 0010):
    attached. The workflow creates the volume on its first run.
 2. `provision.sh`: install Docker, check out the commit under test, start TripleTrail, the
    worker, the planner and the web app with their data on the volume.
-3. `wait-for-sync.sh`: wait until the worker's PROD and UAT graphs stop changing. The first run
+3. `wait-for-sync.sh`: wait until the worker's graphs for the tested environments (input `datasets`, default `prod`; the worker syncs PROD first, then UAT) stop changing. The first run
    syncs everything (hours; raise `sync_timeout`, max about 330 minutes per run, and run it
    again if needed: the volume keeps what was loaded). Later runs only load ERA's changes.
 4. Run QA's real-data scenarios through an SSH tunnel; results are the run's artifact.

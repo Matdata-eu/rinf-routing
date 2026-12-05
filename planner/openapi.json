@@ -3884,7 +3884,7 @@
   },
   "/api/facilities": {
    "get": {
-    "description": "Curated facilities matched to the environment's operational points (ADR 0015). Not built yet.",
+    "description": "Curated facilities matched to the environment's operational points by the last network\nbuild (ADR 0015, docs/api.md).",
     "operationId": "list_facilities_api_facilities_get",
     "parameters": [
      {

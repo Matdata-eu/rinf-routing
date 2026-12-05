@@ -10,6 +10,7 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
+| `GET /api/facilities?env=` | done | Curated facilities matched to the environment's operational points |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
@@ -308,6 +309,17 @@ them and queues requests. Field names stay camelCase, as in Atlas.
 Errors: 400 for a malformed Type ID or upload, 404 for an unknown type or request, 413 for an
 upload over 5 MB, 429 when 20 requests are already queued, 503 when lookups are turned off.
 Uploads are untrusted: they are converted by the worker and never answer a lookup.
+
+## GET /api/facilities?env=
+
+Response: a list of `Facility`, the curated facilities (`data/facilities.ttl`, ADR 0015) as
+the last network build matched them to `env`'s operational points by UOPID (graph
+`http://w3id.org/rinf-routing/graph/facilities` of `net-{env}`), sorted by IRI. Each has `iri`,
+`label`, `uopid`, `kinds` (`transloading`, `traction_change`, `gauge_change`), `gauges` (track
+gauge concepts) and `source: "curated"`. `place` is the matched operational point with its
+position, as `/api/places` gives it (null when it has none), or null when the UOPID matched
+nothing. An empty list before the first build; 422 for an unknown `env`. Cached for 60 s. On
+PROD (2026-12-05) all seven facilities match.
 
 ## GET /api/datasets?env=
 

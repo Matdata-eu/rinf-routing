@@ -33,6 +33,9 @@ chmod 600 .env
 
 compose=(docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml)
 "${compose[@]}" pull -q tripletrail worker
+# The build cache on the volume can outlive the server that wrote it and then refer to
+# snapshots that no longer exist ("parent snapshot ... does not exist"): start clean.
+docker builder prune -af >/dev/null 2>&1 || true
 if ! "${compose[@]}" up -d --build --wait --wait-timeout 300 tripletrail planner web; then
   "${compose[@]}" ps
   "${compose[@]}" logs --tail 80 tripletrail planner
