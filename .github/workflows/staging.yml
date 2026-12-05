@@ -68,8 +68,16 @@ jobs:
           hcloud ssh-key create --name "$RR_SERVER" --public-key-from-file ~/.ssh/staging.pub
           hcloud volume describe "$RR_VOLUME" >/dev/null 2>&1 \
             || hcloud volume create --name "$RR_VOLUME" --size "$RR_VOLUME_GB" --location "$RR_LOCATION" --format ext4
-          # A cancelled run may still hold the volume until its "Delete the server" step (or the
-          # sweep) is done: wait up to 10 minutes for it to come free.
+          # Runs are serialized (concurrency group staging), so a staging server that exists now
+          # is a leftover of a run whose "Delete the server" step never ran (cancelled, or kept):
+          # delete it, so it frees the volume and stops costing money.
+          hcloud server list -l app=rinf-routing,role=staging -o noheader -o columns=name \
+            | while read -r name; do
+                [ -n "$name" ] || continue
+                echo "::warning::deleting leftover staging server $name"
+                hcloud server delete "$name"
+              done
+          # Hetzner detaches the volume a little after the delete: wait up to 10 minutes for it.
           for i in $(seq 40); do
             holder=$(hcloud volume describe "$RR_VOLUME" -o json | jq -r '.server // empty')
             [ -z "$holder" ] && break

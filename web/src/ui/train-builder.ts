@@ -51,6 +51,11 @@ function valueText(v: CombinedValue['value']): string {
 // service only, such as the freight length limit, does not concern the other.
 const RR = 'http://w3id.org/rinf-routing/ns#';
 export const SERVICE = { key: 'service', passenger: `${RR}PassengerService`, freight: `${RR}FreightService` } as const;
+/** The brake position, entered for the whole train (rule brakePosition, PR 351): the choices from
+ *  /api/meta when a rule lists it, else these. */
+export const BRAKE_POSITION = { key: 'brakePosition', choices: [
+  { iri: `${RR}BrakePositionG`, label: 'builder.brakeG' }, { iri: `${RR}BrakePositionP`, label: 'builder.brakeP' }, { iri: `${RR}BrakePositionR`, label: 'builder.brakeR' },
+] as const };
 const serviceOf = (tr: Train): string => { const v = tr.values?.[SERVICE.key]; return (Array.isArray(v) ? v[0] : v) as string ?? ''; };
 /** A locomotive with load behind it: the service is most likely freight. */
 const looksFreight = (tr: Train) => tr.groups.length > 1 && tr.groups.some((g) => g.kind === 'load');
@@ -322,7 +327,7 @@ export function trainBuilder(): HTMLElement {
   // ---------- whole-train values ----------
   function serviceField(): HTMLElement {
     // The choices from /api/meta (rule service), else the two the planner knows (PR 319).
-    const fromMeta = lastMeta()?.rules.find((r) => r.key === SERVICE.key)?.vehicle?.[0]?.values;
+    const fromMeta = (lastMeta()?.inputs?.find((p) => p.key === SERVICE.key) ?? lastMeta()?.rules.find((r) => r.key === SERVICE.key)?.vehicle?.[0])?.values;
     const choices = fromMeta?.length ? fromMeta.map((v) => ({ iri: v.iri, label: v.label, data: true }))
       : [{ iri: SERVICE.passenger, label: t('builder.servicePassenger'), data: false }, { iri: SERVICE.freight, label: t('builder.serviceFreight'), data: false }];
     const sel = h('select', { id: 'train-service', class: 'fld', 'aria-describedby': 'train-service-help' },
@@ -356,6 +361,59 @@ export function trainBuilder(): HTMLElement {
     return h('div', { class: 'field' },
       h('label', { class: 'lbl', for: 'train-response' }, t('builder.response')), h('span', { class: 'unit-row' }, field, ' ', t('builder.seconds')),
       h('div', { class: 'help', id: 'train-response-help' }, t('builder.responseHelp')), err);
+  }
+
+  /** The brake position for the whole train (rule brakePosition, #353): G, P or R, or not said. */
+  function brakePositionField(): HTMLElement {
+    const key = BRAKE_POSITION.key;
+    const fromMeta = [...(lastMeta()?.inputs ?? []), ...(lastMeta()?.rules ?? []).flatMap((r) => r.vehicle ?? [])].find((p) => p.key === key)?.values;
+    const choices = fromMeta?.length ? fromMeta.map((v) => ({ iri: v.iri, label: v.label, data: true }))
+      : BRAKE_POSITION.choices.map((c) => ({ iri: c.iri, label: t(c.label), data: false }));
+    const sel = h('select', { id: 'train-brake-position', class: 'fld', 'aria-describedby': 'train-brake-position-help' },
+      h('option', { value: '' }, t('builder.serviceUnset')),
+      ...choices.map((c) => h('option', { value: c.iri, ...(c.data ? { translate: 'no' } : {}) }, c.label))) as HTMLSelectElement;
+    const v = current!.values?.[key];
+    sel.value = ((Array.isArray(v) ? v[0] : v) as string) ?? '';
+    sel.addEventListener('change', () => {
+      const values = { ...(current!.values ?? {}) };
+      if (sel.value) values[key] = sel.value; else delete values[key];
+      current!.values = values;
+      changed();
+    });
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: 'train-brake-position' }, t('builder.brakePosition')), sel,
+      h('div', { class: 'help', id: 'train-brake-position-help' }, t('builder.brakePositionHelp')));
+  }
+
+  /** The braked mass percentage λ (rule brakedMassPercentage, #353): worked out by the planner from
+   *  the vehicles' braked mass and percentage (combine), or entered here, which wins. */
+  function lambdaField(): HTMLElement {
+    const key = 'brakedMassPercentage';
+    const entered = current!.values?.[key];
+    const computed = !entered && combined && !('error' in combined) ? combined.values.find((r) => r.key === key) : undefined;
+    const field = h('input', {
+      id: 'train-lambda', class: 'fld num', type: 'number', min: '0', max: '250', step: '1', inputmode: 'decimal',
+      value: entered == null ? '' : String(entered), placeholder: computed?.value != null ? num(Number(computed.value), 1) : '',
+      'aria-describedby': 'train-lambda-help train-lambda-err',
+    }) as HTMLInputElement;
+    const err = h('div', { class: 'err', id: 'train-lambda-err' });
+    field.addEventListener('change', () => {
+      const raw = field.value.trim();
+      const n = Number(raw);
+      if (raw && (!Number.isFinite(n) || n <= 0 || n > 250)) { err.textContent = t('builder.lambdaBad'); field.setAttribute('aria-invalid', 'true'); return; }
+      err.textContent = '';
+      field.removeAttribute('aria-invalid');
+      const values = { ...(current!.values ?? {}) };
+      if (raw) values[key] = n; else delete values[key];
+      current!.values = values;
+      changed();
+    });
+    const help = entered != null ? t('builder.lambdaEntered')
+      : computed?.value != null ? t('builder.lambdaComputed', { n: num(Number(computed.value), 1) })
+      : computed ? t('builder.lambdaMissing') : t('builder.lambdaHelp');
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: 'train-lambda' }, t('builder.lambda')), h('span', { class: 'unit-row' }, field, ' %'),
+      h('div', { class: 'help', id: 'train-lambda-help' }, help), err);
   }
 
   // ---------- combined values ----------
@@ -418,6 +476,8 @@ export function trainBuilder(): HTMLElement {
           h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, t('builder.name')), nameField),
           serviceField(),
           responseField(),
+          lambdaField(),
+          brakePositionField(),
           current.groups.length ? drawing() : h('p', { class: 'muted small' }, t('builder.empty')),
           lead > 0 ? h('p', { class: 'err' }, t('builder.cabNotFront')) : null,
           current.groups.length && lead < 0 ? h('p', { class: 'help' }, t('builder.noCab')) : null,
