@@ -308,6 +308,7 @@ export const en = {
 
   // Why no plan reaches the accepted levels (src/ui/diagnosis.ts)
   'mitigation.other_route': 'Try other via points, or avoid this place.',
+  'mitigation.special_permission': 'Ask the infrastructure manager for a special permission.',
   'mitigation.traction_change': 'Change the locomotive here.',
   'mitigation.transloading': 'Transload to another train here.',
   'mitigation.exceptional_transport': 'Ask the infrastructure manager for an exceptional transport, and accept level D.',
@@ -380,6 +381,7 @@ export const en = {
   'act.addValue': 'Add the missing value to the train.',
   'act.publish': 'Ask {im} to publish the value in RINF.',
   'act.other_route': 'Find a route that avoids this segment.',
+  'act.special_permission': 'Ask {im} for a special permission.',
   'act.traction_change': 'Change the locomotive before this segment.',
   'act.transloading': 'Transload to another train.',
   'act.exceptional_transport': 'Ask {im} for an exceptional transport.',

@@ -95,6 +95,8 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
     requires it and where it does not), one that lacks it as false only. For a rule with
     ``rr:option`` the value is the train's choices, written as the track values all of them accept
     (nothing when every choice accepts any track); an unknown choice is a ValueError. A train
+    whose value for an input names the rule's rr:notApplicableWhen value (a passenger train for the
+    freight train length) gets nothing for that rule either. A train
     whose values include the rule's compat:noneValue (a diesel or bi-mode train for the energy
     rule) gets nothing for that rule: not applicable, so TripleTrail does not check it. A train
     whose values include the rule's rr:withoutValue (No ETCS installed) is also written with the
@@ -109,6 +111,8 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
         vals = _values(value)
         if vp.any_of:
             vp = replace(vp, predicates=(group_predicate(vp.any_of),))
+        if any(str(v) in map(str, _values(values.get(k))) for k, v in vp.not_applicable_when):
+            continue  # rr:notApplicableWhen: the rule does not concern the train (rinf-atlas#161)
         if vp.none_values & {str(v) for v in vals}:
             continue  # the train has the rule's none value: not applicable, not checked (#103)
         if vp.requires:

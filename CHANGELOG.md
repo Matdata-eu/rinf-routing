@@ -5,6 +5,15 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the train length rule is what RINF's value is, the freight train length without special
+  permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
+  concerned, a track without the value publishes no limit (not applicable, not unknown), and a
+  longer freight train needs a special permission (new mitigation `special_permission`, level C).
+  Network schema 14.
+- Rules: the braking distance adds the distance run during the brake response time (new input
+  `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
+  gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
+  a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
 - Rules: current limitation is not applicable to a train with own traction on a track without
   a contact line, like the other contact line rules, and a maximum train current of 0 A counts
   as no value (rinf-atlas#159). Network schema 11.
@@ -73,6 +82,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Rules: safe consist length on the vehicle uses ERA's safe-consist-length codes on
+  `era:safeConsistLengthInformationNecessary`, as ERATV 4.13.1.10 states them, instead of
+  `rr:SafeConsistLength*` choices, so an ERATV import fills it. Trains stored in the browser, links
+  and files are migrated (network `SCHEMA_VERSION` 15, #308).
 - Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
   to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum

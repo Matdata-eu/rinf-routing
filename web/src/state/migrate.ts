@@ -4,13 +4,19 @@
 import type { Train, Vehicle } from '../api/types';
 
 const ERA_FIRE = 'http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/';
+const ERA_SCL = 'http://data.europa.eu/949/concepts/safe-consist-length/';
 const RR = 'http://w3id.org/rinf-routing/ns#';
-/** Old IRI → new IRI. Fire categories became ERA's concepts (rinf-atlas#176, PR 193). */
+/** Old IRI → new IRI. Fire categories became ERA's concepts (rinf-atlas#176, PR 193), and so did
+ *  safe consist length (#308). */
 export const RENAMED: Record<string, string> = {
   [`${RR}FireCategoryA`]: `${ERA_FIRE}10`,
   [`${RR}FireCategoryB`]: `${ERA_FIRE}20`,
   // ERA's own spelling.
   [`${RR}FireCategoryNone`]: `${ERA_FIRE}no-category-acceptable-in-unnels-shorter-then-1km`,
+  // Safe consist length became ERA's safe-consist-length codes, as ERATV 4.13.1.10 states them (#308).
+  [`${RR}SafeConsistLengthNone`]: `${ERA_SCL}00`,
+  [`${RR}SafeConsistLengthSil2`]: `${ERA_SCL}02`,
+  [`${RR}SafeConsistLengthSil4`]: `${ERA_SCL}04`,
 };
 
 type Values = NonNullable<Vehicle['values']> | NonNullable<Train['values']>;

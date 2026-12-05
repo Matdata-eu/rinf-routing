@@ -78,7 +78,7 @@ a source.
 ### Mitigations
 
 Shown in this order (`rr:rank` in the vocabulary), whatever order a rule lists them in:
-`rr:OtherRoute`, `rr:ReplanTrain`, `rr:TractionChange`, `rr:Transloading`,
+`rr:OtherRoute`, `rr:SpecialPermission`, `rr:ReplanTrain`, `rr:TractionChange`, `rr:Transloading`,
 `rr:ExceptionalTransport`, `rr:CompleteData`.
 
 A finding's mitigations also say where the fail comes from (#212, ADR 0015). When the train
@@ -130,7 +130,7 @@ review with Mathias:
 |---|---|
 | Technical, not derogable | Track gauge, energy supply system, pantograph head, contact strip material, contact wire heights, minimum wheel diameter, train detection system, ETCS level, class B system |
 | Technical, derogable | Gauging profile, line category, axle load, mass per metre, tunnel fire category |
-| Operational | Train length, maximum speed, braking distance, maximum deceleration, raised pantographs and their spacing, maximum train current and current limitation, magnetic, eddy current and regenerative brakes, train integrity, safe consist length, red tail lights, quiet route |
+| Operational | Freight train length without special permission, maximum speed, braking distance, maximum deceleration, raised pantographs and their spacing, maximum train current and current limitation, magnetic, eddy current and regenerative brakes, train integrity, safe consist length, red tail lights, quiet route |
 
 To reclassify a rule, change its `rr:category` and `rr:derogable` and adjust the tests that
 expect its level.
@@ -160,7 +160,7 @@ alternatives (#76).
 | load | `axleLoad` | Axle load | Technical, derogable | AllVehicles | default |
 | load | `lineCategory` | Load capability line categories | Technical, derogable | AllVehicles | default |
 | load | `massPerMetre` | Mass per metre | Technical, derogable | AllVehicles | default |
-| length | `trainLength` | Train length | Operational | AllVehicles | Sum |
+| length | `trainLength` | Freight train length without special permission | Operational | AllVehicles | Sum |
 | speed | `brakingDeceleration` | Braking distance | Operational | WholeTrain | Min |
 | speed | `maxDeceleration` | Maximum deceleration | Operational | WholeTrain | default |
 | equipment | `currentLimitation` | Current or power limitation on board | Operational | RaisedPantographs | default (all) |
@@ -308,16 +308,47 @@ must allow the train. Without the train's speed every row applies, as TripleTrai
 Atlas then needs every row to allow it. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
 vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
 
+### Freight train length and the service input
+
+`era:maxPermittedTrainLength` is the TEN-T limit for freight trains without special permission
+(Regulation (EU) 2024/1679), a planning limit that RINF requires on the TEN-T freight network
+only (rinf-atlas#161, architect). `rule:trainLength` therefore says three things more than a
+plain comparison:
+
+- `rr:notApplicableWhen [ rr:key "service" ; rr:value rr:PassengerService ]`: the input
+  `rule:service` (passenger or freight, entered for the whole train) makes the rule not
+  applicable to a passenger train, for the reason `rr:notApplicableReason`. The vehicle profile
+  then writes nothing for the rule, so TripleTrail does not filter on it either. An empty
+  service keeps the rule: the conservative side. The planner infers nothing; the web may
+  pre-fill freight for a train with load groups.
+- `rr:whenMissing rr:NotApplicable`: a track without the value publishes no limit, so the rule
+  is not applicable there for the reason `rr:missingReason`, not unknown (ADR 0004). Every other
+  rule keeps unknown.
+- A failure is operational (level C) and suggests `rr:SpecialPermission`: the train needs a
+  special permission from the infrastructure manager.
+
+The usable length of platforms and sidings, TSI OPE Appendix D1's own check, is #105.
+
 ### Braking distance
 
 `rule:brakingDeceleration` takes the train's mean braking deceleration *a* (m/s², entered for
-the whole train) and computes its braking distance (v/3.6)²/2a. *v* is the lower of the track's
-line speed (`rr:speedPath era:maximumPermittedSpeed`, its highest value) and the train's
-maximum speed (`rr:speedFrom rule:maxSpeed`), or whichever of the two is known. The distance
-must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the track
-has no maximum braking distance, when neither speed is known, or when the infrastructure
+the whole train) and estimates its braking distance v·t + v²/2a′ (v in m/s). *v* is the lower of
+the track's line speed (`rr:speedPath era:maximumPermittedSpeed`, its highest value) and the
+train's maximum speed (`rr:speedFrom rule:maxSpeed`), or whichever of the two is known. *t* is
+the brake response time, during which the train keeps its speed: the input `brakeResponseTime`
+(`rr:responseFrom`, entered for the whole train), else 2 s (`rr:responseDefault`), the low end
+for passenger brakes. *a′* is *a* less g·i/1000 for *i* the steepest gradient in the track's
+gradient profile (`rr:gradientPath era:gradientProfile`, RINF 1.1.1.1.3.6, mm/m). A track does
+not say which way a train runs over it, so the steepest gradient of either sign counts. The
+distance must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the
+track has no maximum braking distance, when neither speed is known, or when the infrastructure
 manager publishes more braking requirements (`rr:caveatPath era:hasAdditionalBrakingInformation`
 is true).
+
+It stays an estimate (rinf-atlas#164). A pass reads "compatible on this estimate" with the
+computed distance. A failure names the speed at which the train would meet the distance, since
+the usual answer is a lower speed. The vehicle's declared stopping distances (ERATV 4.7.5 and
+4.7.7) are not used yet.
 
 `compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
 the train profile writes nothing for the rule and TripleTrail does not filter on it. A route
