@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
+  horizontal curve radius, temperature range (T1, T2, T3, TRX) and automatic dropping device.
+  `rr:unknownValue` drops a track value that says nothing (a radius of 0); the network build does
+  not copy it, so TripleTrail never excludes a siding for it.
 - `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
   level, and the rules whose result differs between them; places are snapped and the unfiltered
   tier routed once for all (#160).
