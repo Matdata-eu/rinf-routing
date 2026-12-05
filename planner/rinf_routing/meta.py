@@ -80,6 +80,7 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
                 label=r.label,
                 datatype=datatype,
                 unit=str(g.value(node, RR.unit)) if g.value(node, RR.unit) is not None else None,
+                era_factor=float(f) if (f := g.value(own, COMPAT.factor)) is not None else None,
                 multiple=datatype == "concept",
                 comment=_en(g, node, RDFS.comment),
                 group=_en(g, node, RR.paramGroup) or r.group.capitalize(),

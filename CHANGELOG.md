@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- `GET /api/meta`: `VehicleParam.era_factor` converts an ERATV value to the rule's unit (axle
+  load: kg to t), for the vehicle editor's ERATV import (#143).
 - `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
   editor asks for the maximum speed (km/h) of the load capability rules (#124).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
