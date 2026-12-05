@@ -7,7 +7,7 @@ const meta: Meta = {
   ...META,
   rules: [
     { iri: 'r:axle', key: 'axleLoad', label: 'Axle load', category: 'technical', derogable: true,
-      vehicle: [{ key: 'axleLoad', path: `${ERA}staticAxleLoadNormalPayload`, label: 'Axle load', datatype: 'decimal', unit: 't', multiple: false, group: 'Load' }] },
+      vehicle: [{ key: 'axleLoad', path: `${ERA}staticAxleLoadNormalPayload`, label: 'Axle load', datatype: 'decimal', unit: 't', era_factor: 0.001, multiple: false, group: 'Load' }] },
     { iri: 'r:ess', key: 'energySupplySystem', label: 'Power supply', category: 'technical', derogable: false,
       vehicle: [{ key: 'energySupplySystem', path: `${ERA}energySupplySystem`, label: 'Power supply', datatype: 'concept', multiple: true, group: 'Energy',
         values: [{ iri: `${ESS}AC15`, label: 'AC 15 kV 16.7 Hz' }, { iri: `${ESS}AC25`, label: 'AC 25 kV 50 Hz' }] }] },
@@ -24,7 +24,7 @@ const TTL = `PREFIX era: <${ERA}>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 <${ERA}vehicleTypes/12-091-0001-4-001> a era:VehicleType ;
   rdfs:label "Example electric locomotive" ;
-  era:staticAxleLoadNormalPayload 21.5 ;
+  era:staticAxleLoadNormalPayload 21500 ;
   era:energySupplySystem <${ESS}AC15>, <${ESS}AC25> ;
   era:configDependentParameter [ era:hasVehicleTypeConfiguration [ rdfs:label "1435mm" ] ; era:wheelDiameter 1250 ] ,
     [ era:hasVehicleTypeConfiguration [ rdfs:label "1435mm / AC 15kV-16.7Hz" ; era:forEnergySupplySystem <${ESS}AC15> ] ; era:maxTrainCurrent 900 ] ,
@@ -81,4 +81,16 @@ test('adding from ERATV fills each configuration’s values, marked ERATV until 
   await expect.poll(() => combine.length).toBeGreaterThan(0);
   const v = (combine.at(-1) as { vehicles: Record<string, unknown>[] }).vehicles[0];
   expect(Object.keys(v).sort()).toEqual(['eratv', 'id', 'label', 'values']);
+});
+
+test('ERA units: Turtle export writes the ERA unit (kg) and import reads it back in t', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async (mod) => {
+    const { toTurtle, parseFile } = await import(mod);
+    const params = [{ key: 'axleLoad', path: 'http://data.europa.eu/949/staticAxleLoadNormalPayload', datatype: 'decimal', multiple: false, era_factor: 0.001 }];
+    const { text } = toTurtle([{ id: 'v1', label: 'Wagon', values: { axleLoad: 22.5 } }], params);
+    return { text, back: parseFile(text, params).vehicles[0].values };
+  }, '/src/state/transfer.ts');
+  expect(out.text).toContain('era:staticAxleLoadNormalPayload "22500"^^xsd:decimal');
+  expect(out.back).toEqual({ axleLoad: 22.5 });
 });

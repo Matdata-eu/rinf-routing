@@ -2,7 +2,7 @@
 // (rinf-atlas web/src/vehicles.ts eratvProfiles @ 46923b5, MIT). Each value the rules read
 // (RuleInfo.vehicle[].path) is looked up on the era:VehicleType, then on the parameter sets of
 // the chosen configuration (era:configDependentParameter).
-import { parseTurtle, type ParamPath } from './transfer';
+import { fromEra, parseTurtle, type ParamPath } from './transfer';
 
 const ERA = 'http://data.europa.eu/949/';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
@@ -51,7 +51,7 @@ export function eratvValues(ttl: string, params: ParamPath[], configuration: str
     if (!found.length) continue;
     const one = (o: Term): string | number | boolean | null => {
       if (p.datatype === 'boolean') return o.v === 'true' || o.v === '1';
-      if (p.datatype === 'decimal' || p.datatype === 'integer') { const n = Number(o.v); return Number.isFinite(n) ? n : null; }
+      if (p.datatype === 'decimal' || p.datatype === 'integer') { const n = Number(o.v); return Number.isFinite(n) ? fromEra(n, p) : null; }
       return o.v;
     };
     const list = [...new Set(found.map(one).filter((x) => x !== null))];

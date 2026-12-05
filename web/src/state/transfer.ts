@@ -19,7 +19,16 @@ export interface ParamPath {
   path: string;
   datatype: 'concept' | 'decimal' | 'integer' | 'boolean' | 'string';
   multiple: boolean;
+  /** Multiply the ERA property's value by this for the value in the rule's unit (axle load: kg to
+   *  t, 0.001); none when the units are the same (VehicleParam.era_factor, #143). */
+  era_factor?: number | null;
 }
+
+const tidy = (n: number, p: ParamPath) => (p.datatype === 'integer' ? Math.round(n) : Math.round(n * 1e9) / 1e9);
+/** A number from an ERA property (ERATV, Turtle) in the rule's unit. */
+export const fromEra = (n: number, p: ParamPath) => tidy(p.era_factor ? n * p.era_factor : n, p);
+/** A number in the rule's unit as the ERA property writes it. */
+export const toEra = (n: number, p: ParamPath) => tidy(p.era_factor ? n / p.era_factor : n, p);
 
 type Values = NonNullable<Vehicle['values']>;
 const newId = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -110,7 +119,7 @@ const ttlIri = (iri: string) => {
 
 function ttlValue(v: string | number | boolean, p: ParamPath): string {
   if (typeof v === 'boolean') return String(v);
-  if (typeof v === 'number') return p.datatype === 'integer' ? `${ttlString(String(Math.round(v)))}^^xsd:integer` : `${ttlString(String(v))}^^xsd:decimal`;
+  if (typeof v === 'number') return p.datatype === 'integer' ? `${ttlString(String(toEra(v, p)))}^^xsd:integer` : `${ttlString(String(toEra(v, p)))}^^xsd:decimal`;
   return /^(https?:|urn:)/.test(v) ? ttlIri(v) : ttlString(v);
 }
 
@@ -263,7 +272,7 @@ function fromTurtle(text: string, params: ParamPath[]): Imported {
       if (!found.length) continue;
       const one = (o: Term): string | number | boolean | null => {
         if (p.datatype === 'boolean') return o.v === 'true' || o.v === '1';
-        if (p.datatype === 'decimal' || p.datatype === 'integer') { const n = Number(o.v); return Number.isFinite(n) ? n : null; }
+        if (p.datatype === 'decimal' || p.datatype === 'integer') { const n = Number(o.v); return Number.isFinite(n) ? fromEra(n, p) : null; }
         return o.v;
       };
       const list = [...new Set(found.map(one).filter((x) => x !== null))];
