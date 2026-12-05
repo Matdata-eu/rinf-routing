@@ -86,10 +86,16 @@ def client():
         yield c
 
 
+# Names of real places resolved so far, so checks can compare the planner's IRIs with names
+RESOLVED: dict[str, str] = {}
+
+
 def resolver(client):
     """Real places are named in the scenarios; /api/places turns a name into an IRI."""
 
     def resolve(name: str) -> str:
+        if name in RESOLVED:
+            return RESOLVED[name]
         r = client.get("/api/places", params={"q": name, "env": "uat" if DATA == "rinf-uat" else "prod"})
         if r.status_code == 404:
             pytest.skip("/api/places is not there yet: real places cannot be resolved")
@@ -97,7 +103,8 @@ def resolver(client):
         hits = r.json()
         assert hits, f"no place called {name!r}"
         exact = [h for h in hits if h.get("label", "").casefold() == name.casefold()]
-        return (exact or hits)[0]["iri"]
+        RESOLVED[name] = (exact or hits)[0]["iri"]
+        return RESOLVED[name]
 
     return resolve
 
@@ -141,7 +148,7 @@ def test_scenario(client, req, exp, record_property):
         diagnosis = d.json()
     ans = from_response(r.json(), diagnosis)
     if req.get("drivers"):
-        driver_cover(client, req, body, ans, exp)
+        driver_cover(client, req, body, ans, exp, resolver(client))
     check(ans, exp, elapsed if on_server is None else on_server)
 
 
@@ -149,10 +156,10 @@ def test_scenario(client, req, exp, record_property):
 LOG_CMD = os.environ.get("RR_LOG_CMD", "").strip()
 
 
-def driver_cover(client, req: dict, body: dict, ans: Answer, exp: dict) -> None:
+def driver_cover(client, req: dict, body: dict, ans: Answer, exp: dict, resolve=None) -> None:
     """ADR 0016: the drivers go with one analysis of the best plan, then the privacy probes."""
     assert ans.raw.get("plans"), "no plan to cover"
-    team = drivers(req["drivers"])
+    team = drivers(req["drivers"], resolve)
     c = client.post("/api/drivers/cover", json=cover_request(body, ans.raw["plans"][0], team))
     assert c.status_code == 200, f"cover: {c.status_code}: {c.text[:500]}"
     ans.cover = c.json()
@@ -404,7 +411,9 @@ def _cover(ans, want, _):
         for p in leg.get("cover", [])
     ]
     for w in want:
-        assert (w["driver"], w["from"], w["to"]) in got, f"cover {got} lacks {w}"
+        # a real place is named in the scenario and comes back as an IRI
+        wanted = (w["driver"], RESOLVED.get(w["from"], w["from"]), RESOLVED.get(w["to"], w["to"]))
+        assert (w["driver"], w["from"], w["to"]) in got or wanted in got, f"cover {got} lacks {w}"
 
 
 def _not_qualified(ans, want, _):

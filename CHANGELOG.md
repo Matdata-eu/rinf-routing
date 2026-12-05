@@ -7,7 +7,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - Acceptance: driver cover in the scenario runner (FX-13, M4): the drivers go to
   /api/drivers/cover for the best plan; checks for the cover, unqualified drivers and privacy (no
-  driver data in errors or in the planner log, `RR_LOG_CMD`) (#237).
+  driver data in errors or in the planner log, `RR_LOG_CMD`) (#237). RINF-08 does the same on
+  PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the

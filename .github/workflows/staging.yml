@@ -175,6 +175,8 @@ jobs:
           ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8090:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
           # the time budget gates on the time measured on the server, not through this tunnel (#371)
           export RR_SERVER_TIME_CMD="ssh -o BatchMode=yes -i $HOME/.ssh/staging root@${{ steps.server.outputs.ip }}"
+          # driver privacy (#237): no driver data in the planner's log
+          export RR_LOG_CMD="$RR_SERVER_TIME_CMD 'cd /opt/rinf-routing && docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color planner'"
           status=0
           for env in $RR_DATASETS; do
             data=rinf-$env
