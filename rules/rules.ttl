@@ -184,7 +184,7 @@ rule:contactLineSystemType a compat:Rule ;
     rr:order 35 ;
     rr:paramGroup "Energy"@en ;
     rr:group "energy" ;
-    compat:vehiclePath era:contactLineSystemType ;
+    compat:vehiclePath rr:contactLineSystemType ;
     compat:edgePath ( era:contactLineSystem era:contactLineSystemType ) ;
     compat:constraint sh:in ;
     compat:noneValue cls:40 ;
