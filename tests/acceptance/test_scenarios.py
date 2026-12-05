@@ -10,8 +10,11 @@ breaking the build.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
+import shlex
+import subprocess
 import time
 
 import pytest
@@ -47,6 +50,27 @@ WARMUP_TIMEOUT = float(os.environ.get("RR_WARMUP_TIMEOUT", "300"))
 # Untimed requests before the timed one: two, since the second request on a fresh staging server
 # was still well above steady state (PM, 2026-12-05).
 WARMUPS = max(1, int(os.environ.get("RR_WARMUPS", "2")))
+# Staging reaches the planner through an SSH tunnel that no user goes through (#371). With
+# RR_SERVER_TIME_CMD (e.g. "ssh -i key root@host") the budget gates on the time measured on the
+# server itself: curl there against RR_SERVER_URL (default RR_URL). The tunnel's wall time stays
+# in the timings table as information.
+SERVER_TIME_CMD = os.environ.get("RR_SERVER_TIME_CMD", "").strip()
+SERVER_URL = os.environ.get("RR_SERVER_URL", URL).rstrip("/")
+
+
+def server_seconds(path: str, body: dict) -> float:
+    """One request timed by curl on the server (time_total); fails the test if curl does."""
+    curl = (
+        "curl -sS -o /dev/null -w '%{http_code} %{time_total}' -H 'Content-Type: application/json' "
+        f"--data-binary @- {shlex.quote(SERVER_URL + path)}"
+    )
+    out = subprocess.run(
+        [*shlex.split(SERVER_TIME_CMD), curl], input=json.dumps(body), capture_output=True, text=True, timeout=300
+    )
+    assert out.returncode == 0, f"server timing failed: {out.stderr.strip()[:300]}"
+    code, secs = out.stdout.split()
+    assert code == "200", f"server timing: HTTP {code}"
+    return float(secs)
 
 
 @pytest.fixture(scope="session")
@@ -87,6 +111,10 @@ def test_scenario(client, req, exp, record_property):
             client.post(endpoint(req), json=body, timeout=WARMUP_TIMEOUT)
         record_property("cold_seconds", f"{cold:.2f}")
         print(f"cold first request: {cold:.2f} s")
+    on_server = None
+    if "max_seconds" in exp and SERVER_TIME_CMD:
+        on_server = server_seconds(endpoint(req), body)
+        record_property("server_seconds", f"{on_server:.2f}")
     t0 = time.perf_counter()
     r = client.post(endpoint(req), json=body)
     elapsed = time.perf_counter() - t0
@@ -107,7 +135,7 @@ def test_scenario(client, req, exp, record_property):
         d = client.post("/api/journeys/diagnose", json=body)
         assert d.status_code == 200, f"diagnose: {d.status_code}: {d.text[:500]}"
         diagnosis = d.json()
-    check(from_response(r.json(), diagnosis), exp, elapsed)
+    check(from_response(r.json(), diagnosis), exp, elapsed if on_server is None else on_server)
 
 
 # ---- expectations -------------------------------------------------------------------------

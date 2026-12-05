@@ -20,6 +20,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Acceptance: on staging the time budget gates on the time measured on the server, not through
+  the runner's SSH tunnel (#371); the tunnel time stays in the timings table.
 - Acceptance: two untimed warm-up requests before each timed one (`RR_WARMUPS`).
 - Acceptance: timed scenarios report the planner's own time and the answer's size next to the
   wall time, and warm up on the same endpoint they time.

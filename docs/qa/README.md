@@ -92,8 +92,10 @@ Budgets are steady state. Each scenario with `max_seconds` first sends two untim
 requests (`RR_WARMUPS`). The end of the pytest output lists each timed scenario's cold time, its warm wall time
 (the budget, measured at the runner), the planner's own `timings_ms.total` and the answer's size,
 also in the JUnit XML as `cold_seconds`, `warm_seconds`, `planner_seconds` and `response_kb`. A
-warm time far above the planner's points at the network, nginx or the answer's size. Only the
-warm wall time is checked.
+warm time far above the planner's points at the network, nginx or the answer's size. On staging the runner reaches
+the planner through an SSH tunnel that no user goes through (#371), so there the budget gates on
+the same request timed by curl on the server (`RR_SERVER_TIME_CMD`, the `server` column);
+elsewhere it gates on the warm wall time.
 
 A budget missed twice in a row is an issue with the label `perf`.
 
