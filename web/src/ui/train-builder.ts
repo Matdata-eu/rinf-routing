@@ -8,12 +8,12 @@ import { api, lastMeta, type CombinedTrain, type CombinedValue, type Train, type
 import { asVehicle, exampleTrains, savedTrains, saveTrains, savedVehicles } from '../state/storage';
 import { h } from './dom';
 import { problemOf } from './problem';
+import { list, num, rich, t } from '../i18n';
 
 const DEFAULT_LENGTH = 20; // m, a vehicle without a length in the drawing
 const PX_PER_M = 4;
 const FOLD = 3; // a group with more vehicles than this is folded in the drawing
 const NO_COMMON = 'urn:rinf-routing:no-common-value';
-const fmt = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 const newId = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 /** Every vehicle the user can put in a train: their own, then those of the examples. */
@@ -42,9 +42,9 @@ const ruleLabel = (key: string) => lastMeta()?.rules.find((r) => r.key === key)?
 
 function valueText(v: CombinedValue['value']): string {
   if (v === null || v === undefined) return '';
-  if (Array.isArray(v)) return (v as (string | number)[]).includes(NO_COMMON) ? 'none in common' : v.map((x) => (typeof x === 'number' ? fmt.format(x) : String(x).split(/[/#]/).pop())).join(', ');
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  return typeof v === 'number' ? fmt.format(v) : String(v);
+  if (Array.isArray(v)) return (v as (string | number)[]).includes(NO_COMMON) ? t('builder.noCommon') : v.map((x) => (typeof x === 'number' ? num(x, 2) : String(x).split(/[/#]/).pop())).join(', ');
+  if (typeof v === 'boolean') return v ? t('common.yes') : t('common.no');
+  return typeof v === 'number' ? num(v, 2) : String(v);
 }
 
 export function trainBuilder(): HTMLElement {
@@ -59,7 +59,7 @@ export function trainBuilder(): HTMLElement {
   let note = '';
 
   const vehicleOf = (id: string) => current?.vehicles.find((v) => v.id === id);
-  const groupName = (g: VehicleGroup) => vehicleOf(g.vehicle)?.label ?? 'Missing vehicle';
+  const groupName = (g: VehicleGroup) => vehicleOf(g.vehicle)?.label ?? t('builder.missingVehicle');
 
   function changed() {
     dirty = true;
@@ -76,7 +76,7 @@ export function trainBuilder(): HTMLElement {
       (c) => { if (mine === combineRun) { combined = c; draw(); } },
       (e: unknown) => {
         if (mine !== combineRun) return;
-        combined = { error: problemOf(e, { doing: 'combine the train\'s values', status: { 422: 'The planner did not accept this train: a value has the wrong shape.' } })?.text ?? '' };
+        combined = { error: problemOf(e, { doing: t('builder.doing'), status: { 422: t('builder.badShape') } })?.text ?? '' };
         draw();
       },
     );
@@ -125,53 +125,53 @@ export function trainBuilder(): HTMLElement {
 
   function save() {
     if (!current) return;
-    current.label = current.label.trim() || 'Unnamed train';
+    current.label = current.label.trim() || t('builder.unnamed');
     // Keep only the vehicles a group still uses.
     current.vehicles = current.vehicles.filter((v) => current!.groups.some((g) => g.vehicle === v.id));
-    const i = trains.findIndex((t) => t.id === current!.id);
-    trains = i < 0 ? [...trains, structuredClone(current)] : trains.map((t, j) => (j === i ? structuredClone(current!) : t));
+    const i = trains.findIndex((x) => x.id === current!.id);
+    trains = i < 0 ? [...trains, structuredClone(current)] : trains.map((x, j) => (j === i ? structuredClone(current!) : x));
     const ok = saveTrains(trains);
     dirty = !ok;
-    note = ok ? `Saved “${current.label}”. It is offered on the Plan screen.` : 'This browser refused to store the train (storage full or blocked).';
+    note = ok ? t('builder.saved', { name: current.label }) : t('builder.storeRefused');
     draw();
   }
 
   function remove() {
     if (!current) return;
-    trains = trains.filter((t) => t.id !== current!.id);
+    trains = trains.filter((x) => x.id !== current!.id);
     saveTrains(trains);
     open(null);
   }
 
   // ---------- the drawing ----------
   function drawing(): HTMLElement {
-    const t = current!;
+    const tr = current!;
     const strip = h('div', { class: 'train-strip' });
     let k = 1;
-    t.groups.forEach((g, gi) => {
+    tr.groups.forEach((g, gi) => {
       const v = vehicleOf(g.vehicle);
       const len = lengthOf(v);
       const w = Math.max(44, Math.round((len ?? DEFAULT_LENGTH) * PX_PER_M));
       const count = g.count ?? 1;
       const shown = count > FOLD ? [0, 1, count - 1] : [...Array(count).keys()];
       for (const j of shown) {
-        if (count > FOLD && j === count - 1) strip.append(h('div', { class: 'tv fold' }, `… ${count - 3} more`));
+        if (count > FOLD && j === count - 1) strip.append(h('div', { class: 'tv fold' }, t('builder.foldMore', { n: count - 3 })));
         const cab = j === 0 && g.roles?.includes('leading_cab');
-        const tail = gi === t.groups.length - 1 && j === count - 1;
-        strip.append(h('div', { class: `tv${g.kind === 'traction' ? ' traction' : ''}${cab ? ' cab' : ''}${tail ? ' tail' : ''}${len ? '' : ' no-length'}`, style: `width:${w}px`, title: `${groupName(g)}${len ? `, ${fmt.format(len)} m` : ', no length: drawn as 20 m'}` },
+        const tail = gi === tr.groups.length - 1 && j === count - 1;
+        strip.append(h('div', { class: `tv${g.kind === 'traction' ? ' traction' : ''}${cab ? ' cab' : ''}${tail ? ' tail' : ''}${len ? '' : ' no-length'}`, style: `width:${w}px`, title: len ? t('builder.vehicleLength', { name: groupName(g), m: num(len, 2) }) : t('builder.vehicleNoLength', { name: groupName(g) }) },
           g.roles?.includes('pantograph_raised') ? h('span', { class: 'tv-panto' }) : null,
           h('span', { class: 'tv-name' }, `${k + j}`),
           h('span', { class: 'tv-axles' }, h('i'), h('i'), h('i'), h('i'))));
       }
       k += count;
     });
-    const total = t.groups.reduce((s, g) => s + (lengthOf(vehicleOf(g.vehicle)) ?? 0) * (g.count ?? 1), 0);
-    const n = t.groups.reduce((s, g) => s + (g.count ?? 1), 0);
-    const missing = t.groups.some((g) => !lengthOf(vehicleOf(g.vehicle)));
+    const total = tr.groups.reduce((s, g) => s + (lengthOf(vehicleOf(g.vehicle)) ?? 0) * (g.count ?? 1), 0);
+    const n = tr.groups.reduce((s, g) => s + (g.count ?? 1), 0);
+    const missing = tr.groups.some((g) => !lengthOf(vehicleOf(g.vehicle)));
     return h('figure', { class: 'train-drawing' },
-      h('div', { class: 'train-dir', 'aria-hidden': 'true' }, '◀ Direction of travel'),
+      h('div', { class: 'train-dir', 'aria-hidden': 'true' }, t('builder.direction')),
       h('div', { class: 'train-strip-wrap', 'aria-hidden': 'true' }, strip),
-      h('figcaption', { class: 'muted small' }, `${n} vehicle${n === 1 ? '' : 's'}`, total ? ` · about ${fmt.format(total)} m${missing ? ' without the vehicles that have no length' : ''}` : '', '. Drawn to scale, front on the left.'));
+      h('figcaption', { class: 'muted small' }, t('builder.count', { n }), total ? t(missing ? 'builder.aboutMissing' : 'builder.about', { m: num(total, 2) }) : '', t('builder.toScale')));
   }
 
   // ---------- one line per group ----------
@@ -184,7 +184,7 @@ export function trainBuilder(): HTMLElement {
       g.count = n;
       changed();
     });
-    const kind = h('select', { id: `${id}-kind`, class: 'fld' }, h('option', { value: 'traction' }, 'Traction'), h('option', { value: 'load' }, 'Load'));
+    const kind = h('select', { id: `${id}-kind`, class: 'fld' }, h('option', { value: 'traction' }, t('builder.traction')), h('option', { value: 'load' }, t('builder.load')));
     kind.value = g.kind ?? 'load';
     kind.addEventListener('change', () => { g.kind = kind.value as VehicleGroup['kind']; changed(); });
     const role = (r: 'leading_cab' | 'pantograph_raised', label: string) => {
@@ -203,19 +203,19 @@ export function trainBuilder(): HTMLElement {
       return b;
     };
     const last = current!.groups.length - 1;
-    const li = h('li', { class: 'group', 'data-group': String(gi), tabindex: '0', draggable: 'true', 'aria-label': `${gi + 1}. ${groupName(g)}, ${g.count ?? 1} ×, ${g.kind === 'traction' ? 'traction' : 'load'}` },
+    const li = h('li', { class: 'group', 'data-group': String(gi), tabindex: '0', draggable: 'true', 'aria-label': t('builder.groupLabel', { n: gi + 1, name: groupName(g), count: g.count ?? 1, kind: t(g.kind === 'traction' ? 'builder.kindTraction' : 'builder.kindLoad') }) },
       h('div', { class: 'group-head' },
         h('span', { class: 'grip', 'aria-hidden': 'true' }, '⋮⋮'),
-        h('b', {}, groupName(g)),
+        h('b', { translate: 'no' }, groupName(g)),
         h('span', { class: 'spacer' }),
-        btn(`Move ${groupName(g)} towards the front`, '↑', () => move(gi, gi - 1, true), gi === 0),
-        btn(`Move ${groupName(g)} towards the back`, '↓', () => move(gi, gi + 1, true), gi === last),
-        btn(`Remove ${groupName(g)}`, '×', () => { current!.groups.splice(gi, 1); changed(); })),
+        btn(t('builder.front', { name: groupName(g) }), '↑', () => move(gi, gi - 1, true), gi === 0),
+        btn(t('builder.back', { name: groupName(g) }), '↓', () => move(gi, gi + 1, true), gi === last),
+        btn(t('builder.remove', { name: groupName(g) }), '×', () => { current!.groups.splice(gi, 1); changed(); })),
       h('div', { class: 'group-fields' },
-        h('span', { class: 'fld-inline' }, h('label', { for: `${id}-count` }, 'Count'), count),
-        h('span', { class: 'fld-inline' }, h('label', { for: `${id}-kind` }, 'Kind'), kind),
-        role('leading_cab', 'Leading cab'),
-        role('pantograph_raised', 'Pantograph raised')));
+        h('span', { class: 'fld-inline' }, h('label', { for: `${id}-count` }, t('builder.countLabel')), count),
+        h('span', { class: 'fld-inline' }, h('label', { for: `${id}-kind` }, t('builder.kind')), kind),
+        role('leading_cab', t('builder.leadingCab')),
+        role('pantograph_raised', t('builder.panto'))));
     li.addEventListener('keydown', (e) => {
       if (e.target !== li || !e.altKey) return;
       if (e.key === 'ArrowUp') { e.preventDefault(); move(gi, gi - 1, true); }
@@ -232,9 +232,9 @@ export function trainBuilder(): HTMLElement {
   let derivePicked: Set<string> | null = null;
   let deriveOpen = false;
   function deriveBox(): HTMLElement | null {
-    const t = current!;
-    const load = t.groups.filter((g) => g.kind !== 'traction');
-    const own = t.groups.filter((g) => g.kind === 'traction');
+    const tr = current!;
+    const load = tr.groups.filter((g) => g.kind !== 'traction');
+    const own = tr.groups.filter((g) => g.kind === 'traction');
     if (!load.length || !own.length) return null;
     // My locomotives: my vehicles and the traction of my trains, without this train's own.
     const seen = new Set(own.map((g) => g.vehicle));
@@ -244,46 +244,46 @@ export function trainBuilder(): HTMLElement {
       seen.add(v.id);
       locos.push(v);
     }
-    const box = h('details', { class: 'derive', id: 'derive', open: deriveOpen }, h('summary', {}, 'Derive trains: this load with my other locomotives'));
+    const box = h('details', { class: 'derive', id: 'derive', open: deriveOpen }, h('summary', {}, t('builder.derive')));
     box.addEventListener('toggle', () => { deriveOpen = box.open; });
     if (!locos.length) {
-      box.append(h('p', { class: 'help' }, 'No other locomotives yet. Add one on this screen (ERATV or New vehicle), or use one as traction in another train.'));
+      box.append(h('p', { class: 'help' }, t('builder.noLocos')));
       return box;
     }
     derivePicked ??= new Set(locos.map((v) => v.id));
     const boxes = locos.map((v, i) => {
       const c = h('input', { type: 'checkbox', id: `derive-${i}`, checked: derivePicked!.has(v.id) }) as HTMLInputElement;
       c.addEventListener('change', () => { if (c.checked) derivePicked!.add(v.id); else derivePicked!.delete(v.id); });
-      return h('div', { class: 'opt' }, c, h('label', { for: `derive-${i}` }, v.label ?? v.id));
+      return h('div', { class: 'opt' }, c, h('label', { for: `derive-${i}`, translate: 'no' }, v.label ?? v.id));
     });
-    const go = h('button', { type: 'button', class: 'btn small', id: 'derive-go' }, 'Create the trains');
+    const go = h('button', { type: 'button', class: 'btn small', id: 'derive-go' }, t('builder.createTrains'));
     go.addEventListener('click', () => derive(locos.filter((v) => derivePicked!.has(v.id))));
     box.append(
-      h('p', { class: 'help', id: 'derive-help' }, `Each new train keeps this train’s load (${load.map((g) => `${g.count ?? 1} × ${groupName(g)}`).join(', ')}) and puts the locomotive in place of ${own.map(groupName).join(' and ')}, with the same count and roles. The planner can then change traction between them.`),
-      h('fieldset', { class: 'derive-list', 'aria-describedby': 'derive-help' }, h('legend', { class: 'lbl' }, 'Locomotives'), ...boxes),
+      h('p', { class: 'help', id: 'derive-help' }, t('builder.deriveHelp', { load: load.map((g) => t('builder.group', { n: g.count ?? 1, name: groupName(g) })).join(', '), own: list(own.map(groupName)) })),
+      h('fieldset', { class: 'derive-list', 'aria-describedby': 'derive-help' }, h('legend', { class: 'lbl' }, t('builder.locos')), ...boxes),
       go);
     return box;
   }
 
   function derive(locos: Vehicle[]) {
-    const t = current!;
-    if (!locos.length) { note = 'Tick at least one locomotive.'; draw(); return; }
-    const base = t.label.trim() || 'Unnamed train';
+    const tr = current!;
+    if (!locos.length) { note = t('builder.tickOne'); draw(); return; }
+    const base = tr.label.trim() || t('builder.unnamed');
     const made: string[] = [];
     const skipped: string[] = [];
     for (const loco of locos) {
-      const label = `${base} with ${loco.label ?? loco.id}`;
+      const label = t('builder.derivedName', { train: base, loco: loco.label ?? loco.id });
       if (trains.some((x) => x.label === label)) { skipped.push(label); continue; }
-      const own = new Set(t.groups.filter((g) => g.kind === 'traction').map((g) => g.vehicle));
-      const groups = t.groups.map((g) => (g.kind === 'traction' ? { ...structuredClone(g), vehicle: loco.id } : structuredClone(g)));
-      const vehicles = [...t.vehicles.filter((v) => !own.has(v.id) && groups.some((g) => g.vehicle === v.id)).map((v) => structuredClone(v)), structuredClone(asVehicle(loco))];
-      trains = [...trains, { id: newId('t'), label, vehicles, groups, ...(t.values ? { values: structuredClone(t.values) } : {}) }];
+      const own = new Set(tr.groups.filter((g) => g.kind === 'traction').map((g) => g.vehicle));
+      const groups = tr.groups.map((g) => (g.kind === 'traction' ? { ...structuredClone(g), vehicle: loco.id } : structuredClone(g)));
+      const vehicles = [...tr.vehicles.filter((v) => !own.has(v.id) && groups.some((g) => g.vehicle === v.id)).map((v) => structuredClone(v)), structuredClone(asVehicle(loco))];
+      trains = [...trains, { id: newId('t'), label, vehicles, groups, ...(tr.values ? { values: structuredClone(tr.values) } : {}) }];
       made.push(label);
     }
     const ok = !made.length || saveTrains(trains);
     if (!ok) trains = savedTrains();
-    note = !ok ? 'This browser refused to store the trains (storage full or blocked).'
-      : `${made.length ? `Created ${made.length} train${made.length === 1 ? '' : 's'}: ${made.join('; ')}. They are offered on the Plan screen.` : 'No new trains.'}${skipped.length ? ` Already there: ${skipped.join('; ')}.` : ''}`;
+    note = !ok ? t('builder.storeTrainsRefused')
+      : `${made.length ? t('builder.created', { n: made.length, names: made.join('; ') }) : t('builder.noNew')}${skipped.length ? ` ${t('builder.already', { names: skipped.join('; ') })}` : ''}`;
     draw();
     root.querySelector<HTMLElement>('#derive-go')?.focus();
   }
@@ -291,21 +291,21 @@ export function trainBuilder(): HTMLElement {
   // ---------- combined values ----------
   function combinedTable(): HTMLElement | null {
     if (!current?.groups.length) return null;
-    if (!combined) return h('p', { class: 'muted small', role: 'status' }, 'Combining the vehicles…');
+    if (!combined) return h('p', { class: 'muted small', role: 'status' }, t('builder.combining'));
     if ('error' in combined) return h('p', { class: 'err', role: 'alert' }, combined.error);
     const name = (id: string) => current!.vehicles.find((v) => v.id === id)?.label ?? id;
     const rows = combined.values;
     const checked = rows.filter((r) => r.value !== null && r.value !== undefined).length;
     return h('div', { class: 'combined' },
-      h('p', { class: 'small' }, h('b', {}, `${checked} of ${rows.length} rules`), ' can be checked for this train. An empty value means the rule is not checked.'),
+      h('p', { class: 'small' }, ...rich('builder.checkable', { n: checked, total: rows.length })),
       h('table', { class: 'combined-table' },
-        h('caption', { class: 'sr' }, 'The train’s value per rule'),
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Rule'), h('th', { scope: 'col' }, 'Train value'), h('th', { scope: 'col' }, 'Set by'))),
+        h('caption', { class: 'sr' }, t('builder.caption')),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, t('builder.rule')), h('th', { scope: 'col' }, t('builder.trainValue')), h('th', { scope: 'col' }, t('builder.setBy')))),
         h('tbody', {}, ...rows.map((r) => h('tr', {},
-          h('th', { scope: 'row' }, ruleLabel(r.key)),
-          h('td', {}, r.applicable === false ? h('span', { class: 'muted' }, 'not applicable: no vehicle it is about')
-            : r.value === null || r.value === undefined ? h('span', { class: 'muted' }, 'not checked: a vehicle has no value') : valueText(r.value)),
-          h('td', {}, r.set_by?.length ? r.set_by.map(name).join(', ') : h('span', { class: 'muted' }, '–')))))));
+          h('th', { scope: 'row', translate: 'no' }, ruleLabel(r.key)),
+          h('td', {}, r.applicable === false ? h('span', { class: 'muted' }, t('builder.notApplicable'))
+            : r.value === null || r.value === undefined ? h('span', { class: 'muted' }, t('builder.notChecked')) : h('span', { translate: 'no' }, valueText(r.value))),
+          h('td', r.set_by?.length ? { translate: 'no' } : {}, r.set_by?.length ? r.set_by.map(name).join(', ') : h('span', { class: 'muted' }, '–')))))));
   }
 
   function draw() {
@@ -314,47 +314,47 @@ export function trainBuilder(): HTMLElement {
     // Vehicle rows have no id: keep the focus on the row at the same place (a combine reply redraws).
     const activeGroup = focused && root.contains(focused) && focused.matches('li[data-group]') ? focused.dataset.group : undefined;
     const scrollTop = root.querySelector('.groups')?.scrollTop;
-    const parts: (HTMLElement | null)[] = [h('h3', { id: 'trains-title', class: 'lbl' }, `Your trains (${trains.length})`)];
+    const parts: (HTMLElement | null)[] = [h('h3', { id: 'trains-title', class: 'lbl' }, t('builder.yourTrains', { n: trains.length }))];
     // The list of trains, and how to start one.
-    const pick = h('select', { class: 'fld', 'aria-label': 'Open a train' },
-      h('option', { value: '' }, trains.length ? 'Open a train…' : 'No trains yet'),
-      trains.length ? h('optgroup', { label: 'Your trains' }, ...trains.map((t) => h('option', { value: `own:${t.id}` }, t.label))) : null,
-      h('optgroup', { label: 'Start from an example' }, ...exampleTrains.map((t) => h('option', { value: `ex:${t.id}` }, t.label))));
-    pick.value = current && trains.some((t) => t.id === current!.id) ? `own:${current.id}` : '';
+    const pick = h('select', { class: 'fld', 'aria-label': t('builder.open') },
+      h('option', { value: '' }, trains.length ? t('builder.openPrompt') : t('builder.noTrains')),
+      trains.length ? h('optgroup', { label: t('builder.yours') }, ...trains.map((x) => h('option', { value: `own:${x.id}`, translate: 'no' }, x.label))) : null,
+      h('optgroup', { label: t('builder.fromExample') }, ...exampleTrains.map((x) => h('option', { value: `ex:${x.id}`, translate: 'no' }, x.label))));
+    pick.value = current && trains.some((x) => x.id === current!.id) ? `own:${current.id}` : '';
     pick.addEventListener('change', () => {
       const [src, id] = pick.value.split(':');
-      if (src === 'own') open(trains.find((t) => t.id === id) ?? null);
-      if (src === 'ex') { const ex = exampleTrains.find((t) => t.id === id)!; open({ ...structuredClone(ex), id: newId('t'), label: ex.label.replace(/ \(example\)$/, '') }); dirty = true; draw(); }
+      if (src === 'own') open(trains.find((x) => x.id === id) ?? null);
+      if (src === 'ex') { const ex = exampleTrains.find((x) => x.id === id)!; open({ ...structuredClone(ex), id: newId('t'), label: ex.label.replace(/ \(example\)$/, '') }); dirty = true; draw(); }
     });
-    const fresh = h('button', { type: 'button', class: 'btn' }, 'New train');
-    fresh.addEventListener('click', () => { open({ id: newId('t'), label: 'New train', vehicles: [], groups: [] }); dirty = true; draw(); root.querySelector<HTMLInputElement>('#train-name')?.select(); });
+    const fresh = h('button', { type: 'button', class: 'btn' }, t('builder.new'));
+    fresh.addEventListener('click', () => { open({ id: newId('t'), label: t('builder.new'), vehicles: [], groups: [] }); dirty = true; draw(); root.querySelector<HTMLInputElement>('#train-name')?.select(); });
     parts.push(h('div', { class: 'row' }, pick, fresh));
 
     if (current) {
       const nameField = h('input', { id: 'train-name', class: 'fld', value: current.label });
       nameField.addEventListener('input', () => { current!.label = nameField.value; dirty = true; note = ''; });
-      const add = h('select', { class: 'fld', id: 'add-vehicle' }, h('option', { value: '' }, 'Add a vehicle at the back…'),
-        ...catalogue().map((v) => h('option', { value: v.id }, v.label)));
+      const add = h('select', { class: 'fld', id: 'add-vehicle' }, h('option', { value: '' }, t('builder.addPrompt')),
+        ...catalogue().map((v) => h('option', { value: v.id, translate: 'no' }, v.label)));
       add.addEventListener('change', () => { if (add.value) { addVehicle(add.value); root.querySelector<HTMLSelectElement>('#add-vehicle')?.focus(); } });
-      const rev = h('button', { type: 'button', class: 'btn small', title: 'Turn the train around: the tail becomes the front', disabled: current.groups.length < 2 }, '⇄ Reverse');
+      const rev = h('button', { type: 'button', class: 'btn small', title: t('builder.reverseTitle'), disabled: current.groups.length < 2 }, t('builder.reverse'));
       rev.addEventListener('click', reverse);
-      const saveBtn = h('button', { type: 'button', class: 'btn pri small' }, 'Save train');
+      const saveBtn = h('button', { type: 'button', class: 'btn pri small' }, t('builder.save'));
       saveBtn.addEventListener('click', save);
-      const del = h('button', { type: 'button', class: 'link' }, trains.some((t) => t.id === current!.id) ? 'Delete this train' : 'Discard');
+      const del = h('button', { type: 'button', class: 'link' }, trains.some((x) => x.id === current!.id) ? t('builder.delete') : t('builder.discard'));
       del.addEventListener('click', remove);
       const lead = current.groups.findIndex((g) => g.roles?.includes('leading_cab'));
       parts.push(
         h('div', { class: 'train-edit' },
-          h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, 'Name'), nameField),
-          current.groups.length ? drawing() : h('p', { class: 'muted small' }, 'No vehicles yet. Add the leading vehicle first, then the rest from front to back.'),
-          lead > 0 ? h('p', { class: 'err' }, 'The leading cab is not at the front of the train.') : null,
-          current.groups.length && lead < 0 ? h('p', { class: 'help' }, 'No leading cab: rules about the cab use the first vehicle.') : null,
-          h('ol', { class: 'groups', 'aria-label': 'Vehicles, front to back' }, ...current.groups.map(groupLine)),
-          current.groups.length > 1 ? h('p', { class: 'help' }, 'Reorder by dragging, with the arrow buttons, or with Alt+Up and Alt+Down on a line.') : null,
-          h('div', { class: 'row' }, h('label', { class: 'sr', for: 'add-vehicle' }, 'Add a vehicle'), add, rev),
+          h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, t('builder.name')), nameField),
+          current.groups.length ? drawing() : h('p', { class: 'muted small' }, t('builder.empty')),
+          lead > 0 ? h('p', { class: 'err' }, t('builder.cabNotFront')) : null,
+          current.groups.length && lead < 0 ? h('p', { class: 'help' }, t('builder.noCab')) : null,
+          h('ol', { class: 'groups', 'aria-label': t('builder.vehicles') }, ...current.groups.map(groupLine)),
+          current.groups.length > 1 ? h('p', { class: 'help' }, t('builder.reorder')) : null,
+          h('div', { class: 'row' }, h('label', { class: 'sr', for: 'add-vehicle' }, t('builder.add')), add, rev),
           combinedTable(),
           deriveBox(),
-          h('div', { class: 'row' }, saveBtn, del, dirty ? h('span', { class: 'muted small' }, 'Not saved yet') : null),
+          h('div', { class: 'row' }, saveBtn, del, dirty ? h('span', { class: 'muted small' }, t('builder.unsaved')) : null),
           note ? h('p', { class: 'small', role: 'status' }, note) : null));
     }
     root.replaceChildren(...parts.filter((x): x is HTMLElement => !!x));

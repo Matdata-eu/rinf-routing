@@ -5,12 +5,12 @@
 import { lastMeta, type ParamValue, type RuleInfo, type VehicleParam } from '../api/client';
 import { savedVehicles, saveVehicles, type SavedVehicle } from '../state/storage';
 import { h } from './dom';
+import { num, rich, t } from '../i18n';
 
 type Values = NonNullable<SavedVehicle['values']>;
 type Value = Values[string];
 /** Code lists longer than this get a filter and show the first ones. */
 const TOP_N = 8;
-const fmt = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
 
 export interface Field { param: VehicleParam; rules: RuleInfo[] }
 
@@ -38,21 +38,21 @@ export function checkable(rules: RuleInfo[], values: Values): { can: number; of:
 }
 
 const valueName = (p: VehicleParam, v: string | number | boolean) => {
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  if (typeof v === 'number') return `${fmt.format(v)}${p.unit ? ` ${p.unit}` : ''}`;
+  if (typeof v === 'boolean') return v ? t('common.yes') : t('common.no');
+  if (typeof v === 'number') return `${num(v, 3)}${p.unit ? ` ${p.unit}` : ''}`;
   const pv = p.values?.find((x) => x.iri === v);
   return pv ? optionLabel(pv) : v.split(/[/#]/).pop() || v;
 };
 
 function optionLabel(v: ParamValue): string {
   if (v.without) return v.without_label || v.label;
-  return v.none ? `${v.label} (also runs where the track has none)` : v.label;
+  return v.none ? t('veh.alsoNone', { label: v.label }) : v.label;
 }
 
 function summary(p: VehicleParam, v: Value | undefined): string {
-  if (!isFilled(v)) return 'not checked';
+  if (!isFilled(v)) return t('veh.notChecked');
   const list = (Array.isArray(v) ? v : [v]) as (string | number | boolean)[];
-  return list.length > 2 ? `${list.length} selected` : list.map((x) => valueName(p, x)).join(', ');
+  return list.length > 2 ? t('veh.selected', { n: list.length }) : list.map((x) => valueName(p, x)).join(', ');
 }
 
 export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
@@ -69,7 +69,7 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     const v = list.find((x) => x.id === id);
     if (!v) return;
     change(v);
-    note = saveVehicles(list) ? '' : 'This browser refused to store the change (storage full or blocked).';
+    note = saveVehicles(list) ? '' : t('veh.storeRefused');
     draw(focusId);
   }
   const setValue = (key: string, value: Value | undefined, focusId?: string) => store((v) => {
@@ -88,14 +88,15 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
   function numberInput(f: Field, cur: Value | undefined, fid: string): HTMLElement {
     const p = f.param;
     const err = errors.get(p.key) ?? '';
-    const input = h('input', { type: 'text', inputmode: 'decimal', id: fid, class: 'fld num', placeholder: 'not checked', value: typeof cur === 'number' ? String(cur) : '', 'aria-invalid': err ? 'true' : 'false', 'aria-describedby': `${fid}-err ${fid}-help` }) as HTMLInputElement;
+    const input = h('input', { type: 'text', inputmode: 'decimal', id: fid, class: 'fld num', placeholder: t('veh.notChecked'), value: typeof cur === 'number' ? String(cur) : '', 'aria-invalid': err ? 'true' : 'false', 'aria-describedby': `${fid}-err ${fid}-help` }) as HTMLInputElement;
     const commit = () => {
-      const t = input.value.trim().replace(',', '.');
-      if (!t) { errors.delete(p.key); setValue(p.key, undefined, fid); return; }
-      const n = Number(t);
-      const why = !Number.isFinite(n) ? `Write a number${p.unit ? ` in ${p.unit}` : ''}, or leave it empty.`
-        : n < 0 ? 'The value cannot be negative.'
-          : p.datatype === 'integer' && !Number.isInteger(n) ? `Write a whole number${p.unit ? ` of ${p.unit}` : ''}.` : '';
+      const typed = input.value.trim().replace(',', '.');
+      if (!typed) { errors.delete(p.key); setValue(p.key, undefined, fid); return; }
+      const n = Number(typed);
+      const unit = p.unit ?? '';
+      const why = !Number.isFinite(n) ? (unit ? t('veh.numberIn', { unit }) : t('veh.number'))
+        : n < 0 ? t('veh.negative')
+          : p.datatype === 'integer' && !Number.isInteger(n) ? (unit ? t('veh.wholeOf', { unit }) : t('veh.whole')) : '';
       if (why) { errors.set(p.key, why); draw(fid); return; }
       errors.delete(p.key);
       setValue(p.key, n, fid);
@@ -103,7 +104,7 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     input.addEventListener('change', commit);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
     return h('div', {},
-      h('div', { class: 'num-row' }, h('label', { for: fid, class: 'sr-only' }, p.label), input, p.unit ? h('span', { class: 'muted' }, p.unit) : null),
+      h('div', { class: 'num-row' }, h('label', { for: fid, class: 'sr-only', translate: 'no' }, p.label), input, p.unit ? h('span', { class: 'muted', translate: 'no' }, p.unit) : null),
       h('div', { id: `${fid}-err`, class: 'err' }, err));
   }
 
@@ -112,7 +113,7 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     const multiple = p.multiple && p.datatype === 'concept';
     const curList = (Array.isArray(cur) ? cur : isFilled(cur) ? [cur] : []) as (string | number | boolean)[];
     const options: { value: string | boolean; label: string }[] = p.datatype === 'boolean'
-      ? [{ value: true, label: 'Yes' }, { value: false, label: 'No' }]
+      ? [{ value: true, label: t('common.yes') }, { value: false, label: t('common.no') }]
       : (p.values ?? []).map((v) => ({ value: v.iri, label: optionLabel(v) }));
     // Values the vehicle has that the code list lacks (an import, or the list did not load) stay visible.
     for (const v of curList) if (!options.some((o) => String(o.value) === String(v))) options.unshift({ value: v as string, label: valueName(p, v) });
@@ -121,7 +122,7 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     const list = expanded.has(p.key) || needle ? shown : shown.slice(0, TOP_N);
     const parts: (HTMLElement | null)[] = [];
     if (options.length > TOP_N) {
-      const filter = h('input', { type: 'search', id: `${fid}-filter`, class: 'fld', placeholder: `Filter ${p.label.toLowerCase()}…`, 'aria-label': `Filter ${p.label}`, value: needles.get(p.key) ?? '' }) as HTMLInputElement;
+      const filter = h('input', { type: 'search', id: `${fid}-filter`, class: 'fld', placeholder: t('veh.filter', { name: p.label.toLowerCase() }), 'aria-label': t('veh.filterLabel', { name: p.label }), value: needles.get(p.key) ?? '' }) as HTMLInputElement;
       filter.addEventListener('input', () => {
         needles.set(p.key, filter.value);
         const pos = filter.selectionStart;
@@ -141,20 +142,20 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
         const now = box.checked ? [...curList, value as string] : curList.filter((x) => String(x) !== String(value));
         setValue(p.key, now as string[], oid);
       });
-      return h('li', {}, h('label', { class: 'chk', for: oid }, box, h('span', {}, label)));
+      return h('li', {}, h('label', { class: 'chk', for: oid }, box, h('span', value === null || typeof value === 'boolean' ? {} : { translate: 'no' }, label)));
     };
-    parts.push(h('ul', { class: 'choices', role: 'group', 'aria-label': p.label },
-      ...(multiple ? [] : [item(null, 'Not checked', 0)]),
+    parts.push(h('ul', { class: 'choices', role: 'group', 'aria-labelledby': `${fid}-name` },
+      ...(multiple ? [] : [item(null, t('veh.notCheckedOption'), 0)]),
       ...list.map((o, i) => item(o.value, o.label, i + 1))));
-    if (!options.length) parts.push(h('p', { class: 'muted small' }, 'The planner has not loaded this code list yet. Values you import are kept.'));
+    if (!options.length) parts.push(h('p', { class: 'muted small' }, t('veh.noList')));
     const actions: HTMLElement[] = [];
     if (!needle && shown.length > TOP_N) {
-      const more = h('button', { type: 'button', class: 'link small', id: `${fid}-more` }, expanded.has(p.key) ? 'Show fewer' : `Show ${shown.length - TOP_N} more`);
+      const more = h('button', { type: 'button', class: 'link small', id: `${fid}-more` }, expanded.has(p.key) ? t('veh.fewer') : t('veh.more', { n: shown.length - TOP_N }));
       more.addEventListener('click', () => { if (expanded.has(p.key)) expanded.delete(p.key); else expanded.add(p.key); draw(`${fid}-more`); });
       actions.push(more);
     }
     if (multiple && curList.length) {
-      const clear = h('button', { type: 'button', class: 'link small', id: `${fid}-clear` }, 'Clear: not checked');
+      const clear = h('button', { type: 'button', class: 'link small', id: `${fid}-clear` }, t('veh.clear'));
       clear.addEventListener('click', () => setValue(p.key, undefined, `${fid}-o1`));
       actions.push(clear);
     }
@@ -163,9 +164,9 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
   }
 
   function textInput(f: Field, cur: Value | undefined, fid: string): HTMLElement {
-    const input = h('input', { type: 'text', id: fid, class: 'fld', placeholder: 'not checked', value: typeof cur === 'string' ? cur : '' }) as HTMLInputElement;
+    const input = h('input', { type: 'text', id: fid, class: 'fld', placeholder: t('veh.notChecked'), value: typeof cur === 'string' ? cur : '' }) as HTMLInputElement;
     input.addEventListener('change', () => setValue(f.param.key, input.value.trim() || undefined, fid));
-    return h('div', {}, h('label', { for: fid, class: 'sr-only' }, f.param.label), input);
+    return h('div', {}, h('label', { for: fid, class: 'sr-only', translate: 'no' }, f.param.label), input);
   }
 
   function card(f: Field, values: Values, eratvKeys: string[]): HTMLElement {
@@ -178,52 +179,52 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     det.open = open.has(p.key) || errors.has(p.key);
     det.addEventListener('toggle', () => { if (det.open) open.add(p.key); else open.delete(p.key); });
     const how = f.rules.map((r) => h('div', { class: 'how-rule' },
-      h('b', {}, r.label), ` · ${r.category === 'technical' ? 'technical' : 'operational'}${r.derogable ? ', derogable' : ''}. `,
-      r.help ?? ''));
+      h('b', { translate: 'no' }, r.label), ` · ${t(r.derogable ? 'veh.ruleKindDerogable' : 'veh.ruleKind', { category: t(r.category === 'technical' ? 'category.technical' : 'category.operational') })} `,
+      h('span', { translate: 'no' }, r.help ?? '')));
     const comment = p.comment && !f.rules.some((r) => r.help === p.comment) ? p.comment : null;
     const input = p.datatype === 'decimal' || p.datatype === 'integer' ? numberInput(f, cur, fid)
       : p.datatype === 'string' ? textInput(f, cur, fid)
         : choiceList(f, cur, fid);
     det.append(
-      h('summary', {}, h('span', { class: 'vcard-name' }, p.label),
-        h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: 'Taken from the ERATV type: check it' }, 'ERATV') : null)),
+      h('summary', {}, h('span', { id: `${fid}-name`, class: 'vcard-name', translate: 'no' }, p.label),
+        h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: t('veh.fromEratvTitle'), translate: 'no' }, 'ERATV') : null)),
       h('div', { class: 'vcard-body' },
-        fromEratv ? h('p', { class: 'muted small' }, 'Taken from the vehicle’s ERATV type. Change it if it does not match this vehicle.') : null,
-        comment ? h('p', { class: 'muted small', id: `${fid}-help` }, comment) : h('span', { id: `${fid}-help`, hidden: true }) as HTMLElement,
+        fromEratv ? h('p', { class: 'muted small' }, t('veh.fromEratv')) : null,
+        comment ? h('p', { class: 'muted small', id: `${fid}-help`, translate: 'no' }, comment) : h('span', { id: `${fid}-help`, hidden: true }) as HTMLElement,
         input,
-        h('details', { class: 'how' }, h('summary', {}, 'How is this checked?'), ...how)));
+        h('details', { class: 'how' }, h('summary', {}, t('veh.how')), ...how)));
     return det;
   }
 
   function draw(focusId?: string) {
     const v = vehicle();
     const meta = lastMeta();
-    if (!v) { root.replaceChildren(h('p', { class: 'muted' }, 'This vehicle is no longer in this browser.')); return; }
+    if (!v) { root.replaceChildren(h('p', { class: 'muted' }, t('veh.gone'))); return; }
     const values = v.values ?? {};
     const rules = meta?.rules ?? [];
     const groups = fieldsOf(rules);
     const count = checkable(rules, values);
 
     const nameIn = h('input', { type: 'text', id: 'veh-name', class: 'fld', value: v.label, maxlength: '200' }) as HTMLInputElement;
-    nameIn.addEventListener('change', () => store((x) => { x.label = nameIn.value.trim() || 'Unnamed vehicle'; }, 'veh-name'));
-    const noteIn = h('textarea', { id: 'veh-note', class: 'fld', rows: '2', maxlength: '2000', placeholder: 'Optional' }) as HTMLTextAreaElement;
+    nameIn.addEventListener('change', () => store((x) => { x.label = nameIn.value.trim() || t('veh.unnamed'); }, 'veh-name'));
+    const noteIn = h('textarea', { id: 'veh-note', class: 'fld', rows: '2', maxlength: '2000', placeholder: t('veh.optional') }) as HTMLTextAreaElement;
     noteIn.value = v.note ?? '';
     noteIn.addEventListener('change', () => store((x) => { x.note = noteIn.value.trim() || undefined; }, 'veh-note'));
-    const done = h('button', { type: 'button', class: 'btn small' }, 'Done');
+    const done = h('button', { type: 'button', class: 'btn small' }, t('veh.done'));
     done.addEventListener('click', onDone);
     const unknown = Object.keys(values).filter((k) => !groups.some((g) => g.fields.some((f) => f.param.key === k)));
 
     root.replaceChildren(...[
-      h('div', { class: 'veditor-head' }, h('h3', { id: 'veditor-title', class: 'lbl' }, `Vehicle: ${v.label}`), done),
-      v.eratv ? h('p', { class: 'muted small' }, `From ERATV type ${v.eratv}.${v.fromEratv?.length ? ` ${v.fromEratv.length} value${v.fromEratv.length === 1 ? ' is' : 's are'} marked ERATV: check them, they describe the configuration as registered.` : ''}`) : null,
-      h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'veh-name' }, 'Name'), nameIn),
-      h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'veh-note' }, 'Note'), noteIn),
+      h('div', { class: 'veditor-head' }, h('h3', { id: 'veditor-title', class: 'lbl' }, t('veh.title', { name: v.label })), done),
+      v.eratv ? h('p', { class: 'muted small' }, `${t('veh.eratv', { id: v.eratv })}${v.fromEratv?.length ? ` ${t('veh.eratvMarked', { n: v.fromEratv.length })}` : ''}`) : null,
+      h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'veh-name' }, t('veh.name')), nameIn),
+      h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'veh-note' }, t('veh.note')), noteIn),
       rules.length
-        ? h('p', { class: 'checkable', role: 'status' }, h('b', {}, `${count.can} of ${count.of}`), ' rules can be checked with this vehicle. Fill in only what you know: an empty value is not checked, and the plan says so.')
-        : h('p', { class: 'checkable', role: 'status' }, 'The planner’s rules are not loaded, so the fields cannot be shown.'),
+        ? h('p', { class: 'checkable', role: 'status' }, ...rich('veh.checkable', { can: count.can, of: count.of }))
+        : h('p', { class: 'checkable', role: 'status' }, t('veh.noRules')),
       note ? h('p', { class: 'err', role: 'alert' }, note) : null,
-      ...groups.map((g) => h('section', { class: 'vgroup', 'aria-label': g.group }, h('h4', { class: 'vgroup-title' }, g.group), ...g.fields.map((f) => card(f, values, v.fromEratv ?? [])))),
-      unknown.length ? h('p', { class: 'muted small' }, `Also kept, no rule reads them: ${unknown.join(', ')}.`) : null,
+      ...groups.map((g, gi) => h('section', { class: 'vgroup', 'aria-labelledby': `vgroup-${gi}` }, h('h4', { id: `vgroup-${gi}`, class: 'vgroup-title', translate: 'no' }, g.group), ...g.fields.map((f) => card(f, values, v.fromEratv ?? [])))),
+      unknown.length ? h('p', { class: 'muted small' }, t('veh.unknown', { keys: unknown.join(', ') })) : null,
     ].filter((x): x is HTMLElement => !!x));
     if (focusId) document.getElementById(focusId)?.focus();
   }

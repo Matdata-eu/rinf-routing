@@ -48,7 +48,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<strin
       : { method, headers: payload ? { 'Content-Type': 'application/json' } : undefined, body: payload ? JSON.stringify(payload) : undefined, signal });
   } catch (e) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-    throw new PlannerError('The planner cannot be reached.', 0);
+    throw new PlannerError('The planner cannot be reached.', 0); // i18n-ok: never shown, screens word it (ui/problem.ts)
   }
   if (!r.ok) throw new PlannerError(`${method} /api${path}: ${r.status}`, r.status, retryAfterOf(r));
   try {
