@@ -177,7 +177,10 @@ VEHICLES = {
                       "energy": NOT_ELECTRIFIED,
                       "length": 17.6},
     "hopper-1520": {"label": "Grain hopper 1520", "gauge": [1520], "gauging": ["GA"], "length": 14},
-    "hopper-1435": {"label": "Grain hopper 1435", "gauge": [1435], "gauging": ["GA"], "length": 14},
+    # A vehicle lists every profile it fits in: a GA wagon also fits GB and GC, so the grain
+    # train's common profile with its GC locomotive is GC.
+    "hopper-1435": {"label": "Grain hopper 1435", "gauge": [1435], "gauging": ["GA", "GB", "GC"],
+                    "length": 14},
 }
 
 

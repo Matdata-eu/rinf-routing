@@ -303,7 +303,9 @@
         "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
       ],
       "gaugingProfile": [
-        "http://data.europa.eu/949/concepts/gaugings/10"
+        "http://data.europa.eu/949/concepts/gaugings/10",
+        "http://data.europa.eu/949/concepts/gaugings/20",
+        "http://data.europa.eu/949/concepts/gaugings/30"
       ],
       "trainLength": 14,
       "minWheelDiameter": 840,

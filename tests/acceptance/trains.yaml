@@ -75,6 +75,6 @@ rinf:
         count: 1
         role: traction
         cab: true
-      - vehicle: {label: "Grain hopper wagon 1435", gauge: "1435", gauging: "GA", length: 14}
+      - vehicle: {label: "Grain hopper wagon 1435", gauge: "1435", gauging: ["GA", "GB", "GC"], length: 14}
         count: 32
         role: load

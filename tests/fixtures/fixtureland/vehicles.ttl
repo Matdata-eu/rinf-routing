@@ -49,4 +49,6 @@ fx:vt-hopper-1520 a era:VehicleType ; rdfs:label "Grain hopper 1520"@en ;
 fx:vt-hopper-1435 a era:VehicleType ; rdfs:label "Grain hopper 1435"@en ;
     era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
     era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
     era:lengthOfVehicle "14.0"^^xsd:double .
