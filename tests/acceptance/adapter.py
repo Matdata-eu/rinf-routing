@@ -161,6 +161,8 @@ def from_response(body: dict, diagnosis: dict | None = None) -> Answer:
                             mitigation=f.get("mitigation", []),
                         )
                     )
+            if leg.get("places"):  # the points the leg passes, segments merged or not
+                leg_route = [short(x) for x in leg["places"]]
             legs.append({"train": leg.get("train"), "route": leg_route})
             for x in leg_route:
                 if not route or route[-1] != x:

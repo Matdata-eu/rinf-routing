@@ -11,6 +11,8 @@ export interface CombinedValue {
   value: string | number | boolean | string[] | number[] | null;
   /** Vehicle ids that set the value */
   set_by?: string[];
+  /** False when the rule's scope selects no vehicle of the train: the rule is not_applicable */
+  applicable?: boolean;
 }
 
 export interface DatasetInfo {
@@ -171,7 +173,7 @@ export interface JourneyRequest {
   destination: PlaceRef;
   via?: PlaceRef[];
   avoid?: PlaceRef[];
-  /** ISO date the journey runs on, past or future; empty means today (ADR 0011) */
+  /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
   date?: string | null;
   /** trains[0] is the main train; others are alternatives */
   trains: Train[];
@@ -194,6 +196,8 @@ export interface Leg {
   length_km: number;
   est_minutes?: number | null;
   segments: Segment[];
+  /** IRIs of the operational points the leg passes, in order, first to last */
+  places?: string[];
   /** GeoJSON LineString or MultiLineString */
   geometry?: Record<string, unknown> | null;
 }
@@ -215,6 +219,17 @@ export interface Meta {
 export type Mitigation = "other_route" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data";
 
 export type NetworkLevel = "micro" | "sol" | "border" | "connector";
+
+/** One value a vehicle parameter can take (a concept of the ERA code list). */
+export interface ParamValue {
+  iri: string;
+  label: string;
+  /** The rule's compat:noneValue: 'runs where the track has none' */
+  none?: boolean;
+  /** The 'without' choice (no ETCS installed) */
+  without?: boolean;
+  without_label?: string | null;
+}
 
 export interface Place {
   iri: string;
@@ -260,6 +275,8 @@ export interface RuleInfo {
   scope?: string | null;
   mitigation?: Mitigation[];
   help?: string | null;
+  /** The vehicle values the rule reads; empty: no vehicle input */
+  vehicle?: VehicleParam[];
 }
 
 /** What one rule returns for one infrastructure element and one train. */
@@ -314,6 +331,26 @@ export interface VehicleGroup {
   count?: number;
   kind?: GroupKind;
   roles?: VehicleRole[];
+}
+
+/** One field of the vehicle editor: a value a rule reads from the vehicle. */
+export interface VehicleParam {
+  /** Key in Vehicle.values (the rule's rr:key) */
+  key: string;
+  /** The ERA vehicle property the value comes from (last step of compat:vehiclePath) */
+  path: string;
+  label: string;
+  datatype: "concept" | "decimal" | "integer" | "boolean" | "string";
+  /** Display symbol, e.g. m, t, A */
+  unit?: string | null;
+  /** The vehicle may list several values */
+  multiple: boolean;
+  /** For concepts: the code list, English labels */
+  values?: ParamValue[];
+  /** The ERA property's rdfs:comment */
+  comment?: string | null;
+  /** Editor section, e.g. Gauge and dimensions, Energy, Signalling */
+  group: string;
 }
 
 export type VehicleRole = "leading_cab" | "pantograph_raised";

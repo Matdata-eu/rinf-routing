@@ -3,12 +3,14 @@
 import type { Level } from '../api/types';
 import { h } from './dom';
 
-export const LEVELS: Record<Level, { label: string; colour: string; icon: string; dash?: number[] }> = {
-  A: { label: 'Compatible', colour: '#1a9850', icon: 'check' },
-  B: { label: 'No incompatibility found, data missing', colour: '#6b8aa8', icon: 'question', dash: [2, 2] },
-  C: { label: 'Operational rules not respected', colour: '#e6b800', icon: 'clock' },
-  D: { label: 'Exceptional transport may be possible', colour: '#f46d43', icon: 'warning' },
-  E: { label: 'Not compatible', colour: '#d73027', icon: 'stop' },
+// `edge` is the 2 px outline of a route line: the same hue at 60 % brightness, 4.1:1 or more against
+// the white halo, so C and D read on the light map too (#68). The ADR 0004 colours stay.
+export const LEVELS: Record<Level, { label: string; colour: string; edge: string; icon: string; dash?: number[] }> = {
+  A: { label: 'Compatible', colour: '#1a9850', edge: '#0f5b30', icon: 'check' },
+  B: { label: 'No incompatibility found, data missing', colour: '#6b8aa8', edge: '#405264', icon: 'question', dash: [2, 2] },
+  C: { label: 'Operational rules not respected', colour: '#e6b800', edge: '#8a6e00', icon: 'clock' },
+  D: { label: 'Exceptional transport may be possible', colour: '#f46d43', edge: '#924128', icon: 'warning' },
+  E: { label: 'Not compatible', colour: '#d73027', edge: '#811c17', icon: 'stop' },
 };
 
 export const LEVEL_ORDER: Level[] = ['A', 'B', 'C', 'D', 'E'];
@@ -58,12 +60,15 @@ export function levelLegend(): HTMLElement {
     ...LEVEL_ORDER.map((l) => {
       const svg = document.createElementNS(SVG, 'svg');
       svg.setAttribute('width', '26');
-      svg.setAttribute('height', '8');
+      svg.setAttribute('height', '10');
       svg.setAttribute('aria-hidden', 'true');
-      const line = document.createElementNS(SVG, 'line');
-      for (const [k, v] of Object.entries({ x1: '1', y1: '4', x2: '25', y2: '4', stroke: LEVELS[l].colour, 'stroke-width': '5', 'stroke-linecap': 'round' })) line.setAttribute(k, v);
-      if (LEVELS[l].dash) line.setAttribute('stroke-dasharray', '5 3');
-      svg.append(line);
+      // As on the map: the darker outline, then the line.
+      for (const [stroke, width] of [[LEVELS[l].edge, '9'], [LEVELS[l].colour, '5']]) {
+        const line = document.createElementNS(SVG, 'line');
+        for (const [k, v] of Object.entries({ x1: '5', y1: '5', x2: '21', y2: '5', stroke, 'stroke-width': width, 'stroke-linecap': 'round' })) line.setAttribute(k, v);
+        if (LEVELS[l].dash && width === '5') line.setAttribute('stroke-dasharray', '5 3');
+        svg.append(line);
+      }
       const row = h('details', {}, h('summary', {}, svg, levelIcon(l, 13), h('b', {}, l), ` ${LEVELS[l].label}`), h('p', {}, LEVEL_TEXT[l].help));
       return row;
     }),

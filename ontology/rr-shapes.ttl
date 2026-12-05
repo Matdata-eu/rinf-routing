@@ -19,7 +19,9 @@ rrsh: a owl:Ontology ;
 rrsh:Rule a sh:NodeShape ;
     sh:targetClass compat:Rule ;
     sh:property rrsh:key, rrsh:category, rrsh:derogable, rrsh:scope, rrsh:mitigation,
-        rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom .
+        rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
+        rrsh:paramGroup, rrsh:unit, rrsh:datatype, rrsh:requires, rrsh:impliedValue, rrsh:option,
+        rrsh:noneFrom, rrsh:linked .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -58,8 +60,8 @@ rrsh:mitigation sh:path rr:mitigation ;
 
 rrsh:group sh:path rr:group ;
     sh:minCount 1 ; sh:maxCount 1 ;
-    sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" ) ;
-    sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length or speed." .
+    sh:in ( "gauge" "energy" "signalling" "load" "length" "speed" "equipment" "brakes" ) ;
+    sh:message "A rule has exactly one rr:group: gauge, energy, signalling, load, length, speed, equipment or brakes." .
 
 rrsh:combineBy sh:path rr:combineBy ;
     sh:maxCount 1 ;
@@ -94,3 +96,64 @@ rrsh:messageWhenMissing sh:path rr:messageWhenMissing ;
     sh:pattern "^(?:[^{}]|\\{(?:edge|vehicle|setBy|element)\\})*$" ;
     sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ; sh:qualifiedMinCount 1 ;
     sh:message "rr:messageWhenMissing is a language-tagged template with an English version; placeholders are {edge}, {vehicle}, {setBy} and {element}." .
+
+rrsh:Input a sh:NodeShape ;
+    sh:targetClass rr:Input ;
+    sh:property rrsh:key, rrsh:scope, rrsh:group, rrsh:combineBy ,
+        [ sh:path compat:vehiclePath ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An input has one compat:vehiclePath." ] ;
+    sh:not [ sh:class compat:Rule ] ;
+    sh:message "An rr:Input has a key, a scope, a group and a vehicle path, and is not a compat:Rule." .
+
+rrsh:paramGroup sh:path rr:paramGroup ;
+    sh:minCount 1 ;
+    sh:languageIn ( "en" ) ;
+    sh:message "A rule has an English rr:paramGroup: its section in the vehicle editor." .
+
+rrsh:unit sh:path rr:unit ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:message "A rule has at most one rr:unit, a display symbol." .
+
+rrsh:datatype sh:path rr:datatype ;
+    sh:maxCount 1 ;
+    sh:in ( xsd:integer ) ;
+    sh:message "rr:datatype is xsd:integer when given (a number is a decimal otherwise)." .
+
+rrsh:requires sh:path rr:requires ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:boolean ;
+    sh:message "rr:requires is true or false, at most once." .
+
+rrsh:impliedValue sh:path rr:impliedValue ;
+    sh:node [
+        sh:property [ sh:path rr:path ; sh:minCount 1 ; sh:maxCount 1 ] ,
+            [ sh:path rr:when ; sh:minCount 1 ; sh:maxCount 1 ] ,
+            [ sh:path rr:value ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    ] ;
+    sh:message "An rr:impliedValue has one rr:path, one rr:when and one rr:value." .
+
+rrsh:option sh:path rr:option ;
+    sh:node [
+        sh:property [ sh:path rr:choice ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rdfs:label ; sh:minCount 1 ; sh:languageIn ( "en" ) ] ,
+            [ sh:path sh:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ,
+            [ sh:path rr:matches ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rr:maybe ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rr:anyTrack ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+        sh:or ( [ sh:path rr:matches ; sh:minCount 1 ] [ sh:path rr:anyTrack ; sh:hasValue true ] ) ;
+    ] ;
+    sh:message "An rr:option has one IRI rr:choice, an English rdfs:label, one sh:order, and rr:matches values or rr:anyTrack true." .
+
+rrsh:noneFrom sh:path rr:noneFrom ;
+    sh:maxCount 1 ;
+    sh:node [ sh:property [ sh:path compat:noneValue ; sh:minCount 1 ] ] ;
+    sh:message "rr:noneFrom names at most one rule, and that rule has a compat:noneValue." .
+
+rrsh:linked sh:path rr:linked ;
+    sh:maxCount 1 ;
+    sh:node [
+        sh:property [ sh:path rr:path ; sh:minCount 1 ; sh:maxCount 1 ] ,
+            [ sh:path rr:featureClass ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ,
+            [ sh:path rr:valuePath ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    ] ;
+    sh:message "An rr:linked has one rr:path, one IRI rr:featureClass and one rr:valuePath." .

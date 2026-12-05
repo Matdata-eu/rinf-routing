@@ -67,10 +67,20 @@ class Rule:
     group: str = ""
     mitigation: tuple[Mitigation, ...] = field(default_factory=tuple)
     ranks: int = 0  # compat:rank paths: with more than one the train gives categories, not a number
+    requires: bool = False  # rr:requires: equipment the track may require, true or false on the train
+
+    @property
+    def is_input(self) -> bool:
+        """An rr:Input: combined for the train, read by other rules, never checked itself."""
+        return self.constraint == "input"
 
     @property
     def kind(self) -> str:
         """terms, number or boolean: the shape of the train's value."""
+        if self.is_input:
+            return "number"
+        if self.requires:
+            return "boolean"
         if self.constraint in _NUMBER and self.ranks <= 1:
             return "number"
         if self.constraint in _TERMS or self.constraint in _NUMBER:
@@ -88,13 +98,14 @@ def _one(g: Graph, s: URIRef, p: URIRef) -> object:
 
 
 def parse_rules(g: Graph) -> list[Rule]:
-    """Every compat:Rule of `g`, sorted by key."""
+    """Every compat:Rule and rr:Input of `g`, sorted by key."""
     out = []
-    for s in g.subjects(RDF.type, COMPAT.Rule):
+    inputs = set(g.subjects(RDF.type, RR.Input))
+    for s in [*g.subjects(RDF.type, COMPAT.Rule), *inputs]:
         key = _one(g, s, RR.key)
         if key is None:
             raise RuleError(f"{s} has no rr:key")
-        cat = _one(g, s, RR.category)
+        cat = _one(g, s, RR.category) if s not in inputs else RR.Operational
         if cat not in (RR.Technical, RR.Operational):
             raise RuleError(f"{key}: rr:category must be rr:Technical or rr:Operational")
         scope = SCOPES.get(_one(g, s, RR.scope))
@@ -110,8 +121,9 @@ def parse_rules(g: Graph) -> list[Rule]:
             (MITIGATIONS[m] for m in g.objects(s, RR.mitigation) if m in MITIGATIONS),
             key=list(MITIGATIONS.values()).index,
         )
-        # A rule over records (compat:field) takes the train's value in its one field.
-        fields = list(g.objects(s, COMPAT.field))
+        # A rule over records (compat:field) takes the train's value in its one field without an
+        # rr:key of its own (the others read inputs, such as the pantograph spacing).
+        fields = [f for f in g.objects(s, COMPAT.field) if g.value(f, RR.key) is None]
         own = fields[0] if len(fields) == 1 else s
         constraint = _one(g, own, COMPAT.constraint)
         out.append(
@@ -122,13 +134,14 @@ def parse_rules(g: Graph) -> list[Rule]:
                 category=RuleCategory.TECHNICAL if cat == RR.Technical else RuleCategory.OPERATIONAL,
                 derogable=bool(getattr(_one(g, s, RR.derogable), "toPython", lambda: False)()),
                 scope=scope,
-                constraint=_local(constraint) if constraint is not None else "",
+                constraint="input" if s in inputs else _local(constraint) if constraint is not None else "",
                 combine_by=COMBINATIONS[by] if by is not None else None,
                 vehicle_default=float(dv) if dv is not None else None,
                 length_from=str(lf) if lf is not None else None,
                 group=str(_one(g, s, RR.group) or ""),
                 mitigation=tuple(mit),
                 ranks=len(list(g.objects(own, COMPAT.rank))),
+                requires=bool(getattr(_one(g, s, RR.requires), "toPython", lambda: False)()),
             )
         )
     return sorted(out, key=lambda r: r.key)
