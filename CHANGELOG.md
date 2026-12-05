@@ -7,6 +7,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
+- Load rules: when no load capability applies at the train's speed but a slower one allows the
+  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
+  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
 
 ## [0.4.0] - 2026-12-05
 
@@ -38,11 +41,6 @@ real data; that is part of 1.0.0.
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
-- Load rules: when no load capability applies at the train's speed but a slower one allows the
-  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
-  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
-- Findings on speed-dependent records (load capabilities, raised pantographs) name only the
-  records at the train's speed, not the slower ones the check skipped (#383).
 - Driver cover: stretches split at the operational points a leg passes (`Leg.stops`, with
   km and sections of line), so drivers can change inside a merged segment (#385).
 - Fixtureland: an overhead contact line type on every electrified track and the electric
@@ -113,9 +111,6 @@ real data; that is part of 1.0.0.
   unrelated PRs (#329).
 
 ### Fixed
-- Load rules: when no load capability applies at the train's speed but a slower one allows the
-  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
-  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
 - Web: in a browser without WebGL the app no longer stops before it starts. The map area says the
   map needs WebGL; planning, plans, trains, drivers and help work without it, and the network
   view says it needs the map (#328).
@@ -124,9 +119,6 @@ real data; that is part of 1.0.0.
   electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).
 
 ### Fixed
-- Load rules: when no load capability applies at the train's speed but a slower one allows the
-  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
-  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
 - Web on phones: the page no longer jumps while it loads (layout shift 0.18 to 0.44 down to
   under 0.02): the side panel has a fixed height, and the top bar keeps room for the environment
   switch and data version (#279). The UAT notice no longer repeats the data version.
@@ -464,9 +456,6 @@ real data; that is part of 1.0.0.
   screen.
 
 ### Fixed
-- Load rules: when no load capability applies at the train's speed but a slower one allows the
-  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
-  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
 - Network and places: edges are drawn along their section or element on PROD (section edges
   with a geometry 13,540 → 128,990), and places have a position: a point's position is read from
   its net reference when it has none of its own, as most RINF points do (#170).
