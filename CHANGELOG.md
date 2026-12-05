@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- `GET /api/meta`: `VehicleParam.era_factor` converts an ERATV value to the rule's unit (axle
+  load: kg to t), for the vehicle editor's ERATV import (#143).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.

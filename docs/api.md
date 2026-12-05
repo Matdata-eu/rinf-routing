@@ -55,6 +55,10 @@ class, scope, mitigations, help text and `vehicle`, the values the rule reads fr
   property it comes from (the last step of the rule's `compat:vehiclePath`, or its field's).
 - `datatype`: `concept` (pick from `values`, several allowed: `multiple`), `decimal`, `integer`
   (`rr:datatype xsd:integer`) or `boolean`; `unit` from `rr:unit`; `group` from `rr:paramGroup`.
+- `era_factor`: multiply the ERA property's value, as ERATV gives it, by this to get the value in
+  `unit` (the rule's `compat:factor`). Only axle load has one (0.001: ERATV in kg, the rules in t);
+  for every other parameter ERATV and the rules use the same unit (#143, as RINF Atlas's
+  `atlas:pathFactor`).
 - `values` (concepts): the ERA code list of the track property the rule compares with
   (`era:inSkosConceptScheme`, deprecated concepts left out), with English labels; the rule's
   `compat:noneValue` first, marked `none`. `comment` is the ERA property's `rdfs:comment`, else

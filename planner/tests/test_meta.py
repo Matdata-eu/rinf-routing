@@ -81,6 +81,7 @@ async def test_parameters_carry_datatype_unit_group_and_code_list():
         "t",
         "Load",
     )
+    assert axle.era_factor == 0.001 and current.era_factor is None  # ERATV gives kg, the rule t (#143)
     (supply,) = infos["energySupplySystem"].vehicle
     assert supply.values[0].none and supply.values[0].label == "Not electrified"
     (head,) = infos["pantographHead"].vehicle
