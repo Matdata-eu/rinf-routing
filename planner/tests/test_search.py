@@ -152,7 +152,11 @@ def test_rank_by_level_then_length_then_tier_and_keep_the_shortest():
 
 
 class FakeSnapper:
-    async def snap(self, env, ref):
+    def __init__(self):
+        self.days = []
+
+    async def snap(self, env, ref, day=None):
+        self.days.append(day)
         op = ref.iri
         return Snapped(ref=ref, vertices=[op], label=op, depart=[op], arrive=[op], network_level=SOL, place_iri=op)
 
@@ -208,6 +212,28 @@ async def test_diagnosis_when_no_plan_reaches_the_accepted_level():
     assert [p.level for p in res.plans] == [Level.E] and res.diagnosis_available
 
 
+async def test_the_response_states_the_date_and_the_places_snap_on_it(monkeypatch):
+    monkeypatch.setattr(search.validity, "today", lambda: "2026-12-05")
+    snapper = FakeSnapper()
+    res = await search.search(request(), snapper, FakeRouter(), FakeReporter())
+    assert res.date == "2026-12-05" and snapper.days == [None, None]
+    req = request()
+    req.date = "2027-01-02"
+    snapper = FakeSnapper()
+    res = await search.search(req, snapper, FakeRouter(), FakeReporter())
+    assert res.date == "2027-01-02" and snapper.days == ["2027-01-02"] * 2
+
+
+def test_place_endpoints_answer_422_for_a_bad_date():
+    from fastapi.testclient import TestClient
+
+    from rinf_routing import main
+
+    with TestClient(main.app) as c:
+        for url in ("/api/places?q=x&date=2026-02-30", "/api/places/nearest?lon=4&lat=51&date=tomorrow"):
+            assert c.get(url).status_code == 422, url
+
+
 def test_endpoint_answers_404_for_a_place_off_the_network(monkeypatch):
     from fastapi.testclient import TestClient
 
@@ -215,7 +241,7 @@ def test_endpoint_answers_404_for_a_place_off_the_network(monkeypatch):
     from rinf_routing.network import places
 
     class Off:
-        async def snap(self, env, ref):
+        async def snap(self, env, ref, day=None):
             raise places.NotSnappable(f"{ref.iri} is not on the routing network")
 
     monkeypatch.setattr(main, "_engine", lambda: (Off(), FakeRouter(), FakeReporter()))

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from rinf_routing import datasets
 from rinf_routing.config import Settings
 from rinf_routing.network import build, places, rule_data, sync, tiers, validity
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
@@ -157,3 +158,10 @@ async def test_one_network_per_validity_window(tt):
     assert [p.iri for p in zulu] == [f"{EX}Z"]
     near = await places.nearest(tt, DS, 10.6, 59.0)
     assert f"{EX}Z2099" not in [p.iri for p in near] and near[0].iri == f"{EX}Z"
+    # On a date of the future version, the place search and a map click find that one (#93).
+    assert [p.iri for p in await places.search(tt, DS, "zulu", day="2099-06-01")] == [f"{EX}Z2099"]
+    near = await places.nearest(tt, DS, 10.6, 59.0, day="2099-06-01")
+    assert f"{EX}Z" not in [p.iri for p in near] and f"{EX}Z2099" in [p.iri for p in near]
+    used = await datasets.used(tt, DS, "no-such-dataset", [f"{EX}Z2099", f"{EX}A", "not an iri"])
+    assert [d.graph for d in used] == ["http://data.europa.eu/949/graph/9001", "http://data.europa.eu/949/graph/9003"]
+    assert used[0].label == "9001" and used[0].published is None
