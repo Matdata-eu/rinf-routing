@@ -4,6 +4,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Rules: the contact line type (overhead line, third rail, fourth rail) is compared with the
+  types the vehicle collects current from, so a 750 V DC overhead vehicle no longer matches a
+  750 V DC third rail (rinf-atlas#155). Network schema 18.
+
+### Fixed
+- Rules: a track that says its energy supply system or contact line does not apply
+  (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
+  electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).
+
 ### Fixed
 - Web on phones: the page no longer jumps while it loads (layout shift 0.18 to 0.44 down to
   under 0.02): the side panel has a fixed height, and the top bar keeps room for the environment

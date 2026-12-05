@@ -148,6 +148,7 @@ alternatives (#76).
 | gauge | `minWheelDiameter` | Minimum wheel diameter | Technical | AllVehicles | default |
 | gauge | `wheelSetGauge` | Track gauge | Technical | AllVehicles | default |
 | energy | `energySupplySystem` | Power supply | Technical | RaisedPantographs | default |
+| energy | `contactLineSystemType` | Contact line type | Technical | RaisedPantographs | default |
 | energy | `maxTrainCurrent` | Maximum current drawn from the contact line | Operational | RaisedPantographs | Sum |
 | energy | `maximumContactWireHeight` | Maximum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `minimumContactWireHeight` | Minimum contact wire height reached | Technical | RaisedPantographs | default |
@@ -264,12 +265,20 @@ evaluator:
 - A track with level 0 and another class B system fails a train without ETCS in the evaluator,
   but TripleTrail routes it (level 0 is among the train's values).
 
-`rr:noneFrom rule:energySupplySystem` (regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
+`rr:noneFrom rule:energySupplySystem` (contact line type, regenerative brake, pantograph head, contact wire heights, maximum train current) names the rule whose
 `compat:noneValue` says the system is absent: a track without a value that states that none value
 on that rule's path ("not electrified") makes the rule not applicable, with the reason in
 `rr:missingReason` ("No contact line, so the rule does not apply"), whatever the train
 (#142). A track that says nothing there is unknown, as missing data is. Only the planner's
 evaluator reads it.
+
+A track states "not electrified" in one of four ways, each read as the power supply's none
+value through `rr:impliedValue` (rinf-atlas#155): the contact line type "Not electrified"
+(`contact-line-systems/40`), `era:notApplicable era:energySupplySystem` or
+`era:notApplicable era:contactLineSystem` on the track, or `era:notApplicable
+era:contactLineSystemType` on its contact line. A contact line of another type without a
+voltage, and `era:notYetAvailable`, stay unknown. The contact line type rule leaves "Not
+electrified" to the power supply (`rr:unknownValue`), so one track does not fail twice.
 
 ### Linked features
 
