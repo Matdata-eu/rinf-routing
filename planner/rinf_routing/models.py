@@ -407,6 +407,9 @@ class Cut(_Model):
     places: list[Place] = Field(description="Operational points on the origin's side of the cut edges")
     elements: list[str] = Field(default_factory=list, description="Tracks or sections the rule leaves out")
     edges: int = Field(description="How many cut edges this rule leaves out")
+    geometry: dict | None = Field(
+        default=None, description="GeoJSON LineString or MultiLineString of the cut edges (rr:geom)"
+    )
 
 
 class Diagnosis(_Model):
@@ -420,6 +423,15 @@ class Diagnosis(_Model):
     cuts: list[Cut] = Field(default_factory=list, description="Grouped by rule, most cut edges first")
     datasets: list[DatasetUsed] = Field(
         default_factory=list, description="not-connected: the datasets of the origin and of the destination"
+    )
+    origin_area: dict | None = Field(
+        default=None,
+        description="cut-by-rule and not-connected: GeoJSON outline (concave hull on a 5 km grid, "
+        "usually a Polygon) of the network the origin reaches under the tier's rules (any train when not "
+        "connected)",
+    )
+    destination_area: dict | None = Field(
+        default=None, description="The same outline for the network joined to the destination"
     )
     leg: int = Field(default=0, description="With via points: the leg (from 0) that is cut")
     timings_ms: dict[str, float] = Field(default_factory=dict)
