@@ -125,6 +125,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the train editor has a Service field, passenger or freight, for the whole train. It
+  starts as freight for a train with load groups and says so; trains stored without it keep
+  working, and every rule then applies (#320).
 - Web: a performance budget checked in CI (#279; docs/performance.md): bundle sizes and mobile
   Lighthouse (score, LCP, TBT, CLS) on Plan, Plans, Plan detail and Network against
   `web/perf/budget.json`.
