@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Security workflow: Trivy scans the lock files and both images on PRs that change dependencies
+  and weekly; a HIGH or CRITICAL finding with a fix fails it, accepted findings go in
+  `.trivyignore.yaml` with a reason and review date. Releases carry a CycloneDX SBOM per image,
+  and Dependabot runs weekly (#432).
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
   `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
