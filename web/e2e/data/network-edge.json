@@ -1,0 +1,37 @@
+{
+ "id": "urn:fx:edge/alpha-bravo",
+ "track": "urn:fx:track/alpha-bravo",
+ "level": "E",
+ "label": "Alpha \u2013 Bravo",
+ "network": "micro",
+ "findings": [
+  {
+   "rule": "r:wheelSetGauge",
+   "key": "wheelSetGauge",
+   "result": "fail",
+   "category": "technical",
+   "derogable": false,
+   "message": "The track gauge is 1668 mm; the train needs 1435 mm.",
+   "infra_value": "1668 mm",
+   "train_value": "1435 mm"
+  },
+  {
+   "rule": "r:trainLength",
+   "key": "trainLength",
+   "result": "fail",
+   "category": "operational",
+   "derogable": false,
+   "message": "The train is 600 m long; sidings here take 550 m.",
+   "infra_value": "550 m",
+   "train_value": "600 m"
+  },
+  {
+   "rule": "r:axleLoad",
+   "key": "axleLoad",
+   "result": "pass",
+   "category": "technical",
+   "derogable": true,
+   "message": "Axle load fits."
+  }
+ ]
+}

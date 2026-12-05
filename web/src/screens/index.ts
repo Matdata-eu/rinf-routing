@@ -7,6 +7,7 @@ import { plansScreen } from './plans';
 import { trainsScreen } from './trains';
 import { detailScreen } from './detail';
 import { compareScreen } from './compare';
+import { networkScreen } from './network';
 import { h } from '../ui/dom';
 
 export interface ScreenContext {
@@ -42,7 +43,7 @@ export const SCREEN_DEFS: ScreenDef[] = [
   plansScreen,
   detailScreen,
   compareScreen,
-  placeholder('network', 'Network', 'Every section of line coloured by what it means for your train.'),
+  networkScreen,
   trainsScreen,
   placeholder('drivers', 'Drivers', 'Your drivers with their routes and vehicle types, kept in this browser.'),
 ];

@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: the Network view (#159). Every section in the map view coloured by the level a chosen
+  train reaches on it on a chosen date (`POST /api/network/levels`), with a filter and a count
+  per level, and a note when the planner sends only part of the view. Clicking a section shows its
+  findings, worst first (`POST /api/network/edge`); two clicks on empty map start a journey
+  between them on the Plan screen. Light and dark.
 - Web: compare up to five trains on one journey (`POST /api/journeys/compare`): trains as
   columns, the rules whose result differs as rows, worst first, with each train's best plan
   level; a cell opens that train's plan. The compared trains go into the link (`cmp`), and the

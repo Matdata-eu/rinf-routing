@@ -1,0 +1,157 @@
+{
+ "type": "FeatureCollection",
+ "truncated": true,
+ "levels": {
+  "A": 2,
+  "B": 1,
+  "C": 1,
+  "E": 1,
+  "null": 1
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "id": "urn:edge:alpha-bravo",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      4,
+      50
+     ],
+     [
+      16,
+      50
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:fx:edge/alpha-bravo",
+    "track": "urn:fx:track/alpha-bravo",
+    "level": "E",
+    "network": "micro",
+    "label": "Alpha \u2013 Bravo"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:edge:bravo-charlie",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      6,
+      53
+     ],
+     [
+      14,
+      53
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:fx:edge/bravo-charlie",
+    "track": "urn:fx:track/bravo-charlie",
+    "level": "A",
+    "network": "micro",
+    "label": "Bravo \u2013 Charlie"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:edge:charlie-delta",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      14,
+      53
+     ],
+     [
+      14,
+      47
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:fx:edge/charlie-delta",
+    "track": "urn:fx:track/charlie-delta",
+    "level": "A",
+    "network": "sol",
+    "label": "Charlie \u2013 Delta"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:edge:delta-echo",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      6,
+      47
+     ],
+     [
+      14,
+      47
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:fx:edge/delta-echo",
+    "track": "urn:fx:track/delta-echo",
+    "level": "B",
+    "network": "micro",
+    "label": "Delta \u2013 Echo"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:edge:echo-foxtrot",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      6,
+      47
+     ],
+     [
+      6,
+      53
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:fx:edge/echo-foxtrot",
+    "track": "urn:fx:track/echo-foxtrot",
+    "level": "C",
+    "network": "micro",
+    "label": "Echo \u2013 Foxtrot"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "urn:edge:foxtrot-golf",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      16,
+      50
+     ],
+     [
+      18,
+      52
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:fx:edge/foxtrot-golf",
+    "track": null,
+    "level": null,
+    "network": "sol",
+    "label": null
+   }
+  }
+ ]
+}

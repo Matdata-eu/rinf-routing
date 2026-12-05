@@ -63,4 +63,8 @@ export const api = {
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
   /** Up to five trains on one journey (#160); typed in api/compare.ts. */
   compare: (req: JourneyRequest) => call<unknown>('POST', '/journeys/compare', req as unknown as Record<string, unknown>),
+  /** The level a train reaches on every edge in a box (#158); typed in api/network.ts. */
+  networkLevels: (req: Record<string, unknown>) => call<unknown>('POST', '/network/levels', req),
+  /** One edge's findings for a train (#158). */
+  networkEdge: (req: Record<string, unknown>) => call<unknown>('POST', '/network/edge', req),
 };
