@@ -1,4 +1,4 @@
-import { expect, isPlanner, META, mockPlanner, test } from './fixtures';
+import { expect, isPlanner, META, mockPlanner, test, unfold } from './fixtures';
 
 test('shell shows every screen in the navigation and switches between them', async ({ page }) => {
   await mockPlanner(page);
@@ -124,6 +124,7 @@ test('keyboard: the skip link moves focus and keeps the screen and environment',
 test('map: RINF network from TripleTrail over OpenStreetMap, OpenRailwayMap as an option', async ({ page }) => {
   await mockPlanner(page);
   await page.goto('/');
+  await unfold(page.locator('details.layer-ctrl'));
   const layers = page.getByRole('group', { name: 'Layers' });
   await expect(layers.getByLabel('RINF network')).toBeChecked();
   await expect(layers.getByLabel('OpenStreetMap')).toBeChecked();

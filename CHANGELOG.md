@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Staging: "Create the server" waits up to 10 minutes for a cancelled run to free the data
+  volume and retries a failed create; "Keep the server for a look" runs only when a server
+  was created.
 - Web: without WebGL, printing a plan no longer waits for a map picture, and the stand-in map
   is not a thenable; the print sheet says "Check needed" on a segment whose only open findings
   ask for a specific check; the estimate note describes its vehicle field (review follow-ups
@@ -20,6 +23,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Braking distance: a train's declared emergency stopping distance (ERATV 4.7.5, new input
   `emergencyStoppingDistance`, `rr:declaredFrom`) comes before the mean deceleration. It counts
   only when every vehicle declares one, and the finding says which of the two it used (#316).
+- Web: a vehicle added from ERATV gets its declared emergency stopping distance (ERATV 4.7.5),
+  the longest of its type's braking profiles, so the braking check can use it (#348).
 - Web: an About page (what the app is, who makes it, data sources and the loaded data versions,
   links, a licence placeholder) with What's new from CHANGELOG.md, and a dot on About after an
   update. A disclaimer to acknowledge on the first visit says the plans do not replace an RU's
@@ -37,6 +42,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   defines the property only for the track's contact line. Network schema 19.
 
 ### Changed
+- Web: phone layout (#339). On a touch screen every control is at least 44 × 44 px; at 720 px
+  and less the top bar is tighter, the map's layer list starts folded, the attribution stays its
+  "i" button and there is no compass. The whole e2e suite also runs on a 360 × 740 phone, and
+  e2e/phone.spec.ts checks every screen for sideways scrolling and small touch targets.
 
 - Web: the performance budget counts the best of up to three Lighthouse runs per screen
   instead of the median, and stops once a run is within budget, so runner noise no longer fails

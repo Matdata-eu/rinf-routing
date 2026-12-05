@@ -1,4 +1,4 @@
-import { expect, mockPlanner, test } from './fixtures';
+import { expect, mapAt, mockPlanner, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const from = (page: Page) => page.getByRole('combobox', { name: 'From' });
@@ -95,9 +95,9 @@ test('an example journey fills the form', async ({ page }) => {
 test('clicking the map sets From, then To', async ({ page }) => {
   await open(page);
   const canvas = page.locator('.maplibregl-canvas');
-  await canvas.click({ position: { x: 300, y: 300 } });
+  await canvas.click({ position: await mapAt(page, 0.3, 0.4) });
   await expect(from(page)).toHaveValue(/^Map point /);
-  await canvas.click({ position: { x: 500, y: 400 } });
+  await canvas.click({ position: await mapAt(page, 0.5, 0.6) });
   await expect(to(page)).toHaveValue(/^Map point /);
   await expect(page.locator('.pin')).toHaveCount(2);
 });
