@@ -360,9 +360,15 @@ class Evaluator:
         self._kinds = kinds or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
-        return self._alternatives(
-            [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules], values
-        )
+        found = [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules]
+        result = {f.key: f.result for f in found}
+        found = [
+            self._finding(r, data, focus, values.get(r.key), values, judged=True)
+            if any(result.get(k) in (PASS, FAIL) for k in r.judged_by)
+            else f
+            for r, f in zip(self.rules, found, strict=True)
+        ]
+        return self._alternatives(found, values)
 
     def _alternatives(self, findings: list[Finding], values: Mapping[str, CombinedValue]) -> list[Finding]:
         """rr:anyOf: per group of alternative rules (ETCS or class B) the best result of those the
@@ -408,11 +414,17 @@ class Evaluator:
                     out[i] = f.model_copy(update={"result": b.result, "message": f"{f.message} Not needed: {note}."})
         return out
 
-    def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
+    def _finding(
+        self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values, judged: bool = False
+    ) -> Finding:
+        """``judged``: a rule named by this rule's rr:notApplicableWhen [ rr:rule ] gave pass or
+        fail on the track, so this one is not applicable there (line category, rinf-atlas#166)."""
         node = URIRef(rule.iri)
         excluded = [
             (k, v) for k, v in rule.not_applicable_when if v in map(str, _list(getattr(values.get(k), "value", None)))
         ]
+        if judged:
+            excluded.append(("", ""))
         if excluded:  # rr:notApplicableWhen: a passenger train and the freight length (rinf-atlas#161)
             out = Outcome(
                 NOT_APPLICABLE, [], _en(self.g, node, RR.notApplicableReason) or "It does not concern the train"

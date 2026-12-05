@@ -812,3 +812,31 @@ def test_snow_ice_and_hail_writes_a_boolean_for_tripletrail():
     nominal = [t for t in profile({"snowIceHail": [ice + "S1"]}, paths).triples if path in t]
     assert len(nominal) == 1 and nominal[0].endswith('"false"^^<http://www.w3.org/2001/XMLSchema#boolean> .')
     assert not [t for t in profile({"snowIceHail": [ice + "Severe"]}, paths).triples if path in t]
+
+
+@pytest.mark.parametrize(
+    ("track", "line", "expect"),
+    [
+        ("lclc:90", "40", RuleResult.NOT_APPLICABLE),  # line category passes: it checked the axle load
+        ("lclc:40", "120", RuleResult.NOT_APPLICABLE),  # line category fails: the same
+        (None, "40", RuleResult.UNKNOWN),  # line category unknown: axle load still applies
+        ("lclc:90", None, RuleResult.PASS),  # no line category: axle load alone
+    ],
+)
+def test_axle_load_gives_way_where_the_line_category_is_judged(track, line, expect):
+    """rinf-atlas#166 (architect): rr:notApplicableWhen [ rr:rule rule:lineCategory ]: axle load
+    is not applicable only where the line category gives pass or fail; the profile writes
+    nothing for axle load when the train has a line category, and the Reporter decides."""
+    from rinf_routing.engine.stopgap.profiles import profile
+    from rinf_routing.network.rule_data import vehicle_paths
+
+    lclc = "http://data.europa.eu/949/concepts/load-capability-line-categories/"
+    lc = f"<urn:lc> era:loadCapabilityLineCategory {track} ; era:loadCapabilitySpeed 100 ." if track else ""
+    train = {"axleLoad": 20} | ({"lineCategory": [lclc + line]} if line else {})
+    f = _run("axleLoad", f"<urn:track> era:trackLoadCapability <urn:lc> . {lc}", train)
+    assert f.result is expect
+    if expect is RuleResult.NOT_APPLICABLE:
+        assert "The train's line category is checked instead" in f.message and f.set_by == []
+    paths = vehicle_paths((ROOT / "rules" / "rules.ttl").read_text())
+    axle = "http://data.europa.eu/949/staticAxleLoadNormalPayload"
+    assert bool([t for t in profile(train, paths).triples if axle in t]) is (line is None)

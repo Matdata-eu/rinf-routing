@@ -4,6 +4,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
+  driver data comes back in an error (ADR 0007, 0016; #381).
+
+### Added
+- Axle load is not applicable on a track where the line category rule gives pass or fail
+  ("The train's line category is checked instead"); where the line category is unknown, axle
+  load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
+  (rinf-atlas#166).
+
 ## [0.4.0] - 2026-12-05
 
 The first release: journeys from A to B with explanations and comparisons, staged journeys,
