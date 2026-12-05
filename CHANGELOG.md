@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: when no plan reaches the levels the user accepts, the Plans screen says why
+  (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
+  rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
+  what would help. The cut places are marked on the map (#157).
 - Web: the journey's date: today by default, any past or future date, and the days the RINF
   data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
   planner has it). The date goes into the request, the link and the journey's title; Plan
