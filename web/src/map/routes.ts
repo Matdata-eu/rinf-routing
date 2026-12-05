@@ -1,8 +1,9 @@
 // Plans on the map: every segment coloured by its outcome level, with a dashed line for B and the
 // level's icon at the segment's middle, so colour is never the only carrier (ADR 0004).
-import * as maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
+import { boundsOf } from './lib';
 import type { Level, Plan } from '../api/types';
-import { whenStyle } from './index';
+import { whenStyle } from './style';
 import { isDark, offThemeChange, onThemeChange } from '../state/theme';
 import { LEVEL_ICON, LEVEL_ORDER, LEVELS } from '../ui/levels';
 import { HANDOVER_TEXT, handoverPoint, handoverText, isStagedPlan, legColour } from '../ui/legs';
@@ -196,7 +197,7 @@ export function showPlans(map: maplibregl.Map) {
       if (marked) return; // a marked segment keeps the view it asked for
       const pts = plans.flatMap((p) => p.legs.flatMap((l) => lines(l.geometry)));
       if (!pts.length) return;
-      const b = pts.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(pts[0], pts[0]));
+      const b = boundsOf(pts);
       // Keep the routes clear of the level legend at the bottom left on wide maps.
       const wide = map.getContainer().clientWidth > 700;
       // ... and above the strip along the route, when Plan detail shows it.
@@ -213,7 +214,7 @@ export function showPlans(map: maplibregl.Map) {
       map.getContainer().dataset.marked = part.length > 1 ? `${fromKm}-${toKm}` : ''; // what is marked, for tests and styles
       (map.getSource('plan-hl') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: part.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: part } }] : [] });
       if (zoom && part.length > 1) {
-        const b = part.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(part[0], part[0]));
+        const b = boundsOf(part);
         map.fitBounds(b, { padding: { top: 80, right: 80, left: 80, bottom: 80 + stripHeight() }, maxZoom: 11, duration: 0 });
       }
     },

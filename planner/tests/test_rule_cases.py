@@ -55,7 +55,7 @@ def test_four_cases(key):
     want = RESULTS
     if RULES.value(_rule(key), RR.whenMissing) == RR.NotApplicable:
         want = (RESULTS - {"unknown"}) | {"not_applicable"}
-    if _never_fails(_rule(key)):  # every choice accepts every track value, at worst as maybe (#214)
+    if RULES.value(_rule(key), RR.checkOnly) is not None or _never_fails(_rule(key)):  # never fails (#212, #214)
         want = want - {"fail"}
     assert {c["expect"] for c in doc["cases"]} >= want
     for c in doc["cases"]:

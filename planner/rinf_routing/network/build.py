@@ -76,7 +76,9 @@ ROUTING_DATASET = "routing"
 # 23: rinf-atlas#166 rr:notApplicableWhen [ rr:rule ] on axle load in the rules graph
 # 24: rinf-atlas#213 snow, ice and hail rule (era:hasSevereWeatherConditions rule data)
 # 25: rinf-atlas#214 hot axle box rule data, booleans copied in canonical form
-SCHEMA_VERSION = 25
+# 26: rinf-atlas#212 standstill current rule data (era:maxCurrentStandstillPantograph)
+# 27: #218 curated LHS border point (km 0 at the Bug, 1520 mm only, no transfer)
+SCHEMA_VERSION = 27
 
 
 @dataclass
