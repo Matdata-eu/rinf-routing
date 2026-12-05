@@ -20,6 +20,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Findings name a concept by its English label ("1435 mm", "GC") instead of its code ("40"),
   read from the environment's ERA vocabulary and kept between requests (#120).
+- Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
+  tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
+  batches of tracks side by side (#25's under-2 s target).
 - Rules: the power supply cases name the systems as RINF tracks and ERATV vehicle types both
   publish them (`energy-supply-systems/AC10`, `DC30`), not an invented `rinf/AC25000` form (#125).
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
