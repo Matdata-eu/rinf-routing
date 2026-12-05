@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
+  steady state and the cold time is reported as information.
 - Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
   them and takes the first match (or says there is none) instead of doing nothing.
 - Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
