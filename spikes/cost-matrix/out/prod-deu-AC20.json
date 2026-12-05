@@ -1,0 +1,34 @@
+{
+  "env": "prod",
+  "date": "2026-12-05",
+  "network": "http://w3id.org/rinf-routing/ns#net-hybrid/2026-12-01",
+  "n": 40,
+  "candidates": 19213,
+  "tier": 2,
+  "country": "http://publications.europa.eu/resource/authority/country/DEU",
+  "energy": "AC20",
+  "matrix_unfiltered": {
+    "s": 0.038,
+    "pairs": 156
+  },
+  "profile": {
+    "s": 0.095,
+    "vehicle": "urn:rr:profile:19273fb91d0827877b36d1c9f61eb647268013ebe7f5a88708119ff052d39446",
+    "rules": "http://w3id.org/rinf-routing/graph/rules"
+  },
+  "matrix_filtered": {
+    "cold_s": 2.823,
+    "warm_s": [
+      0.003,
+      0.002,
+      0.002
+    ],
+    "warm_median_s": 0.002,
+    "pairs": 72,
+    "of_pairs": 1560
+  },
+  "one_to_many_sequential_s": 0.089,
+  "one_to_many_parallel_s": 0.067,
+  "one_to_many_pairs": 72,
+  "agree": true
+}

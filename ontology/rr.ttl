@@ -282,6 +282,8 @@ rr:RoutingNetwork a owl:Class ; rdfs:comment "A pgr:Network the planner builds p
 rr:dataVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ;
     rdfs:comment "Hash of the (graph, fingerprint) pairs the worker had loaded, or for data loaded by hand of each graph's triple count (\"hand:...\")." .
 rr:builtAt a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:dateTime .
+rr:schemaVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:integer ;
+    rdfs:comment "The planner's build.SCHEMA_VERSION the network was built with: another version rebuilds it at the next refresh, also on the same data (#171)." .
 rr:buildReport a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:comment "The build report as JSON." .
 
 rr:BorderLink a owl:Class ; rdfs:comment "A link between the networks of two infrastructure managers, derived by the planner." .
