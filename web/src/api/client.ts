@@ -1,6 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { CombinedTrain, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
+import type { CombinedTrain, CoverRequest, CoverResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
 
 export type * from './types';
 
@@ -65,6 +65,9 @@ export const api = {
   },
   /** One value per rule for the whole train, with the vehicles that set it (docs/api.md). */
   combine: (train: Train) => call<CombinedTrain>('POST', '/trains/combine', train as unknown as Record<string, unknown>, { withEnv: false }), // a Train has no env
+  /** Which drivers can take which stretch of a plan, and the smallest cover (ADR 0016). The body
+   *  holds personal data: sent only when the user asks, never stored. */
+  cover: (req: CoverRequest) => call<CoverResponse>('POST', '/drivers/cover', req as unknown as Record<string, unknown>),
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
   /** Where and why the network is cut, when no plan reaches the accepted level (docs/api.md). */
   diagnose: (req: JourneyRequest) => call<Diagnosis>('POST', '/journeys/diagnose', req as unknown as Record<string, unknown>),

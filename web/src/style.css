@@ -501,3 +501,24 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .drv-row .field.small .fld { max-width: 12rem; }
 .drv-status:empty { display: none; }
 .drv-status { margin-top: 8px; font-size: 13px; }
+
+/* Driver cover on Plan detail (#236). */
+.cover { display: grid; gap: 10px; }
+.cover-out { display: grid; gap: 14px; }
+.cover-leg { display: grid; gap: 8px; }
+.cover-leg h3 { margin: 0; font-size: 15px; }
+.cover-leg p { margin: 0; }
+.cover-parts { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
+.cover-gaps { border-left: 4px solid var(--lv-E-ink); background: var(--lv-E-bg); color: var(--lv-E-ink); border-radius: 6px; padding: 8px 10px; }
+.cover-gaps ul { margin: 4px 0 0; padding-left: 18px; }
+.cover-gaps .muted { color: inherit; }
+.cover-scroll { overflow-x: auto; }
+.cover-table { width: 100%; border-collapse: separate; border-spacing: 0 3px; table-layout: fixed; font-size: 13px; }
+.cover-table col.cover-who { width: 7.5rem; }
+.cover-table th { text-align: left; font-weight: 600; padding: 2px 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover-table thead th { color: var(--muted); font-size: 12px; text-align: center; }
+.cover-table thead th.gap { color: var(--lv-E-ink); }
+.cover-cell { text-align: center; height: 22px; padding: 0; border-right: 2px solid var(--surface); font-size: 12px; font-weight: 700; }
+.cover-cell.ok { background: var(--lv-A-bg); color: var(--lv-A-ink); }
+.cover-cell.no { background: var(--surface-2); color: var(--muted); }
+.cover-key { margin: 0; padding-left: 20px; }

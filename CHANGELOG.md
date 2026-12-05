@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: driver cover on Plan detail (#236). A Drivers tab sends my drivers (or one pool), without
+  their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
+  with its driver changes, the stretches no driver can take with the reasons, and a table of
+  who can drive each stretch, to scale. Light and dark.
 - Web: the Drivers screen (#196). It keeps a table of drivers in this browser, in the Driver
   shape of ADR 0016: code, optional name, licence category, pool, the vehicles they may drive
   (own vehicles, ERATV types or series names), route knowledge (sections of line typed or picked
