@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Report: suggestions per segment, the change that would resolve each finding (a vehicle value
+  that passes, a derogation, or RINF data) and the level the segment would then reach; a failed
+  finding says which train values would pass (`passes_with`) (#138).
 - `GET /api/meta`: `VehicleParam.era_factor` converts an ERATV value to the rule's unit (axle
   load: kg to t), for the vehicle editor's ERATV import (#143).
 - `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle

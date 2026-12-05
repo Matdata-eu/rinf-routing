@@ -128,6 +128,15 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
   with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
   sentence. All results, passes included, come from `/api/journeys/explain`.
+- A failed finding carries `passes_with` where the rule can say in one condition: the train
+  values that would pass the track (`one_of` or `all_of` the IRIs or choices in `values`,
+  `at_most`/`below`/`at_least`/`above` a number in the track's units, or `equipped`). Records,
+  ranked categories and braking distances leave it out.
+- `segment.suggestions` (#138), best resulting level first: per finding, the change that would
+  resolve it and the segment's `level` then, the other findings unchanged. `kind` is `vehicle`
+  (a value that passes, from `passes_with`, or one to enter where the train has none),
+  `derogation` (a derogable technical rule, ADR 0004) or `data` (RINF lacks the track's value).
+  The web app names the rule and its vehicle parameter from `RuleInfo` by `key`.
 - On a **section of line** the route does not pick a track: the segment takes the running track
   of the section with the best level, and its sentences end with "(at least one track of this
   section)". A section without tracks is judged on its own.

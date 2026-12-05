@@ -707,6 +707,17 @@
       "title": "Mitigation",
       "type": "array"
      },
+     "passes_with": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PassCondition"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "On a fail: the train values that would pass, when the rule can say"
+     },
      "result": {
       "$ref": "#/components/schemas/RuleResult"
      },
@@ -1165,6 +1176,39 @@
     "title": "ParamValue",
     "type": "object"
    },
+   "PassCondition": {
+    "additionalProperties": false,
+    "description": "What a train value must be to pass the track a rule failed on (issue #138).",
+    "properties": {
+     "constraint": {
+      "description": "one_of: any of values; all_of: every one of values; at_most/below/at_least/above: the number in values (track units); equipped: the equipment the track requires",
+      "enum": [
+       "one_of",
+       "all_of",
+       "at_most",
+       "below",
+       "at_least",
+       "above",
+       "equipped"
+      ],
+      "title": "Constraint",
+      "type": "string"
+     },
+     "values": {
+      "description": "IRIs, choice IRIs or a number, as strings",
+      "items": {
+       "type": "string"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "constraint"
+    ],
+    "title": "PassCondition",
+    "type": "object"
+   },
    "Place": {
     "additionalProperties": false,
     "properties": {
@@ -1513,6 +1557,14 @@
      "network_level": {
       "$ref": "#/components/schemas/NetworkLevel"
      },
+     "suggestions": {
+      "description": "Best resulting level first",
+      "items": {
+       "$ref": "#/components/schemas/Suggestion"
+      },
+      "title": "Suggestions",
+      "type": "array"
+     },
      "to_km": {
       "title": "To Km",
       "type": "number"
@@ -1537,6 +1589,54 @@
      "network_level"
     ],
     "title": "Segment",
+    "type": "object"
+   },
+   "Suggestion": {
+    "additionalProperties": false,
+    "description": "A change that would raise a segment's level (issue #138, ADR 0004).",
+    "properties": {
+     "key": {
+      "description": "The rule's key, also the vehicle parameter's (RuleInfo.vehicle)",
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "description": "vehicle: a vehicle value that passes (passes_with), or one to enter where the train has none; derogation: a derogable technical rule; data: RINF lacks the track's value",
+      "enum": [
+       "vehicle",
+       "derogation",
+       "data"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level",
+      "description": "The segment's level with this finding resolved, the others unchanged"
+     },
+     "passes_with": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PassCondition"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rule": {
+      "description": "Rule IRI",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "key",
+     "kind",
+     "level"
+    ],
+    "title": "Suggestion",
     "type": "object"
    },
    "Train": {
