@@ -73,7 +73,17 @@ jobs:
               print(f, len(Graph().parse(f)), "triples")
           PY
 
-  web:
+  monitoring:
+    name: Monitoring rules (promtool)
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      # deploy/monitoring/rules.yml parses and its burn-rate alerts pass their unit tests (#434).
+      - run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m" -w /m --entrypoint promtool prom/prometheus:v3.5.0 check rules rules.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m" -w /m --entrypoint promtool prom/prometheus:v3.5.0 test rules rules.test.yml
+      - run: python3 -m py_compile deploy/monitoring/probe.py
+
     name: Web (typecheck + build)
     runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     # One at a time on the self-hosted runner (#422, docs/operations.md, CI runners); no limit

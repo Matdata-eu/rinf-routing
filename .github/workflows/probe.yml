@@ -1,0 +1,37 @@
+# The outside probe of the public demo (#434, docs/operations.md "Service levels"): health,
+# place search and one journey through the public URL, from GitHub's runners, outside the demo
+# host. Two misses a minute apart fail the run, and GitHub mails a failed scheduled run to the
+# workflow's last editor; the run history is the availability record.
+#
+# Hourly, so it costs about 720 runner minutes a month. For a check every 5 minutes, point a
+# free uptime service at /api/health as well (docs/operations.md). Off until the repository
+# variable RR_PROBE_URL holds the demo's public URL.
+name: Probe
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Public demo answers
+    if: vars.RR_PROBE_URL != ''
+    # Always GitHub's own runner: a probe on the demo host would not see the host's network fail.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            deploy/monitoring
+            data/warmup.json
+          sparse-checkout-cone-mode: false
+      - run: python3 deploy/monitoring/probe.py "${{ vars.RR_PROBE_URL }}" --attempts 2 --gap 60

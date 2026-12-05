@@ -34,17 +34,67 @@ Process metrics (`process_*`, `python_*`) come with the client library when ther
 
 ### Alerts to set
 
+Journey errors and journey time are watched against their service levels by burn-rate alerts
+(see [Service levels](#service-levels), `deploy/monitoring/rules.yml`). The others:
+
 | Alert | Expression (PromQL) | For |
 |---|---|---|
 | Planner not ready | `probe_success{job="rinf-routing-readyz"} == 0` (blackbox probe of `/readyz`) | 15 min (longer than a build) |
-| Server errors | `sum(rate(rr_http_requests_total{status=~"5.."}[5m])) / sum(rate(rr_http_requests_total[5m])) > 0.05` | 10 min |
-| Slow journeys | `histogram_quantile(0.95, sum by (le) (rate(rr_http_request_duration_seconds_bucket{route="/api/journeys"}[15m]))) > 10` | 15 min |
 | TripleTrail failing | `sum(rate(rr_tripletrail_request_seconds_count{outcome!="ok"}[5m])) > 0.1` | 10 min |
 | Network stale | `time() - max by (env) (rr_network_built_timestamp_seconds) > 9 * 86400` | 1 h |
 | Build slower than usual | `rr_network_build_seconds > 1800` | — |
 
 ERA publishes RINF updates weekly, so a network older than nine days means the watcher or the
 sync has stopped. Tune the thresholds to what you measure.
+
+## Service levels
+
+What the public demo promises (#434). It is an evaluation instance, so these are targets to
+watch, not a contract.
+
+| Level | Target, over 30 days | Measured by |
+|---|---|---|
+| Available | 99 % of the outside probe's checks pass | The Probe workflow, or an uptime service (below) |
+| Journeys without a server error | 98 % of `POST /api/journeys` answer without a 5xx | `rr_http_requests_total` |
+| Journey time | 95 % of `POST /api/journeys` answer within 5 s | `rr_http_request_duration_seconds` (bucket `le="5"`) |
+
+5 s is the staging budget for the slowest milestone journey (RINF-02, Antwerp to Milan;
+docs/qa/README.md). Most journeys take well under 2 s.
+
+**Burn-rate alerts.** `deploy/monitoring/rules.yml` records each level's error share over 5 min,
+30 min, 1 h, 6 h and 3 days, and alerts the way the Google SRE workbook proposes:
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| `JourneyErrorBudgetBurn`, `JourneyLatencyBudgetBurn` | the budget burns 14.4× too fast over 1 h and 5 min, or 6× over 6 h and 30 min (2 % or 5 % of a month's budget gone) | page |
+| `JourneyErrorBudgetSlowBurn`, `JourneyLatencyBudgetSlowBurn` | the share has been over the level for 3 days and 6 h | ticket |
+
+The short window makes an alert stop soon after the problem does. An idle planner raises
+nothing. CI checks the file with `promtool check rules`, and `rules.test.yml` tests that the
+alerts fire on a fast burn and stay quiet when healthy or idle. Load the file into the
+Prometheus that scrapes `/metrics`.
+
+**The outside probe.** The planner's metrics stay green when the host's network, TLS or
+reverse proxy is down, so `deploy/monitoring/probe.py` checks from outside, through the public
+URL:
+
+- `GET /api/health` answers with TripleTrail up;
+- it finds Oslo S and Bergen with `/api/places`;
+- `POST /api/journeys` plans the first warm-up journey within 30 s.
+
+That journey is the public test train of `data/warmup.json`, with no personal data. A miss is
+retried a minute later, and only two misses in a row fail the probe.
+
+- **Probe workflow** (`.github/workflows/probe.yml`). It runs hourly on GitHub's runners, never
+  on the demo host. Set the repository variable `RR_PROBE_URL` to the public URL to turn it on.
+  A failed run is mailed to the workflow's last editor, and the run history is the availability
+  record. If the workflow itself stops running, the gap shows in that history.
+  Hourly costs about 720 runner minutes a month. Every 5 minutes would cost about 8,600, more
+  than a private repository's free minutes.
+- **Every 5 minutes.** Point a free uptime service (keyword monitor) at `GET <public
+  URL>/api/health` and look for `"tripletrail":true`. Have it confirm a failure before alerting,
+  which most do by checking again from a second location. This adds no load: the health check
+  is cheap and asks TripleTrail only whether it is ready.
 
 ## Logs
 

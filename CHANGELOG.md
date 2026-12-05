@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Service levels for the public demo (available 99 %, journeys without a server error 98 %,
+  journeys within 5 s 95 %), with Prometheus recording rules and multi-window burn-rate alerts
+  in `deploy/monitoring/` (checked and unit-tested in CI), and an outside probe of health, place
+  search and one journey through the public URL (#434).
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
   `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
