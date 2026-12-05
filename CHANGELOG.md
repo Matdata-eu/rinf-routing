@@ -14,6 +14,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
+  their kinds, gauges and operational point, for the map layer and the journey form.
 - Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
   transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
   `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on

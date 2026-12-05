@@ -4,9 +4,12 @@ import logging
 from pathlib import Path
 
 import httpx
+from fastapi.testclient import TestClient
 from rdflib import RDF, Graph, URIRef
 
 from rinf_routing.config import Settings
+from rinf_routing.main import app
+from rinf_routing.models import Facility, FacilityKind
 from rinf_routing.network import facilities
 from rinf_routing.network.rule_data import RR
 from rinf_routing.tripletrail import TripleTrail
@@ -71,3 +74,58 @@ async def test_a_missing_file_empties_the_graph_and_does_not_fail(tmp_path, monk
 def test_the_match_query_quotes_uopids():
     q = facilities.match_query(['PL1" } DROP ALL #'])
     assert '"PL1\\" } DROP ALL #"' in q
+
+
+def listing_tt(rows: list[dict] | None):
+    """TripleTrail answering the facilities list (None: no net-{env}, a 404) and place details."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        q = httpx.QueryParams(request.content.decode())["query"]
+        if "rr:Facility" in q:
+            if rows is None:
+                return httpx.Response(404, text="no dataset")
+            return httpx.Response(
+                200, json={"results": {"bindings": [{k: {"value": v} for k, v in r.items()} for r in rows]}}
+            )
+        b = {
+            "op": {"value": "urn:op:k"},
+            "label": {"value": "Koper Luka"},
+            "wkt": {"value": "POINT(13.73 45.55)"},
+        }
+        return httpx.Response(200, json={"results": {"bindings": [b] if "urn:op:k" in q else []}})
+
+    return TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+
+async def test_the_list_gives_kinds_gauges_and_the_matched_place_with_its_position():
+    rr = str(RR)
+    rows = [
+        {
+            "f": "http://w3id.org/rinf-routing/facility/koper-port",
+            "label": "Port of Koper",
+            "uopid": "SI44351",
+            "place": "urn:op:k",
+            "kinds": f"{rr}Transloading {rr}GaugeChange",
+            "gauges": "urn:g:30",
+        },
+        {
+            "f": "http://w3id.org/rinf-routing/facility/x",
+            "label": "Unmatched",
+            "uopid": "XX1",
+            "kinds": f"{rr}TractionChange",
+        },
+    ]
+    out = await facilities.listed(listing_tt(rows), "prod", cache_s=0)
+    koper, x = (Facility.model_validate(f) for f in out)
+    assert koper.kinds == [FacilityKind.GAUGE_CHANGE, FacilityKind.TRANSLOADING] and koper.gauges == ["urn:g:30"]
+    assert (koper.place.iri, koper.place.lon) == ("urn:op:k", 13.73) and koper.source == "curated"
+    assert x.place is None and x.kinds == [FacilityKind.TRACTION_CHANGE]
+
+
+async def test_no_network_yet_lists_no_facilities():
+    assert await facilities.listed(listing_tt(None), "prod", cache_s=0) == []
+
+
+def test_the_endpoint_refuses_an_unknown_environment():
+    with TestClient(app) as c:
+        assert c.get("/api/facilities", params={"env": "nope"}).status_code == 422
