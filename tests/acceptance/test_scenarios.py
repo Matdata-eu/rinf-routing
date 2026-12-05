@@ -15,7 +15,7 @@ import re
 import time
 
 import pytest
-from adapter import FX, Answer, from_response, to_request
+from adapter import FX, Answer, endpoint, from_response, to_request
 from loader import load_scenarios, load_trains
 
 URL = os.environ.get("RR_URL", "").rstrip("/")
@@ -83,7 +83,7 @@ def test_scenario(client, req, exp, record_property):
         record_property("cold_seconds", f"{cold:.2f}")
         print(f"cold first request: {cold:.2f} s")
     t0 = time.perf_counter()
-    r = client.post("/api/journeys", json=body)
+    r = client.post(endpoint(req), json=body)
     elapsed = time.perf_counter() - t0
     assert r.status_code == 200, f"{r.status_code}: {r.text[:500]}"
     diagnosis = None
