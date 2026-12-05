@@ -5,6 +5,9 @@ derives them after each sync, in this order (ported from spikes/network/links.py
 
 1. ``uopid``: the same UOPID declared in two graphs;
 2. ``border``: two border points (op type 90 or 140) of different graphs within the threshold;
+   else a border point and the nearest operational point of another graph within the threshold,
+   whatever its type (``border-op``: Switzerland types none of its points at the French, German
+   and Italian borders as border points, #269);
 3. ``dead-end``: an element end on micro topology with no navigable relation within the
    threshold of an operational point of another graph that has no link yet.
 
@@ -224,7 +227,18 @@ def infer(ops: list[Op], dead_ends: list[DeadEnd], threshold: float) -> tuple[li
             add(Link("border", a, hit[0], hit[1]))
             linked |= {a.iri, hit[0].iri}
 
+    # a border point the other side did not type as one: its nearest point of another graph
     op_grid = Grid(ops)
+    for a in borders:
+        if a.iri in linked or a.lon is None:
+            continue
+        # the other side may be linked already: Switzerland's points are in two graphs (0085 and
+        # 3915) under one IRI, which the uopid rule pairs
+        hit = op_grid.nearest(a.lon, a.lat, a.graph, threshold, {a.iri})
+        if hit:
+            add(Link("border-op", a, hit[0], hit[1]))
+            linked.add(a.iri)
+
     for de in dead_ends:
         hit = op_grid.nearest(de.lon, de.lat, de.graph, threshold, linked)
         if hit:
