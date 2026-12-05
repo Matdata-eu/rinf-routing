@@ -52,6 +52,7 @@ from ...models import (
     Train,
 )
 from ...network import rule_data
+from ...network.curated import CURATED_GRAPH
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
 from ...train import combine
@@ -734,36 +735,69 @@ class StopgapReporter:
         self.labels: dict[str, str | None] = {}  # concept IRI to its English label (None: has none)
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
-        elements = list(dict.fromkeys(e.element for e in route.edges))
-        # an edge without a track (a connector, a border link) names its edge id, which can look
-        # like an IRI (urn:rr:link:prod:5#0): no findings
-        linked = {
-            e.element for e in route.edges if e.network_level in (NetworkLevel.BORDER_LINK, NetworkLevel.CONNECTOR)
-        }
-        named = [e for e in elements if is_iri(e) and e not in linked]
-        if not named:
-            return {e: {} for e in elements}
-        sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)]
-        tracks = {e: [e] for e in named} | (await self._section_tracks(env, sol) if sol else {})
+        return (await self.report_many(env, [route], train))[0]
+
+    async def report_many(
+        self, env: str, routes: Sequence[Route], train: Train
+    ) -> list[dict[str, dict[str, list[Finding]]]]:
+        """``report`` for several routes of one train at once: the routes of one search share most
+        of their tracks, so each track's data is read and evaluated once (#275: two plans from
+        Antwerp to Milan, 3,255 tracks of which 1,848 distinct)."""
+        sol = list(
+            dict.fromkeys(
+                e.element
+                for route in routes
+                for e in route.edges
+                if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)
+            )
+        )
+        section_tracks = await self._section_tracks(env, sol) if sol else {}
+        per_route: list[tuple[list[str], dict[str, list[str]]]] = []
+        for route in routes:
+            elements = list(dict.fromkeys(e.element for e in route.edges))
+            # an edge without a track (a connector, a border link) names its edge id, which can look
+            # like an IRI (urn:rr:link:prod:5#0): no findings
+            linked = {
+                e.element for e in route.edges if e.network_level in (NetworkLevel.BORDER_LINK, NetworkLevel.CONNECTOR)
+            }
+            named = [e for e in elements if is_iri(e) and e not in linked]
+            own_sol = {e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE}
+            tracks = {e: [e] for e in named} | {e: section_tracks[e] for e in own_sol if e in section_tracks}
+            per_route.append((elements, tracks))
+        focus = list(dict.fromkeys(t for _, tracks in per_route for ts in tracks.values() for t in ts))
+        found = await self._findings(env, focus, train) if focus else {}
+        return [
+            {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+            for elements, tracks in per_route
+        ]
+
+    async def _findings(self, env: str, focus: list[str], train: Train) -> dict[str, list[Finding]]:
+        """Every rule's findings on each track of ``focus``."""
         combined = combine(self.rules, train)
-        focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
-        data = Graph()
         gate = asyncio.Semaphore(PARALLEL)
 
         async def one(query: str) -> str:
             async with gate:
                 return await self.tt.construct(net_dataset(env), query)
 
-        parts = await asyncio.gather(  # one query per rule chain and batch of tracks, side by side
-            *(
-                one(data_query(focus[i : i + BATCH], [chain]))
-                for i in range(0, len(focus), BATCH)
-                for chain in self.chains
-            )
+        parts, curated = await asyncio.gather(  # one query per rule chain and batch of tracks, side by side
+            asyncio.gather(
+                *(
+                    one(data_query(focus[i : i + BATCH], [chain]))
+                    for i in range(0, len(focus), BATCH)
+                    for chain in self.chains
+                )
+            ),
+            self._curated(env, focus),
         )
+        data = Graph()
+        # chains sharing a first step return its triples again: parse each line once (#275). Blank
+        # node labels are scoped to their document, so a part with one is parsed on its own.
+        plain = [nt for nt in parts if "_:" not in nt]
+        data.parse(data="\n".join(dict.fromkeys(line for nt in plain for line in nt.splitlines() if line)), format="nt")
         for nt in parts:
-            data.parse(data=nt, format="nt")
-        curated = await self._curated(env, focus)
+            if "_:" in nt:
+                data.parse(data=nt, format="nt")
         labels = await self._labels_of(env, data, combined)
         vehicles = {v.id: v.label for v in train.vehicles}
         kinds = group_kinds(train)
@@ -772,24 +806,26 @@ class StopgapReporter:
         for t in focus:
             sig = _signature(data, URIRef(t))
             if sig in same:
-                found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
+                # model_construct: the copies are of validated findings, and model_copy took 1 s here (#275)
+                found[t] = [type(f).model_construct(**{**f.__dict__, "elements": [t]}) for f in same[sig]]
             else:
                 found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles, kinds)
         for t, sources in curated.items():  # #225
             found[t] = [*found[t], not_in_rinf(t, sources)]
-        return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+        return found
 
     async def _curated(self, env: str, focus: Sequence[str]) -> dict[str, list[str]]:
         """The curated tracks among ``focus`` (network/curated.py), with their sources."""
         out: dict[str, list[str]] = {}
-        for i in range(0, len(focus), BATCH):
-            values = " ".join(f"<{t}>" for t in focus[i : i + BATCH])
-            rows = await self.tt.select(
-                net_dataset(env),
-                f"""SELECT ?t ?s WHERE {{ VALUES ?t {{ {values} }}
-  ?t <{RR.curated}> true . OPTIONAL {{ ?t <http://purl.org/dc/terms/source> ?s }} }}""",
-            )
-            for r in rows:
+        # the curated graph only: a few dozen triples, where the default graph took 0.4 s a batch (#275)
+        rows = await self.tt.select(
+            net_dataset(env),
+            f"""SELECT ?t ?s WHERE {{ GRAPH <{CURATED_GRAPH}> {{
+  ?t <{RR.curated}> true . OPTIONAL {{ ?t <http://purl.org/dc/terms/source> ?s }} }} }}""",
+        )
+        wanted = set(focus)
+        for r in rows:
+            if r["t"] in wanted:
                 out.setdefault(r["t"], [])
                 if r.get("s"):
                     out[r["t"]].append(r["s"])

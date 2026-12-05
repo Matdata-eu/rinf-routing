@@ -307,7 +307,11 @@ async def _plans(
     candidates = distinct(found)
 
     t1 = time.perf_counter()
-    reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
+    many = getattr(reporter, "report_many", None)  # one read of the tracks the candidates share (#275)
+    if many is not None:
+        reports = await many(req.env, [c.route for c in candidates], train)
+    else:
+        reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
     timings["report"] = _ms(t1)
 
     plans = rank([_plan(c, f, train.id) for c, f in zip(candidates, reports, strict=True)], req.options.max_plans)

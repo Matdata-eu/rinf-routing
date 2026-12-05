@@ -42,8 +42,9 @@ export function compareCsv(res: CompareResponse, trains: Train[]): string {
   const label = (id: string) => trains.find((tr) => tr.id === id)?.label ?? id;
   const rows = [
     ['rule_key', 'rule', ...res.trains.map((c) => label(c.train))], // i18n-ok: column keys
-    ['', t('cmp.csvLevel'), ...res.trains.map((c) => c.level ?? t('cmp.csvNoRoute'))],
-    ['', t('cmp.csvLength'), ...res.trains.map((c) => (c.plan ? String(Math.round(c.plan.length_km * 10) / 10) : ''))],
+    // Data for other tools: stable codes whatever the screen's language (#278); no route = empty.
+    ['', 'best_plan_level', ...res.trains.map((c) => c.level ?? '')], // i18n-ok: a stable key
+    ['', 'best_plan_length_km', ...res.trains.map((c) => (c.plan ? String(Math.round(c.plan.length_km * 10) / 10) : ''))],
     ...res.rules.map((r) => [r.key, ruleLabel(r.key), ...res.trains.map((c) => r.results[c.train] ?? '')]),
   ];
   return `﻿${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
