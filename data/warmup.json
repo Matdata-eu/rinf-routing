@@ -1,0 +1,101 @@
+[
+ {
+  "env": "prod",
+  "origin": "Oslo S",
+  "destination": "Bergen",
+  "train": {
+   "id": "emu-norway-15kv",
+   "label": "emu-norway-15kv",
+   "vehicles": [
+    {
+     "id": "v0",
+     "label": "EMU 15 kV 16.7 Hz",
+     "values": {
+      "wheelSetGauge": [
+       "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "energySupplySystem": [
+       "http://data.europa.eu/949/concepts/energy-supply-systems/AC20"
+      ],
+      "gaugingProfile": [
+       "http://data.europa.eu/949/concepts/gaugings/30"
+      ],
+      "trainLength": 108.0
+     }
+    }
+   ],
+   "groups": [
+    {
+     "vehicle": "v0",
+     "count": 1,
+     "kind": "traction",
+     "roles": [
+      "leading_cab",
+      "pantograph_raised"
+     ]
+    }
+   ],
+   "values": {}
+  }
+ },
+ {
+  "env": "prod",
+  "origin": "Antwerpen-Noord",
+  "destination": "Milano Smistamento",
+  "train": {
+   "id": "freight-multisystem-600",
+   "label": "freight-multisystem-600",
+   "vehicles": [
+    {
+     "id": "v0",
+     "label": "Multi-system locomotive",
+     "values": {
+      "wheelSetGauge": [
+       "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "energySupplySystem": [
+       "http://data.europa.eu/949/concepts/energy-supply-systems/AC20",
+       "http://data.europa.eu/949/concepts/energy-supply-systems/AC10",
+       "http://data.europa.eu/949/concepts/energy-supply-systems/DC30"
+      ],
+      "gaugingProfile": [
+       "http://data.europa.eu/949/concepts/gaugings/30"
+      ],
+      "trainLength": 19.0
+     }
+    },
+    {
+     "id": "v1",
+     "label": "Intermodal wagon",
+     "values": {
+      "wheelSetGauge": [
+       "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "gaugingProfile": [
+       "http://data.europa.eu/949/concepts/gaugings/30"
+      ],
+      "trainLength": 20.0
+     }
+    }
+   ],
+   "groups": [
+    {
+     "vehicle": "v0",
+     "count": 1,
+     "kind": "traction",
+     "roles": [
+      "leading_cab",
+      "pantograph_raised"
+     ]
+    },
+    {
+     "vehicle": "v1",
+     "count": 29,
+     "kind": "load",
+     "roles": []
+    }
+   ],
+   "values": {}
+  }
+ }
+]

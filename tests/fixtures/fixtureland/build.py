@@ -67,6 +67,7 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "maximumBrakingDistance": 1200,
     "hasSevereWeatherConditions": False,  # snowIceHail (rinf-atlas#213)
     "hasHotAxleBoxDetector": False,  # hotAxleBox (rinf-atlas#214)
+    "permittedContactForce": '"N/A"',  # contactForce: a placeholder, nothing to check (rinf-atlas#212)
     "minimumHorizontalRadius": 300,
     "temperatureRange": f"<{TEMP}20>",
     "voiceRadioCompatible": f"<{VOICE_20}>",
@@ -79,6 +80,7 @@ OVERHEAD = ERA + "concepts/contact-line-systems/10"  # overhead contact line
 CONTACT_LINE_FULL = {  # on every contact line with an energy supply
     "contactLineSystemType": f"<{OVERHEAD}>",
     "maxTrainCurrent": 1000,
+    "maxCurrentStandstillPantograph": 300,  # standstillCurrent (rinf-atlas#212)
     "maximumContactWireHeight": 6.2,
     "minimumContactWireHeight": 5.0,
     "currentLimitationRequired": False,
@@ -122,6 +124,8 @@ PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "automaticDroppingDevice": True,
     "contactStripMaterial": [STRIP_CARBON],
     "contactLineSystemType": [OVERHEAD],
+    "standstillCurrent": 200,  # rinf-atlas#212
+    "contactForce": 90,
 }
 
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that

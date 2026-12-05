@@ -58,6 +58,10 @@ class Settings:
     rate_limit_burst: int = field(default_factory=lambda: int(_env("RR_RATE_LIMIT_BURST", "20")))
     max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "2")))
     heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
+    # Warm-up (#394): journeys each worker plans before it takes requests and after each network
+    # build; a missing file or a timeout of 0 turns it off.
+    warmup_path: str = field(default_factory=lambda: _env("RR_WARMUP_PATH", "/app/data/warmup.json"))
+    warmup_timeout_s: float = field(default_factory=lambda: float(_env("RR_WARMUP_TIMEOUT_S", "120")))
 
     def routebook_url(self, env: str) -> str | None:
         """RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's "Open in Routebook"
