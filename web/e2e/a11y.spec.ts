@@ -4,6 +4,28 @@ import DATASETS from '../src/api/fixtures/datasets-prod.json' with { type: 'json
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+const COMPARE = JSON.parse(readFileSync(new URL('./data/fx-compare.json', import.meta.url), 'utf8'));
+const CHANGE_DATES = { dates: ['2027-01-01', '2027-06-13', '2027-12-12'].map((date, i) => ({ date, starts: i + 1, ends: i })) };
+const DRIVER = { id: 'd1', code: 'D-017', pool: 'Antwerp', vehicles: [{ series: 'Vectron', valid_until: '2027-06-30' }], routes: [], languages: [{ language: 'nl', level: 'B1' }], systems: [] };
+const saved = (label: string, n: number) => ({ id: `s${n}`, label, vehicles: [{ id: 'v1', label: 'Wagon', values: {} }], groups: [{ vehicle: 'v1', count: n }] });
+
+/** The compare screen with three trains compared, ids remapped to the trains sent. */
+async function compare(page: Page) {
+  await page.route((u) => u.pathname === '/api/journeys/compare', (r) => {
+    const ids: string[] = r.request().postDataJSON().trains.map((t: { id: string }) => t.id);
+    const old: string[] = COMPARE.trains.map((t: { train: string }) => t.train);
+    const remap = (id: string) => ids[old.indexOf(id)] ?? id;
+    return r.fulfill({ json: { ...COMPARE, trains: COMPARE.trains.map((t: { train: string }) => ({ ...t, train: remap(t.train) })), rules: COMPARE.rules.map((x: { results: Record<string, string> }) => ({ ...x, results: Object.fromEntries(Object.entries(x.results).map(([k, v]) => [remap(k), v])) })) } });
+  });
+  await page.addInitScript((t) => localStorage.setItem('rr.trains', JSON.stringify(t)), [saved('Short freight', 5)]);
+  await journey(page);
+  await page.goto(page.url().replace('screen=plans', 'screen=compare'));
+  await expect(page.getByRole('heading', { name: 'Compare trains' })).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Passenger EMU/ }).check();
+  await page.getByRole('checkbox', { name: /^Short freight/ }).check();
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await expect(page.getByRole('table')).toBeVisible();
+}
 const NET_LEVELS = JSON.parse(readFileSync(new URL('./data/network-levels.json', import.meta.url), 'utf8'));
 const NET_EDGE = JSON.parse(readFileSync(new URL('./data/network-edge.json', import.meta.url), 'utf8'));
 
@@ -77,6 +99,30 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'vehicle editor');
     });
 
+    test('date choices on the plan screen', async ({ page }) => {
+      await page.route((u) => u.pathname === '/api/datasets/uat/change-dates', (r) => r.fulfill({ json: CHANGE_DATES }));
+      await page.goto('/#env=uat');
+      await expect(page.getByRole('list', { name: 'The data changes on' })).toBeVisible();
+      await page.getByRole('list', { name: 'The data changes on' }).getByRole('button').first().click();
+      await check(page, 'plan, date chosen');
+    });
+
+    test('compare trains', async ({ page }) => {
+      await compare(page);
+      await check(page, 'compare');
+    });
+
+    test('drivers: list and editor', async ({ page }) => {
+      await page.addInitScript((d) => localStorage.setItem('rr.drivers', JSON.stringify(d)), [DRIVER]);
+      await page.goto('/#screen=drivers');
+      await expect(page.getByRole('heading', { name: 'Drivers', level: 2 })).toBeVisible();
+      await check(page, 'drivers');
+      await page.getByRole('button', { name: 'New driver' }).click();
+      await page.getByRole('button', { name: '+ Add a vehicle' }).click();
+      await page.getByRole('button', { name: '+ Add route knowledge' }).click();
+      await check(page, 'driver editor');
+    });
+
     test('network view and a section\'s findings', async ({ page }) => {
       await page.route((u) => u.pathname.startsWith('/api/network/'), (r) => r.fulfill({ json: new URL(r.request().url()).pathname === '/api/network/edge' ? NET_EDGE : NET_LEVELS }));
       await page.goto('/#screen=network&env=uat');
@@ -87,17 +133,11 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'network, section findings');
     });
 
-    test('datasets dialog and placeholder screens', async ({ page }) => {
+    test('datasets dialog', async ({ page }) => {
       await page.goto('/');
       await page.getByRole('button', { name: 'data 2026-11-28' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await check(page, 'datasets dialog');
-      await page.keyboard.press('Escape');
-      for (const s of ['drivers']) {
-        await page.goto(`/#screen=${s}`);
-        await expect(page.locator('#screen-title')).toBeVisible();
-        await check(page, s);
-      }
     });
   });
 }
@@ -110,7 +150,7 @@ for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
     await page.setViewportSize(size);
     await mockPlanner(page);
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    for (const s of ['plan', 'trains', 'network']) {
+    for (const s of ['plan', 'trains', 'drivers', 'network']) {
       await page.goto(`/#screen=${s}`);
       await expect(page.locator('#screen-title')).toBeAttached();
       expect(await wide(), s).toBeLessThanOrEqual(0);
@@ -121,5 +161,12 @@ for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
     await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
     await expect(page.getByRole('tab', { name: /Findings/ })).toBeVisible();
     expect(await wide(), 'detail').toBeLessThanOrEqual(0);
+  });
+
+  test(`a11y reflow at ${size.width} px: compare`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockPlanner(page);
+    await compare(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'compare').toBeLessThanOrEqual(0);
   });
 }

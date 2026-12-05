@@ -145,7 +145,9 @@ export const compareScreen: ScreenDef = {
       const rules = res.rules.slice().sort((a, b) => worst(a) - worst(b));
       const cellButton = (c: CompareResponse['trains'][number], content: (Node | string)[], label: string) => {
         if (!c.plan) return h('span', {}, ...content);
-        const b = h('button', { type: 'button', class: 'cmp-cell', 'aria-label': label }, ...content);
+        // The name starts with what the cell shows, so speech input can say it (WCAG 2.5.3).
+        const shown = content.map((n) => (typeof n === 'string' ? n : n.textContent ?? '')).join('').replace(/\s+/g, ' ').trim();
+        const b = h('button', { type: 'button', class: 'cmp-cell', 'aria-label': `${shown}. ${label}` }, ...content);
         b.addEventListener('click', () => open(byId.get(c.train)!, c.plan!.id));
         return b;
       };
