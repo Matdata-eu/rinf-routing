@@ -22,9 +22,9 @@ cases:
           - {train: grain-ua-m62}
           - {train: grain-eu-1435}
         handovers:
-          - {kind: transloading, at_one_of: ["Zamość Bortatycze", "Biłgoraj LHS", "Sławków LHS"]}
+          - {kind: transloading, at_one_of: ["Zamość Bortatycze", "Biłgoraj", "Sławków"]}
       first_leg_km: [50, 450]
-      handover_among_plans: ["Sławków LHS"]
+      handover_among_plans: ["Sławków"]
       without_transloading:
         best: {level: E}
         findings:
