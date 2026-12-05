@@ -7,8 +7,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## [0.4.0] - 2026-12-05
 
 The first release: journeys from A to B with explanations and comparisons, staged journeys,
-and driver analysis (roadmap 0.1.0 to 0.4.0). Checked on PROD data with the M1 journeys
-(Oslo S to Bergen, Antwerp to Milan), #34.
+and driver analysis (roadmap 0.1.0 to 0.4.0). Verified on PROD data for milestone M1 only
+(Oslo S to Bergen, Antwerp to Milan, #34). M2 (explain and compare), M3 (staged journeys, #218)
+and M4 (driver analysis, #237) pass on the Fixtureland test network but are not yet verified on
+real data; that is part of 1.0.0.
 
 ### Added
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
