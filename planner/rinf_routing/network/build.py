@@ -63,7 +63,8 @@ ROUTING_DATASET = "routing"
 # 10: rinf-atlas#157 vehicle paths in the rules graph (minInServiceWheelDiameter, ...);
 # 11: rinf-atlas#159 a maximum train current of 0 left out of the rule data;
 # 12: rinf-atlas#156 brake prevention inputs in the rules graph
-SCHEMA_VERSION = 12
+# 16: rinf-atlas#162 specific check paths (rr:checkPath) in the rule data
+SCHEMA_VERSION = 16
 
 
 @dataclass

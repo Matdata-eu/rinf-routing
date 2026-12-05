@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: a track that asks for a specific check no longer passes plainly (rinf-atlas#162). Gauging
+  check locations and transversal documents, a train detection system's specific check or French
+  limitation, and structure check locations turn a pass into unknown (level B) with the new
+  mitigation `specific_check` and a "Specific check needed" message (`rr:checkPath`, replacing the
+  braking rule's `rr:caveatPath`). Network schema 16.
 - Rules: current limitation is not applicable to a train with own traction on a track without
   a contact line, like the other contact line rules, and a maximum train current of 0 A counts
   as no value (rinf-atlas#159). Network schema 11.

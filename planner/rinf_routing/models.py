@@ -60,6 +60,7 @@ class Mitigation(StrEnum):
     EXCEPTIONAL_TRANSPORT = "exceptional_transport"
     REPLAN_TRAIN = "replan_train"  # shorter, slower, other stop
     COMPLETE_DATA = "complete_data"
+    SPECIFIC_CHECK = "specific_check"  # values match, the IM asks for a specific check (rinf-atlas#162)
 
 
 class Level(StrEnum):

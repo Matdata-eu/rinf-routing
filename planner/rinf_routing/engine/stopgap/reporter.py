@@ -279,6 +279,7 @@ class Evaluator:
             out = Outcome(NOT_APPLICABLE, [])
         else:
             out = self._rule(node, data, focus, values, rule.key)
+        check = self._check(node, data, focus) if out.result is PASS else []
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
@@ -293,11 +294,13 @@ class Evaluator:
         return Finding(
             rule=rule.iri,
             key=rule.key,
-            result=out.result,
+            result=UNKNOWN if check else out.result,
             category=category,
             derogable=derogable,
-            mitigation=self._mitigation(rule, out, cv),
-            message=self._message(node, rule, out, train_value, cv) + note,
+            mitigation=[Mitigation.SPECIFIC_CHECK] if check else self._mitigation(rule, out, cv),
+            message=self._check_message(node, check)
+            if check
+            else self._message(node, rule, out, train_value, cv) + note,
             infra_value=_show(out.edge, self._labels) or None,
             train_value=_show(train_value, self._labels) or None,
             set_by=setters
@@ -308,6 +311,21 @@ class Evaluator:
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
+
+    def _check(self, node, data: Graph, focus) -> list:
+        """rr:checkPath: the track values that ask for a specific check, rr:checkIgnore left out.
+        A pass with any of them is unknown: the values match, the infrastructure manager wants a
+        specific check (architect, rinf-atlas#162)."""
+        g = self.g
+        ignore = {_key(_py(v)) for v in g.objects(node, RR.checkIgnore)}
+        found = []
+        for p in g.objects(node, RR.checkPath):
+            found += [v for v in (_py(t) for t in data.objects(focus, shacl_path(g, p))) if _key(v) not in ignore]
+        return list(dict.fromkeys(found))
+
+    def _check_message(self, node, check: list) -> str:
+        text = _en(self.g, node, RR.checkMessage) or "Specific check needed: {check}."
+        return text.replace("{check}", _show(check, self._labels))
 
     def _mitigation(self, rule: Rule, out: Outcome, cv: CombinedValue | None) -> list[Mitigation]:
         """The rule's mitigations; on a fail set only by traction groups a traction change comes
@@ -567,9 +585,6 @@ class Evaluator:
         dists = [n for n in map(_num, edge) if n is not None]
         if not dists:
             return Outcome(FAIL if fail_missing else UNKNOWN, edge)
-        caveat = g.value(b, RR.caveatPath)
-        if caveat is not None and any(_py(t) is True for t in data.objects(focus, shacl_path(g, caveat))):
-            return Outcome(UNKNOWN, edge)
         speed_path = shacl_path(g, g.value(b, RR.speedPath))
         # a line speed of 0 (or none) says nothing about the speed trains run at: left out
         line = [n for n in (_num(_py(t)) for t in data.objects(focus, speed_path)) if n]

@@ -42,6 +42,7 @@ MITIGATIONS = {
     RR.Transloading: Mitigation.TRANSLOADING,
     RR.ExceptionalTransport: Mitigation.EXCEPTIONAL_TRANSPORT,
     RR.CompleteData: Mitigation.COMPLETE_DATA,
+    RR.SpecificCheck: Mitigation.SPECIFIC_CHECK,
 }
 # compat:constraint local name -> kind of value the train carries
 _TERMS = {"hasValue", "in"}
