@@ -49,6 +49,17 @@ export function eratvValues(ttl: string, params: ParamPath[], configuration: str
   for (const p of params) {
     let found = override.get(p.path) ?? objs(vt, p.path);
     if (!found.length) found = mine.flatMap((s) => objs(s.cps, p.path));
+    // A value one node further (the meta gives a path's last step): the declared stopping
+    // distance sits on the type's braking profiles, one per load condition (#348); a number
+    // found there takes the longest, as the rule combines vehicles (rr:Max).
+    let nested = false;
+    if (!found.length) {
+      // (not into the parameter sets of other configurations)
+      const via = (s: Term) => (index.get(key(s)) ?? []).flatMap((tr) =>
+        tr[2].t === 'lit' || tr[1].v === `${ERA}configDependentParameter` ? [] : objs(tr[2], p.path));
+      found = [vt, ...mine.map((s) => s.cps)].flatMap(via);
+      nested = found.length > 0;
+    }
     if (!found.length) continue;
     const one = (o: Term): string | number | boolean | null => {
       if (p.datatype === 'boolean') return o.v === 'true' || o.v === '1';
@@ -57,6 +68,7 @@ export function eratvValues(ttl: string, params: ParamPath[], configuration: str
     };
     const list = [...new Set(found.map(one).filter((x) => x !== null))];
     if (!list.length) continue;
+    if (nested && !p.multiple && list.every((x) => typeof x === 'number')) { values[p.key] = Math.max(...(list as number[])); continue; }
     values[p.key] = (p.multiple ? list : list[0]) as Values[string];
   }
   return values;

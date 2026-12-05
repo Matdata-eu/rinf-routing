@@ -55,10 +55,16 @@ def test_four_cases(key):
         group = RULES.value(_rule(key), RR.anyOf)
         others |= {str(RULES.value(r, RR.key)) for r in RULES.subjects(RR.anyOf, group)} if group else set()
         assert set(c["train"]) <= {key, *INPUTS} | others, c
+        # a braking distance can run on the declared stopping distance alone (rr:declaredFrom, #316)
+        own = [key] + [
+            str(RULES.value(i, RR.key))
+            for b in RULES.objects(_rule(key), RR.brakingDistance)
+            for i in RULES.objects(b, RR.declaredFrom)
+        ]
         if c["expect"] == "not_checked":
             assert not c["train"].get(key)
         else:
-            assert c["train"].get(key) not in (None, [], ""), c
+            assert any(c["train"].get(k) not in (None, [], "") for k in own), c
 
 
 @pytest.mark.parametrize("key", KEYS)
@@ -69,6 +75,9 @@ def test_messages_render_with_both_values(key):
     text = str(msg).format_map(values)
     if (rule, RR.requires, None) in RULES:  # equipment: yes or no, the sentence says which
         assert "Wagon 12" in text
+    elif (rule, RR.brakingDistance, None) in RULES:
+        # the train's side is a deceleration or a declared distance: the estimate's note names it (#316)
+        assert "EDGE" in text
     else:
         assert "EDGE" in text and "TRAIN" in text
     missing = next(m for m in RULES.objects(rule, RR.messageWhenMissing) if m.language == "en")

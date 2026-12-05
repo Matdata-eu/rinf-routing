@@ -68,14 +68,32 @@ jobs:
           hcloud ssh-key create --name "$RR_SERVER" --public-key-from-file ~/.ssh/staging.pub
           hcloud volume describe "$RR_VOLUME" >/dev/null 2>&1 \
             || hcloud volume create --name "$RR_VOLUME" --size "$RR_VOLUME_GB" --location "$RR_LOCATION" --format ext4
+          # A cancelled run may still hold the volume until its "Delete the server" step (or the
+          # sweep) is done: wait up to 10 minutes for it to come free.
+          for i in $(seq 40); do
+            holder=$(hcloud volume describe "$RR_VOLUME" -o json | jq -r '.server // empty')
+            [ -z "$holder" ] && break
+            echo "::notice::volume $RR_VOLUME is still attached to server $holder, waiting"
+            sleep 15
+          done
+          [ -z "$holder" ] || { echo "::error::volume $RR_VOLUME is still attached to server $holder after 10 minutes"; exit 1; }
           created=""
           for type in $RR_SERVER_TYPES; do
-            if hcloud server create --name "$RR_SERVER" --type "$type" --image ubuntu-24.04 \
-                 --location "$RR_LOCATION" --ssh-key "$RR_SERVER" --label app=rinf-routing --label role=staging \
-                 --volume "$RR_VOLUME" --automount; then
-              created=$type; break
-            fi
-            echo "::warning::server type $type not available in $RR_LOCATION"
+            # a type the location no longer has: the next one; anything else (a locked volume,
+            # a busy API) is retried a few times before giving up on this type
+            for attempt in 1 2 3 4 5; do
+              if out=$(hcloud server create --name "$RR_SERVER" --type "$type" --image ubuntu-24.04 \
+                   --location "$RR_LOCATION" --ssh-key "$RR_SERVER" --label app=rinf-routing --label role=staging \
+                   --volume "$RR_VOLUME" --automount 2>&1); then
+                echo "$out"; created=$type; break 2
+              fi
+              echo "$out"
+              if grep -qiE "unsupported|not available|deprecated|server type|location" <<<"$out"; then break; fi
+              echo "::warning::server create failed (attempt $attempt), retrying in 30 s"
+              hcloud server delete "$RR_SERVER" >/dev/null 2>&1 || true
+              sleep 30
+            done
+            echo "::warning::server type $type not created in $RR_LOCATION"
           done
           [ -n "$created" ] || { echo "::error::none of $RR_SERVER_TYPES is available in $RR_LOCATION"; exit 1; }
           echo "::notice::staging server type $created in $RR_LOCATION"
@@ -170,7 +188,7 @@ jobs:
           ' || true
 
       - name: Keep the server for a look
-        if: always() && steps.token.outputs.present == 'true' && inputs.keep_minutes != '' && inputs.keep_minutes != '0'
+        if: always() && steps.token.outputs.present == 'true' && steps.server.outputs.ip != '' && inputs.keep_minutes != '' && inputs.keep_minutes != '0'
         env:
           KEEP_MINUTES: ${{ inputs.keep_minutes }}
         run: |

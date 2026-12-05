@@ -366,8 +366,36 @@ infrastructure manager publishes more braking requirements is unknown too, as a 
 
 It stays an estimate (rinf-atlas#164). A pass reads "compatible on this estimate" with the
 computed distance. A failure names the speed at which the train would meet the distance, since
-the usual answer is a lower speed. The vehicle's declared stopping distances (ERATV 4.7.5 and
-4.7.7) are not used yet.
+the usual answer is a lower speed.
+
+**Declared stopping distance (#316).** When the train has a declared emergency stopping distance
+*D* (the input `emergencyStoppingDistance`, `rr:declaredFrom`) and a maximum speed *V*, the rule
+uses it instead of the mean deceleration. ERATV 4.7.5 declares *D* per load condition from the
+vehicle type's maximum design speed (TSI LOC&PAS 4.2.4.5.2): one point, not a curve. The train
+runs at *v* (the lower of line speed and *V*), so the architect's rule (PR 347) is to compare at
+matching speeds and never to claim a fail that is not proven:
+
+- No gradient, *v* = *V*: *D* decides, pass or fail ("Declared emergency stopping distance from
+  *V* km/h: *D* m").
+- No gradient, *v* < *V*: the train stops sooner than *D*, so *D* within the track's distance
+  passes. Over it, the result is unknown, and the finding says that no distance is declared for
+  that speed.
+- On a gradient *D* (declared on the level) says nothing directly. The deceleration that gives
+  *D* after the response time (*D* = *V*·t + *V*²/2a), less g·i/1000, gives an estimate that can
+  pass ("compatible on this estimate"); otherwise unknown.
+- Without *V* the declared distance says nothing, so the mean deceleration counts. With neither,
+  the rule is not checked.
+
+RINF's maximum braking distance goes with the emergency brake, as the TSIs assess it. The
+maximum service brake's distance (4.7.7) is not used (architect).
+
+Combining: each unit brakes itself, so a train counts the longest declared distance of its
+vehicles (`rr:combineBy rr:Max`). It counts only when every vehicle declares one (`rr:scope
+rr:AllVehicles`). Units in general operation (locomotives, wagons) declare none, so a train with
+one of them keeps the estimate from the deceleration, and its finding says "at a mean
+deceleration of …". Without a deceleration it is not checked. Wagons rarely declare one, so this
+is the usual case for a mixed freight train for now. Combining by braked-weight percentage
+(lambda) is #349. A unit with several load conditions should give its longest distance.
 
 **Braked mass percentage (#349).** The train's λ is Σ braked mass / Σ mass · 100
 (`rr:combineBy rr:BrakedMassPercentage`). ERATV 4.7.6 gives each vehicle type a braked mass *B*

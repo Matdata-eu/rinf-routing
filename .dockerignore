@@ -1,0 +1,18 @@
+# The repository root is a build context twice: the planner image builds from it, and the web
+# image reads CHANGELOG.md from it (compose's `repo` context, #338). Keep what neither image
+# needs out of the context, so a build does not send the whole working tree to Docker.
+.git
+.github
+.env
+.env.*
+!.env.example
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/.ruff_cache
+web/dist
+web/test-results
+web/playwright-report
+spikes
+planning
