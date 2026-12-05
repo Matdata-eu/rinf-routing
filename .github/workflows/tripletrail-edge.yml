@@ -1,0 +1,83 @@
+# The planner's TripleTrail tests against TripleTrail's main branch, with each 0.3.4 workaround
+# switched off in turn (#433, planner/rinf_routing/tt_compat.py). It never blocks anything: it
+# shows which workarounds the next TripleTrail release lets us drop. docs/operations.md,
+# "TripleTrail upgrades". Functional only: a slow query (tripletrail#970, #987) passing here
+# still needs the staging run on PROD data before its setting goes off.
+name: TripleTrail edge
+
+on:
+  schedule:
+    - cron: "41 4 * * 1" # Mondays, 04:41 UTC
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: TripleTrail branch or tag to build
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  edge:
+    name: Planner tests on TripleTrail ${{ inputs.ref || 'main' }}
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
+    # One Docker build at a time on a self-hosted runner (#422).
+    concurrency:
+      group: ${{ vars.RR_RUNNER && 'self-hosted-docker' || format('{0}-{1}', github.run_id, github.job) }}
+      queue: max
+    timeout-minutes: 120
+    env:
+      TT_REF: ${{ inputs.ref || 'main' }}
+      TT_IMAGE: local/tripletrail-edge-${{ github.run_id }}
+      TT_NAME: tt-edge-${{ github.run_id }}
+      RR_TEST_TRIPLETRAIL_URL: http://127.0.0.1:17890
+      RR_TEST_TRIPLETRAIL_TOKEN: edge
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Python environment of this job
+        run: python -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - run: pip install -e './planner[dev]'
+      - name: Build TripleTrail ${{ env.TT_REF }}
+        run: |
+          docker build -t "$TT_IMAGE" "https://github.com/Matdata-eu/tripletrail.git#$TT_REF"
+          docker run --rm "$TT_IMAGE" --version | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Start it with the test datasets
+        run: |
+          docker run -d --name "$TT_NAME" -p 127.0.0.1:17890:7878 \
+            -e TRIPLETRAIL_UPDATE_TOKEN=edge -e TRIPLETRAIL_ADMIN_TOKEN=edge "$TT_IMAGE" \
+            serve --bind 0.0.0.0:7878 --location /data --support-url https://example.org/support \
+              --dataset test --dataset net-test --dataset routing --union-default-graph test \
+              --text-properties "*=http://data.europa.eu/949/opName" \
+              --text-properties "*=http://data.europa.eu/949/uopid"
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:17890/\$/ping && exit 0; sleep 2; done
+          docker logs "$TT_NAME"; exit 1
+      - name: Tests, each workaround off in turn
+        run: |
+          {
+            echo "### TripleTrail $TT_REF: planner tests with each 0.3.4 workaround off"
+            echo
+            echo "| Run | Result |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          run() { # <label> <env assignments...>
+            label="$1"; shift
+            if env "$@" pytest -q -p no:warnings planner -k tripletrail > "$RUNNER_TEMP/out.txt" 2>&1; then
+              result="pass"
+            else
+              result="fail: $(grep -E '^FAILED' "$RUNNER_TEMP/out.txt" | head -5 | sed 's/^FAILED //' | tr '\n' ' ')"
+            fi
+            echo "| $label | $result $(tail -1 "$RUNNER_TEMP/out.txt") |" >> "$GITHUB_STEP_SUMMARY"
+          }
+          run "every workaround on (as released)" RR_TT_SPLIT_VALUES_UNION=1 RR_TT_SPLIT_GRAPH_UNION=1
+          run "tripletrail#987 off (RR_TT_SPLIT_VALUES_UNION=0)" RR_TT_SPLIT_VALUES_UNION=0 RR_TT_SPLIT_GRAPH_UNION=1
+          run "tripletrail#970 off (RR_TT_SPLIT_GRAPH_UNION=0)" RR_TT_SPLIT_VALUES_UNION=1 RR_TT_SPLIT_GRAPH_UNION=0
+          run "every workaround off" RR_TT_SPLIT_VALUES_UNION=0 RR_TT_SPLIT_GRAPH_UNION=0
+      - name: Remove the container and image
+        if: always()
+        run: |
+          docker rm -f "$TT_NAME" 2>/dev/null || true
+          docker image rm -f "$TT_IMAGE" 2>/dev/null || true
+          docker builder prune -f --filter until=72h >/dev/null

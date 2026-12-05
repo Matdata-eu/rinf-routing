@@ -24,7 +24,7 @@ import logging
 from datetime import datetime
 
 from ..tripletrail import TripleTrail, TripleTrailError
-from . import build, pacing
+from . import build, guard, pacing
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +92,10 @@ async def refresh(
     pace = kw.get("pace") or pacing.Pacing()
     if built is not None and not pace.in_window(now):
         log.debug("network %s: data version %s waits for the build window %s", env, current, pace.window)
+        return None
+    # A build the guard rejected is not tried again for the same data, unless forced (#431).
+    if not guard.Thresholds().force and await build.built_version(tt, env, routing_dataset, rejected=True) == current:
+        log.debug("network %s: the build of %s was rejected; waiting for new data or RR_BUILD_FORCE", env, current)
         return None
     log.info("network %s: data version %s, built from %s: rebuilding", env, current, built)
     return await build.build(tt, env, current, routing_dataset=routing_dataset, **kw)

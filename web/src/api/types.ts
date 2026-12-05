@@ -127,10 +127,22 @@ export interface CoverRequest {
   plan: Plan;
   trains: Train[];
   drivers: Driver[];
+  /** stretches: every driver's coverage per stretch (parts) and every gap stretch (gaps), as before; runs: only the grouped runs and gap_runs, a fraction of the size with many drivers (#428) */
+  detail?: "stretches" | "runs";
 }
 
 export interface CoverResponse {
   legs: LegCover[];
+}
+
+/** Consecutive stretches with the same answer for one driver (#428). */
+export interface CoverageRun {
+  /** Index of the first stretch in the leg's stretches */
+  from_stretch: number;
+  /** Index of the last stretch, inclusive */
+  to_stretch: number;
+  ok: boolean;
+  reasons?: ("route_knowledge" | "vehicle" | "system" | "language" | "category" | "expired")[];
 }
 
 /** One rule cutting the network at one or more places. */
@@ -238,7 +250,10 @@ export interface Driver {
 
 export interface DriverCoverage {
   driver: string;
+  /** Per stretch; empty when the request asked for detail=runs */
   parts: StretchCoverage[];
+  /** parts grouped where ok and reasons stay the same */
+  runs?: CoverageRun[];
 }
 
 export interface EdgeFeature {
@@ -368,6 +383,16 @@ export interface Finding {
   passes_with?: PassCondition | null;
 }
 
+/** Consecutive stretches nobody can take (#428): one gap from a point to a point. */
+export interface GapRun {
+  from_stretch: number;
+  /** Inclusive */
+  to_stretch: number;
+  from_place: string;
+  to_place: string;
+  length_km: number;
+}
+
 export type GroupKind = "traction" | "load";
 
 export interface HTTPValidationError {
@@ -468,7 +493,10 @@ export interface LegCover {
   stretches: Stretch[];
   coverage: DriverCoverage[];
   cover: CoverPart[];
+  /** Every stretch nobody can take; empty when the request asked for detail=runs */
   gaps?: Stretch[];
+  /** gaps grouped where they follow each other */
+  gap_runs?: GapRun[];
 }
 
 /** The five outcome levels, best first. Computed, never assigned (levels.py). */
@@ -556,6 +584,8 @@ export interface NetworkReady {
   build_seconds?: number | null;
   /** Only with ?fresh=true: built by this planner's SCHEMA_VERSION from the data TripleTrail holds now; false while a rebuild is due or running */
   up_to_date?: boolean | null;
+  /** The last build the build guard rejected, if any (#431); the network in use is the one above */
+  last_rejected?: RejectedBuild | null;
 }
 
 /** One value a vehicle parameter can take (a concept of the ERA code list). */
@@ -620,6 +650,17 @@ export interface Ready {
   version: string;
   tripletrail: boolean;
   networks?: NetworkReady[];
+}
+
+/** A network build the build guard rejected as clearly worse than the network in use (#431). */
+export interface RejectedBuild {
+  data_version: string;
+  schema_version?: number | null;
+  started_at?: string | null;
+  /** Why it was rejected */
+  reasons?: string[];
+  /** Rejected after the network in use was built: the network is older than the data (rr_network_build_rejected is 1) */
+  latest: boolean;
 }
 
 export interface RouteKnowledge {

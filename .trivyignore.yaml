@@ -1,0 +1,14 @@
+# Known vulnerabilities the Security workflow (.github/workflows/security.yml, #432) accepts for
+# now. Only for a HIGH or CRITICAL finding that has a fix we cannot take yet (one without a fix
+# never fails the job). Each entry needs:
+#   id:         the CVE or GHSA id
+#   paths:      or purls:, to limit it to the package concerned (optional)
+#   statement:  why it is accepted: not reachable, fix blocked by ..., with the issue number
+#   expired_at: the review date (at most three months ahead); after it the finding fails again
+# Example:
+#   vulnerabilities:
+#     - id: CVE-2026-00000
+#       purls: ["pkg:pypi/example@1.2.3"]
+#       statement: "Only the CLI is affected; the planner never calls it (#000)"
+#       expired_at: 2027-03-01
+vulnerabilities: []

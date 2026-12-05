@@ -264,3 +264,52 @@ def test_drivers_change_at_a_point_inside_a_merged_segment():
 def test_plan_shape_is_the_journey_plan():
     assert Plan.model_validate(FX13).legs[0].segments[0].network_level is NetworkLevel.MICRO
     assert Plan.model_validate(FX13).level is Level.A
+
+
+def test_consecutive_gaps_and_equal_parts_are_grouped_into_runs():
+    """#428: Ann knows A to B only, nobody else knows anything: B to G and G to F are one gap."""
+    req = request(driver("ann", routes=[between("A", "B")]), driver("cy", vehicles=[{"vehicle": "loco-diesel"}]))
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    assert len(leg.gaps) == 2
+    assert [(g.from_stretch, g.to_stretch, g.from_place[-1], g.to_place[-1], g.length_km) for g in leg.gap_runs] == [
+        (1, 2, "B", "F", 30)
+    ]
+    ann, cy = leg.coverage
+    assert [(r.from_stretch, r.to_stretch, r.ok, r.reasons) for r in ann.runs] == [
+        (0, 0, True, []),
+        (1, 2, False, ["route_knowledge"]),
+    ]
+    assert [(r.from_stretch, r.to_stretch, r.ok) for r in cy.runs] == [(0, 2, False)]
+    assert len(ann.parts) == 3  # the per-stretch detail stays by default
+
+
+def test_detail_runs_leaves_out_the_per_stretch_lists():
+    req = request(driver("ann", routes=[between("A", "B")]))
+    req.detail = "runs"
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    assert leg.gaps == [] and [c.parts for c in leg.coverage] == [[]]
+    assert leg.gap_runs and leg.coverage[0].runs and len(leg.stretches) == 3
+
+
+def test_the_driver_changes_where_knowledge_ends_not_across_a_border_link():
+    """#237 on PROD: a border link (nothing to know) after the last stretch the first driver
+    knows goes to the next driver, so the change is at the first driver's border point."""
+    from types import SimpleNamespace
+
+    from rinf_routing.models import DriverCoverage, StretchCoverage
+
+    def st(a, b, sections):
+        return SimpleNamespace(model=SimpleNamespace(from_place=a, to_place=b, sections=sections, line_ids=[]))
+
+    strs = [st("A", "B", ["ab"]), st("B", "Bx", []), st("Bx", "C", ["bc"])]  # B and Bx: twin border points
+
+    def cov(name, oks):
+        return DriverCoverage(driver=name, parts=[StretchCoverage(stretch=i, ok=o) for i, o in enumerate(oks)])
+
+    parts, gaps = drivers.greedy_cover(strs, [cov("be", [True, True, False]), cov("lu", [False, True, True])])
+    assert [(p.driver, p.from_place, p.to_place) for p in parts] == [("be", "A", "B"), ("lu", "B", "C")]
+    assert gaps == []
+    # nobody else can take the link: the first driver keeps it, and no gap appears
+    parts, gaps = drivers.greedy_cover(strs, [cov("be", [True, True, False]), cov("lu", [False, False, True])])
+    assert [(p.driver, p.from_place, p.to_place) for p in parts] == [("be", "A", "Bx"), ("lu", "Bx", "C")]
+    assert gaps == []
