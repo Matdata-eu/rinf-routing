@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: the CSV and GeoJSON exports keep stable codes and English column names whatever the
+  language of the screens (network `micro`/`sol`/`border`/`connector`, `yes`/`no`); the compare
+  CSV's first rows are `best_plan_level` and `best_plan_length_km` (#278; docs/exports.md).
 - Network: Switzerland is linked to France, Germany and Italy. A border point that the other
   side did not type as one now links to the nearest operational point of another graph within
   300 m (`border-op`); Switzerland types none of its points at those borders as border points,
