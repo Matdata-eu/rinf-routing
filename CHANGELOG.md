@@ -15,6 +15,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Planner problems read in plain words with what to do: a network still loading after an RINF
+  update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
+  example journeys find their places in the planner by code, so they work on real data (#411).
+- The example trains carry ERA concept values (gauge, power supply, gauging) and the planner's
+  `trainLength` key: before, their plain values ("1435", "AC 15kV-16.7Hz") matched nothing in
+  real RINF data. New example: a diesel multiple unit, which the worked example uses; the
+  electric EMU stays as "why a route can fail" (#411).
 - Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
   taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
   id together with their values (#403).
@@ -28,6 +35,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
+  example diesel train and shows the result, and the electric one shows why a route can fail (#411).
 - Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on
   1520 mm only, so a grain journey can start where only broad gauge runs (#218).
 - Every rule is not applicable where the track or its contact line states `era:notApplicable`

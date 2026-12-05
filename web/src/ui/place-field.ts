@@ -1,4 +1,5 @@
 // A place input with suggestions: an ARIA combobox (arrow keys, Enter, Escape) over searchPlaces.
+import { PlannerError } from '../api/client';
 import { placeName, searchPlaces } from '../api/places';
 import type { Place } from '../api/types';
 import { h } from './dom';
@@ -68,8 +69,9 @@ export function placeField(opts: { label: string; help: string; value: PlaceValu
     pending = { id: mine, q, search };
     try {
       found = await search;
-    } catch {
-      if (mine === query) note.textContent = t('place.searchFailed');
+    } catch (e) {
+      const st = e instanceof PlannerError ? e.status : -1;
+      if (mine === query) note.textContent = st === 429 ? t('place.searchLimited') : st === 503 ? t('place.searchBusy') : t('place.searchFailed');
       return;
     } finally {
       if (pending?.id === mine) pending = null;

@@ -84,3 +84,12 @@ test('trains: with lookups turned off, the XML export is uploaded instead', asyn
   await expect(page.getByRole('article', { name: 'ERATV type 12-091-0001-4-001' })).toBeVisible();
   expect(seen).toContain('POST /api/eratv/upload?filename=type.xml');
 });
+
+test('trains: an ERATV lookup ERATV refused says why in plain words, not the planner\'s text (#411)', async ({ page }) => {
+  await eratv(page);
+  await page.route((u) => u.pathname === '/api/eratv/requests/req-1', (r) => r.fulfill({ json: { id: 'req-1', typeId: TYPE.typeId, status: 'failed', reason: 'captcha', message: 'HTTP 403 from eratv.era.europa.eu: challenge page' } }));
+  await page.getByRole('searchbox', { name: 'ERATV type' }).fill('12-091-0001-4-001');
+  await page.getByRole('button', { name: 'Look up' }).click();
+  await expect(page.getByText('ERATV asked for a human check, which this app cannot answer.')).toBeVisible();
+  await expect(page.getByText(/HTTP 403/)).toHaveCount(0);
+});
