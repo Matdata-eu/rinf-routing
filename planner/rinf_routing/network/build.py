@@ -63,8 +63,9 @@ ROUTING_DATASET = "routing"
 # 10: rinf-atlas#157 vehicle paths in the rules graph (minInServiceWheelDiameter, ...);
 # 11: rinf-atlas#159 a maximum train current of 0 left out of the rule data;
 # 12: rinf-atlas#156 brake prevention inputs in the rules graph;
-# 13: rinf-atlas#164 brake response time and gradient profile for the braking distance
-SCHEMA_VERSION = 13
+# 13: rinf-atlas#164 brake response time and gradient profile for the braking distance;
+# 14: rinf-atlas#161 freight train length: service input, rr:notApplicableWhen, rr:whenMissing
+SCHEMA_VERSION = 14
 
 
 @dataclass

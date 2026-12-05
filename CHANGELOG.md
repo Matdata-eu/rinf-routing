@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the train length rule is what RINF's value is, the freight train length without special
+  permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
+  concerned, a track without the value publishes no limit (not applicable, not unknown), and a
+  longer freight train needs a special permission (new mitigation `special_permission`, level C).
+  Network schema 14.
 - Rules: the braking distance adds the distance run during the brake response time (new input
   `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
   gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;

@@ -2296,6 +2296,7 @@
    "Mitigation": {
     "enum": [
      "other_route",
+     "special_permission",
      "traction_change",
      "transloading",
      "exceptional_transport",
