@@ -76,9 +76,14 @@ export function trainBuilder(): HTMLElement {
     if (v) values[SERVICE.key] = v; else delete values[SERVICE.key];
     current.values = values;
   }
-  /** Freight for a train with load groups and no service yet, said so beside the field. */
-  function guessService() {
-    if (current && !serviceOf(current) && !serviceGuessed && !serviceTouched && looksFreight(current)) { setService(SERVICE.freight); serviceGuessed = true; }
+  /** Freight for a new train with load groups and no service yet, said so beside the field. A
+   *  saved train is never guessed: its empty service may be a "Not said" the user chose. */
+  function guessService(): boolean {
+    if (!current || serviceOf(current) || serviceGuessed || serviceTouched || !looksFreight(current)) return false;
+    if (trains.some((x) => x.id === current!.id)) return false;
+    setService(SERVICE.freight);
+    serviceGuessed = true;
+    return true;
   }
 
   const vehicleOf = (id: string) => current?.vehicles.find((v) => v.id === id);
@@ -110,9 +115,8 @@ export function trainBuilder(): HTMLElement {
     current = t ? structuredClone(t) : null;
     serviceGuessed = false;
     serviceTouched = false;
-    guessService();
     derivePicked = null;
-    dirty = false;
+    dirty = guessService(); // a guess is a change: Save keeps it
     combined = null;
     note = '';
     draw();
@@ -317,16 +321,41 @@ export function trainBuilder(): HTMLElement {
 
   // ---------- whole-train values ----------
   function serviceField(): HTMLElement {
+    // The choices from /api/meta (rule service), else the two the planner knows (PR 319).
+    const fromMeta = lastMeta()?.rules.find((r) => r.key === SERVICE.key)?.vehicle?.[0]?.values;
+    const choices = fromMeta?.length ? fromMeta.map((v) => ({ iri: v.iri, label: v.label, data: true }))
+      : [{ iri: SERVICE.passenger, label: t('builder.servicePassenger'), data: false }, { iri: SERVICE.freight, label: t('builder.serviceFreight'), data: false }];
     const sel = h('select', { id: 'train-service', class: 'fld', 'aria-describedby': 'train-service-help' },
       h('option', { value: '' }, t('builder.serviceUnset')),
-      h('option', { value: SERVICE.passenger }, t('builder.servicePassenger')),
-      h('option', { value: SERVICE.freight }, t('builder.serviceFreight'))) as HTMLSelectElement;
+      ...choices.map((c) => h('option', { value: c.iri, ...(c.data ? { translate: 'no' } : {}) }, c.label))) as HTMLSelectElement;
     sel.value = serviceOf(current!);
     sel.addEventListener('change', () => { setService(sel.value); serviceGuessed = false; serviceTouched = true; changed(); });
     const guessed = serviceGuessed && serviceOf(current!) === SERVICE.freight;
     return h('div', { class: 'field' },
       h('label', { class: 'lbl', for: 'train-service' }, t('builder.service')), sel,
       h('div', { class: 'help', id: 'train-service-help' }, guessed ? t('builder.serviceGuessed') : t('builder.serviceHelp')));
+  }
+
+  /** The brake response time (rule brakeResponseTime, #315): seconds, empty means the planner's 2 s. */
+  function responseField(): HTMLElement {
+    const key = 'brakeResponseTime';
+    const v = current!.values?.[key];
+    const field = h('input', { id: 'train-response', class: 'fld num', type: 'number', min: '0', max: '120', step: '0.5', inputmode: 'decimal', value: v == null ? '' : String(v), 'aria-describedby': 'train-response-help train-response-err' }) as HTMLInputElement;
+    const err = h('div', { class: 'err', id: 'train-response-err' });
+    field.addEventListener('change', () => {
+      const raw = field.value.trim();
+      const n = Number(raw);
+      if (raw && (!Number.isFinite(n) || n < 0 || n > 120)) { err.textContent = t('builder.responseBad'); field.setAttribute('aria-invalid', 'true'); return; }
+      err.textContent = '';
+      field.removeAttribute('aria-invalid');
+      const values = { ...(current!.values ?? {}) };
+      if (raw) values[key] = n; else delete values[key];
+      current!.values = values;
+      changed();
+    });
+    return h('div', { class: 'field' },
+      h('label', { class: 'lbl', for: 'train-response' }, t('builder.response')), h('span', { class: 'unit-row' }, field, ' ', t('builder.seconds')),
+      h('div', { class: 'help', id: 'train-response-help' }, t('builder.responseHelp')), err);
   }
 
   // ---------- combined values ----------
@@ -388,6 +417,7 @@ export function trainBuilder(): HTMLElement {
         h('div', { class: 'train-edit' },
           h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, t('builder.name')), nameField),
           serviceField(),
+          responseField(),
           current.groups.length ? drawing() : h('p', { class: 'muted small' }, t('builder.empty')),
           lead > 0 ? h('p', { class: 'err' }, t('builder.cabNotFront')) : null,
           current.groups.length && lead < 0 ? h('p', { class: 'help' }, t('builder.noCab')) : null,

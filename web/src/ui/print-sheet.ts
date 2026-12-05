@@ -5,7 +5,7 @@
 import type { Finding, JourneyRequest, JourneyResponse, Plan, Segment } from '../api/types';
 import { h } from './dom';
 import { LEVEL_ORDER, LEVEL_TEXT, levelBadge } from './levels';
-import { findingLevel, hm, km, placeOf, segFacts } from './plan-text';
+import { findingLevel, hm, km, placeOf, segFacts, needsCheck } from './plan-text';
 import { dayEl, num, t } from '../i18n';
 
 export interface SheetInput {
@@ -81,7 +81,7 @@ export function printSheet(x: SheetInput): HTMLElement {
             h('td', {}, h('span', { translate: 'no' }, f.message),
               x.actions(f, s).length ? h('div', { class: 'ps-muted' }, x.actions(f, s).join(' ')) : null,
               (f.elements ?? []).length ? h('div', { class: 'ps-muted' }, t('print.elements', { list: f.elements!.map(lastPart).join(', ') })) : null),
-            h('td', {}, f.infra_value ?? (f.result === 'unknown' ? t('detail.noRinf') : '–')),
+            h('td', {}, f.infra_value ?? (f.result === 'unknown' && !needsCheck(f) ? t('detail.noRinf') : '–')),
             h('td', {}, f.train_value ?? (f.result === 'not_checked' ? t('detail.noValue') : '–'), f.set_by?.length ? h('div', { class: 'ps-muted' }, x.setBy(f, leg)) : null))))))),
       clean.length ? h('p', {}, t('print.passing', { n: clean.length, total: segs.length, places: clean.map(({ s }) => placeOf(s)).join(', ') })) : null,
       withFindings.length ? null : h('p', {}, t('detail.noFindings'))),

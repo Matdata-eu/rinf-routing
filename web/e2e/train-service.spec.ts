@@ -1,5 +1,6 @@
 // Passenger or freight for the whole train (#320, rule service from PR 319).
-import { expect, isPlanner, mockPlanner, test } from './fixtures';
+import { expect, isPlanner, META, mockPlanner, test } from './fixtures';
+import type { Meta } from '../src/api/types';
 import type { Page } from '@playwright/test';
 
 const FREIGHT = 'http://w3id.org/rinf-routing/ns#FreightService';
@@ -41,15 +42,28 @@ test('a train with load groups starts as freight, said so, and the choice is sav
   await expect(service).toHaveValue('');
 });
 
-test('a passenger EMU is not guessed, and a stored train without a service is guessed but kept until saved', async ({ page }) => {
+test('a passenger EMU is not guessed, and a saved train without a service stays "Not said"', async ({ page }) => {
   const old = { id: 's1', label: 'Old freight', vehicles: [{ id: 'v1', label: 'Loco', values: {} }, { id: 'v2', label: 'Wagon', values: {} }], groups: [{ vehicle: 'v1', count: 1, kind: 'traction', roles: ['leading_cab'] }, { vehicle: 'v2', count: 10, kind: 'load' }] };
   await open(page, [old]);
   await page.getByRole('combobox', { name: 'Open a train' }).selectOption({ label: 'Passenger EMU, 6 cars (example)' });
   await expect(page.getByRole('combobox', { name: 'Service' })).toHaveValue('');
-  // The stored train shows freight as a guess; until it is saved, it is kept as it was.
+  // A saved train is never guessed: its empty service may be the user's "Not said".
   await page.getByRole('combobox', { name: 'Open a train' }).selectOption({ label: 'Old freight' });
-  await expect(page.getByRole('combobox', { name: 'Service' })).toHaveValue(FREIGHT);
+  await expect(page.getByRole('combobox', { name: 'Service' })).toHaveValue('');
+  await expect(page.getByText('Not saved yet')).toHaveCount(0);
   expect((await saved(page))[0].values).toBeUndefined();
+});
+
+test('the service choices come from /api/meta when it lists the rule', async ({ page }) => {
+  const meta = { ...META, rules: [{ iri: 'http://w3id.org/rinf-routing/rules#service', key: 'service', label: 'Service', category: 'operational', derogable: false, scope: 'train', vehicle: [{ key: 'service', path: 'http://w3id.org/rinf-routing/ns#service', label: 'Service', datatype: 'concept', multiple: true, group: 'Gauge and dimensions',
+    values: [{ iri: PASSENGER, label: 'Passenger (meta)' }, { iri: FREIGHT, label: 'Freight (meta)' }] }] }] } as unknown as Meta;
+  await mockPlanner(page, meta);
+  await page.route((u) => isPlanner(u) && u.pathname === '/api/trains/combine', (r) => r.fulfill({ json: { train: 'x', values: [] } }));
+  await page.route((u) => isPlanner(u) && u.pathname === '/api/eratv', (r) => r.fulfill({ json: { lookup: true, stored: 0, ready: true, source: 'eratv' } }));
+  await page.goto('/#screen=trains');
+  await page.getByRole('combobox', { name: 'Open a train' }).selectOption({ label: 'Container train 600 m (example)' });
+  await expect(page.getByRole('combobox', { name: 'Service' }).locator('option')).toHaveText(['Not said', 'Passenger (meta)', 'Freight (meta)']);
+  await expect(page.getByRole('combobox', { name: 'Service' })).toHaveValue(FREIGHT);
 });
 
 test('a freight train over the length limit is told to ask for a special permission', async ({ page }) => {
