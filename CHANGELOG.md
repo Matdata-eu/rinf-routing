@@ -4,6 +4,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Acceptance: driver cover in the scenario runner (FX-13, M4): the drivers go to
+  /api/drivers/cover for the best plan; checks for the cover, unqualified drivers and privacy (no
+  driver data in errors or in the planner log, `RR_LOG_CMD`) (#237). RINF-08 does the same on
+  PROD (Oslo S to Bergen), with the staging planner log.
+
 ### Fixed
 - Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
   taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
