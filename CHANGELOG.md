@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Acceptance: RINF-03 (M3, #218) starts at the LHS's km 0 (1520 mm only) and checks the
+  transload plan, Sławków among the plans and the 1520 train alone without transloading; a
+  second case from Hrubieszów runs the 1435 train the whole way. New runner checks
+  `first_leg_km`, `handover_among_plans` and `without_transloading`.
 - Security workflow: Trivy scans the lock files and both images on PRs that change dependencies
   and weekly; a HIGH or CRITICAL finding with a fix fails it, accepted findings go in
   `.trivyignore.yaml` with a reason and review date. Releases carry a CycloneDX SBOM per image,
