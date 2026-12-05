@@ -15,6 +15,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   load: kg to t), for the vehicle editor's ERATV import (#143).
 - `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
   editor asks for the maximum speed (km/h) of the load capability rules (#124).
+- Rules: ETCS or class B train protection as alternatives (`rr:anyOf`, from RINF Atlas): a train
+  with both runs where the track has either, in the findings and in the route search. A train
+  without ETCS runs on its class B system under an ETCS overlay; class B "None" (`/00`) is no
+  system (#110).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.

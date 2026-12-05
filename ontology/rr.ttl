@@ -156,6 +156,9 @@ rr:datatype a owl:AnnotationProperty ;
 rr:withoutLabel a owl:AnnotationProperty ; rdfs:range xsd:string ;
     rdfs:label "without label" ;
     rdfs:comment "Label of the rule's 'without' choice in the vehicle editor (No ETCS installed)." .
+rr:anyOf a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "any of" ;
+    rdfs:comment "A name shared by alternative rules (ETCS level and class B train protection: trainProtection): a track passes them when it passes any one of them that the train has a value for, the best result of the group counting for each. A rule whose rr:withoutValue the train picked carries no system: it is no alternative for the others and passes only when another passes (a train without ETCS runs on its class B system). Ported from RINF Atlas (atlas:anyOf). For TripleTrail the build adds one rule per group over the alternatives' paths (network/tiers.py)." .
 rr:withoutValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "without value" ;
     rdfs:comment "The IRI a vehicle picks to say it does not have the system at all (No ETCS installed: etcs-levels/10, level N), labelled by rr:withoutLabel. A train whose values include it is compared with the track as if it also had the rr:withoutMatches values: a track that only has other values requires the system. Ported from RINF Atlas (atlas:withoutValue). Read by the planner's evaluator and the train profile." .

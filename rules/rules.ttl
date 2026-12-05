@@ -228,8 +228,9 @@ rule:pantographSpacing a rr:Input ;
 
 rule:etcsLevel a compat:Rule ;
     rdfs:label "ETCS level on board"@en ;
-    rdfs:comment "The track has one of the ETCS levels the on-board equipment supports. Pick \"No ETCS installed\" for a vehicle without ETCS: it runs where the track has level N, 0 or NTC, and a track that declares ETCS not applicable counts as level N."@en ;
+    rdfs:comment "The track has one of the ETCS levels the on-board equipment supports. Or one of the train's class B systems (rr:anyOf). Pick \"No ETCS installed\" for a vehicle without ETCS: it runs where the track has level N, 0 or NTC, and a track that declares ETCS not applicable counts as level N."@en ;
     rr:key "etcsLevel" ;
+    rr:anyOf "trainProtection" ;
     rr:paramGroup "Signalling"@en ;
     rr:group "signalling" ;
     compat:vehiclePath era:etcsEquipmentOnBoardLevel ;
@@ -247,13 +248,16 @@ rule:etcsLevel a compat:Rule ;
 
 rule:protectionLegacySystem a compat:Rule ;
     rdfs:label "Class B train protection"@en ;
-    rdfs:comment "The track has one of the class B train protection systems fitted in the leading cab."@en ;
+    rdfs:comment "The track has one of the class B train protection systems fitted in the leading cab, or one of its ETCS levels (rr:anyOf)."@en ;
     rr:key "protectionLegacySystem" ;
+    rr:anyOf "trainProtection" ;
     rr:paramGroup "Signalling"@en ;
     rr:group "signalling" ;
     compat:vehiclePath era:protectionLegacySystem ;
     compat:edgePath era:protectionLegacySystem ;
     compat:constraint sh:hasValue ;
+    # train-protection-legacy-systems/00 is "None": no class B system, which a train never matches
+    compat:noneValue <http://data.europa.eu/949/concepts/train-protection-legacy-systems/00> ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:LeadingCab ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;

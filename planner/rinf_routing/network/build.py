@@ -203,7 +203,7 @@ async def build(
     async def fill(add) -> None:  # the rule data goes straight into the build graph (#136)
         copied.append(await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S, sink=add))
 
-    await tt.put_graph(net, rule_data.RULES_GRAPH, rules_ttl, timeout=BUILD_TIMEOUT_S)
+    await tt.put_graph(net, rule_data.RULES_GRAPH, tiers.tripletrail_rules(rules_ttl), timeout=BUILD_TIMEOUT_S)
     for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
         await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
     nets = network_turtle(report) + windows_turtle(windows)

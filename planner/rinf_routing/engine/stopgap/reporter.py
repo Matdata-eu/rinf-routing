@@ -73,6 +73,7 @@ RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
 log = logging.getLogger(__name__)
 PASS, FAIL, UNKNOWN, NOT_CHECKED = RuleResult.PASS, RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED
 NOT_APPLICABLE = RuleResult.NOT_APPLICABLE
+_RANK = {RuleResult.PASS: 0, RuleResult.UNKNOWN: 1, RuleResult.FAIL: 2}  # alternatives: the best counts
 _WORST = (PASS, UNKNOWN, FAIL)  # a record is its worst field, a train its worst rule
 _ADMITS = {
     "minInclusive": lambda e, v: e >= v,
@@ -183,7 +184,45 @@ class Evaluator:
         self._labels = labels or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
-        return [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules]
+        return self._alternatives(
+            [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules], values
+        )
+
+    def _alternatives(self, findings: list[Finding], values: Mapping[str, CombinedValue]) -> list[Finding]:
+        """rr:anyOf: per group of alternative rules (ETCS or class B) the best result of those the
+        train has a value for counts for each of them: a train is compatible when the track has one
+        of the systems it carries. A rule whose rr:withoutValue the train picked (No ETCS installed)
+        carries no system: it is no alternative for the others, and it passes only when another
+        passes, so a track listing only ETCS fails such a train (architect, #110)."""
+        g = self.g
+        groups: dict[str, list[tuple[int, bool]]] = {}  # (finding, its withoutValue picked)
+        for i, f in enumerate(findings):
+            node = URIRef(f.rule)
+            name = g.value(node, RR.anyOf)
+            if name is None or f.result not in _RANK:
+                continue
+            without = g.value(node, RR.withoutValue)
+            cv = values.get(f.key)
+            picked = without is not None and cv is not None and _py(without) in _list(cv.value)
+            groups.setdefault(str(name), []).append((i, picked))
+        out = list(findings)
+        for members in groups.values():
+            sources = [i for i, picked in members if not picked]
+            if not sources:
+                continue
+            best = min(sources, key=lambda i: _RANK[findings[i].result])
+            b = findings[best]
+            for i, picked in members:
+                f = findings[i]
+                if _RANK[b.result] < _RANK[f.result] and (b.result is PASS or not picked):
+                    other = next(r.label for r in self.rules if r.iri == b.rule)
+                    note = (
+                        f"compatible through {other.lower()}"
+                        if b.result is PASS
+                        else f"not compatible on its own, and {other.lower()} is unknown"
+                    )
+                    out[i] = f.model_copy(update={"result": b.result, "message": f"{f.message} Not needed: {note}."})
+        return out
 
     def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
         node = URIRef(rule.iri)
