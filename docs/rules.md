@@ -216,6 +216,17 @@ value a vehicle type states there (`era:hasMagneticBrake true`), so that RINF At
 that value, maps it to the option. The fire category options are ERATV's own concepts
 (`rolling-stock-fire/eratv/20` for B).
 
+The three brake rules are operational: a train whose vehicles can switch the brake off where the
+track does not allow it runs there under that condition (TSI OPE Appendix D1). Each has a boolean
+`rr:Input` for it, `magneticBrakePrevention`, `eddyCurrentBrakePrevention` and
+`regenerativeBrakePrevention` (ERATV 4.7.4.x.2, `era:has...BrakePrevention`), named by the rule's
+`rr:technicalUnless`. Only the vehicles fitted with the brake (a choice other than "Not fitted")
+count for it. When one of them says false, the rule's failure is technical and not derogable
+(level E), set by that vehicle; with true it stays operational (level C); without a value it stays
+operational and the finding says that brake isolation is not stated (rinf-atlas#156). TripleTrail's
+tier filters keep the declared category, so tiers 3 and 4 let these tracks through and the
+Reporter gives the exact level.
+
 A vehicle without the system at all picks the rule's `rr:withoutValue`, labelled by
 `rr:withoutLabel` ("No ETCS installed", `etcs-levels/10`, level N). The evaluator and the train
 profile then compare it as if it also had the `rr:withoutMatches` values, the track values a

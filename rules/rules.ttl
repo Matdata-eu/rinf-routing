@@ -266,6 +266,7 @@ rule:maxTrainCurrent a compat:Rule ;
     compat:vehiclePath ( era:configDependentParameter era:catenaryMaxRatedCurrent ) ;
     compat:edgePath ( era:contactLineSystem era:maxTrainCurrent ) ;
     compat:constraint sh:minInclusive ;
+    rr:unknownValue 0 ;  # a maximum train current of 0 A says nothing (rinf-atlas#159)
     rr:noneFrom rule:energySupplySystem ;
     rr:missingReason "No contact line"@en ;
     rr:combineBy rr:Sum ;
@@ -690,6 +691,10 @@ rule:currentLimitation a compat:Rule ;
     compat:edgePath ( era:contactLineSystem era:currentLimitationRequired ) ;
     compat:constraint sh:in ;
     rr:requires true ;
+    # Like the other contact line rules: not applicable for a train with own traction on a track
+    # without a contact line (rinf-atlas#159).
+    rr:noneFrom rule:energySupplySystem ;
+    rr:missingReason "No contact line"@en ;
     rr:category rr:Operational ;
     rr:scope rr:RaisedPantographs ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
@@ -785,6 +790,21 @@ rule:automaticDroppingDevice a compat:Rule ;
 # 30 only for the emergency brake, 40 under conditions only for the emergency brake, 50 not
 # allowed. "Under conditions" is an rr:maybe: unknown.
 
+# An input: whether the vehicles can prevent the use of the brake (ERATV 4.7.4.2.2). A failure of
+# rule magneticBrake is operational for a train that can switch the brake off where the track does
+# not allow it, and technical for one that cannot (rr:technicalUnless, rinf-atlas#156).
+rule:magneticBrakePrevention a rr:Input ;
+    rdfs:label "Magnetic track brake can be switched off"@en ;
+    rdfs:comment "Whether every vehicle that uses the brake can switch it off where the track does not allow it (TSI OPE Appendix D1). Not checked on its own: without it, rule magneticBrake stays operational; with false, its failure is technical."@en ;
+    rr:key "magneticBrakePrevention" ;
+    rr:order 405 ;
+    rr:paramGroup "Brakes"@en ;
+    rr:group "brakes" ;
+    rr:datatype xsd:boolean ;
+    compat:vehiclePath era:hasMagneticBrakePrevention ;
+    rr:combineBy rr:All ;
+    rr:scope rr:AllVehicles .
+
 rule:magneticBrake a compat:Rule ;
     rdfs:label "Magnetic track brake"@en ;
     rdfs:comment "A track that does not allow a magnetic track brake, or allows it only for the emergency brake, is not for a train whose vehicles use one beyond that."@en ;
@@ -801,11 +821,27 @@ rule:magneticBrake a compat:Rule ;
         [ rr:choice rr:BrakeService ; rdfs:label "Service and emergency brake"@en ; sh:order 3 ;
             rr:matches mb:10 ; rr:maybe mb:20 ; rr:pathValue true ] ;
     rr:combineBy rr:Union ;
+    rr:technicalUnless rule:magneticBrakePrevention ;
     rr:category rr:Operational ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
     sh:message "The track allows the magnetic track brake as {edge} and the train uses it as {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF does not say whether this track allows a magnetic track brake."@en .
+
+# An input: whether the vehicles can prevent the use of the brake (ERATV 4.7.4.1.2). A failure of
+# rule eddyCurrentBrake is operational for a train that can switch the brake off where the track does
+# not allow it, and technical for one that cannot (rr:technicalUnless, rinf-atlas#156).
+rule:eddyCurrentBrakePrevention a rr:Input ;
+    rdfs:label "Eddy current brake can be switched off"@en ;
+    rdfs:comment "Whether every vehicle that uses the brake can switch it off where the track does not allow it (TSI OPE Appendix D1). Not checked on its own: without it, rule eddyCurrentBrake stays operational; with false, its failure is technical."@en ;
+    rr:key "eddyCurrentBrakePrevention" ;
+    rr:order 415 ;
+    rr:paramGroup "Brakes"@en ;
+    rr:group "brakes" ;
+    rr:datatype xsd:boolean ;
+    compat:vehiclePath era:hasEddyCurrentBrakePrevention ;
+    rr:combineBy rr:All ;
+    rr:scope rr:AllVehicles .
 
 rule:eddyCurrentBrake a compat:Rule ;
     rdfs:label "Eddy current brake"@en ;
@@ -823,11 +859,27 @@ rule:eddyCurrentBrake a compat:Rule ;
         [ rr:choice rr:BrakeService ; rdfs:label "Service and emergency brake"@en ; sh:order 3 ;
             rr:matches ecb:10 ; rr:maybe ecb:20 ; rr:pathValue true ] ;
     rr:combineBy rr:Union ;
+    rr:technicalUnless rule:eddyCurrentBrakePrevention ;
     rr:category rr:Operational ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
     sh:message "The track allows the eddy current brake as {edge} and the train uses it as {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF does not say whether this track allows an eddy current brake."@en .
+
+# An input: whether the vehicles can prevent the use of the brake (ERATV 4.7.4.3.2). A failure of
+# rule regenerativeBrake is operational for a train that can switch the brake off where the track does
+# not allow it, and technical for one that cannot (rr:technicalUnless, rinf-atlas#156).
+rule:regenerativeBrakePrevention a rr:Input ;
+    rdfs:label "Regenerative brake can be switched off"@en ;
+    rdfs:comment "Whether every vehicle that uses the brake can switch it off where the track does not allow it (TSI OPE Appendix D1). Not checked on its own: without it, rule regenerativeBrake stays operational; with false, its failure is technical."@en ;
+    rr:key "regenerativeBrakePrevention" ;
+    rr:order 425 ;
+    rr:paramGroup "Brakes"@en ;
+    rr:group "brakes" ;
+    rr:datatype xsd:boolean ;
+    compat:vehiclePath era:hasRegenerativeBrakePrevention ;
+    rr:combineBy rr:All ;
+    rr:scope rr:RaisedPantographs .
 
 rule:regenerativeBrake a compat:Rule ;
     rdfs:label "Regenerative brake"@en ;
@@ -845,6 +897,7 @@ rule:regenerativeBrake a compat:Rule ;
         [ rr:choice rr:BrakeService ; rdfs:label "Used"@en ; sh:order 2 ;
             rr:matches regb:10 ; rr:maybe regb:20 ; rr:pathValue true ] ;
     rr:combineBy rr:Union ;
+    rr:technicalUnless rule:regenerativeBrakePrevention ;
     rr:category rr:Operational ;
     rr:scope rr:RaisedPantographs ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;

@@ -47,7 +47,7 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
     const alts = h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, t('staged.others')),
       h('p', { class: 'help', id: 'alt-help' }, t('staged.othersHelp')),
       ...(others.length ? others.map((tr, i) => {
-        const box = h('input', { type: 'checkbox', id: `alt-${i}`, 'aria-describedby': 'alt-help alt-max' }) as HTMLInputElement;
+        const box = h('input', { type: 'checkbox', id: `alt-${i}`, 'aria-describedby': others.length > MAX_ALTERNATIVES ? 'alt-help alt-max' : 'alt-help' }) as HTMLInputElement;
         box.checked = st.alternatives.includes(tr.id);
         box.addEventListener('change', () => { st.alternatives = box.checked ? [...st.alternatives, tr.id] : st.alternatives.filter((x) => x !== tr.id); sync(); });
         boxes.push(box);
