@@ -111,6 +111,7 @@ What the planner exposes and how it is protected. Reviewed for #289.
 |---|---|
 | Large or deeply nested request bodies exhaust memory | Body size limits and field bounds (above). |
 | Many requests, or many heavy ones, starve TripleTrail or the planner | Optional rate limit, the heavy-request cap, TripleTrail timeouts and the connection cap. |
+| A public map request asks TripleTrail for a long timeout | TripleTrail lets a request raise its timeout up to `maxTimeout` (1800 s) for the planner's network build. nginx answers 400 to any `timeout` argument on the public `/tt/` paths, also percent-encoded, so those requests keep the 120 s default; the staging run checks it (#342). |
 | SPARQL injection through IRIs, ids or search text | Every IRI from a request is checked against the SPARQL IRIREF grammar (`network/queries.is_iri`, the train profile's `_IRI`) before it is written as `<iri>`. Literals go through `json.dumps`. Edge ids are written as literals. ERATV type ids must match their pattern. |
 | Personal data leaks (drivers, trains) | Drivers stay in the browser and are sent for one analysis. Logs and metrics carry no request fields (see Logs; tested). |
 | TripleTrail's update token leaks | It is only sent as a bearer header from the planner, never logged or returned. TripleTrail is not published by nginx except its tiles, OGC and describe paths. |
