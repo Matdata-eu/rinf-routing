@@ -14,6 +14,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Findings: a fail set only by traction groups lists the traction change first, one set only by
+  load groups transloading, for staged search (#212).
 - Web: when no plan reaches the levels the user accepts, the Plans screen says why
   (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
   rule that cuts the network, with its sentence, the places, how many tracks it leaves out and

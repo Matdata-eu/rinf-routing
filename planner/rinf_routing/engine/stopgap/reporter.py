@@ -39,7 +39,17 @@ from rdflib.collection import Collection
 from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
-from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, PassCondition, RuleResult, Train
+from ...models import (
+    CombinedTrain,
+    CombinedValue,
+    Finding,
+    GroupKind,
+    Mitigation,
+    NetworkLevel,
+    PassCondition,
+    RuleResult,
+    Train,
+)
 from ...network import rule_data
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -148,6 +158,20 @@ def _py(t) -> Any:
     return str(t)
 
 
+_HINTS = {
+    frozenset({GroupKind.TRACTION}): Mitigation.TRACTION_CHANGE,
+    frozenset({GroupKind.LOAD}): Mitigation.TRANSLOADING,
+}
+
+
+def group_kinds(train: Train) -> dict[str, frozenset[GroupKind]]:
+    """Per vehicle id the kinds of the train's groups it is in (traction, load)."""
+    out: dict[str, set[GroupKind]] = {}
+    for g in train.groups:
+        out.setdefault(g.vehicle, set()).add(g.kind)
+    return {v: frozenset(k) for v, k in out.items()}
+
+
 def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
 
@@ -171,6 +195,7 @@ class Evaluator:
         self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
         self._labels: Mapping[str, str] = {}
         self._vehicles: Mapping[str, str] = {}
+        self._kinds: Mapping[str, frozenset[GroupKind]] = {}
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -185,12 +210,15 @@ class Evaluator:
         train: CombinedTrain,
         labels: Mapping[str, str] | None = None,
         vehicles: Mapping[str, str] | None = None,
+        kinds: Mapping[str, frozenset[GroupKind]] | None = None,
     ) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``; ``labels``
         names the concepts in the sentences and values (IRI to English label), ``vehicles`` the
-        vehicles that set a value (id to label; ``set_by`` keeps the ids)."""
+        vehicles that set a value (id to label; ``set_by`` keeps the ids), ``kinds`` the kinds of
+        group each vehicle is in (``group_kinds``), for the mitigation hint."""
         self._labels = labels or {}
         self._vehicles = vehicles or {}
+        self._kinds = kinds or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
         return self._alternatives(
@@ -248,7 +276,7 @@ class Evaluator:
             result=out.result,
             category=rule.category,
             derogable=rule.derogable,
-            mitigation=list(rule.mitigation),
+            mitigation=self._mitigation(rule, out, cv),
             message=self._message(node, rule, out, train_value, cv),
             infra_value=_show(out.edge, self._labels) or None,
             train_value=_show(train_value, self._labels) or None,
@@ -256,6 +284,18 @@ class Evaluator:
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
+
+    def _mitigation(self, rule: Rule, out: Outcome, cv: CombinedValue | None) -> list[Mitigation]:
+        """The rule's mitigations; on a fail set only by traction groups a traction change comes
+        first, on one set only by load groups transloading (ADR 0015, staged search). A value set
+        by both kinds, or by the whole train, gives no hint."""
+        own = list(rule.mitigation)
+        set_by = cv.set_by if cv is not None else []
+        if out.result is not FAIL or not set_by or any(v not in self._kinds for v in set_by):
+            return own
+        kinds = frozenset().union(*(self._kinds[v] for v in set_by))
+        hint = _HINTS.get(kinds)
+        return own if hint is None else [hint, *(m for m in own if m is not hint)]
 
     def _passes_with(self, node, out: Outcome) -> PassCondition | None:
         """The train values that would pass the track values a rule failed on (#138); None where
@@ -661,6 +701,7 @@ class StopgapReporter:
             data.parse(data=nt, format="nt")
         labels = await self._labels_of(env, data, combined)
         vehicles = {v.id: v.label for v in train.vehicles}
+        kinds = group_kinds(train)
         found: dict[str, list[Finding]] = {}
         same: dict[tuple, list[Finding]] = {}  # tracks with the same rule data get the same findings
         for t in focus:
@@ -668,7 +709,7 @@ class StopgapReporter:
             if sig in same:
                 found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
             else:
-                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles)
+                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles, kinds)
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
 
     async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
