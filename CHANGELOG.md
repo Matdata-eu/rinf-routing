@@ -18,6 +18,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Rules: the power supply cases name the systems as RINF tracks and ERATV vehicle types both
+  publish them (`energy-supply-systems/AC10`, `DC30`), not an invented `rinf/AC25000` form (#125).
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.
