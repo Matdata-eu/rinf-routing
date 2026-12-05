@@ -83,7 +83,7 @@ test('my handover places are kept in this browser and sent with a staged journey
   await expect(page.getByRole('button', { name: '+ Add a handover place' })).toBeFocused();
 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('rr.facilities') ?? '[]'));
-  expect(stored).toEqual([expect.objectContaining({ label: 'Terminal Nord', kinds: ['traction_change', 'transloading'], source: 'user', place: { iri: expect.stringContaining('CH00BSL') } })]);
+  expect(stored).toEqual([expect.objectContaining({ label: 'Terminal Nord', kinds: ['traction_change', 'transloading'], source: 'user', place: expect.objectContaining({ iri: expect.stringContaining('CH00BSL'), lon: expect.any(Number), lat: expect.any(Number) }) })]);
 
   await page.getByLabel('Allow transloading').check();
   await page.getByRole('button', { name: 'Find routes' }).click();

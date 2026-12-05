@@ -23,6 +23,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   findings, worst first (`POST /api/network/edge`), and says why its level can be lower than the
   map's; two clicks on empty map start a journey
   between them on the Plan screen. Light and dark.
+- Web: driver cover on Plan detail (#236). A Drivers tab sends my drivers (or one pool), without
+  their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
+  with its driver changes, the stretches no driver can take with the reasons, and a table of
+  who can drive each stretch, to scale. Light and dark.
 - `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
   their kinds, gauges and operational point, for the map layer and the journey form.
 - Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
@@ -31,6 +35,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   On the map the selected plan's legs get a band in the leg's colour under the level colours,
   and each handover a marker with its kind's letter (T, L, P). Until the planner computes
   staged journeys, a request that may hand over gets a staged example plan first.
+- Web: handover places on the map (#216, ADR 0015): the environment's curated facilities
+  (`GET /api/facilities`, none while the planner has no list) as filled squares and the
+  user's own as outlined ones, under "Handover places" in the Layers control. A click names the
+  place and what can happen there. While a handover place is being added on the Plan screen, a
+  map click takes the nearest operational point (`GET /api/places/nearest`). The user's places
+  now keep their position.
 - Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
   may use, traction change and transloading, handover at any station, and at most 0 to 4
   handovers. The user's own handover places (name, place, what can happen there) are kept in
