@@ -338,7 +338,7 @@ async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
     """Where and why the network is cut for the main train, at the search tier the options
     accept (docs/api.md). Stopgap until tripletrail#945."""
     try:
-        return await search.diagnose(req, *_diagnoser())
+        return await search.diagnose(req, *_diagnoser(), app.state.tt)
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:

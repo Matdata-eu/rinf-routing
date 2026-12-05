@@ -10,6 +10,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   switch and data version (#279). The UAT notice no longer repeats the data version.
 - Web: Compare, Network, Trains, Drivers and Plan detail load when first shown, and nginx caches
   the hashed assets for a year (#279).
+- Rules: the braking distance adds the distance run during the brake response time (new input
+  `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
+  gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
+  a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
 - Rules: current limitation is not applicable to a train with own traction on a track without
   a contact line, like the other contact line rules, and a maximum train current of 0 A counts
   as no value (rinf-atlas#159). Network schema 11.
@@ -23,6 +27,15 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   GSM-R voice and data, class B radio and automatic dropping device rules, so a plain track and a
   complete train reach level A again. New versioned track Quebec - Romeo with scenarios FX-22 and
   FX-23 for `changed` on a future date (#298).
+- Rules: the magnetic, eddy current and regenerative brake rules take whether the vehicles can
+  switch the brake off (new inputs `...BrakePrevention`, ERATV 4.7.4.x.2). A fitted vehicle that
+  cannot makes a failure technical (level E); one that can keeps it operational (C); without the
+  value the finding says brake isolation is not stated (rinf-atlas#156). Network schema 12.
+- Diagnosis: a staged request (alternatives, transloading allowed) cut by a gauge break says
+  when no transloading or gauge change facility is listed at the break (#307, ADR 0015).
+- Journeys: a section of line takes only the tracks valid on the plan's date. Another version
+  of the same section (Germany publishes 2026 and 2027 in full) no longer counts as a parallel
+  track whose values can make the section pass (#303).
 - Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
   longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
   require them (rinf-atlas#158). Network schema 9.
