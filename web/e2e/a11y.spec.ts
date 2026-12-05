@@ -26,6 +26,8 @@ async function compare(page: Page) {
   await page.getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('table')).toBeVisible();
 }
+const NET_LEVELS = JSON.parse(readFileSync(new URL('./data/network-levels.json', import.meta.url), 'utf8'));
+const NET_EDGE = JSON.parse(readFileSync(new URL('./data/network-edge.json', import.meta.url), 'utf8'));
 
 // WCAG 2.1 AA on every screen and dialog, light and dark (#195): axe through Playwright. Each
 // state is reached the way a user would, then checked whole, map controls included.
@@ -121,17 +123,21 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'driver editor');
     });
 
-    test('datasets dialog and placeholder screens', async ({ page }) => {
+    test('network view and a section\'s findings', async ({ page }) => {
+      await page.route((u) => u.pathname.startsWith('/api/network/'), (r) => r.fulfill({ json: new URL(r.request().url()).pathname === '/api/network/edge' ? NET_EDGE : NET_LEVELS }));
+      await page.goto('/#screen=network&env=uat');
+      await expect(page.locator('.net-status[data-drawn="true"]')).toBeAttached();
+      await check(page, 'network');
+      await page.locator('.maplibregl-canvas').click();
+      await expect(page.locator('.net-edge')).toBeVisible();
+      await check(page, 'network, section findings');
+    });
+
+    test('datasets dialog', async ({ page }) => {
       await page.goto('/');
       await page.getByRole('button', { name: 'data 2026-11-28' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await check(page, 'datasets dialog');
-      await page.keyboard.press('Escape');
-      for (const s of ['network']) {
-        await page.goto(`/#screen=${s}`);
-        await expect(page.locator('#screen-title')).toBeVisible();
-        await check(page, s);
-      }
     });
   });
 }
@@ -144,7 +150,7 @@ for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
     await page.setViewportSize(size);
     await mockPlanner(page);
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    for (const s of ['plan', 'trains', 'drivers']) {
+    for (const s of ['plan', 'trains', 'drivers', 'network']) {
       await page.goto(`/#screen=${s}`);
       await expect(page.locator('#screen-title')).toBeAttached();
       expect(await wide(), s).toBeLessThanOrEqual(0);

@@ -16,12 +16,15 @@ no level.
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import time
 from collections import Counter
 from collections.abc import Iterable
 
-from ..models import Level
+from ..engine import Route, RouteEdge
+from ..journeys import report
+from ..models import Level, NetworkLevel
 from ..tripletrail import TripleTrail
 from . import tiers
 from .queries import PGR, PREFIXES, is_iri, net_dataset
@@ -196,3 +199,49 @@ async def levels(
         "levels": {lv.value: counts.get(lv, 0) for lv in Level} | {"none": counts.get(None, 0)},
         "features": features,
     }
+
+
+class NoSuchEdge(LookupError):
+    pass
+
+
+def edge_query(edge_id: str) -> str:
+    return (
+        PREFIXES
+        + f"""SELECT ?network ?track ?country ?im ?vf ?vu WHERE {{
+  ?e a rr:Edge ; rr:edgeId {json.dumps(edge_id)} ; rr:level ?network .
+  OPTIONAL {{ ?e rr:track ?track }} OPTIONAL {{ ?e rr:country ?country }} OPTIONAL {{ ?e rr:im ?im }}
+  OPTIONAL {{ ?e rr:validFrom ?vf }} OPTIONAL {{ ?e rr:validUntil ?vu }}
+}} LIMIT 1"""
+    )
+
+
+async def edge(tt: TripleTrail, reporter, env: str, edge_id: str, train, day: str) -> dict:
+    """One edge's level and findings for the train (#222), as a plan's segment over that edge
+    alone shows them: the Reporter's findings of its track, or on a section of line those of the
+    section's best track (journeys/report.py). An edge without a track has no level."""
+    rows = await tt.select(net_dataset(env), edge_query(edge_id), timeout=TIMEOUT_S)
+    if not rows or not ((rows[0].get("vf") or "") <= day <= (rows[0].get("vu") or "9999-12-31")):
+        raise NoSuchEdge(f"no edge {edge_id!r} in {env} on {day}")
+    r = rows[0]
+    track = r.get("track")
+    if not track:
+        return {"id": edge_id, "level": None, "track": None, "findings": []}
+    network = NetworkLevel.SECTION_OF_LINE if r["network"] == "sol" else NetworkLevel.MICRO
+    route = Route(
+        edges=[
+            RouteEdge(
+                edge_id=edge_id,
+                element=track,
+                from_km=0.0,
+                to_km=0.0,
+                network_level=network,
+                country=r["country"].rstrip("/").rsplit("/", 1)[-1] if r.get("country") else None,
+                infrastructure_manager=r.get("im"),
+            )
+        ],
+        length_km=0.0,
+        tier=2,
+    )
+    seg = report.segments(route, await reporter.report(env, route, train))[0]
+    return {"id": edge_id, "level": seg.level, "track": track, "findings": seg.findings}

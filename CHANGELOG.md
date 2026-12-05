@@ -20,6 +20,30 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: the Network view (#159). Every section in the map view coloured by the level a chosen
+  train reaches on it on a chosen date (`POST /api/network/levels`), with a filter and a count
+  per level, and a note when the planner sends only part of the view. Clicking a section shows its
+  findings, worst first (`POST /api/network/edge`), and says why its level can be lower than the
+  map's; two clicks on empty map start a journey
+  between them on the Plan screen. Light and dark.
+- Web: driver cover on Plan detail (#236). A Drivers tab sends my drivers (or one pool), without
+  their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
+  with its driver changes, the stretches no driver can take with the reasons, and a table of
+  who can drive each stretch, to scale. Light and dark.
+- `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
+  their kinds, gauges and operational point, for the map layer and the journey form.
+- Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
+  card: a bar to scale, then each leg with its train, length, time and level, and each handover
+  between them ("Traction change at Bettembourg (Bettembourg marshalling yard): … takes over").
+  On the map the selected plan's legs get a band in the leg's colour under the level colours,
+  and each handover a marker with its kind's letter (T, L, P). Until the planner computes
+  staged journeys, a request that may hand over gets a staged example plan first.
+- Web: handover places on the map (#216, ADR 0015): the environment's curated facilities
+  (`GET /api/facilities`, none while the planner has no list) as filled squares and the
+  user's own as outlined ones, under "Handover places" in the Layers control. A click names the
+  place and what can happen there. While a handover place is being added on the Plan screen, a
+  map click takes the nearest operational point (`GET /api/places/nearest`). The user's places
+  now keep their position.
 - Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
   may use, traction change and transloading, handover at any station, and at most 0 to 4
   handovers. The user's own handover places (name, place, what can happen there) are kept in
@@ -57,6 +81,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   fits GB and GC); the planner adds them before combining the train. The gauging rule nests
   G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
   profile (#229).
+- `POST /api/network/edge` (#222): one edge of the Network view with its level and findings for
+  a train, as a plan's segment over it shows them.
 - `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
   edge with the train's level (A to E) on its track, for the Network view.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
