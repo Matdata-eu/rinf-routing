@@ -1,7 +1,7 @@
 // Drivers (#196): who may drive what and where, kept in this browser only (ADR 0007, ADR 0016).
 // A list with filter by pool, an editor per driver (vehicles, route knowledge, train protection
 // systems, languages) and JSON import and export. Sections of line can be picked on the map.
-import * as maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import { lastMeta, whenMeta, type Place } from '../api/client';
 import { placeName } from '../api/places';
 import { cleanDriver, driversJson, LEVELS, newDriverId, parseDrivers, savedDrivers, saveDrivers, type LanguageLevel, type RouteKnowledge, type SavedDriver, type SystemCompetence, type LanguageSkill, type VehicleCompetence } from '../state/drivers';

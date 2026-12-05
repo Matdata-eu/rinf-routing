@@ -32,6 +32,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
+  again after a network build, so the first user after a restart gets steady-state times. Bounded
+  by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+- The web app shows its panel before the map library has loaded: the first page loads 60 kB
+  of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
+  1.1 s instead of 2.7 s. The map follows when it is ready (#400).
 - Load rules: when no load capability applies at the train's speed but a slower one allows the
   train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
   `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
