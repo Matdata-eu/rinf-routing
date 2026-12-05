@@ -68,3 +68,12 @@ Found a TripleTrail bug or a missing feature? File it here with the label `tripl
 reproduction on public RINF data. It is filed in the TripleTrail repository after Mathias's
 review. Until it ships, a temporary implementation goes in `planner/rinf_routing/engine/stopgap/`
 (ADR 0006).
+
+## Releasing
+
+1. On main, rename `## Unreleased` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and start a new,
+   empty `## Unreleased` above it. What's new on the About page lists the release from that section.
+2. Make the release on GitHub's Releases page with a new tag `vX.Y.Z` on main, and leave the notes empty.
+3. The Release notes workflow (`.github/workflows/release-notes.yml`) fills them in from that
+   `CHANGELOG.md` section and the Conventional Commits since the previous tag
+   (`.github/scripts/release-notes.sh`). To redo them, run the workflow by hand with the tag and `overwrite`.

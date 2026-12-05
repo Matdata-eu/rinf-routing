@@ -1,0 +1,172 @@
+{
+ "request_id": "oslo-bergen",
+ "date": "2099-06-01",
+ "plans": [
+  {
+   "id": "p-oslo-bergen",
+   "rank": 1,
+   "level": "A",
+   "is_shortest": true,
+   "tier": 2,
+   "length_km": 489.0,
+   "est_minutes": null,
+   "countries": [
+    "NOR"
+   ],
+   "legs": [
+    {
+     "train": "example-emu",
+     "level": "A",
+     "length_km": 489.0,
+     "est_minutes": null,
+     "segments": [
+      {
+       "index": 0,
+       "from_km": 0.0,
+       "to_km": 53.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-osl",
+       "to_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-drm",
+       "country": "NOR",
+       "infrastructure_manager": "http://example.org/bane-nor",
+       "elements": [
+        "http://example.org/sol-0"
+       ],
+       "findings": [],
+       "from_place_uopid": "NO00OSL ",
+       "to_place_uopid": "NO00DRM"
+      },
+      {
+       "index": 1,
+       "from_km": 53.0,
+       "to_km": 70.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-drm",
+       "to_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-hok",
+       "country": "NOR",
+       "infrastructure_manager": "http://example.org/bane-nor",
+       "elements": [
+        "http://example.org/sol-1"
+       ],
+       "findings": [],
+       "from_place_uopid": "NO00DRM",
+       "to_place_uopid": null
+      },
+      {
+       "index": 2,
+       "from_km": 70.0,
+       "to_km": 125.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-hok",
+       "to_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-hfs",
+       "country": "NOR",
+       "infrastructure_manager": "http://example.org/bane-nor",
+       "elements": [
+        "http://example.org/sol-2"
+       ],
+       "findings": [],
+       "from_place_uopid": null,
+       "to_place_uopid": "NO00HFS"
+      },
+      {
+       "index": 3,
+       "from_km": 125.0,
+       "to_km": 336.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-hfs",
+       "to_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-myr",
+       "country": "NOR",
+       "infrastructure_manager": "http://example.org/bane-nor",
+       "elements": [
+        "http://example.org/sol-3"
+       ],
+       "findings": [],
+       "from_place_uopid": "NO00HFS",
+       "to_place_uopid": "NO00MYR"
+      },
+      {
+       "index": 4,
+       "from_km": 336.0,
+       "to_km": 489.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-myr",
+       "to_place": "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-brg",
+       "country": "NOR",
+       "infrastructure_manager": "http://example.org/bane-nor",
+       "elements": [
+        "http://example.org/sol-4"
+       ],
+       "findings": [],
+       "from_place_uopid": "NO00MYR",
+       "to_place_uopid": "NO00BRG"
+      }
+     ],
+     "places": [
+      "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-osl",
+      "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-drm",
+      "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-hok",
+      "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-hfs",
+      "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-myr",
+      "http://data.europa.eu/949/functionalInfrastructure/operationalPoints/#hash-brg"
+     ],
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        10.75,
+        59.91
+       ],
+       [
+        10.2,
+        59.74
+       ],
+       [
+        9.91,
+        59.77
+       ],
+       [
+        10.26,
+        60.17
+       ],
+       [
+        7.12,
+        60.73
+       ],
+       [
+        5.33,
+        60.39
+       ]
+      ]
+     },
+     "place_uopids": [
+      "NO00OSL ",
+      "NO00DRM",
+      null,
+      "NO00HFS",
+      "NO00MYR",
+      "NO00BRG"
+     ]
+    }
+   ],
+   "handovers": [],
+   "finding_counts": [],
+   "network_levels": [
+    "sol"
+   ],
+   "changes": []
+  }
+ ],
+ "datasets": [],
+ "diagnosis_available": false,
+ "timings_ms": {
+  "total": 40.0,
+  "changes": 3.1
+ },
+ "closed_today": [],
+ "trains_not_searched": []
+}

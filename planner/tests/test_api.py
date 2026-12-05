@@ -56,3 +56,17 @@ def test_meta_gives_describe_url_per_environment(monkeypatch):
         envs = {e["id"]: e for e in c.get("/api/meta").json()["environments"]}
     assert envs["prod"]["describe_url"] == "https://describe.example.org/prod"
     assert envs["uat"]["describe_url"] is None
+
+
+def test_meta_gives_routebook_url(monkeypatch):
+    monkeypatch.setenv("RR_ENVS", "prod,uat")
+    monkeypatch.setenv("RR_ROUTEBOOK_URL", "https://routebook.example.org/")
+    monkeypatch.setenv("RR_ROUTEBOOK_URL_UAT", "javascript:alert(1)")
+    with TestClient(app) as c:
+        envs = {e["id"]: e for e in c.get("/api/meta").json()["environments"]}
+    assert envs["prod"]["routebook_url"] == "https://routebook.example.org/"
+    assert envs["uat"]["routebook_url"] is None  # only http(s) reaches an href
+    monkeypatch.delenv("RR_ROUTEBOOK_URL")
+    monkeypatch.delenv("RR_ROUTEBOOK_URL_UAT")
+    with TestClient(app) as c:
+        assert all(e["routebook_url"] is None for e in c.get("/api/meta").json()["environments"])

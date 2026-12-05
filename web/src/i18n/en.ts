@@ -416,6 +416,8 @@ export const en = {
   'detail.csv': 'Download CSV',
   'detail.geojson': 'Download GeoJSON',
   'detail.exports': 'Take this plan out',
+  'detail.routebook': 'Open in Routebook',
+  'detail.routebookTitle': 'This route in RINF Routebook, the driver\'s route book (new tab). Only the route and the network go along, not the train or drivers.',
   'detail.tabFindings': 'Findings ({n})',
   'detail.tabData': 'Data and coverage',
   'detail.tabDrivers': 'Drivers',
