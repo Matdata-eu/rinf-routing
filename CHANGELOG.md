@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Network builds on a TripleTrail shared with RINF Atlas can wait for a build window
+  (`RR_BUILD_WINDOW`, `RR_BUILD_TZ`) and pause between stages, backing off while TripleTrail
+  answers slowly (`RR_BUILD_PAUSE_S`) (#436).
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
   `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
