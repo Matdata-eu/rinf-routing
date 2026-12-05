@@ -14,6 +14,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Plans: segments carry their sections of line and national line numbers; a staged plan
+  reports each leg with its own train and takes the worst leg's level (#211).
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by
