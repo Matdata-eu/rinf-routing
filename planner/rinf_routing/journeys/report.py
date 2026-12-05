@@ -147,6 +147,9 @@ def fill_sections(legs: Iterable[Leg], sections: Sections) -> None:
             sols = [x for e in s.elements for x in sections.get(e, ((), ()))[0]]
             lines = [x for e in s.elements for x in sections.get(e, ((), ()))[1]]
             s.sections, s.line_ids = list(dict.fromkeys(sols)), list(dict.fromkeys(lines))
+        for st in lg.stops:  # between the previous stop and this one (#385)
+            st.sections = list(dict.fromkeys(x for e in st._elements for x in sections.get(e, ((), ()))[0]))
+            st.line_ids = list(dict.fromkeys(x for e in st._elements for x in sections.get(e, ((), ()))[1]))
 
 
 def elements(legs: Iterable[Leg]) -> list[str]:
