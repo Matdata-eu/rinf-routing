@@ -1,0 +1,20 @@
+id: RINF-10
+title: Driver changes at three borders on PROD, Antwerp to Milan with four drivers
+milestone: M4
+data: rinf-prod
+# Builder 4, #403 pre-flight: passes with PR 427 (before it, each change was reported at the
+# far twin of the border point). D-LU and D-CH take the middle; only the ends are asserted.
+request:
+  origin: "Antwerpen-Noord"
+  destination: "Milano Smistamento"
+  train: freight-multisystem-600
+  drivers:
+    - {code: D-BE, vehicles: [v0], routes: [["Antwerpen-Noord", "Gouvy-Frontière"]], languages: [nl, fr]}
+    - {code: D-LU, vehicles: [v0], routes: [["Troisvierges frontière", "Frontière FR - CH (Delle - Boncourt)"]], languages: [fr]}
+    - {code: D-CH, vehicles: [v0], routes: [["Frontière FR - CH (Delle - Boncourt)", "Iselle di Trasquera"]], languages: [de]}
+    - {code: D-IT, vehicles: [v0], routes: [["Iselle di Trasquera", "Milano Smistamento"]], languages: [it]}
+expect:
+  cover:
+    - {driver: D-BE, from: "Antwerpen-Noord", to: "Gouvy-Frontière"}
+    - {driver: D-IT, from: "Iselle di Trasquera", to: "Milano Smistamento"}
+  max_seconds: 5

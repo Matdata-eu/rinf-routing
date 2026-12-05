@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Acceptance: RINF-09 (driver change at Hønefoss) and RINF-10 (driver changes at three borders,
+  Antwerp to Milan), M4 on PROD, from Builder 4's pre-flight (#403).
 - Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
   answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
   Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
