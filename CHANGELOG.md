@@ -20,6 +20,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
   change traction, transload or change trains at a facility or station near the route, ranked
   with each train's own plans; every train now gets its own tiered search.
+- Web: driver cover on Plan detail (#236). A Drivers tab sends my drivers (or one pool), without
+  their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
+  with its driver changes, the stretches no driver can take with the reasons, and a table of
+  who can drive each stretch, to scale. Light and dark.
 - `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
   their kinds, gauges and operational point, for the map layer and the journey form.
 - Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
