@@ -124,8 +124,32 @@ shorter is kept (the stricter tier on a tie). Every distinct route is reported, 
 level, handovers, length and tier. `plan.tier` is the tier that found it. `timings_ms` gives
 `snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
 
-For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
-0.3.0. `date` picks the network of its validity window (ADR 0011, #92).
+Each train in `trains` gets its own tiered search, and all their plans are ranked together.
+`date` picks the network of its validity window (ADR 0011, #92).
+
+**Staged journeys** (ADR 0015, #203). A staged search runs when the request has two trains or
+more, `max_handovers` > 0 and no via points. It finds plans that hand over from one train to
+another on the way:
+
+- A **traction change** keeps the same load behind other traction and needs
+  `allow_traction_change`.
+- **Transloading** moves to another load and needs `allow_transloading`.
+- A **change of trains** is between trains without load.
+
+Handovers happen at these places:
+
+- curated facilities (`GET /api/facilities`) and the request's own `facilities`;
+- stations, freight terminals, yards and border points, for a traction change, when
+  `handover_at_stations` is on (the default);
+- stations, for a change of trains.
+
+These places must lie within `RR_HANDOVER_CORRIDOR_KM` (200) of the unconstrained route, and at
+most 40 are used. Each sequence's legs are routed and reported with their own train at the
+accepted tier.
+
+A handover adds a fixed planning weight to the plan's cost (`handover.cost_km`, from
+`RR_COST_*_KM`). The plan's level is the worst leg's level. `timings_ms` adds `handover_places`,
+`staged_search` and `staged_legs`.
 
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by

@@ -17,6 +17,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
+  change traction, transload or change trains at a facility or station near the route, ranked
+  with each train's own plans; every train now gets its own tiered search.
 - Web: the Network view (#159). Every section in the map view coloured by the level a chosen
   train reaches on it on a chosen date (`POST /api/network/levels`), with a filter and a count
   per level, and a note when the planner sends only part of the view. Clicking a section shows its

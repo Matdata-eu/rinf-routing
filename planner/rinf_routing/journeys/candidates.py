@@ -25,7 +25,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from ..engine import HandoverPlace, Snapped, Snapper
-from ..models import HandoverKind, JourneyOptions, PlaceRef
+from ..models import Facility, FacilityKind, HandoverKind, JourneyOptions, PlaceRef
 from ..network import places
 from ..network.facilities import FACILITIES_GRAPH
 from ..network.links import op_type_code
@@ -45,6 +45,11 @@ HANDOVER_TYPES = STATION_TYPES | FREIGHT_TYPES | BORDER_TYPES | YARD_TYPES
 FACILITY_KINDS = {
     RR + "Transloading": {HandoverKind.TRANSLOADING, HandoverKind.TRACTION_CHANGE},
     RR + "TractionChange": {HandoverKind.TRACTION_CHANGE},
+}
+
+USER_KINDS = {
+    FacilityKind.TRANSLOADING: {HandoverKind.TRANSLOADING, HandoverKind.TRACTION_CHANGE},
+    FacilityKind.TRACTION_CHANGE: {HandoverKind.TRACTION_CHANGE},
 }
 
 T, C = HandoverKind.TRACTION_CHANGE, HandoverKind.CHANGE_OF_TRAINS
@@ -248,16 +253,22 @@ async def candidates(
     frontier: Sequence[str] = (),
     day: str | None = None,
     cap: int = MAX_CANDIDATES,
+    user: Sequence[Facility] = (),
 ) -> list[HandoverPlace]:
     """The handover places for a staged search from ``origin`` to ``destination``, snapped.
     ``route_geometry`` is the tier-5 route's line (without one, no corridor applies);
-    ``frontier`` the diagnosis's frontier places."""
-    at_stations = getattr(options, "handover_at_stations", True)  # JourneyOptions gains it in #199
+    ``frontier`` the diagnosis's frontier places; ``user`` the request's own facilities (those
+    at an operational point; they rank with the curated ones)."""
+    at_stations = options.handover_at_stations
     rows = await tt.select(net_dataset(env), facilities_query())
     fac: dict[str, tuple[str, set[HandoverKind]]] = {}
     for r in rows:
         f, kinds = fac.setdefault(r["op"], (r["f"], set()))
         kinds |= FACILITY_KINDS.get(r.get("kind", ""), set())
+    for f in user:
+        if f.place and f.place.iri and is_iri(f.place.iri):
+            _, kinds = fac.setdefault(f.place.iri, (f.iri or f.label, set()))
+            kinds |= {k for fk in f.kinds for k in USER_KINDS.get(fk, set())}
 
     line = simplify(line_of(route_geometry))
     box = bbox(line, corridor_km) if line else None
