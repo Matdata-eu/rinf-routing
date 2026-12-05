@@ -99,6 +99,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network and places: edges are drawn along their section or element on PROD (section edges
+  with a geometry 13,540 → 128,990), and places have a position: a point's position is read from
+  its net reference when it has none of its own, as most RINF points do (#170).
 - Network: a deploy that changes what the network build writes rebuilds the network at the next
   refresh, also when the RINF data did not change (`SCHEMA_VERSION`, #171).
 - Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
