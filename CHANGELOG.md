@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
+  them and takes the first match (or says there is none) instead of doing nothing.
 - Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
   SimpleMemory graph instead of rdflib's parser. Antwerp to Milan on PROD: about 3.6 s to 2.7 s (#285).
 - Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
