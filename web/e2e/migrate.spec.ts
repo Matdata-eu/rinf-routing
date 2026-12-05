@@ -1,0 +1,23 @@
+import { expect, mockPlanner, test } from './fixtures';
+
+// Option IRIs the rules renamed (PR 193): a train stored before the change sends the new ones.
+const OLD = 'http://w3id.org/rinf-routing/ns#FireCategoryB';
+const NEW = 'http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20';
+
+test('migrate: a stored train with an old fire category sends the new IRI', async ({ page }) => {
+  const requests = await mockPlanner(page);
+  const train = { id: 's1', label: 'Old freight', vehicles: [{ id: 'v1', label: 'Wagon', values: { fireCategory: OLD, wheelSetGauge: ['x', OLD] } }], groups: [{ vehicle: 'v1', count: 3 }] };
+  await page.addInitScript((t) => localStorage.setItem('rr.trains', JSON.stringify([t])), train);
+  await page.goto('/#env=uat');
+  for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
+    await page.getByRole('combobox', { name }).fill(text);
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.getByRole('combobox', { name }).press('Enter');
+  }
+  await page.getByLabel('With', { exact: true }).selectOption({ label: 'Old freight' });
+  await page.getByRole('button', { name: 'Find routes' }).click();
+  await expect(page).toHaveURL(/screen=plans/);
+  await expect.poll(() => requests.some((r) => r.url.pathname === '/api/journeys')).toBe(true);
+  const sent = requests.find((r) => r.url.pathname === '/api/journeys')!.body as { trains: { vehicles: { values: Record<string, unknown> }[] }[] };
+  expect(sent.trains[0].vehicles[0].values).toEqual({ fireCategory: NEW, wheelSetGauge: ['x', NEW] });
+});

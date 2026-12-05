@@ -10,9 +10,11 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/meta` | done | Environments (with RINF Describe's URL from `RR_DESCRIBE_URL_<ENV>`), data versions, network levels per country, rules with classes |
 | `GET /api/datasets?env=` | done | The environment's datasets, with the routing column |
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
+| `GET /api/facilities?env=` | done | Curated facilities matched to the environment's operational points |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
 | `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
+| `POST /api/journeys/compare` | done | Up to five trains on one journey: each one's best plan and level, the rules that differ |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
 | `POST /api/journeys/diagnose` | done (stopgap, tripletrail#945) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
@@ -122,8 +124,32 @@ shorter is kept (the stricter tier on a tie). Every distinct route is reported, 
 level, handovers, length and tier. `plan.tier` is the tier that found it. `timings_ms` gives
 `snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
 
-For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
-0.3.0. `date` picks the network of its validity window (ADR 0011, #92).
+Each train in `trains` gets its own tiered search, and all their plans are ranked together.
+`date` picks the network of its validity window (ADR 0011, #92).
+
+**Staged journeys** (ADR 0015, #203). A staged search runs when the request has two trains or
+more, `max_handovers` > 0 and no via points. It finds plans that hand over from one train to
+another on the way:
+
+- A **traction change** keeps the same load behind other traction and needs
+  `allow_traction_change`.
+- **Transloading** moves to another load and needs `allow_transloading`.
+- A **change of trains** is between trains without load.
+
+Handovers happen at these places:
+
+- curated facilities (`GET /api/facilities`) and the request's own `facilities`;
+- stations, freight terminals, yards and border points, for a traction change, when
+  `handover_at_stations` is on (the default);
+- stations, for a change of trains.
+
+These places must lie within `RR_HANDOVER_CORRIDOR_KM` (200) of the unconstrained route, and at
+most 40 are used. Each sequence's legs are routed and reported with their own train at the
+accepted tier.
+
+A handover adds a fixed planning weight to the plan's cost (`handover.cost_km`, from
+`RR_COST_*_KM`). The plan's level is the worst leg's level. `timings_ms` adds `handover_places`,
+`staged_search` and `staged_legs`.
 
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
@@ -140,6 +166,12 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - A **segment** is a run of consecutive edges with the same network level (`micro`, `sol`,
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
+  `sections` lists the sections of line those elements are part of, and `line_ids` their national
+  line numbers (`era:nationalLine/era:lineId`, for example "6343"), for the driver cover (ADR
+  0015). A segment inside a station, whose tracks belong to an operational point only, has none.
+- In a staged journey each leg is reported with its own train (`leg.train`), and the plan's level
+  is the worst leg's level. Its length is the legs' lengths added up, and its `handovers` say
+  where the trains change.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
   with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
   and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.
@@ -164,6 +196,21 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
 
+## POST /api/journeys/compare
+
+The vehicle alternatives matrix (#160): the body of `POST /api/journeys` with up to five
+`trains` (distinct ids), all compared as main trains.
+
+- `trains[]`, in the request's order: `level` and `plan` are the train's best plan (rank 1 of
+  its own search, as `/api/journeys` would rank it), null when no route was found;
+  `diagnosis_available` as in `/api/journeys`, for that train.
+- `rules[]`: only the rules whose result differs between the trains that have a plan, with
+  `results` per train id: the rule's worst result over the segments of that train's best plan,
+  `pass` when it found nothing there. The web names a rule from `RuleInfo` by `key`.
+- Shared work runs once: the places are snapped once and tier 5 (no rule filter) is routed once
+  for all trains; tiers 1 to 4 and the reports run per train, side by side. `timings_ms` gives
+  each train's as `<train id>.route`, `<train id>.report`, ...
+
 ## POST /api/journeys/diagnose
 
 Request: the same `JourneyRequest` as `/api/journeys`. Call it when `diagnosis_available` is
@@ -186,11 +233,62 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
 
 Avoided places are left out of every search and reach, also for `cut-by-rule`.
 
+For a map (#173), each cut has `geometry`, the GeoJSON line of its cut edges (`rr:geom`, a
+LineString or MultiLineString). `cut-by-rule` and `not-connected` also give `origin_area` and
+`destination_area`: GeoJSON outlines of the network the origin reaches and of the network joined
+to the destination, under the tier's rules (`cut-by-rule`) or for any train (`not-connected`).
+Each is the concave hull of the 0.05° grid cells (about 5 km) that the part's edges end in,
+simplified to the grid and rounded to 3 decimals, usually a Polygon; null when the part holds no edge (the train can use no track at
+that place). The outlines are left out (null, `timings_ms.areas_failed` counts them) when
+their query fails or takes more than 15 s; the rest of the diagnosis still comes.
+
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the
 edges between them are the ones the rules left out (when the parts do not touch, the edges
 leaving the origin's part). The Reporter names the rule behind each. Errors as for
 `/api/journeys`.
+
+## POST /api/network/levels
+
+The Network view (#158). Request: `NetworkLevelsRequest`, with `bbox` as `[west, south, east,
+north]` in degrees, `env`, `date` (default today) and `train` (as in `POST /api/journeys`).
+Response: `NetworkLevels`, a GeoJSON FeatureCollection of the routed edges (`rr:Edge` in
+`net-{env}`, ADR 0013) whose geometry meets the bbox and that are valid on `date`, one
+LineString feature per edge with `track`, `network` (`micro` or `sol`) and `level`. `levels`
+counts the features per level (and `none`). At most `limit` edges (20,000, the default) come
+back; `truncated` says there were more, so the map should zoom in. Features come worst level
+first, so a map that draws them in order shows the best of a section's tracks on top. 422 for a
+bbox that is not west < east and south < north, a bad date or a bad train; 502 when TripleTrail
+fails a query or the validation.
+
+An edge's level is the train's level on its track as the search tiers see it (ADR 0004): A
+when the track passes tier 1's rules for the train, B tier 2, C tier 3, D tier 4, else E.
+TripleTrail compiles each tier's rules for the train's profile into SHACL shapes
+(`rail:compatibilityShapes`) and validates the bbox's tracks against them (`POST
+/net-{env}/shacl`). As in routing, a rule the train has no value for is not checked, so a
+route's level from the Reporter can be lower (B). An edge without a track (a section of line
+without running tracks) has no level; without `train` no edge has one. Levels are kept per
+train profile and track for 10 minutes, so panning validates only tracks not seen yet.
+
+On PROD (2026-12-05, a 500 m electric AC 25 kV train of gauging GC): Belgium (5,271 edges)
+takes 0.6 s cold; Germany at the 20,000 cap 2.6 s cold and 0.8 s warm, most of it the 10 MB
+response. `web/src/api/fixtures/network-levels-fixtureland.json` is the Fixtureland answer for
+that train, one edge at each level and more.
+
+## POST /api/network/edge
+
+One edge of the Network view explained for a train (#222). Request: `NetworkEdgeRequest`
+`{env, date?, id, train}`, where `id` is a feature's `id` from `POST /api/network/levels`.
+Response: `NetworkEdge` `{id, level, track, findings}`: the level and findings that a plan's
+segment over this edge alone shows. They come from the Reporter's findings for the edge's track,
+or on a section of line from the section's best track, with the same fail, unknown and
+not-checked findings, messages and `passes_with`. An edge without a track has `level: null`
+and no findings. 404 when there is no such edge in `env` on `date` (default today), 422 for
+a bad train, 502 when TripleTrail fails.
+
+The level can be lower than the map's (B instead of A): the map's level is the search tiers',
+which skip a rule the train has no value for, while the Reporter reports it as not checked. On
+PROD a click takes about 0.08 s.
 
 ## ERATV
 
@@ -211,6 +309,17 @@ them and queues requests. Field names stay camelCase, as in Atlas.
 Errors: 400 for a malformed Type ID or upload, 404 for an unknown type or request, 413 for an
 upload over 5 MB, 429 when 20 requests are already queued, 503 when lookups are turned off.
 Uploads are untrusted: they are converted by the worker and never answer a lookup.
+
+## GET /api/facilities?env=
+
+Response: a list of `Facility`, the curated facilities (`data/facilities.ttl`, ADR 0015) as
+the last network build matched them to `env`'s operational points by UOPID (graph
+`http://w3id.org/rinf-routing/graph/facilities` of `net-{env}`), sorted by IRI. Each has `iri`,
+`label`, `uopid`, `kinds` (`transloading`, `traction_change`, `gauge_change`), `gauges` (track
+gauge concepts) and `source: "curated"`. `place` is the matched operational point with its
+position, as `/api/places` gives it (null when it has none), or null when the UOPID matched
+nothing. An empty list before the first build; 422 for an unknown `env`. Cached for 60 s. On
+PROD (2026-12-05) all seven facilities match.
 
 ## GET /api/datasets?env=
 
@@ -241,4 +350,23 @@ track the rules can judge) and `operational_points` are counted in the environme
 topology. `network_built_at` and `network_data_version` say which build the column is from.
 `web/src/api/fixtures/datasets-prod.json` is a PROD response from 2026-12-04, trimmed to six
 rows.
+
+## GET /api/datasets/{env}/change-dates?from=&until=
+
+Response: `ChangeDates`, the dates on which `env`'s network changes, for a date picker to mark
+(#94). A change is a RINF entity (track, operational point, element, section of line, ...)
+becoming valid that day (`starts`) or no longer being valid (`ends`: its validity ended the day
+before, as RINF's end dates are inclusive). `from` defaults to today (UTC) and `until` to
+2032-12-31; both are `YYYY-MM-DD` (422 otherwise), and an unknown `env` is 404.
+
+```json
+{"env": "prod", "from": "2026-12-05", "until": "2032-12-31",
+ "dates": [{"date": "2026-12-07", "starts": 0, "ends": 15},
+           {"date": "2027-01-01", "starts": 130337, "ends": 157622}, ...]}
+```
+
+The dates come from the last network build, which keeps them from its first routing date on. A
+network built before builds kept them is read from RINF's validities once per data version
+(about 10 s on PROD). PROD on 2026-12-05 had 33 such dates up to 2032, the example's two among
+them.
 

@@ -5,19 +5,126 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- A plan no longer fails when TripleTrail cannot list the datasets it passes: the list is empty.
 - Web, checked against a real Fixtureland journey: place search asks the planner
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
+  to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
+  change traction, transload or change trains at a facility or station near the route, ranked
+  with each train's own plans; every train now gets its own tiered search.
+- Web: the Network view (#159). Every section in the map view coloured by the level a chosen
+  train reaches on it on a chosen date (`POST /api/network/levels`), with a filter and a count
+  per level, and a note when the planner sends only part of the view. Clicking a section shows its
+  findings, worst first (`POST /api/network/edge`), and says why its level can be lower than the
+  map's; two clicks on empty map start a journey
+  between them on the Plan screen. Light and dark.
+- Web: driver cover on Plan detail (#236). A Drivers tab sends my drivers (or one pool), without
+  their names, to `POST /api/drivers/cover` when asked, and shows per leg the proposed cover
+  with its driver changes, the stretches no driver can take with the reasons, and a table of
+  who can drive each stretch, to scale. Light and dark.
+- `GET /api/facilities?env=` (#207): the curated facilities matched to the environment, with
+  their kinds, gauges and operational point, for the map layer and the journey form.
+- Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
+  card: a bar to scale, then each leg with its train, length, time and level, and each handover
+  between them ("Traction change at Bettembourg (Bettembourg marshalling yard): … takes over").
+  On the map the selected plan's legs get a band in the leg's colour under the level colours,
+  and each handover a marker with its kind's letter (T, L, P). Until the planner computes
+  staged journeys, a request that may hand over gets a staged example plan first.
+- Web: handover places on the map (#216, ADR 0015): the environment's curated facilities
+  (`GET /api/facilities`, none while the planner has no list) as filled squares and the
+  user's own as outlined ones, under "Handover places" in the Layers control. A click names the
+  place and what can happen there. While a handover place is being added on the Plan screen, a
+  map click takes the nearest operational point (`GET /api/places/nearest`). The user's places
+  now keep their position.
+- Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
+  may use, traction change and transloading, handover at any station, and at most 0 to 4
+  handovers. The user's own handover places (name, place, what can happen there) are kept in
+  this browser (`rr.facilities`) and sent with a journey that may hand over. The link carries
+  the choices as `alt` and `hnd`.
+- Web: accessibility checks (#195). axe checks every screen and the datasets dialog against WCAG
+  2.1 AA in light and dark, and two reflow checks cover 200 % and 400 % zoom. They run with the
+  browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
+  whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
+  the screen.
+- Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
+  transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
+  `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
+  the LHS, and the ports of Koper, Rijeka, Bakar and Trieste). Each network build matches them by
+  UOPID into `net-{env}` (`RR_FACILITIES_PATH`); all seven match on PROD.
+- Web: derive trains in the train builder (#213). The same load with each of my other
+  locomotives, each a new saved train that keeps the load and the traction's count and roles,
+  for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
+  group's kind is labelled Kind, and a vehicle used as traction in one of my trains is offered
+  as traction when added.
+- Web: the Drivers screen (#196). It keeps a table of drivers in this browser, in the Driver
+  shape of ADR 0016: code, optional name, licence category, pool, the vehicles they may drive
+  (own vehicles, ERATV types or series names), route knowledge (sections of line typed or picked
+  on the map, national lines, or every section between two places), the train protection and
+  signalling systems they are trained on, and languages with their level. Drivers can be
+  filtered by pool, removed with undo, and exported and imported as JSON. They are never put in
+  a link.
+- Plans: segments carry their sections of line and national line numbers; a staged plan
+  reports each leg with its own train and takes the worst leg's level (#211).
+- Operating languages of the infrastructure managers (#234, ADR 0016): `data/im-languages.ttl`
+  per country (an entry per IM wins), any one language at CEFR B1, cited to Directive (EU)
+  2016/882, read by `rinf_routing.im_languages` for the driver cover (`RR_IM_LANGUAGES_PATH`).
+  Entries are not yet checked against each IM's Network Statement (`rr:checked false`).
+- Rules: `rr:alsoFits` on a rule says that a vehicle value implies others (a GA vehicle also
+  fits GB and GC); the planner adds them before combining the train. The gauging rule nests
+  G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
+  profile (#229).
+- `POST /api/network/edge` (#222): one edge of the Network view with its level and findings for
+  a train, as a plan's segment over it shows them.
+- `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
+  edge with the train's level (A to E) on its track, for the Network view.
+- `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
+  network changes, with how many RINF entities start and end that day, for the date picker.
+- Findings: a fail set only by traction groups lists the traction change first, one set only by
+  load groups transloading, for staged search (#212).
+- Web: when no plan reaches the levels the user accepts, the Plans screen says why
+  (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
+  rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
+  what would help. The cut places are marked on the map (#157).
+- Web: compare up to five trains on one journey (`POST /api/journeys/compare`): trains as
+  columns, the rules whose result differs as rows, worst first, with each train's best plan
+  level; a cell opens that train's plan. The compared trains go into the link (`cmp`), and the
+  matrix downloads as CSV (#181).
+- Web: the journey's date: today by default, any past or future date, and the days the RINF
+  data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
+  planner has it). The date goes into the request, the link and the journey's title; Plan
+  detail says which date the plan was computed for (#94).
 - Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
   horizontal curve radius, temperature range (T1, T2, T3, TRX) and automatic dropping device.
   `rr:unknownValue` drops a track value that says nothing (a radius of 0); the network build does
   not copy it, so TripleTrail never excludes a siding for it.
+- `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
+  level, and the rules whose result differs between them; places are snapped and the unfiltered
+  tier routed once for all (#160).
+- Web: plan exports on Plan detail: a print view for A4 that saves to PDF from the browser (map,
+  route by level, findings by segment, train, date and dataset versions, always light), a CSV
+  of segments and findings, one row per finding, and the route as GeoJSON with the level per
+  segment. No driver data in any of them. See docs/exports.md.
+- Web: adding a vehicle from ERATV fills the values the rules read from the type's Turtle, per
+  configuration (as RINF Atlas). Filled values are marked ERATV in the editor until changed.
+- Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
+  rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
+  "How is this checked?" from the rule, validation per field, code lists with a filter, and how
+  many rules can check the vehicle. An empty value is not checked.
+- Web: via and avoid in the journey form: via points in order, moved with buttons, Alt+arrow
+  keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
+  pin. Both go into the request, the link and the journey's title (also in the print view). A
+  plan says what they cost it when the planner sends `constraint_cost` (#156).
+- Diagnose gives geometry for a map (#173): each cut's line (`Cut.geometry`) and, for
+  `cut-by-rule` and `not-connected`, the outline of what the origin reaches and of what is
+  joined to the destination (`origin_area`, `destination_area`).
 - Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
   and away from avoided points, sections of line, lines or tracks; a plan worse than the best
   route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
@@ -67,6 +174,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network and places: edges are drawn along their section or element on PROD (section edges
+  with a geometry 13,540 → 128,990), and places have a position: a point's position is read from
+  its net reference when it has none of its own, as most RINF points do (#170).
+- Network: a deploy that changes what the network build writes rebuilds the network at the next
+  refresh, also when the RINF data did not change (`SCHEMA_VERSION`, #171).
+- Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
+  Plans card never shows "does not apply" as a plan's reason (#172).
 - Journeys: segments name their operational points and infrastructure manager
   (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
   name the vehicles by label; `set_by` keeps the ids (#153).
@@ -90,6 +204,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.
+- Web: a saved vehicle's note no longer goes along when it is put in a train; the planner
+  refused such a train (its `Vehicle` takes no other fields).
 - Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
   type `contact-line-systems/40` without an energy supply system: an electric-only train now
   fails there (level E) instead of unknown.

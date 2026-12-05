@@ -6,7 +6,9 @@ import { planScreen } from './plan';
 import { plansScreen } from './plans';
 import { trainsScreen } from './trains';
 import { detailScreen } from './detail';
-import { h } from '../ui/dom';
+import { driversScreen } from './drivers';
+import { compareScreen } from './compare';
+import { networkScreen } from './network';
 
 export interface ScreenContext {
   store: LinkStore;
@@ -22,25 +24,13 @@ export interface ScreenDef {
   render(panel: HTMLElement, ctx: ScreenContext): void | (() => void);
 }
 
-function placeholder(id: Screen, label: string, purpose: string): ScreenDef {
-  return {
-    id,
-    label,
-    render(panel) {
-      panel.replaceChildren(
-        h('h2', { id: 'screen-title', tabindex: '-1' }, label),
-        h('p', {}, purpose),
-        h('p', { class: 'muted' }, 'Not built yet.'),
-      );
-    },
-  };
-}
 
 export const SCREEN_DEFS: ScreenDef[] = [
   planScreen,
   plansScreen,
   detailScreen,
-  placeholder('network', 'Network', 'Every section of line coloured by what it means for your train.'),
+  compareScreen,
+  networkScreen,
   trainsScreen,
-  placeholder('drivers', 'Drivers', 'Your drivers with their routes and vehicle types, kept in this browser.'),
+  driversScreen,
 ];
