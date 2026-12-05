@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
+  train current and regenerative brake are not applicable with the reason "No contact line",
+  instead of a pass or unknown; they stay unknown where the data is missing (#142).
+
 ### Added
 - `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
   editor asks for the maximum speed (km/h) of the load capability rules (#124).

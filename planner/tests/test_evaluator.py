@@ -258,3 +258,13 @@ def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
     assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
     assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
+
+
+def test_no_contact_line_is_the_reason_a_contact_line_rule_does_not_apply():
+    """#142 (architect): a track stated as not electrified, not missing data."""
+    none = "http://data.europa.eu/949/concepts/contact-line-systems/40"
+    track = f"<urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <{none}> ."
+    f = _run("maxTrainCurrent", track, {"maxTrainCurrent": 800, "energySupplySystem": ["urn:ac"]})
+    assert f.result is RuleResult.NOT_APPLICABLE and "No contact line" in f.message
+    missing = _run("maxTrainCurrent", "<urn:track> era:trackId '1' .", {"maxTrainCurrent": 800})
+    assert missing.result is RuleResult.UNKNOWN and "No contact line" not in missing.message
