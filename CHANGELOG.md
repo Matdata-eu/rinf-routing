@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Axle load is not applicable on a track where the line category rule gives pass or fail
+  ("The train's line category is checked instead"); where the line category is unknown, axle
+  load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
+  (rinf-atlas#166).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).
