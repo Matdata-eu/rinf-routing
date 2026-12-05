@@ -87,6 +87,15 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'plan detail, data');
     });
 
+    test('plan detail: what differs from today on another date', async ({ page }) => {
+      const answer = JSON.parse(readFileSync(new URL('./data/fx15-journeys.json', import.meta.url), 'utf8'));
+      answer.closed_today = [{ kind: 'closed', element: 'http://example.org/fixtureland/sol-A-I', valid_until: '2098-12-31' }];
+      await page.route((u) => isPlanner(u) && u.pathname === '/api/journeys', (r) => r.fulfill({ json: answer }));
+      await page.goto('/#env=uat&screen=detail&plan=p-fx15&from=op:BE00ANR&to=op:IT00MIS&trn=Container+train+600+m+(example)&date=2099-06-01');
+      await expect(page.getByRole('region', { name: /What differs on/ })).toBeVisible();
+      await check(page, 'detail, what differs');
+    });
+
     test('plan detail: who can drive it', async ({ page }) => {
       await page.route((u) => u.pathname === '/api/drivers/cover', (r) => r.fulfill({ json: COVER }));
       await page.addInitScript((d) => localStorage.setItem('rr.drivers', JSON.stringify(d)), COVER_DRIVERS);

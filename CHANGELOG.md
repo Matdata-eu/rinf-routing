@@ -80,6 +80,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: a plan for another date lists what differs from today along it (new elements, and values
+  that change with today's and the date's value and result), each with Show on the map, and the
+  sections of today's shortest route that are gone on that date, dashed red on the map (#297).
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
