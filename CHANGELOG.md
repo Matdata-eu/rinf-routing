@@ -4,6 +4,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Rules: the contact line type (overhead line, third rail, fourth rail) is compared with the
+  types the vehicle collects current from, so a 750 V DC overhead vehicle no longer matches a
+  750 V DC third rail (rinf-atlas#155). Network schema 17.
+
+### Fixed
+- Rules: a track that says its energy supply system or contact line does not apply
+  (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
+  electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).
+
 ### Fixed
 - Rules: the braking distance adds the distance run during the brake response time (new input
   `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
