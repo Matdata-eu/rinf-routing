@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Service levels for the public demo (available 99 %, journeys without a server error 98 %,
+  journeys within 5 s 95 %), with Prometheus recording rules and multi-window burn-rate alerts
+  in `deploy/monitoring/` (checked and unit-tested in CI), and an outside probe of health, place
+  search and one journey through the public URL (#434).
 - TripleTrail upgrades become a version bump: the two query workarounds for TripleTrail 0.3.4
   (tripletrail#970, #987) each sit behind a setting, a weekly "TripleTrail edge" workflow runs
   the planner's TripleTrail tests against TripleTrail's main with each one off, and
