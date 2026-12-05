@@ -5,7 +5,7 @@ import { addMarker } from '../map/no-map';
 import { afterMap } from '../map/pending';
 import type * as maplibregl from 'maplibre-gl';
 import EXAMPLES from '../api/fixtures/example-journeys.json';
-import { placeByCode, placeByIri } from '../api/places';
+import { placeByCode, placeByIri, resolveExample } from '../api/places';
 import type { JourneyOptions, JourneyRequest, PlaceRef, Train } from '../api/types';
 import { handoverItem, hasJourney, journeyToLink, parseHandover, linkToJourney, SHARED_TRAIN, sameJourney, sharedTrain, type JourneyLink } from '../state/journey-link';
 import { parsePlace, splitItems } from '../state/link-codec';
@@ -115,6 +115,7 @@ const OPTION_TEXT: { key: keyof Draft['options']; level: 'B' | 'C' | 'D' }[] = [
 export const planScreen: ScreenDef = {
   id: 'plan',
   render(panel, { store, map }) {
+    let alive = true;
     // Opened from a link with a journey: the form shows it.
     const link = store.get();
     const linkKey = JSON.stringify(lastLinkOf(link));
@@ -366,13 +367,38 @@ export const planScreen: ScreenDef = {
             j.request.date ?? '',
           ))))
         : h('p', { class: 'help' }, t('plan.noRecent')),
-      h('ul', { 'aria-label': t('plan.exampleJourneys'), translate: 'no' }, ...EXAMPLES.map((e) => journeyLink(e.label, () => fill({ place: placeByCode(e.origin) ?? null }, { place: placeByCode(e.destination) ?? null }, e.train)))),
+      h('ul', { 'aria-label': t('plan.exampleJourneys'), translate: 'no' }, ...EXAMPLES.map((e) => journeyLink(e.label, () => void fillExample(e)))),
     );
+
+    // Example places are looked up in the planner by code when picked: their IRIs differ per data.
+    type Example = (typeof EXAMPLES)[number];
+    async function fillExample(e: Example): Promise<boolean> {
+      const [o, d] = await Promise.all([resolveExample(e.origin), resolveExample(e.destination)]);
+      if (!alive) return false;
+      fill({ place: o ?? placeByCode(e.origin) ?? null }, { place: d ?? placeByCode(e.destination) ?? null }, e.train);
+      return true;
+    }
+
+    // A first visit (#411): one click shows a worked example's result, so the levels and the
+    // findings are seen before anything is typed.
+    const WORKED = EXAMPLES.find((e) => e.origin === 'NO00OSL' && e.destination === 'NO00BRG');
+    const firstVisit = !recent.length && !isSet(draft.origin) && !isSet(draft.destination);
+    let worked: HTMLElement | null = null;
+    if (WORKED && firstVisit) {
+      const go = h('button', { type: 'button', class: 'btn' }, t('plan.worked.go'));
+      go.addEventListener('click', async () => {
+        (go as HTMLButtonElement).disabled = true;
+        if (await fillExample(WORKED)) form.requestSubmit(submit as HTMLButtonElement);
+      });
+      worked = h('section', { class: 'worked', 'aria-labelledby': 'worked-title' },
+        h('h3', { id: 'worked-title' }, t('plan.worked.title')),
+        h('p', { class: 'help' }, t('plan.worked.text')), go);
+    }
 
     panel.replaceChildren(
       h('h2', { id: 'screen-title', tabindex: '-1' }, t('plan.title')),
       h('p', { class: 'muted' }, t('plan.intro')),
-      form, lists,
+      worked ?? '', form, lists,
     );
     renderVia();
     drawMarkers();
@@ -393,6 +419,7 @@ export const planScreen: ScreenDef = {
     // then is queued after this, so the cursor ends up cleared.
     afterMap(map, (m) => { m.getCanvas().style.cursor = 'crosshair'; });
     return () => {
+      alive = false;
       map.off('click', onClick);
       afterMap(map, (m) => { m.getCanvas().style.cursor = ''; });
       markers.forEach((m) => m.remove());

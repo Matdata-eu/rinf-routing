@@ -19,6 +19,13 @@ const names = new Map<string, string>();
 /** The label of a place this browser has found by search, or an example place, by IRI. */
 export const knownPlaceName = (iri: string): string | undefined => names.get(iri) ?? PLACES.find((p) => p.iri === iri)?.label;
 
+/** An example place as the planner knows it: found by its code, since an operational point's
+ *  IRI holds no UOPID in most countries. The example list's entry when the planner has no match. */
+export async function resolveExample(uopid: string): Promise<Place | undefined> {
+  const found = await searchPlaces(uopid, 5).catch(() => [] as Place[]);
+  return found.find((p) => p.uopid === uopid) ?? placeByCode(uopid);
+}
+
 export function placeByCode(uopid: string): Place | undefined {
   return PLACES.find((p) => p.uopid === uopid);
 }

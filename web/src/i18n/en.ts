@@ -56,6 +56,8 @@ export const en = {
   'problem.rateLimited': 'The planner is getting more requests than it can take. Try again {when}.',
   'problem.busy': 'The planner is busy or being updated, so it cannot {doing} right now. Try again {when}.',
   'problem.notYet': 'The planner cannot {doing} yet.',
+  'problem.notBuilt': 'The planner is still loading the railway network from RINF, so it cannot {doing} yet. This takes about 15 minutes after an update. Try again {when}.',
+  'problem.tripletrail': 'The planner cannot reach its RINF data store right now, so it cannot {doing}. Try again in a few minutes.',
   'problem.timeout': 'The planner took too long to {doing}. Try again, or ask for less at once.',
   'problem.failed': 'The planner failed to {doing} (error {status}). Try again; if it keeps failing, the problem is on the planner\'s side.',
   'problem.refused': 'The planner did not accept this request (error {status}), so it cannot {doing}.',
@@ -168,6 +170,8 @@ export const en = {
   'place.suggestions': '{label} suggestions',
   'place.searching': 'Searching…',
   'place.searchFailed': 'Places cannot be searched right now. Try again, or click the map.',
+  'place.searchLimited': 'Too many searches in a short time. Wait a moment, then type again, or click the map.',
+  'place.searchBusy': 'The planner is busy or loading new data, so places cannot be searched for a moment. Try again shortly, or click the map.',
   'place.noMatch': 'No operational point matches "{q}". Try another name, a code, or click the map.',
 
   // Journey date (src/ui/date-field.ts)
@@ -275,6 +279,9 @@ export const en = {
   'plan.recent': 'Recent journeys',
   'plan.noRecent': 'Your last journeys appear here.',
   'plan.exampleJourneys': 'Example journeys',
+  'plan.worked.title': 'New here? See an example',
+  'plan.worked.text': 'One click plans Oslo S to Bergen with an example passenger train, so you can see what a result looks like and why it gets its level.',
+  'plan.worked.go': 'Show the example',
 
   // Plan words shared by Plans and Plan detail (src/ui/plan-text.ts, src/ui/route-strip.ts)
   'net.micro': 'micro topology',
@@ -499,6 +506,11 @@ export const en = {
   'eratv.fail.503': 'Looking types up in ERATV is turned off here. Upload the type’s XML export instead.',
   'eratv.failStatus': 'The lookup failed (error {status}).',
   'eratv.failed': 'The lookup failed.',
+  'eratv.reason.captcha': 'ERATV asked for a human check, which this app cannot answer. Upload the type’s XML export from ERATV instead.',
+  'eratv.reason.blocked': 'ERATV refused the lookup from this server. Upload the type’s XML export from ERATV instead.',
+  'eratv.reason.limit': 'ERATV has had too many lookups from this server for now. Upload the type’s XML export, or try again later.',
+  'eratv.reason.disabled': 'Looking types up in ERATV is turned off here. Upload the type’s XML export instead.',
+  'eratv.reason.timeout': 'ERATV did not answer in time. Try again, or upload the type’s XML export instead.',
   'vehicles.new': 'New vehicle',
   'vehicles.title': 'Your vehicles ({n})',
   'vehicles.edit': 'Edit {name}',

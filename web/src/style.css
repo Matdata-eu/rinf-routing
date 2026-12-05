@@ -212,6 +212,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .opt .help { grid-column: 2; margin-top: 0; }
 .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--lv) 18%, var(--surface)); color: var(--text); border-left: 4px solid var(--lv); }
 .journeys { margin-top: 22px; }
+.worked { display: grid; gap: 6px; justify-items: start; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid #f5b700; border-radius: 8px; background: var(--surface); }
+.worked h3 { margin: 0; font-size: 15px; }
+.worked p { margin: 0; }
 .journeys ul { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 6px; }
 .pin { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
 .pin-a { background: #10273f; }

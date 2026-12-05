@@ -114,3 +114,35 @@ test('screenshot of the Plan screen at 1440 px', async ({ page }, info) => {
   await page.getByRole('list', { name: 'Example journeys' }).getByRole('button', { name: /Antwerpen-Noord/ }).click();
   await page.screenshot({ path: info.outputPath('plan-1440.png') });
 });
+
+test('example journeys take the planner\'s place for each code, not the example list\'s IRI', async ({ page }) => {
+  await open(page);
+  const real = (code: string) => `http://data.europa.eu/949/functionalInfrastructure/operationalPoints/real-${code}`;
+  await page.route((u) => u.pathname === '/api/places', (r) => {
+    const q = new URL(r.request().url()).searchParams.get('q') ?? '';
+    const label = q === 'NO00OSL' ? 'Oslo S' : 'Bergen';
+    return r.fulfill({ json: [{ iri: real(q), label, uopid: q, country: 'NO' }] });
+  });
+  await page.getByRole('list', { name: 'Example journeys' }).getByRole('button', { name: /Oslo S to Bergen/ }).click();
+  await expect(from(page)).toHaveValue('Oslo S · NO · NO00OSL');
+  const asked: { origin: { iri: string }; destination: { iri: string } }[] = [];
+  await page.route((u) => u.pathname === '/api/journeys', (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ status: 501, json: {} }); });
+  await page.getByRole('button', { name: 'Find routes' }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0].origin.iri).toBe(real('NO00OSL'));
+  expect(asked[0].destination.iri).toBe(real('NO00BRG'));
+});
+
+test('a first visit offers a worked example that plans in one click', async ({ page }) => {
+  await open(page);
+  const box = page.getByRole('region', { name: 'New here? See an example' });
+  await expect(box).toBeVisible();
+  await box.getByRole('button', { name: 'Show the example' }).click();
+  await expect(page).toHaveURL(/screen=plans/);
+  await expect(page).toHaveURL(/from=op(%3A|:)NO00OSL/);
+  await expect(page.getByRole('heading', { name: /plans? found/ })).toBeVisible();
+  // Once a journey has been asked, the Plan screen no longer offers it.
+  await page.goto('/#env=uat');
+  await expect(page.getByRole('heading', { name: 'Where from, where to, with what?' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'New here? See an example' })).toHaveCount(0);
+});

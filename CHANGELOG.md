@@ -5,12 +5,17 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Planner problems read in plain words with what to do: a network still loading after an RINF
+  update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
+  example journeys find their places in the planner by code, so they work on real data (#411).
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
+  example train and shows the result (#411).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
