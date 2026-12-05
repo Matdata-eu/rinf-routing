@@ -43,3 +43,24 @@ test('migrate: a stored train with an old safe consist length choice sends ERA\'
   const sent = requests.find((r) => r.url.pathname === '/api/journeys')!.body as { trains: { vehicles: { values: Record<string, unknown> }[] }[] };
   expect(sent.trains[0].vehicles.map((v) => v.values)).toEqual([{ safeConsistLength: [`${SCL}04`] }, { safeConsistLength: [`${SCL}02`, `${SCL}00`] }]);
 });
+
+test('migrate: a stored train drops the braking inputs of #353 (#349)', async ({ page }) => {
+  const requests = await mockPlanner(page);
+  const RR = 'http://w3id.org/rinf-routing/ns#';
+  const train = { id: 's3', label: 'Old braked', values: { brakedMassPercentage: 80, brakePosition: `${RR}BrakePositionG`, brakeResponseTime: 3 },
+    vehicles: [{ id: 'v1', label: 'Wagon', values: { brakedMass: 40, brakedMassPercentage: 85, fireCategory: `${RR}FireCategoryB` } }],
+    groups: [{ vehicle: 'v1', count: 2 }] };
+  await page.addInitScript((t) => localStorage.setItem('rr.trains', JSON.stringify([t])), train);
+  await page.goto('/#env=uat');
+  for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
+    await page.getByRole('combobox', { name }).fill(text);
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.getByRole('combobox', { name }).press('Enter');
+  }
+  await page.getByLabel('With', { exact: true }).selectOption({ label: 'Old braked' });
+  await page.getByRole('button', { name: 'Find routes' }).click();
+  await expect.poll(() => requests.some((r) => r.url.pathname === '/api/journeys')).toBe(true);
+  const sent = requests.find((r) => r.url.pathname === '/api/journeys')!.body as { trains: { values?: Record<string, unknown>; vehicles: { values: Record<string, unknown> }[] }[] };
+  expect(sent.trains[0].values).toEqual({ brakeResponseTime: 3 });
+  expect(sent.trains[0].vehicles[0].values).toEqual({ fireCategory: NEW });
+});

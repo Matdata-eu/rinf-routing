@@ -1,4 +1,4 @@
-// Values a stored or shared train can hold that the rules have since renamed. Applied wherever a
+// Values a stored or shared train can hold that the rules have since renamed or dropped. Applied wherever a
 // train or vehicle comes in: this browser's storage, links and files. Add a rename here when
 // rules.ttl changes an option IRI; old trains keep working.
 import type { Train, Vehicle } from '../api/types';
@@ -19,6 +19,10 @@ export const RENAMED: Record<string, string> = {
   [`${RR}SafeConsistLengthSil4`]: `${ERA_SCL}04`,
 };
 
+/** Keys of inputs the rules have dropped: their values are left out. The braking inputs of #353
+ *  gave way to the stopping distance entered for the train (#349, PR 362). */
+export const REMOVED = new Set(['brakedMass', 'brakedMassPercentage', 'brakePosition']);
+
 type Values = NonNullable<Vehicle['values']> | NonNullable<Train['values']>;
 const renamed = (x: unknown) => (typeof x === 'string' && RENAMED[x]) || x;
 
@@ -27,6 +31,7 @@ function values<T extends Values | undefined>(v: T): T {
   let changed = false;
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v)) {
+    if (REMOVED.has(k)) { changed = true; continue; }
     const y = Array.isArray(x) ? x.map(renamed) : renamed(x);
     if (Array.isArray(x) ? (y as unknown[]).some((e, i) => e !== x[i]) : y !== x) changed = true;
     out[k] = y;
