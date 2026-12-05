@@ -211,6 +211,7 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
           ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8092:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          set -o pipefail   # the tee below must not hide a failed test
           start=$(date +%s)
           status=0
           npx playwright test -c e2e/staging/playwright.config.ts 2>&1 | tee web-smoke.log || status=1

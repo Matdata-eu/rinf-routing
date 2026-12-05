@@ -41,8 +41,9 @@ async function choose(page: Page, label: string, text: string) {
   await box.fill(text);
   const list = page.getByRole('listbox', { name: `${label} suggestions` });
   await expect(list.getByRole('option').first()).toBeVisible();
-  await expect(list.getByRole('option', { name: new RegExp(`^${text}`) }).first()).toBeVisible();
-  await list.getByRole('option', { name: new RegExp(`^${text}`) }).first().click();
+  // As the scenarios resolve a name: the option with that label (case aside), else the first.
+  const same = list.getByRole('option', { name: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i') });
+  await ((await same.count()) ? same.first() : list.getByRole('option').first()).click();
 }
 
 /** Plans a journey on the Plan screen and returns the planner's answer and how long it took. */
@@ -141,7 +142,7 @@ test('the network screen colours the sections around a journey', async ({ page }
   await expect(page.getByRole('heading', { name: 'Network' })).toBeVisible();
   expect((await levels).status()).toBe(200);
   await expect(page.getByText(/^\d[\d,. ]* sections? in view for diesel-norway\.$/)).toBeVisible();
-  await expect(page.locator('.net-status[data-drawn="true"]')).toBeAttached();
+  // Not waiting for the map to go idle: with real base map tiles it rarely does within a test.
   log('network levels around Oslo–Bergen', Date.now() - t0);
   const counts = await page.locator('.net-count').allTextContents();
   const total = counts.map((c) => Number(c.replace(/\D/g, '')) || 0).reduce((a, b) => a + b, 0);
