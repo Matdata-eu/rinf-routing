@@ -34,7 +34,8 @@ const isTraction = (v: Vehicle, trains: Train[]) =>
   trains.some((t) => t.groups.some((g) => g.vehicle === v.id && g.kind === 'traction')) || TRACTION.test(`${v.id} ${v.label ?? ''}`);
 
 const lengthOf = (v: Vehicle | undefined) => {
-  const n = v?.values?.length;
+  // The planner's key is trainLength (rule trainLength); older vehicles kept `length`.
+  const n = v?.values?.trainLength ?? v?.values?.length;
   return typeof n === 'number' && n > 0 ? n : null;
 };
 

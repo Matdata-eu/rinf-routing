@@ -2301,6 +2301,11 @@
    "Meta": {
     "additionalProperties": false,
     "properties": {
+     "api_version": {
+      "description": "The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version",
+      "title": "Api Version",
+      "type": "string"
+     },
      "environments": {
       "items": {
        "$ref": "#/components/schemas/Environment"
@@ -2324,12 +2329,14 @@
       "type": "array"
      },
      "version": {
+      "description": "The planner's release version",
       "title": "Version",
       "type": "string"
      }
     },
     "required": [
      "version",
+     "api_version",
      "environments",
      "rules"
     ],
@@ -4001,11 +4008,12 @@
   }
  },
  "info": {
+  "description": "Stable endpoints change only additively within a major version of this API; experimental (x-stability-level alpha) and internal (draft, x-internal) ones may change at any time. See docs/api.md, section Stability.",
   "license": {
    "name": "Proprietary. Copyright Matdata, all rights reserved."
   },
   "title": "RINF Routing planner",
-  "version": "0.0.0"
+  "version": "1.0.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -4048,7 +4056,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "List Datasets"
+    "summary": "List Datasets",
+    "x-stability-level": "stable"
    }
   },
   "/api/datasets/{env}/change-dates": {
@@ -4118,7 +4127,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Change Dates"
+    "summary": "Change Dates",
+    "x-stability-level": "stable"
    }
   },
   "/api/drivers/cover": {
@@ -4157,7 +4167,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Drivers Cover"
+    "summary": "Drivers Cover",
+    "x-stability-level": "stable"
    }
   },
   "/api/eratv": {
@@ -4178,7 +4189,9 @@
     "summary": "Eratv Info",
     "tags": [
      "ERATV"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   },
   "/api/eratv/requests/{rid}": {
@@ -4220,7 +4233,9 @@
     "summary": "Eratv Request",
     "tags": [
      "ERATV"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   },
   "/api/eratv/types": {
@@ -4280,7 +4295,9 @@
     "summary": "Eratv Types",
     "tags": [
      "ERATV"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   },
   "/api/eratv/types/{type_id}": {
@@ -4322,7 +4339,9 @@
     "summary": "Eratv Type",
     "tags": [
      "ERATV"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   },
   "/api/eratv/types/{type_id}/fetch": {
@@ -4374,7 +4393,9 @@
     "summary": "Eratv Fetch",
     "tags": [
      "ERATV"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   },
   "/api/eratv/upload": {
@@ -4417,7 +4438,9 @@
     "summary": "Eratv Upload",
     "tags": [
      "ERATV"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   },
   "/api/facilities": {
@@ -4462,7 +4485,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "List Facilities"
+    "summary": "List Facilities",
+    "x-stability-level": "stable"
    }
   },
   "/api/health": {
@@ -4480,7 +4504,8 @@
       "description": "Successful Response"
      }
     },
-    "summary": "Health"
+    "summary": "Health",
+    "x-stability-level": "stable"
    }
   },
   "/api/journeys": {
@@ -4519,7 +4544,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Journeys"
+    "summary": "Journeys",
+    "x-stability-level": "stable"
    }
   },
   "/api/journeys/compare": {
@@ -4558,7 +4584,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Journeys Compare"
+    "summary": "Journeys Compare",
+    "x-stability-level": "stable"
    }
   },
   "/api/journeys/diagnose": {
@@ -4597,7 +4624,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Journeys Diagnose"
+    "summary": "Journeys Diagnose",
+    "x-stability-level": "alpha"
    }
   },
   "/api/meta": {
@@ -4616,7 +4644,8 @@
       "description": "Successful Response"
      }
     },
-    "summary": "Meta"
+    "summary": "Meta",
+    "x-stability-level": "stable"
    }
   },
   "/api/network/edge": {
@@ -4655,7 +4684,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Network Edge"
+    "summary": "Network Edge",
+    "x-stability-level": "alpha"
    }
   },
   "/api/network/levels": {
@@ -4694,7 +4724,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Network Levels"
+    "summary": "Network Levels",
+    "x-stability-level": "alpha"
    }
   },
   "/api/places": {
@@ -4782,7 +4813,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Search Places"
+    "summary": "Search Places",
+    "x-stability-level": "stable"
    }
   },
   "/api/places/nearest": {
@@ -4863,7 +4895,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Nearest Place"
+    "summary": "Nearest Place",
+    "x-stability-level": "stable"
    }
   },
   "/api/trains/combine": {
@@ -4902,7 +4935,8 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Trains Combine"
+    "summary": "Trains Combine",
+    "x-stability-level": "stable"
    }
   },
   "/healthz": {
@@ -4928,7 +4962,9 @@
     "summary": "Healthz",
     "tags": [
      "operations"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   },
   "/readyz": {
@@ -4984,7 +5020,9 @@
     "summary": "Readyz",
     "tags": [
      "operations"
-    ]
+    ],
+    "x-internal": true,
+    "x-stability-level": "draft"
    }
   }
  }
