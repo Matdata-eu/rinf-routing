@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Acceptance: RINF-09 (driver change at Hønefoss) and RINF-10 (driver changes at three borders,
+  Antwerp to Milan), M4 on PROD, from Builder 4's pre-flight (#403).
 - API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
   marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
   the stability promise and deprecation rules, and CI fails on a breaking change to a stable
