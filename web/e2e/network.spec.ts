@@ -41,7 +41,7 @@ test('network: the view is coloured by level, with counts and a filter per level
   await page.getByLabel(/^E · Not compatible/).uncheck();
   // Hidden level E: a click on its edge now lands on empty map and sets a journey start.
   await canvas(page).click();
-  await expect(page.getByText(/^From 50\.00\d\d, 10\.00\d\d\./)).toBeVisible();
+  await expect(page.getByText(/^From 50\.00\d\d \/ 10\.00\d\d\./)).toBeVisible();
   expect(asked.filter((a) => a.path === '/api/network/edge')).toHaveLength(0);
 });
 

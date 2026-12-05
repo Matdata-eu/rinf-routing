@@ -4,7 +4,7 @@ test('shell shows every screen in the navigation and switches between them', asy
   await mockPlanner(page);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Screens' });
-  await expect(nav.getByRole('link')).toHaveText(['Plan', 'Plans', 'Network', 'Trains', 'Drivers']);
+  await expect(nav.getByRole('link')).toHaveText(['Plan', 'Plans', 'Network', 'Trains', 'Drivers', 'Help']);
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
 
   await nav.getByRole('link', { name: 'Trains' }).click();
@@ -94,7 +94,7 @@ test('keyboard: skip link, home, screens, then the environment switch', async ({
   const order = [
     page.getByRole('link', { name: 'Skip to content' }),
     page.getByRole('link', { name: 'RINF Routing' }),
-    ...['Plan', 'Plans', 'Network', 'Trains', 'Drivers'].map((name) => page.getByRole('link', { name, exact: true })),
+    ...['Plan', 'Plans', 'Network', 'Trains', 'Drivers', 'Help'].map((name) => page.getByRole('link', { name, exact: true })),
     envSwitch(page).getByRole('button', { name: 'PROD' }),
     envSwitch(page).getByRole('button', { name: 'UAT' }),
   ];

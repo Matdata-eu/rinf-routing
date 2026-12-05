@@ -25,6 +25,8 @@ class Settings:
     rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
     # Curated facilities (ADR 0015, #205), matched by UOPID at each network build.
     facilities_path: str = field(default_factory=lambda: _env("RR_FACILITIES_PATH", "/app/data/facilities.ttl"))
+    # Curated network data that RINF lacks (#225), loaded into net-{env} at each network build.
+    curated_path: str = field(default_factory=lambda: _env("RR_CURATED_PATH", "/app/data/curated"))
     # Operating languages of the IMs (ADR 0016, #234), for the driver cover.
     im_languages_path: str = field(default_factory=lambda: _env("RR_IM_LANGUAGES_PATH", "/app/data/im-languages.ttl"))
     # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.

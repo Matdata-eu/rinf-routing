@@ -11,13 +11,14 @@ import { encodeTrain } from '../state/train-link';
 import { addRecentJourney, exampleTrains, recentJourneys, savedTrains, saveTrains, type RecentJourney } from '../state/storage';
 import type { LinkState } from '../state/url';
 import { h } from '../ui/dom';
-import { LEVELS } from '../ui/levels';
+import { LEVEL_TEXT, LEVELS } from '../ui/levels';
 import { dateField, dayText } from '../ui/date-field';
 import { placeField, valueText, type PlaceValue } from '../ui/place-field';
 import { stagedSection, type Staged } from '../ui/staged-options';
 import { onFacility } from '../map/facilities-layer';
 import { savedFacilities } from '../state/facilities';
 import type { ScreenDef } from './index';
+import { rich, t } from '../i18n';
 
 interface Draft {
   origin: PlaceValue;
@@ -58,8 +59,12 @@ const fromRefValue = (r: PlaceRef): PlaceValue => (r.iri ? { place: placeByIri(r
 const isSet = (v: PlaceValue) => !!(v.place || v.point);
 export const allTrains = (): Train[] => [...(shared ? [shared] : []), ...savedTrains(), ...exampleTrains];
 /** "A to B via C, avoiding D, with train": the journey in words, for the Plans screen and the print view. */
-const journeyTitle = (o: PlaceValue, d: PlaceValue, via: PlaceValue[], avoid: PlaceValue[], train: string, date = '') =>
-  `${valueText(o)} to ${valueText(d)}${via.length ? ` via ${via.map(valueText).join(', ')}` : ''}${avoid.length ? `, avoiding ${avoid.map(valueText).join(', ')}` : ''}, ${train}${date ? `, on ${dayText(date)}` : ''}`;
+const journeyTitle = (o: PlaceValue, d: PlaceValue, via: PlaceValue[], avoid: PlaceValue[], train: string, date = '') => t('plan.journeyTitle', {
+  from: valueText(o), to: valueText(d), train,
+  via: via.length ? t('plan.journeyVia', { places: via.map(valueText).join(', ') }) : '',
+  avoid: avoid.length ? t('plan.journeyAvoid', { places: avoid.map(valueText).join(', ') }) : '',
+  date: date ? t('plan.journeyDate', { day: dayText(date) }) : '',
+});
 const titleOf = (r: JourneyRequest) => journeyTitle(fromRefValue(r.origin), fromRefValue(r.destination), (r.via ?? []).map(fromRefValue), (r.avoid ?? []).map(fromRefValue), r.trains[0]?.label ?? '', r.date ?? '');
 
 /** The train a link names: the train it carries (shared), else the user's train by that name. */
@@ -99,30 +104,27 @@ function stagedOptions(st: Staged): JourneyOptions {
   return handoverItem(o) ? o : {};
 }
 
-const SHORT = { B: 'Data missing', C: 'Operational', D: 'Exceptional transport' } as const;
-
-const OPTION_TEXT: { key: keyof Draft['options']; level: 'B' | 'C' | 'D'; label: string; help: string }[] = [
-  { key: 'accept_missing_data', level: 'B', label: 'have missing data', help: 'Nothing fails, but RINF or the train lacks a value.' },
-  { key: 'accept_operational', level: 'C', label: 'break operational rules', help: 'Fits the track, but needs another length, speed or stop.' },
-  { key: 'accept_exceptional_transport', level: 'D', label: 'need an exceptional transport', help: 'A derogable technical rule fails; the infrastructure manager may grant it with conditions.' },
+const OPTION_TEXT: { key: keyof Draft['options']; level: 'B' | 'C' | 'D' }[] = [
+  { key: 'accept_missing_data', level: 'B' },
+  { key: 'accept_operational', level: 'C' },
+  { key: 'accept_exceptional_transport', level: 'D' },
 ];
 
 export const planScreen: ScreenDef = {
   id: 'plan',
-  label: 'Plan',
   render(panel, { store, map }) {
     // Opened from a link with a journey: the form shows it.
     const link = store.get();
     const linkKey = JSON.stringify(lastLinkOf(link));
     if (hasJourney(link) && linkKey !== filledFrom) {
       filledFrom = linkKey;
-      const t = linkTrain(link);
+      const lt = linkTrain(link);
       const pl = (x: string) => { const r = parsePlace(x); return r ? fromRefValue(r) : empty(); };
       Object.assign(draft, {
         origin: pl(link.from), destination: pl(link.to),
         via: splitItems(link.via).map(pl),
         avoid: splitItems(link.avoid).map(pl),
-        date: link.date, train: t?.id ?? '',
+        date: link.date, train: lt?.id ?? '',
       });
       const acc = (link.acc || 'B,C').split(',');
       draft.options = { accept_missing_data: acc.includes('B'), accept_operational: acc.includes('C'), accept_exceptional_transport: acc.includes('D') };
@@ -155,15 +157,15 @@ export const planScreen: ScreenDef = {
       });
       return f;
     };
-    const from = endpoint('origin', 'From', 'Where the journey starts: an operational point by name or code (for example BE00ANR), or click the map.');
-    const to = endpoint('destination', 'To', 'Where the journey ends.');
+    const from = endpoint('origin', t('plan.from'), t('plan.fromHelp'));
+    const to = endpoint('destination', t('plan.to'), t('plan.toHelp'));
 
     // Via points (in order, reorderable) and places to avoid: one list component for both.
     const LISTS = {
-      via: { label: (i: number) => `Via ${i + 1}`, help: 'The route passes here, in this order.', add: '+ Add a via point' },
-      avoid: { label: (i: number) => `Avoid ${i + 1}`, help: 'The route keeps away from this place.', add: '+ Add a place to avoid' },
-    } as const;
-    const boxes = { via: h('ol', { class: 'via', 'aria-label': 'Via points, in order' }), avoid: h('ul', { class: 'via avoid', 'aria-label': 'Places to avoid' }) };
+      via: { label: (i: number) => t('plan.via', { n: i + 1 }), help: t('plan.viaHelp'), add: t('plan.viaAdd') },
+      avoid: { label: (i: number) => t('plan.avoid', { n: i + 1 }), help: t('plan.avoidHelp'), add: t('plan.avoidAdd') },
+    };
+    const boxes = { via: h('ol', { class: 'via', 'aria-label': t('plan.viaList') }), avoid: h('ul', { class: 'via avoid', 'aria-label': t('plan.avoidList') }) };
     const status = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'via-status' });
     let dragFrom = -1;
     const renderList = (which: 'via' | 'avoid', focus?: { i: number; what: 'input' | 'up' | 'down' | 'row' }) => {
@@ -174,7 +176,7 @@ export const planScreen: ScreenDef = {
         items.splice(to, 0, v);
         renderList(which, { i: to, what });
         drawMarkers();
-        status.textContent = `${valueText(v) || 'Empty via point'} is now via ${to + 1} of ${items.length}.`;
+        status.textContent = t('plan.viaMoved', { name: valueText(v) || t('plan.viaEmpty'), n: to + 1, total: items.length });
       };
       boxes[which].replaceChildren(...items.map((v, i) => {
         const f = placeField({
@@ -183,7 +185,7 @@ export const planScreen: ScreenDef = {
           onFocus: () => { focusKey = { list: which, i }; },
         });
         const name = valueText(v) || LISTS[which].label(i);
-        const rm = h('button', { type: 'button', class: 'link', 'aria-label': `Remove ${LISTS[which].label(i).toLowerCase()}` }, 'Remove');
+        const rm = h('button', { type: 'button', class: 'link', 'aria-label': t(which === 'via' ? 'plan.removeVia' : 'plan.removeAvoid', { n: i + 1 }) }, t('plan.removeShort'));
         rm.addEventListener('click', () => {
           items.splice(i, 1);
           renderList(which);
@@ -193,11 +195,11 @@ export const planScreen: ScreenDef = {
         const row = h('li', { class: 'via-item', 'data-i': String(i) }, f.el);
         const tools = h('div', { class: 'row via-tools' });
         if (which === 'via' && items.length > 1) {
-          const up = h('button', { type: 'button', class: 'btn small', 'aria-label': `Move ${name} earlier`, disabled: i === 0 }, '↑');
-          const down = h('button', { type: 'button', class: 'btn small', 'aria-label': `Move ${name} later`, disabled: i === items.length - 1 }, '↓');
+          const up = h('button', { type: 'button', class: 'btn small', 'aria-label': t('plan.earlier', { name }), 'data-move': 'up', disabled: i === 0 }, '↑');
+          const down = h('button', { type: 'button', class: 'btn small', 'aria-label': t('plan.later', { name }), 'data-move': 'down', disabled: i === items.length - 1 }, '↓');
           up.addEventListener('click', () => move(i, i - 1, 'up'));
           down.addEventListener('click', () => move(i, i + 1, 'down'));
-          const grip = h('span', { class: 'grip', title: 'Drag to reorder', 'aria-hidden': 'true' }, '⠿');
+          const grip = h('span', { class: 'grip', title: t('plan.drag'), 'aria-hidden': 'true' }, '⠿');
           row.draggable = true;
           row.addEventListener('dragstart', (ev) => { dragFrom = i; ev.dataTransfer?.setData('text/plain', String(i)); row.classList.add('dragging'); });
           row.addEventListener('dragend', () => row.classList.remove('dragging'));
@@ -217,7 +219,7 @@ export const planScreen: ScreenDef = {
       }));
       if (focus) {
         const row = boxes[which].children[focus.i] as HTMLElement | undefined;
-        const target = focus.what === 'up' ? row?.querySelector<HTMLButtonElement>('button[aria-label$="earlier"]') : focus.what === 'down' ? row?.querySelector<HTMLButtonElement>('button[aria-label$="later"]') : null;
+        const target = focus.what === 'up' ? row?.querySelector<HTMLButtonElement>('button[data-move="up"]') : focus.what === 'down' ? row?.querySelector<HTMLButtonElement>('button[data-move="down"]') : null;
         (target && !target.disabled ? target : row?.querySelector('input'))?.focus();
       }
     };
@@ -233,7 +235,7 @@ export const planScreen: ScreenDef = {
     }
     const addVia = addBtn.via;
     const renderVia = () => { renderList('via'); renderList('avoid'); };
-    const swap = h('button', { type: 'button', class: 'btn small', 'aria-label': 'Swap from and to' }, 'Swap');
+    const swap = h('button', { type: 'button', class: 'btn small', 'aria-label': t('plan.swapLabel') }, t('plan.swap'));
     swap.addEventListener('click', () => {
       [draft.origin, draft.destination] = [draft.destination, draft.origin];
       from.set(draft.origin);
@@ -244,68 +246,68 @@ export const planScreen: ScreenDef = {
     // Train: saved trains first, then examples.
     const trainSel = h('select', { id: 'train', class: 'fld', 'aria-describedby': 'train-help train-err' }) as HTMLSelectElement;
     const saved = savedTrains();
-    trainSel.append(h('option', { value: '' }, 'Choose a train…'));
-    if (shared) trainSel.append(h('optgroup', { label: 'From the link' }, h('option', { value: SHARED_TRAIN }, `Shared: ${shared.label} (not saved)`)));
-    if (saved.length) trainSel.append(h('optgroup', { label: 'Your trains' }, ...saved.map((t) => h('option', { value: t.id }, t.label))));
-    trainSel.append(h('optgroup', { label: 'Examples' }, ...exampleTrains.map((t) => h('option', { value: t.id }, t.label))));
+    trainSel.append(h('option', { value: '' }, t('plan.chooseTrain')));
+    if (shared) trainSel.append(h('optgroup', { label: t('plan.fromLink') }, h('option', { value: SHARED_TRAIN }, t('plan.shared', { name: shared.label }))));
+    if (saved.length) trainSel.append(h('optgroup', { label: t('plan.yourTrains') }, ...saved.map((x) => h('option', { value: x.id, translate: 'no' }, x.label))));
+    trainSel.append(h('optgroup', { label: t('plan.examples') }, ...exampleTrains.map((x) => h('option', { value: x.id, translate: 'no' }, x.label))));
     trainSel.value = draft.train;
     trainSel.addEventListener('change', () => { draft.train = trainSel.value; trainErr.textContent = ''; });
     const trainErr = h('div', { id: 'train-err', class: 'err' });
-    const editTrains = h('a', { href: '#screen=trains' }, 'Trains screen');
+    const editTrains = h('a', { href: '#screen=trains' }, t('plan.trainsScreen'));
     editTrains.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'trains' }); });
     const trainHelp = h('div', { id: 'train-help', class: 'help' },
-      saved.length ? 'The train that runs the journey. Its vehicles are checked against every section.' : 'No saved trains in this browser yet. Pick an example, or build one on the ', saved.length ? null : editTrains, saved.length ? null : '.');
+      ...(saved.length ? [t('plan.trainHelp')] : rich('plan.noTrains', { link: editTrains })));
     // A shared train is one vehicle with the train's combined values; the composition is not in a link.
-    const keepShared = h('button', { type: 'button', class: 'link' }, 'Save it to my trains');
+    const keepShared = h('button', { type: 'button', class: 'link' }, t('plan.keepShared'));
     keepShared.addEventListener('click', () => {
       if (!shared) return;
       const own: Train = { ...structuredClone(shared), id: `t-${Date.now().toString(36)}` };
-      if (!saveTrains([...savedTrains(), own])) { trainErr.textContent = 'This browser refused to store the train (storage full or blocked).'; return; }
+      if (!saveTrains([...savedTrains(), own])) { trainErr.textContent = t('plan.storeRefused'); return; }
       shared = null;
       draft.train = own.id;
       planScreen.render(panel, { store, map });
       document.getElementById('train')?.focus();
     });
     const sharedNote = shared
-      ? h('div', { class: 'help shared-note', role: 'note' }, `“${shared.label}” came with the link: its vehicles and composition, as the sender built it. `, keepShared)
+      ? h('div', { class: 'help shared-note', role: 'note' }, t('plan.sharedNote', { name: shared.label }), ' ', keepShared)
       : null;
 
-    const options = h('fieldset', { class: 'options' }, h('legend', { class: 'lbl' }, 'Also show plans that'),
+    const options = h('fieldset', { class: 'options' }, h('legend', { class: 'lbl' }, t('plan.acceptLegend')),
       ...OPTION_TEXT.map((o) => {
         const box = h('input', { type: 'checkbox', id: `opt-${o.key}`, 'aria-describedby': `opt-${o.key}-help` }) as HTMLInputElement;
         box.checked = draft.options[o.key];
         box.addEventListener('change', () => { draft.options[o.key] = box.checked; });
         const lv = LEVELS[o.level];
         return h('div', { class: 'opt' }, box,
-          h('label', { for: `opt-${o.key}` }, o.label, ' ', h('span', { class: 'badge', style: `--lv:${lv.colour}`, title: lv.label }, `${o.level} · ${SHORT[o.level]}`)),
-          h('div', { id: `opt-${o.key}-help`, class: 'help' }, o.help));
+          h('label', { for: `opt-${o.key}` }, t(`plan.accept.${o.level}`), ' ', h('span', { class: 'badge', style: `--lv:${lv.colour}`, title: lv.label }, t('level.badge', { level: o.level, label: LEVEL_TEXT[o.level].short }))),
+          h('div', { id: `opt-${o.key}-help`, class: 'help' }, t(`plan.accept.${o.level}.help`)));
       }));
 
     const staged = stagedSection({ staged: draft.staged, main: () => draft.train, trains: allTrains });
     trainSel.addEventListener('change', () => staged.redraw());
     const when = dateField({ value: draft.date, env: store.get().env, onChange: (v) => { draft.date = v; } });
-    const submit = h('button', { type: 'submit', class: 'btn pri' }, 'Find routes');
+    const submit = h('button', { type: 'submit', class: 'btn pri' }, t('plan.find'));
     form.append(
       h('div', { class: 'endpoints' }, from.el, h('div', { class: 'row' }, addVia, h('span', { class: 'spacer' }), swap), boxes.via, to.el, status),
       h('div', { class: 'avoids' }, boxes.avoid, addBtn.avoid),
-      h('div', { class: 'train' }, h('label', { class: 'lbl', for: 'train' }, 'With'), trainSel, trainHelp, sharedNote, trainErr),
+      h('div', { class: 'train' }, h('label', { class: 'lbl', for: 'train' }, t('plan.with')), trainSel, trainHelp, sharedNote, trainErr),
       staged.el, when.el, options, errSummary, submit,
     );
 
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const errors: [string, HTMLElement][] = [];
-      from.setError(isSet(draft.origin) ? '' : 'Choose where the journey starts.');
-      to.setError(isSet(draft.destination) ? '' : 'Choose where the journey ends.');
-      if (!isSet(draft.origin)) errors.push(['Choose where the journey starts.', from.input]);
-      if (!isSet(draft.destination)) errors.push(['Choose where the journey ends.', to.input]);
-      const train = allTrains().find((t) => t.id === draft.train);
-      trainErr.textContent = train ? '' : 'Choose a train.';
-      if (!train) errors.push(['Choose a train.', trainSel]);
+      from.setError(isSet(draft.origin) ? '' : t('plan.needFrom'));
+      to.setError(isSet(draft.destination) ? '' : t('plan.needTo'));
+      if (!isSet(draft.origin)) errors.push([t('plan.needFrom'), from.input]);
+      if (!isSet(draft.destination)) errors.push([t('plan.needTo'), to.input]);
+      const train = allTrains().find((x) => x.id === draft.train);
+      trainErr.textContent = train ? '' : t('plan.needTrain');
+      if (!train) errors.push([t('plan.needTrain'), trainSel]);
       const via = draft.via.filter(isSet);
       const avoid = draft.avoid.filter(isSet);
       if (errors.length) {
-        errSummary.replaceChildren(h('b', {}, 'The journey is not complete. '), errors.map((e) => e[0]).join(' '));
+        errSummary.replaceChildren(h('b', {}, `${t('plan.incomplete')} `), errors.map((e) => e[0]).join(' '));
         errSummary.hidden = false;
         errors[0][1].focus();
         return;
@@ -352,22 +354,22 @@ export const planScreen: ScreenDef = {
       return h('li', {}, b);
     };
     const recent = recentJourneys();
-    const lists = h('section', { class: 'journeys', 'aria-labelledby': 'journeys-title' }, h('h3', { class: 'lbl', id: 'journeys-title' }, 'Recent and example journeys'),
+    const lists = h('section', { class: 'journeys', 'aria-labelledby': 'journeys-title' }, h('h3', { class: 'lbl', id: 'journeys-title' }, t('plan.journeys')),
       recent.length
-        ? h('ul', { 'aria-label': 'Recent journeys' }, ...recent.map((j) => journeyLink(j.label, () => fill(
+        ? h('ul', { 'aria-label': t('plan.recent'), translate: 'no' }, ...recent.map((j) => journeyLink(j.label, () => fill(
             fromRef(j.request.origin, j.places.origin), fromRef(j.request.destination, j.places.destination),
             allTrains().some((t) => t.id === j.request.trains[0]?.id) ? j.request.trains[0].id : '',
             (j.request.via ?? []).map((r, i) => fromRef(r, j.places.via[i] ?? null)),
             (j.request.avoid ?? []).map((r, i) => fromRef(r, j.places.avoid?.[i] ?? null)),
             j.request.date ?? '',
           ))))
-        : h('p', { class: 'help' }, 'Your last journeys appear here.'),
-      h('ul', { 'aria-label': 'Example journeys' }, ...EXAMPLES.map((e) => journeyLink(e.label, () => fill({ place: placeByCode(e.origin) ?? null }, { place: placeByCode(e.destination) ?? null }, e.train)))),
+        : h('p', { class: 'help' }, t('plan.noRecent')),
+      h('ul', { 'aria-label': t('plan.exampleJourneys'), translate: 'no' }, ...EXAMPLES.map((e) => journeyLink(e.label, () => fill({ place: placeByCode(e.origin) ?? null }, { place: placeByCode(e.destination) ?? null }, e.train)))),
     );
 
     panel.replaceChildren(
-      h('h2', { id: 'screen-title', tabindex: '-1' }, 'Where from, where to, with what?'),
-      h('p', { class: 'muted' }, 'Type a name or a code, or click the map.'),
+      h('h2', { id: 'screen-title', tabindex: '-1' }, t('plan.title')),
+      h('p', { class: 'muted' }, t('plan.intro')),
       form, lists,
     );
     renderVia();

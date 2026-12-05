@@ -96,6 +96,19 @@ def test_border_points_within_threshold_link_once():
     assert [u.iri for u in unmatched] == ["w"]
 
 
+def test_a_border_point_links_to_the_nearest_point_of_another_graph_of_any_type():
+    """#269: Switzerland types none of its points at the French border as border points."""
+    fr = op("fr", "g1", "EU00138", "90", 7.5663, 47.5792)
+    ch = op("ch", "g2", "CH00052", "80", 7.5671, 47.5810)  # about 210 m
+    far = op("far", "g2", "CH00010", "10", 7.5896, 47.5474)
+    twin = op("ch", "g3", "CH00052", "80", 7.5671, 47.5810)  # the same point in a second Swiss graph
+    links, unmatched = infer([fr, ch, twin, far], [], 300)
+    # the uopid rule pairs the Swiss point with itself, which leaves it a valid target
+    assert [(lk.method, lk.a.iri, lk.b.iri) for lk in links][-1] == ("border-op", "fr", "ch")
+    assert links[-1].arcs == [("fr", "ch"), ("ch", "fr")]
+    assert unmatched == []
+
+
 def test_dead_end_links_to_nearest_point_of_another_graph():
     de = DeadEnd("E3", "g1", at_origin=False, lon=10.03, lat=59.0)
     links, _ = infer([op("c", "g2", "SE1", "10", 10.0302, 59.0)], [de], 300)
@@ -184,6 +197,7 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/derived"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/facilities"),
+        ("net-prod", "http://w3id.org/rinf-routing/graph/curated"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-1"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-3"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-4"),

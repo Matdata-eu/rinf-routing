@@ -1,15 +1,13 @@
 // The user's own handover places (ADR 0015): kept in this browser, sent with a journey request
 // that allows a handover, never stored by the planner.
 import type { Facility, FacilityKind } from '../api/types';
+import { t } from '../i18n';
 
 const KEY = 'rr.facilities';
 /** Fired on window when the list changes, so the map layer can follow. */
 export const CHANGED = 'rr-facilities';
-export const FACILITY_KINDS: { kind: FacilityKind; label: string }[] = [
-  { kind: 'traction_change', label: 'Traction change' },
-  { kind: 'transloading', label: 'Transloading' },
-  { kind: 'gauge_change', label: 'Gauge change' },
-];
+export const FACILITY_KINDS: { kind: FacilityKind; label: string }[] = (['traction_change', 'transloading', 'gauge_change'] as const)
+  .map((kind) => ({ kind, get label() { return t(`facility.${kind}`); } }));
 
 export function savedFacilities(): Facility[] {
   try {

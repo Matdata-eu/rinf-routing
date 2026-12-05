@@ -6,6 +6,7 @@ COPY planner/rinf_routing planner/rinf_routing
 RUN pip install ./planner
 COPY rules /app/rules
 COPY data/facilities.ttl /app/data/facilities.ttl
+COPY data/curated /app/data/curated
 COPY data/im-languages.ttl /app/data/im-languages.ttl
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

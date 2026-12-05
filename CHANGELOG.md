@@ -5,6 +5,22 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: the CSV and GeoJSON exports keep stable codes and English column names whatever the
+  language of the screens (network `micro`/`sol`/`border`/`connector`, `yes`/`no`); the compare
+  CSV's first rows are `best_plan_level` and `best_plan_length_km` (#278; docs/exports.md).
+- Network: Switzerland is linked to France, Germany and Italy. A border point that the other
+  side did not type as one now links to the nearest operational point of another graph within
+  300 m (`border-op`); Switzerland types none of its points at those borders as border points,
+  so it was reachable only from Austria (#269).
+- Journeys: each finding names the RINF dataset (graph) that publishes its track or section, or
+  the curated graph for curated data; it was always empty.
+- Places: a name whose last word is short ("Oslo S") is found again: the search also matches the
+  whole words, not only the last one as a prefix, and an exact name ranks first (#268).
+- A border link or connector in a plan no longer gets the rules' findings as if it were a track
+  (all unknown, level B): its edge id can look like an IRI (`urn:rr:link:prod:5#0`).
+- Web: a long request's seconds counter is no longer read out every second by screen readers,
+  only what is being done and the slow note; cancelling a journey on one screen no longer fails it
+  for another screen waiting on the same journey (#261 review).
 - Journeys: a TripleTrail error or timeout in the staged search no longer fails
   `POST /api/journeys`; the single-train plans are returned and `timings_ms` has `staged_failed`.
 - Web: buttons in the compare matrix are named starting with what they show, so speech input can
@@ -33,7 +49,25 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
   search; further trains are reported along the main train's candidate routes, and the response
-  names them in `trains_not_searched` (#260).
+  names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422
+  (#260).
+- Curated LHS (#225): RINF PROD does not publish the LHS broad-gauge line (1520 mm,
+  Hrubieszów to Sławków), so `data/curated/lhs.ttl` adds its three sections of line from public
+  sources (kilometre posts, gauge, not electrified; drawn as straight lines between the points),
+  with transfer links to the PKP PLK stations of the same places. Each network build loads it
+  into `net-{env}` only (graph `…/graph/curated`, `RR_CURATED_PATH`); every curated track carries
+  the finding "Not in RINF: curated from public sources". **Release note for 0.3.0: the grain
+  journey runs on RINF data plus this curated LHS segment, because RINF lacks the LHS.**
+- Web: every text of the interface comes from a message catalogue with English as the source, so
+  other languages can be added without code changes (#259; docs/i18n.md), including the map's own
+  controls. The language follows the browser when it is offered and falls back to English; Help
+  has a language picker. Numbers and dates are formatted for the language. A test fails on text
+  written into the code, and every screen is checked in a pseudo-language. What the planner and
+  RINF say (rule labels, findings, place and manager names) stays as they send it.
+- Web: Help (#257): the five outcome levels, how routes are found, staged journeys, drivers,
+  where the data comes from and what stays in this browser; a "?" at the top opens the part about
+  the screen in view (`#screen=help&topic=…`). A three-step guide shows on the first visit and
+  can be opened again from Help.
 - Web: error, empty and loading states (#258, `docs/states.md`). Every screen words planner
   problems the same way: offline, not reachable, rate limited (429, with the wait the planner
   asks), busy (503), not built yet (501), too slow, failed, or refused, with "Try again" where it

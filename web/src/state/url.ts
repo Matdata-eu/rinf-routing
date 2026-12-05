@@ -1,7 +1,7 @@
 // Link state: everything that shapes the view lives in the address after `#` (docs/urls.md).
 // Keys are added, never renamed, so old links keep working.
 
-export const SCREENS = ['plan', 'plans', 'detail', 'compare', 'network', 'trains', 'drivers'] as const;
+export const SCREENS = ['plan', 'plans', 'detail', 'compare', 'network', 'trains', 'drivers', 'help'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export interface LinkState {
@@ -31,11 +31,13 @@ export interface LinkState {
   hnd: string;
   /** The trains compared on the journey (#181), compressed together (state/train-link.ts). */
   cmp: string;
+  /** The help section shown on the help screen (#257): `levels`, `search`, `staged`, `drivers`, `data`, `privacy`. */
+  topic: string;
 }
 
-export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', train: '', alt: '', hnd: '', cmp: '' };
+export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', train: '', alt: '', hnd: '', cmp: '', topic: '' };
 export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'train', 'alt', 'hnd'] as const;
-const KEYS = ['screen', 'env', 'plan', ...JOURNEY_KEYS, 'cmp'] as const;
+const KEYS = ['screen', 'env', 'plan', ...JOURNEY_KEYS, 'cmp', 'topic'] as const;
 const same = (a: LinkState, b: LinkState) => KEYS.every((k) => a[k] === b[k]);
 
 export function parseHash(hash: string): LinkState {
@@ -46,6 +48,7 @@ export function parseHash(hash: string): LinkState {
     env: p.get('env') ?? DEFAULTS.env,
     plan: p.get('plan') ?? DEFAULTS.plan,
     cmp: p.get('cmp') ?? DEFAULTS.cmp,
+    topic: p.get('topic') ?? DEFAULTS.topic,
     ...Object.fromEntries(JOURNEY_KEYS.map((k) => [k, p.get(k) ?? DEFAULTS[k]])) as Pick<LinkState, (typeof JOURNEY_KEYS)[number]>,
   };
 }

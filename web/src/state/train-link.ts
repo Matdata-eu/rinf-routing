@@ -6,6 +6,7 @@
 import { migrateTrain } from './migrate';
 import type { Train } from '../api/types';
 import { cleanTrain } from './transfer';
+import { t } from '../i18n';
 
 export const TRAIN_LINK_VERSION = 1;
 /** Longer than this, eratv ids are dropped; still longer, the link names the train only. */
@@ -61,13 +62,13 @@ export async function decodeTrain(value: string, label: string, id: string): Pro
     const p = JSON.parse(json) as Packed;
     if (!p || !Array.isArray(p.v) || !Array.isArray(p.g)) return null;
     const vid = (i: number) => `v${i + 1}`;
-    const t = cleanTrain({
-      id, label: label || 'Shared train',
+    const train = cleanTrain({
+      id, label: label || t('link.sharedTrain'),
       vehicles: p.v.map((v, i) => ({ id: vid(i), label: v?.l, eratv: v?.e, values: v?.x })),
       groups: p.g.map((g) => ({ vehicle: typeof g?.v === 'number' ? vid(g.v) : '', count: g?.n ?? 1, kind: g?.k, roles: g?.r })),
       ...(p.x ? { values: p.x } : {}),
     });
-    return t && migrateTrain(t);
+    return train && migrateTrain(train);
   } catch {
     return null;
   }
@@ -116,7 +117,7 @@ export async function decodeTrains(value: string): Promise<Train[]> {
       if (!p || !Array.isArray(p.v) || !Array.isArray(p.g)) return null;
       const vid = (i: number) => `v${i + 1}`;
       return cleanTrain({
-        id: `c${n + 1}`, label: typeof p.l === 'string' && p.l ? p.l : `Train ${n + 1}`,
+        id: `c${n + 1}`, label: typeof p.l === 'string' && p.l ? p.l : t('link.train', { n: n + 1 }),
         vehicles: p.v.map((v, i) => ({ id: vid(i), label: v?.l, eratv: v?.e, values: v?.x })),
         groups: p.g.map((g) => ({ vehicle: typeof g?.v === 'number' ? vid(g.v) : '', count: g?.n ?? 1, kind: g?.k, roles: g?.r })),
         ...(p.x ? { values: p.x } : {}),

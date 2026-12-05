@@ -23,6 +23,7 @@ from collections import defaultdict
 
 from .models import ChangeDate, ChangeDates, DatasetInfo, DatasetList, DatasetRouting, DatasetUsed, NetworkLevel
 from .network import validity
+from .network.curated import CURATED_GRAPH
 from .network.queries import HYBRID, RR, is_iri, network_graph
 from .network.sync import ATLAS
 from .tripletrail import TripleTrail, TripleTrailError
@@ -223,6 +224,32 @@ async def used(tt: TripleTrail, env: str, atlas_dataset: str, places: list[str])
         )
         for g in graphs
     ]
+
+
+async def of_elements(tt: TripleTrail, env: str, net: str, elements: list[str]) -> dict[str, str]:
+    """{element: the RINF graph that publishes it} for the tracks and sections findings name, so a
+    finding can say which dataset it comes from (#269). A curated element (not RINF) is in the
+    network dataset's curated graph instead."""
+    iris = [e for e in dict.fromkeys(elements) if is_iri(e)]
+    if not iris:
+        return {}
+    values = " ".join(f"<{e}>" for e in iris)
+    out: dict[str, str] = {}
+    try:
+        rows = await tt.select(env, f"SELECT ?e ?g WHERE {{ VALUES ?e {{ {values} }} GRAPH ?g {{ ?e a ?t }} }}")
+        for r in rows:
+            if PROVIDER.match(r["g"]):
+                out.setdefault(r["e"], r["g"])
+        rest = [e for e in iris if e not in out]
+        if rest:
+            values = " ".join(f"<{e}>" for e in rest)
+            rows = await tt.select(
+                net, f"SELECT ?e WHERE {{ VALUES ?e {{ {values} }} GRAPH <{CURATED_GRAPH}> {{ ?e a ?t }} }}"
+            )
+            out.update({r["e"]: CURATED_GRAPH for r in rows})
+    except TripleTrailError as e:  # the plans stand without it
+        log.warning("finding datasets not read: %s", e)
+    return out
 
 
 _changes: dict[tuple, list] = {}
