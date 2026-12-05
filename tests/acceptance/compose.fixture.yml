@@ -8,3 +8,7 @@ services:
       RR_RATE_LIMIT_PER_MIN: "0"
     volumes:
       - ./tests/fixtures/fixtureland/facilities.ttl:/fixtureland/facilities.ttl:ro
+  web:
+    environment:  # nor through nginx (#393)
+      RR_NGINX_API_RATE: "1000"
+      RR_NGINX_TILE_RATE: "1000"
