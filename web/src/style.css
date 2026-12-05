@@ -492,7 +492,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ps-link { word-break: break-all; font-family: var(--mono); }
 .eratv-tag { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
 
-
 /* Change trains on the way (#214). */
 .staged { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
 .staged summary { cursor: pointer; font-weight: 600; }

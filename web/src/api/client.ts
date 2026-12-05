@@ -1,8 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { CombinedTrain, CoverRequest, CoverResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
-import type { CombinedTrain, CompareRequest, CompareResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
-import type { CombinedTrain, CompareRequest, CompareResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, Facility, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
+import type { CombinedTrain, CompareRequest, CompareResponse, CoverRequest, CoverResponse, DatasetList, Diagnosis, EratvInfo, EratvRequest, EratvType, EratvTypeItem, Facility, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
 
 export type * from './types';
 
