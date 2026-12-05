@@ -9,7 +9,8 @@
     "minScore": 45,
     "maxLcpMs": 7000,
     "maxTbtMs": 2000,
-    "maxCls": 0.1
+    "maxCls": 0.1,
+    "maxTransferKb": 680
   },
   "screens": {
     "Plan": "/#env=uat",

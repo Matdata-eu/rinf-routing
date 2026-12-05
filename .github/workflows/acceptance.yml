@@ -78,6 +78,11 @@ jobs:
       - name: Build the routing network
         if: steps.stack.outputs.present == 'true'
         run: docker compose exec -T planner python -m rinf_routing.network build --env prod
+      # Security headers, refused paths and the body limit through nginx (#393); the rate limit
+      # is raised on this stack (compose.fixture.yml), so not checked here.
+      - name: Hardening checks
+        if: steps.stack.outputs.present == 'true'
+        run: deploy/check-hardening.sh http://localhost:8090 --no-rate-limit
       - name: Fixture scenarios
         if: steps.stack.outputs.present == 'true'
         env:

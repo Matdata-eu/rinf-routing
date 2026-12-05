@@ -136,6 +136,24 @@ def test_a_finding_names_only_the_records_at_the_train_speed():
     # none at the train's speed: the finding still names the records it found
     slow = _run("axleLoad", track.replace("Speed 160 ;", "Speed 200 ;"), {"axleLoad": 22, "maxSpeed": 200})
     assert slow.result is RuleResult.FAIL and "40" in (slow.infra_value or "")
+    # no record at 200, but D4 at 160 allows 22 t: a speed restriction (see the next test)
+    assert slow.category is RuleCategory.OPERATIONAL and slow.passes_with.values == ["160"]
+
+
+def test_a_load_allowed_only_at_a_lower_speed_is_a_speed_restriction():
+    # architect on #383: no record at 140; D4 at 100 allows 22 t, C2 at 120 does not: run at
+    # 100 km/h or less. A record at the train's speed that fails stays a technical fail.
+    track = """<urn:track> era:trackLoadCapability
+        [ era:loadCapabilityLineCategory lclc:90 ; era:loadCapabilitySpeed 100 ],
+        [ era:loadCapabilityLineCategory lclc:40 ; era:loadCapabilitySpeed 120 ] ."""
+    finding = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 140})
+    assert finding.result is RuleResult.FAIL and finding.category is RuleCategory.OPERATIONAL
+    assert finding.passes_with is not None and finding.passes_with.constraint == "speed_at_most"
+    assert finding.passes_with.values == ["100"] and "Compatible up to 100 km/h." in finding.message
+    assert finding.mitigation == [Mitigation.REPLAN_TRAIN]
+    assert level_of([finding]) is Level.C
+    at_speed = _run("axleLoad", track, {"axleLoad": 22, "maxSpeed": 120})
+    assert at_speed.category is RuleCategory.TECHNICAL and at_speed.passes_with is None
 
 
 def test_constructs_beyond_compat_are_refused():
@@ -811,6 +829,20 @@ def test_the_declared_distance_counts_only_when_every_vehicle_has_one():
         id="t", label="t", vehicles=[emu, wagon], groups=[VehicleGroup(vehicle="emu"), VehicleGroup(vehicle="wagon")]
     )
     assert combine(rules, mixed).values[0].value is None
+
+
+def test_snow_ice_and_hail_writes_a_boolean_for_tripletrail():
+    """rinf-atlas#213: a nominal train may only run where the track says false, written as an
+    xsd:boolean so it compares with RINF's value; a severe train gets nothing (any track)."""
+    from rinf_routing.engine.stopgap.profiles import profile
+    from rinf_routing.network.rule_data import vehicle_paths
+
+    ice = "http://data.europa.eu/949/concepts/ice-conditions/"
+    paths = vehicle_paths((ROOT / "rules" / "rules.ttl").read_text())
+    path = "<http://data.europa.eu/949/snowIceHailConditions>"
+    nominal = [t for t in profile({"snowIceHail": [ice + "S1"]}, paths).triples if path in t]
+    assert len(nominal) == 1 and nominal[0].endswith('"false"^^<http://www.w3.org/2001/XMLSchema#boolean> .')
+    assert not [t for t in profile({"snowIceHail": [ice + "Severe"]}, paths).triples if path in t]
 
 
 @pytest.mark.parametrize(
