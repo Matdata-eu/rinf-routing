@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- A journey on a later date through a country RINF republishes under new IRIs (Germany 2027)
+  found no route when a place was picked today: the planner now takes the point's version valid
+  on the journey date (#403).
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no

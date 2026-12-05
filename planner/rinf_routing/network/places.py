@@ -213,6 +213,28 @@ async def snap_point(tt: TripleTrail, env: str, op: str, place: Place | None = N
     raise NotSnappable(f"{place.label} ({op}) is not on the routing network of {env}")
 
 
+async def version_on(tt: TripleTrail, env: str, op: str, day: str | None) -> str:
+    """The version of operational point ``op`` valid on ``day``. RINF republishes a country as
+    a new version under new IRIs that share ``era:canonicalURI`` (Germany 2026/2027), and a place
+    found today names today's version, which the network of a later date does not hold
+    (#403). ``day`` defaults to today. ``op`` itself when it is valid on the day, or when no
+    other version is."""
+    if not is_iri(op):
+        return op
+    day = validity.iso_day(day) if day else validity.today()
+    rows = await tt.select(
+        env,
+        PREFIXES + f"SELECT DISTINCT ?v WHERE {{ <{op}> era:canonicalURI ?c . ?v era:canonicalURI ?c }}",
+    )
+    versions = sorted({r["v"] for r in rows} - {op})
+    if not versions:
+        return op
+    periods = await validity.load(tt, env, [op, *versions])
+    if periods.get(op, validity.ALWAYS).contains(day):
+        return op
+    return next((v for v in versions if periods.get(v, validity.ALWAYS).contains(day)), op)
+
+
 async def snap_position(tt: TripleTrail, env: str, lon: float, lat: float, day: str | None = None) -> Snap:
     """The nearest operational point on the network to a map position, valid on ``day``."""
     for place in await nearest(tt, env, lon, lat, day=day):
