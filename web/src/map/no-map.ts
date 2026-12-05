@@ -1,7 +1,6 @@
 // The app without a map (#328): a browser without WebGL (blocked GPU, some remote desktops)
 // cannot draw MapLibre's map. The panel screens still work: this stands in for the map,
 // does nothing, and the map area says why it is empty.
-import * as maplibregl from 'maplibre-gl';
 import type { RRMap } from './index';
 import { h } from '../ui/dom';
 import { t } from '../i18n';
@@ -19,15 +18,13 @@ export function hasWebGL2(): boolean {
 export const isNoMap = (map: unknown) => !!(map as { noMap?: boolean })?.noMap;
 
 /** Puts a marker on the map; without a map it stays off (a Marker needs the map's transform). */
-export function addMarker(map: maplibregl.Map, m: maplibregl.Marker): maplibregl.Marker {
-  return isNoMap(map) ? m : m.addTo(map);
-}
+export { addMarker } from './pending';
 
 export function noMap(container: HTMLElement): RRMap {
   container.classList.add('no-map');
   container.replaceChildren(h('div', { class: 'no-map-note', role: 'status' }, h('b', {}, t('map.none')), ' ', t('map.noneHelp')));
   const canvas = document.createElement('canvas');
-  const world = new maplibregl.LngLatBounds([-180, -85], [180, 85]);
+  const world = { getWest: () => -180, getSouth: () => -85, getEast: () => 180, getNorth: () => 85 };
   const fixed: Record<PropertyKey, unknown> = {
     noMap: true,
     getContainer: () => container,

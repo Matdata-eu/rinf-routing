@@ -10,6 +10,7 @@ above the numbers measured when it was set.
 
 - **Bundle**, gzipped, from Vite's manifest:
   - the JavaScript the first page loads (the entry and its static imports);
+  - MapLibre and the map code, which load after the first screen is drawn (#400);
   - each screen loaded on demand;
   - the CSS;
   - MapLibre's worker.
@@ -46,7 +47,7 @@ the budget was set:
 The budget allows score ≥ 45, LCP ≤ 7 s, TBT ≤ 2000 ms, CLS ≤ 0.1 (Google's "good"
 threshold) and a first load of at most 680 kB. The first load measured 618 kB on Plan, Plans and
 Network and 630 kB on Plan detail (December 2026, locally): about 350 kB of JavaScript (of which
-MapLibre is about 300 kB), MapLibre's worker 148 kB, two fonts 126 kB and the CSS 18 kB. TBT gets the most room, about twice the worst screen: simulated throttling scales
+MapLibre is about 300 kB; since #400 only 60 kB of it loads before the first screen), MapLibre's worker 148 kB, two fonts 126 kB and the CSS 18 kB. TBT gets the most room, about twice the worst screen: simulated throttling scales
 what the host measured, so a slower runner reads higher (a local run at benchmark index 1650 had
 Plans at 1817 ms). LCP depends on which element Lighthouse picks: on Plan and Plans in CI it is the
 panel text, on Plan detail the map. Locally (Chrome 158) the LCP is 5.2 to 5.5 s on every screen.
@@ -83,9 +84,20 @@ the bytes. Lower it when an improvement lands, so the gain is kept.
   with `no-cache`, so a browser revalidates it on each visit and picks up a new release at once.
 - The two fonts the first screen draws with (IBM Plex Sans Regular and SemiBold) are preloaded
   (`plugins/preload-fonts.ts`), so text does not first paint in the fallback font and shift.
+- The panel does not wait for MapLibre (#400). `main.ts` draws the shell and the first screen on
+  a stand-in map (`src/map/pending.ts`) and loads MapLibre (`src/map/lib.ts`) and `src/map/` in
+  parallel. The stand-in answers like the no-WebGL map until the real one exists, then replays
+  what the screen asked of it (layers, markers, fit to bounds) in order. Code on the first
+  screen's path imports MapLibre only as a type and reaches its classes through `ml()` or
+  `addMarker()`. JavaScript on the first load went from 352 kB to 60 kB. With DevTools
+  throttling (4× CPU, 1.6 Mbps, 150 ms) the LCP went from 2.7 to 1.1 s on Plan, from 2.9 to
+  1.2 s on Network and from 3.3 to 1.7 s on Plan detail. Lighthouse's simulated LCP barely moves
+  (4.5 to 4.8 s), because it models the whole download, map included, as one chain.
+- `#map` has `aria-busy="true"` until the map is drawn, and the `maplibregl-map` class from the
+  start, so the legend and route strip do not move when MapLibre arrives.
 
 ## Known costs
 
-- MapLibre is about two thirds of the first load. It is needed on every screen, so the panel
-  waits for it. Loading the map after the panel would bring LCP down. It is the next step if the
-  budget gets tight.
+- MapLibre is still about half of what a first visit downloads (300 kB of JavaScript and its
+  148 kB worker), even though the panel no longer waits for it. Only a lighter map library
+  would shrink that.
