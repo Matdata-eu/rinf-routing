@@ -13,6 +13,9 @@ and M4 (driver analysis, #237) pass on the Fixtureland test network but are not 
 real data; that is part of 1.0.0.
 
 ### Added
+- Performance: the budget in CI now also limits what a first-time visitor downloads per screen
+  (680 kB; 618 to 630 kB today). The fonts of the first screen are preloaded, and nginx serves
+  `index.html` with `no-cache` so a new release is picked up at once (#396).
 - Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
   plan's via points, in a new tab. Only the route and the environment go along. Shown when
   `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of
