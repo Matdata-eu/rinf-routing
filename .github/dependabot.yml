@@ -1,9 +1,11 @@
+# Weekly, grouped per ecosystem (#432); security updates come as soon as GitHub knows them.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /web
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
@@ -23,7 +25,8 @@ updates:
   - package-ecosystem: pip
     directory: /planner
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
@@ -42,7 +45,8 @@ updates:
   - package-ecosystem: docker
     directories: [/planner, /web]
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
     cooldown:
       default-days: 7
     labels: [dependencies]
@@ -56,7 +60,8 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
     cooldown:
       default-days: 7
     labels: [dependencies]

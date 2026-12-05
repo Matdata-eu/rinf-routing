@@ -213,3 +213,14 @@ PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
     assert await reporter._section_tracks("prod", ["urn:t-old"]) == {
         "urn:t-old": ["urn:t-always", "urn:t-new", "urn:t-old"]
     }
+
+
+def test_the_values_union_workaround_can_be_switched_off(monkeypatch):
+    """tripletrail#987 (#433): one CONSTRUCT per rule chain by default, one with every chain
+    when RR_TT_SPLIT_VALUES_UNION=0."""
+    from rinf_routing import tt_compat
+
+    assert tt_compat.split_values_union()
+    monkeypatch.setenv("RR_TT_SPLIT_VALUES_UNION", "0")
+    assert not tt_compat.split_values_union()
+    assert tt_compat.settings() == {"RR_TT_SPLIT_VALUES_UNION": False, "RR_TT_SPLIT_GRAPH_UNION": True}

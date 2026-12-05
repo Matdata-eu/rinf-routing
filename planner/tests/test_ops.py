@@ -74,7 +74,7 @@ def test_a_request_id_that_is_not_a_plain_token_is_replaced(monkeypatch):
     assert r.headers["X-Request-ID"] != "x" * 65
 
 
-def _tripletrail(built: dict[str, dict] | None, up: bool = True):
+def _tripletrail(built: dict[str, dict] | None, up: bool = True, rejected: dict[str, dict] | None = None):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/$/ready"):
             return httpx.Response(200 if up else 503)
@@ -83,6 +83,10 @@ def _tripletrail(built: dict[str, dict] | None, up: bool = True):
             {k: {"value": v} for k, v in row.items()}
             for env, row in (built or {}).items()
             if f"urn:rr:network:{env}" in query
+        ] + [
+            {k: {"value": v} for k, v in row.items()}
+            for env, row in (rejected or {}).items()
+            if f"urn:rr:network-rejected:{env}" in query
         ]
         return httpx.Response(200, json={"results": {"bindings": rows}})
 
@@ -118,6 +122,7 @@ def test_ready_when_tripletrail_answers_and_every_network_is_built(monkeypatch):
         "built_at": None,
         "build_seconds": None,
         "up_to_date": None,
+        "last_rejected": None,
     }
     assert ready.status_code == 200 and ready.json()["status"] == "ready"
     prod, uat = ready.json()["networks"]
@@ -158,3 +163,29 @@ async def test_tripletrail_requests_are_timed():
     before = ops.TT_SECONDS.labels("query", "ok")._sum.get()
     await tt.select("prod", "SELECT * {}")
     assert ops.TT_SECONDS.labels("query", "ok")._sum.get() > before
+
+
+def test_ready_shows_the_last_rejected_build_and_the_rejected_metric(monkeypatch):
+    """#431: a rejected build keeps the network in use, so /readyz stays ready and names it."""
+    monkeypatch.setenv("RR_ENVS", "prod")
+    built = {"prod": {"v": "v1", "s": str(SCHEMA_VERSION), "at": "2026-12-05T08:00:00+00:00"}}
+    report = {"data_version": "v2", "schema_version": SCHEMA_VERSION, "started_at": "2026-12-05T09:00:00+00:00"}
+    rejected = {"prod": {"report": json.dumps(report | {"rejected": ["graph g is gone"]})}}
+    older = {"prod": {"report": json.dumps(report | {"started_at": "2026-12-04T09:00:00+00:00"})}}
+    with TestClient(main.app) as c:
+        main.app.state.tt = _tripletrail(built, rejected=rejected)
+        now = c.get("/readyz")
+        main.app.state.networks_read = 0.0
+        metrics = c.get("/metrics").text
+        main.app.state.tt = _tripletrail(built, rejected=older)
+        before = c.get("/readyz")
+    assert now.status_code == 200
+    assert now.json()["networks"][0]["last_rejected"] == {
+        "data_version": "v2",
+        "schema_version": SCHEMA_VERSION,
+        "started_at": "2026-12-05T09:00:00+00:00",
+        "reasons": ["graph g is gone"],
+        "latest": True,
+    }
+    assert 'rr_network_build_rejected{env="prod"} 1.0' in metrics
+    assert before.json()["networks"][0]["last_rejected"]["latest"] is False  # a later build was accepted

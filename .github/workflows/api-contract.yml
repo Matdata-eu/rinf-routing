@@ -24,7 +24,7 @@ concurrency:
 jobs:
   breaking:
     name: Breaking changes to the stable API
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
         with:
