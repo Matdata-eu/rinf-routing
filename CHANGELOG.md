@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Driver cover: where the driver changes, a border link or a run inside a station just before
+  the change goes to the next driver, so the change is at the border point of the first driver's
+  network (Gouvy-Frontière, not Troisvierges across the border) (#237).
 - Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
   taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
   id together with their values (#403).
