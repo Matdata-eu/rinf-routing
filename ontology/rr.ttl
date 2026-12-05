@@ -159,6 +159,9 @@ rr:withoutLabel a owl:AnnotationProperty ; rdfs:range xsd:string ;
 rr:anyOf a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "any of" ;
     rdfs:comment "A name shared by alternative rules (ETCS level and class B train protection: trainProtection): a track passes them when it passes any one of them that the train has a value for, the best result of the group counting for each. A rule whose rr:withoutValue the train picked carries no system: it is no alternative for the others and passes only when another passes (a train without ETCS runs on its class B system). Ported from RINF Atlas (atlas:anyOf). For TripleTrail the build adds one rule per group over the alternatives' paths (network/tiers.py)." .
+rr:allOf a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "all of" ;
+    rdfs:comment "With rr:anyOf: rules of a group with the same rr:allOf name make one alternative together, which counts as the worst of them (the ETCS level and the ETCS system compatibility: ETCS is an alternative to class B only when both match; GSM-R voice and data against class B radio). For TripleTrail the group's rule takes any member, which is more lenient: the Reporter gives the exact level. Ported from RINF Atlas (atlas:allOf)." .
 rr:withoutValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "without value" ;
     rdfs:comment "The IRI a vehicle picks to say it does not have the system at all (No ETCS installed: etcs-levels/10, level N), labelled by rr:withoutLabel. A train whose values include it is compared with the track as if it also had the rr:withoutMatches values: a track that only has other values requires the system. Ported from RINF Atlas (atlas:withoutValue). Read by the planner's evaluator and the train profile." .
@@ -180,7 +183,12 @@ rr:impliedValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:comment "A track value said another way: a track without a value on the edge path that has rr:when on rr:path (era:notApplicable era:redLightsRequired) has rr:value. Read by the planner's evaluator only; TripleTrail lets the track pass as if it had no value." .
 rr:path a owl:ObjectProperty ; rdfs:label "path" ; rdfs:comment "A SHACL path from the track, for rr:impliedValue." .
 rr:when a owl:ObjectProperty ; rdfs:label "when" ; rdfs:comment "The value rr:path must reach, for rr:impliedValue." .
-rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue." .
+rr:alsoFits a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "also fits" ;
+    rdfs:comment "[ rr:value v ; rr:fits w, ... ]: a vehicle with the value v also has the values w, and what those fit in turn (a vehicle built to gauging profile GA also fits GB and GC, #229). The planner adds them to each vehicle's values before combining the train; the TripleTrail train profile is written from the combined values." .
+rr:fits a owl:ObjectProperty ; rdfs:label "fits" ; rdfs:comment "A value a vehicle with the rr:value also has, for rr:alsoFits." .
+
+rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue; the vehicle value, for rr:valueAlias; the vehicle value that fits others, for rr:alsoFits." .
 
 rr:currentLimitation a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
     rdfs:label "current limitation on board" ;
@@ -210,6 +218,12 @@ rr:anyTrack a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:bool
 rr:noneFrom a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:Rule ;
     rdfs:label "none from" ;
     rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule that states only that rule's noneValue there (not electrified, also through its rr:impliedValue) makes the rule not applicable, for the reason rr:missingReason; it is unknown where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+
+rr:valueAlias a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "value alias" ;
+    rdfs:comment "[ rr:value <vehicle value> ; rr:sameAs <track value> ]: a vehicle value that stands for a track value of another code list (ERATV's \"axle counters\" is RINF's \"wheel detector\"). The evaluator and the TripleTrail profile compare the train with both. Ported from RINF Atlas (atlas:valueAlias)." .
+rr:sameAs a owl:ObjectProperty ; rdfs:label "same as" ;
+    rdfs:comment "In an rr:valueAlias: the track value the vehicle value stands for." .
 
 rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
     rdfs:label "missing reason" ;
@@ -294,6 +308,8 @@ rr:RoutingNetwork a owl:Class ; rdfs:comment "A pgr:Network the planner builds p
 rr:dataVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ;
     rdfs:comment "Hash of the (graph, fingerprint) pairs the worker had loaded, or for data loaded by hand of each graph's triple count (\"hand:...\")." .
 rr:builtAt a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:dateTime .
+rr:schemaVersion a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:range xsd:integer ;
+    rdfs:comment "The planner's build.SCHEMA_VERSION the network was built with: another version rebuilds it at the next refresh, also on the same data (#171)." .
 rr:buildReport a owl:DatatypeProperty ; rdfs:domain rr:RoutingNetwork ; rdfs:comment "The build report as JSON." .
 
 rr:BorderLink a owl:Class ; rdfs:comment "A link between the networks of two infrastructure managers, derived by the planner." .

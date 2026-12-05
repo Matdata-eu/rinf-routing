@@ -179,6 +179,10 @@ class FakeReporter:
         bad = next((e.element for e in r.edges if e.element.endswith("track-B-F")), None)
         return {bad: {bad: [gauge_fail(bad)]}} if bad else {}
 
+    async def sections(self, env, elements):
+        # each track is on its own section of line, on national line "L" + its two letters
+        return {e: ([e.replace("track", "sol")], ["L" + e.rsplit("track-", 1)[-1]]) for e in elements if "track-" in e}
+
 
 def request(**options) -> JourneyRequest:
     loco = Vehicle(id="v", label="V")
@@ -361,3 +365,56 @@ async def test_a_plan_worse_than_the_free_best_says_what_via_and_avoid_cost():
     p = res.plans[0]
     assert p.constraint_cost and p.constraint_cost.level is Level.A and p.constraint_cost.length_km == 40.0
     assert "without_via_avoid" in res.timings_ms
+
+
+async def test_segments_carry_their_sections_of_line_and_national_lines():
+    """#211, ADR 0015: the driver cover of 0.4.0 reads them from the plan."""
+    res = await search.search(request(), FakeSnapper(), FakeRouter(), FakeReporter())
+    shortest = res.plans[1]  # A-B-F: a clean segment, then the gauge fail on B-F
+    segs = shortest.legs[0].segments
+    assert [s.sections for s in segs] == [["http://example.org/sol-A-B"], ["http://example.org/sol-B-F"]]
+    assert [s.line_ids for s in segs] == [["LA-B"], ["LB-F"]]
+
+
+class LegReporter(FakeReporter):
+    """The gauge fails only the broad train."""
+
+    def __init__(self):
+        self.trains = []
+
+    async def report(self, env, r, train):
+        self.trains.append(train.id)
+        e = r.edges[-1].element
+        return {e: {e: [gauge_fail(e)]}} if train.id == "broad" else {}
+
+
+async def test_a_staged_plan_reports_each_leg_with_its_own_train():
+    """#211, ADR 0015: one plan, each leg with its train, the level the worst leg's."""
+    from rinf_routing.models import Handover, HandoverKind, Place
+
+    loco = Vehicle(id="v", label="V")
+    narrow = Train(id="narrow", label="N", vehicles=[loco], groups=[VehicleGroup(vehicle="v")])
+    broad = Train(id="broad", label="B", vehicles=[loco], groups=[VehicleGroup(vehicle="v")])
+    handover = Handover(
+        place=Place(iri=OP + "B", label="B"),
+        kind=HandoverKind.TRANSLOADING,
+        after_leg=0,
+        from_train="narrow",
+        to_train="broad",
+        cost_km=300,
+    )
+    reporter = LegReporter()
+    p = await search.staged_plan(
+        "prod", [(route("A", "B"), narrow), (route("B", "F", km=30), broad)], [handover], 2, reporter
+    )
+    assert sorted(reporter.trains) == ["broad", "narrow"]
+    assert [(lg.train, lg.level) for lg in p.legs] == [("narrow", Level.A), ("broad", Level.E)]
+    assert p.level is Level.E and p.length_km == 40.0 and p.tier == 2
+    assert p.handovers == [handover] and p.legs[1].places == [OP + "B", OP + "F"]
+    assert p.legs[1].segments[0].sections == ["http://example.org/sol-B-F"]
+    assert [c.model_dump() for c in p.finding_counts] == [{"level": "A", "count": 1}, {"level": "E", "count": 1}]
+    # the same legs with other trains are another plan
+    other = await search.staged_plan(
+        "prod", [(route("A", "B"), broad), (route("B", "F", km=30), narrow)], [handover], 2, LegReporter()
+    )
+    assert other.id != p.id
