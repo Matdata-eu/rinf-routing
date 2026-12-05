@@ -1096,11 +1096,24 @@
     "additionalProperties": false,
     "properties": {
      "datasets": {
+      "description": "The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
       "items": {
        "$ref": "#/components/schemas/DatasetUsed"
       },
       "title": "Datasets",
       "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC)",
+      "title": "Date"
      },
      "diagnosis_available": {
       "default": false,
@@ -1683,6 +1696,18 @@
       ],
       "title": "From Place"
      },
+     "from_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "From Place Label"
+     },
      "index": {
       "title": "Index",
       "type": "integer"
@@ -1697,6 +1722,18 @@
        }
       ],
       "title": "Infrastructure Manager"
+     },
+     "infrastructure_manager_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The infrastructure manager's name",
+      "title": "Infrastructure Manager Label"
      },
      "level": {
       "$ref": "#/components/schemas/Level"
@@ -1726,6 +1763,18 @@
        }
       ],
       "title": "To Place"
+     },
+     "to_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "To Place Label"
      }
     },
     "required": [
@@ -2509,7 +2558,7 @@
   },
   "/api/places": {
    "get": {
-    "description": "Operational points by name or code, best first; an exact code ranks first.",
+    "description": "Operational points by name or code valid on the date, best first; an exact code ranks first.",
     "operationId": "search_places_api_places_get",
     "parameters": [
      {
@@ -2546,6 +2595,24 @@
        "title": "Limit",
        "type": "integer"
       }
+     },
+     {
+      "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+       "title": "Date"
+      }
      }
     ],
     "responses": {
@@ -2579,7 +2646,7 @@
   },
   "/api/places/nearest": {
    "get": {
-    "description": "The operational point on the routing network nearest a map position (a map click).",
+    "description": "The operational point on the routing network nearest a map position (a map click), valid on the date.",
     "operationId": "nearest_place_api_places_nearest_get",
     "parameters": [
      {
@@ -2612,6 +2679,24 @@
        "default": "prod",
        "title": "Env",
        "type": "string"
+      }
+     },
+     {
+      "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+       "title": "Date"
       }
      }
     ],
