@@ -33,6 +33,9 @@ and M4 (driver analysis, #237) pass on the Fixtureland test network but are not 
 real data; that is part of 1.0.0.
 
 ### Added
+- Performance: the budget in CI now also limits what a first-time visitor downloads per screen
+  (680 kB; 618 to 630 kB today). The fonts of the first screen are preloaded, and nginx serves
+  `index.html` with `no-cache` so a new release is picked up at once (#396).
 - Accessibility: a screen opened from inside the side panel (Find routes, a plan, Back) now puts
   keyboard focus on its title instead of losing it. Every screen, staged plans and the print sheet
   are checked with axe in both themes, and every Tab stop for a focus ring and a name.
