@@ -5,7 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 import EXAMPLES from '../api/fixtures/example-journeys.json';
 import { placeByCode, placeByIri } from '../api/places';
 import type { JourneyOptions, JourneyRequest, PlaceRef, Train } from '../api/types';
-import { hasJourney, journeyToLink, linkToJourney, SHARED_TRAIN, sameJourney, sharedTrain, type JourneyLink } from '../state/journey-link';
+import { handoverItem, hasJourney, journeyToLink, parseHandover, linkToJourney, SHARED_TRAIN, sameJourney, sharedTrain, type JourneyLink } from '../state/journey-link';
 import { parsePlace, splitItems } from '../state/link-codec';
 import { encodeTrain } from '../state/train-link';
 import { addRecentJourney, exampleTrains, recentJourneys, savedTrains, saveTrains, type RecentJourney } from '../state/storage';
@@ -14,6 +14,8 @@ import { h } from '../ui/dom';
 import { LEVELS } from '../ui/levels';
 import { dateField, dayText } from '../ui/date-field';
 import { placeField, valueText, type PlaceValue } from '../ui/place-field';
+import { stagedSection, type Staged } from '../ui/staged-options';
+import { savedFacilities } from '../state/facilities';
 import type { ScreenDef } from './index';
 
 interface Draft {
@@ -26,6 +28,8 @@ interface Draft {
   /** YYYY-MM-DD, or empty for today (#94). */
   date: string;
   options: Required<Pick<JourneyOptions, 'accept_missing_data' | 'accept_operational' | 'accept_exceptional_transport'>>;
+  /** Alternative trains (ids) and handover options for a staged journey (#214, ADR 0015). */
+  staged: Staged;
 }
 
 const empty = (): PlaceValue => ({ place: null, point: null });
@@ -38,6 +42,7 @@ const draft: Draft = {
   avoid: [],
   date: '',
   options: { accept_missing_data: true, accept_operational: true, accept_exceptional_transport: false },
+  staged: { alternatives: [], allow_traction_change: false, allow_transloading: false, handover_at_stations: true, max_handovers: 2 },
 };
 let lastRequest: JourneyRequest | null = null;
 let lastLink: JourneyLink | null = null;
@@ -63,20 +68,35 @@ function linkTrain(s: LinkState): Train | null {
   if (s.train && key !== sharedKey) { sharedKey = key; shared = sharedTrain(s); }
   return (s.train ? shared : null) ?? [...savedTrains(), ...exampleTrains].find((t) => t.label === s.trn) ?? null;
 }
-const lastLinkOf = (s: LinkState): JourneyLink => ({ from: s.from, to: s.to, via: s.via, avoid: s.avoid, date: s.date, acc: s.acc, trn: s.trn, train: s.train });
+const lastLinkOf = (s: LinkState): JourneyLink => ({ from: s.from, to: s.to, via: s.via, avoid: s.avoid, date: s.date, acc: s.acc, trn: s.trn, train: s.train, alt: s.alt, hnd: s.hnd });
+/** The alternative trains a link names that this browser has, by name; the others are left out. */
+const linkAlternatives = (s: LinkState): Train[] => splitItems(s.alt).map((l) => allTrains().find((t) => t.label === l)).filter((t): t is Train => !!t);
+/** The user's facilities, sent when the options allow a handover (ADR 0015). */
+const facilitiesFor = (o: JourneyOptions, trains: number) => {
+  const staged = (o.max_handovers ?? 2) > 0 && (trains > 1 || o.allow_traction_change || o.allow_transloading);
+  const f = staged ? savedFacilities() : [];
+  return f.length ? { facilities: f } : {};
+};
 
 /** The journey the link describes, for the Plans and detail screens: the one asked here, or one
  * rebuilt from the link (opened from a shared link). Null when the link has no journey. */
 export function currentRequest(s: LinkState): JourneyRequest | null {
   if (lastRequest && lastLink && sameJourney(lastLink, s)) return lastRequest;
   if (!hasJourney(s)) return null;
-  const req = linkToJourney(s, linkTrain(s));
+  const base = linkToJourney(s, linkTrain(s), linkAlternatives(s));
+  const req = base ? { ...base, ...facilitiesFor(base.options ?? {}, base.trains.length) } : null;
   if (req) { lastRequest = req; lastLink = lastLinkOf(s); lastTitle = titleOf(req); }
   return req;
 }
 export const currentTitle = () => lastTitle;
 /** A link's journey whose train this browser does not have (none in the link, and none by that name). */
 export const missingTrain = (s: LinkState) => hasJourney(s) && !linkTrain(s);
+
+/** The handover options as the planner reads them; left out when they are the defaults. */
+function stagedOptions(st: Staged): JourneyOptions {
+  const o: JourneyOptions = { allow_traction_change: st.allow_traction_change, allow_transloading: st.allow_transloading, handover_at_stations: st.handover_at_stations, max_handovers: st.max_handovers };
+  return handoverItem(o) ? o : {};
+}
 
 const SHORT = { B: 'Data missing', C: 'Operational', D: 'Exceptional transport' } as const;
 
@@ -105,6 +125,8 @@ export const planScreen: ScreenDef = {
       });
       const acc = (link.acc || 'B,C').split(',');
       draft.options = { accept_missing_data: acc.includes('B'), accept_operational: acc.includes('C'), accept_exceptional_transport: acc.includes('D') };
+      const hnd = parseHandover(link.hnd);
+      draft.staged = { alternatives: linkAlternatives(link).map((x) => x.id), allow_traction_change: !!hnd.allow_traction_change, allow_transloading: !!hnd.allow_transloading, handover_at_stations: hnd.handover_at_stations !== false, max_handovers: hnd.max_handovers ?? 2 };
     }
     // Which field a map click fills: the one last focused, else the first empty endpoint.
     let focusKey: 'origin' | 'destination' | { list: 'via' | 'avoid'; i: number } | null = null;
@@ -258,13 +280,15 @@ export const planScreen: ScreenDef = {
           h('div', { id: `opt-${o.key}-help`, class: 'help' }, o.help));
       }));
 
+    const staged = stagedSection({ staged: draft.staged, main: () => draft.train, trains: allTrains });
+    trainSel.addEventListener('change', () => staged.redraw());
     const when = dateField({ value: draft.date, env: store.get().env, onChange: (v) => { draft.date = v; } });
     const submit = h('button', { type: 'submit', class: 'btn pri' }, 'Find routes');
     form.append(
       h('div', { class: 'endpoints' }, from.el, h('div', { class: 'row' }, addVia, h('span', { class: 'spacer' }), swap), boxes.via, to.el, status),
       h('div', { class: 'avoids' }, boxes.avoid, addBtn.avoid),
       h('div', { class: 'train' }, h('label', { class: 'lbl', for: 'train' }, 'With'), trainSel, trainHelp, sharedNote, trainErr),
-      when.el, options, errSummary, submit,
+      staged.el, when.el, options, errSummary, submit,
     );
 
     form.addEventListener('submit', async (ev) => {
@@ -293,8 +317,10 @@ export const planScreen: ScreenDef = {
         ...(via.length ? { via: via.map(toRef) } : {}),
         ...(avoid.length ? { avoid: avoid.map(toRef) } : {}),
         ...(draft.date ? { date: draft.date } : {}),
-        trains: [train!], options: { ...draft.options },
+        trains: [train!, ...draft.staged.alternatives.filter((id) => id !== train!.id).map((id) => allTrains().find((t) => t.id === id)).filter((t): t is Train => !!t)],
+        options: { ...draft.options, ...stagedOptions(draft.staged) },
       };
+      Object.assign(lastRequest, facilitiesFor(lastRequest.options!, lastRequest.trains.length));
       lastTitle = journeyTitle(draft.origin, draft.destination, via, avoid, train!.label, draft.date);
       const req = lastRequest;
       submit.disabled = true;

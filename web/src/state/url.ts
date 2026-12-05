@@ -24,10 +24,15 @@ export interface LinkState {
   /** The train's name, and the train itself, compressed (state/train-link.ts). */
   trn: string;
   train: string;
+  /** Alternative trains for a staged journey, by name, `,` separated (#214). */
+  alt: string;
+  /** Handover options (#214): `tc` traction change, `tl` transloading, `ns` not at any station,
+   *  `m0`…`m4` most handovers; empty: none allowed, at stations, at most 2. */
+  hnd: string;
 }
 
-export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', train: '' };
-export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'train'] as const;
+export const DEFAULTS: LinkState = { screen: 'plan', env: '', plan: '', from: '', to: '', via: '', avoid: '', date: '', acc: '', trn: '', train: '', alt: '', hnd: '' };
+export const JOURNEY_KEYS = ['from', 'to', 'via', 'avoid', 'date', 'acc', 'trn', 'train', 'alt', 'hnd'] as const;
 const KEYS = ['screen', 'env', 'plan', ...JOURNEY_KEYS] as const;
 const same = (a: LinkState, b: LinkState) => KEYS.every((k) => a[k] === b[k]);
 

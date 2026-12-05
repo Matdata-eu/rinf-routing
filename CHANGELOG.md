@@ -14,6 +14,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
+  may use, traction change and transloading, handover at any station, and at most 0 to 4
+  handovers. The user's own handover places (name, place, what can happen there) are kept in
+  this browser (`rr.facilities`) and sent with a journey that may hand over. The link carries
+  the choices as `alt` and `hnd`.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by
