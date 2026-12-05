@@ -50,7 +50,7 @@ let filledFrom = '';
 const toRef = (v: PlaceValue): PlaceRef => (v.place ? { iri: v.place.iri } : { lon: v.point!.lon, lat: v.point!.lat });
 const fromRefValue = (r: PlaceRef): PlaceValue => (r.iri ? { place: placeByIri(r.iri) ?? { iri: r.iri, label: r.iri.split('/').pop() ?? r.iri } } : { place: null, point: { lon: r.lon!, lat: r.lat! } });
 const isSet = (v: PlaceValue) => !!(v.place || v.point);
-const allTrains = (): Train[] => [...(shared ? [shared] : []), ...savedTrains(), ...exampleTrains];
+export const allTrains = (): Train[] => [...(shared ? [shared] : []), ...savedTrains(), ...exampleTrains];
 /** "A to B via C, avoiding D, with train": the journey in words, for the Plans screen and the print view. */
 const journeyTitle = (o: PlaceValue, d: PlaceValue, via: PlaceValue[], avoid: PlaceValue[], train: string, date = '') =>
   `${valueText(o)} to ${valueText(d)}${via.length ? ` via ${via.map(valueText).join(', ')}` : ''}${avoid.length ? `, avoiding ${avoid.map(valueText).join(', ')}` : ''}, ${train}${date ? `, on ${dayText(date)}` : ''}`;
