@@ -37,6 +37,7 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
       h('span', { class: 'muted', translate: 'no' }, (p.countries ?? []).join(' · '))),
     isStagedPlan(p) ? legTimeline(p, trains) : null,
     checkedOnlyNote(p, notSearched, trains),
+    p.changes?.length ? h('div', { class: 'small changes-count' }, t('changes.card', { n: p.changes.length })) : null,
     ims.length ? h('div', { class: 'muted small' }, t('plans.ims', { names: ims.join(', ') })) : null,
     worst ? h('div', { class: 'why', translate: 'no' }, worst.message) : null,
     // What the via and avoid places cost this plan (#155): the best route without them.

@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: current limitation is not applicable to a train with own traction on a track without
+  a contact line, like the other contact line rules, and a maximum train current of 0 A counts
+  as no value (rinf-atlas#159). Network schema 11.
 - Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
   minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
   `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`
@@ -17,6 +20,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   FX-23 for `changed` on a future date (#298).
 - Diagnosis: a staged request (alternatives, transloading allowed) cut by a gauge break says
   when no transloading or gauge change facility is listed at the break (#307, ADR 0015).
+- Journeys: a section of line takes only the tracks valid on the plan's date. Another version
+  of the same section (Germany publishes 2026 and 2027 in full) no longer counts as a parallel
+  track whose values can make the section pass (#303).
 - Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
   longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
   require them (rinf-atlas#158). Network schema 9.
@@ -79,6 +85,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: a plan for another date lists what differs from today along it (new elements, and values
+  that change with today's and the date's value and result), each with Show on the map, and the
+  sections of today's shortest route that are gone on that date, dashed red on the map (#297).
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
