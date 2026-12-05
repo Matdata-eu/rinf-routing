@@ -39,6 +39,9 @@
       "temperatureRange": [
         "http://data.europa.eu/949/concepts/temperature-ranges/40"
       ],
+      "snowIceHail": [
+        "http://data.europa.eu/949/concepts/ice-conditions/Nominal"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
@@ -121,6 +124,9 @@
       "minimumHorizontalRadius": 150,
       "temperatureRange": [
         "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
+      "snowIceHail": [
+        "http://data.europa.eu/949/concepts/ice-conditions/Nominal"
       ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
@@ -205,6 +211,9 @@
       "temperatureRange": [
         "http://data.europa.eu/949/concepts/temperature-ranges/40"
       ],
+      "snowIceHail": [
+        "http://data.europa.eu/949/concepts/ice-conditions/Nominal"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
@@ -265,6 +274,9 @@
       "minimumHorizontalRadius": 150,
       "temperatureRange": [
         "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
+      "snowIceHail": [
+        "http://data.europa.eu/949/concepts/ice-conditions/Nominal"
       ]
     }
   },
@@ -317,6 +329,9 @@
       "minimumHorizontalRadius": 150,
       "temperatureRange": [
         "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
+      "snowIceHail": [
+        "http://data.europa.eu/949/concepts/ice-conditions/Nominal"
       ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
@@ -378,6 +393,9 @@
       "minimumHorizontalRadius": 150,
       "temperatureRange": [
         "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
+      "snowIceHail": [
+        "http://data.europa.eu/949/concepts/ice-conditions/Nominal"
       ]
     }
   },
@@ -419,6 +437,9 @@
       "minimumHorizontalRadius": 150,
       "temperatureRange": [
         "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
+      "snowIceHail": [
+        "http://data.europa.eu/949/concepts/ice-conditions/Nominal"
       ]
     }
   }

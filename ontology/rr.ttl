@@ -217,8 +217,8 @@ rr:Option a owl:Class ; rdfs:label "Option" ;
     rdfs:comment "A vehicle's choice for a rule with rr:option: its rr:choice, rdfs:label, sh:order and the track values it is compatible with." .
 rr:choice a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "choice" ;
     rdfs:comment "The IRI the vehicle and the train carry for this option." .
-rr:matches a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "matches" ;
-    rdfs:comment "A track value the option is compatible with." .
+rr:matches a rdf:Property ; rdfs:domain rr:Option ; rdfs:label "matches" ;
+    rdfs:comment "A track value the option is compatible with: an IRI, or a boolean literal for a yes/no track value (severe weather, rinf-atlas#213)." .
 rr:maybe a owl:ObjectProperty ; rdfs:domain rr:Option ; rdfs:label "maybe" ;
     rdfs:comment "A track value the option may be compatible with, under conditions RINF does not give: the result is unknown." .
 rr:anyTrack a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:boolean ; rdfs:label "any track" ;

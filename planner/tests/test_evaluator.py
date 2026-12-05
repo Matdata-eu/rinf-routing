@@ -831,6 +831,20 @@ def test_the_declared_distance_counts_only_when_every_vehicle_has_one():
     assert combine(rules, mixed).values[0].value is None
 
 
+def test_snow_ice_and_hail_writes_a_boolean_for_tripletrail():
+    """rinf-atlas#213: a nominal train may only run where the track says false, written as an
+    xsd:boolean so it compares with RINF's value; a severe train gets nothing (any track)."""
+    from rinf_routing.engine.stopgap.profiles import profile
+    from rinf_routing.network.rule_data import vehicle_paths
+
+    ice = "http://data.europa.eu/949/concepts/ice-conditions/"
+    paths = vehicle_paths((ROOT / "rules" / "rules.ttl").read_text())
+    path = "<http://data.europa.eu/949/snowIceHailConditions>"
+    nominal = [t for t in profile({"snowIceHail": [ice + "S1"]}, paths).triples if path in t]
+    assert len(nominal) == 1 and nominal[0].endswith('"false"^^<http://www.w3.org/2001/XMLSchema#boolean> .')
+    assert not [t for t in profile({"snowIceHail": [ice + "Severe"]}, paths).triples if path in t]
+
+
 @pytest.mark.parametrize(
     ("track", "line", "expect"),
     [
