@@ -88,8 +88,8 @@ with an axe accessibility check on each screen and a fail on any console error.
 | No-route diagnosis | 3 s | RINF-04 |
 | EU section view for one train | 1 s | nightly |
 
-Budgets are steady state. Each scenario with `max_seconds` first sends one untimed warm-up
-request. The end of the pytest output lists each timed scenario's cold time, its warm wall time
+Budgets are steady state. Each scenario with `max_seconds` first sends two untimed warm-up
+requests (`RR_WARMUPS`). The end of the pytest output lists each timed scenario's cold time, its warm wall time
 (the budget, measured at the runner), the planner's own `timings_ms.total` and the answer's size,
 also in the JUnit XML as `cold_seconds`, `warm_seconds`, `planner_seconds` and `response_kb`. A
 warm time far above the planner's points at the network, nginx or the answer's size. Only the
