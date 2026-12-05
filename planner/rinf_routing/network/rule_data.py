@@ -22,7 +22,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from rdflib import RDF, Graph, Namespace, URIRef
+from rdflib import RDF, XSD, Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
 
 from ..config import get_settings
@@ -245,7 +245,7 @@ class VehiclePath:
     requires: bool = False
     # rr:option: the train's value is a list of rr:choice IRIs, each accepting the track values
     # rr:matches and rr:maybe, or every value of the rule's options with rr:anyTrack true (None).
-    options: tuple[tuple[str, frozenset[str] | None], ...] = ()
+    options: tuple[tuple[str, frozenset[str | bool] | None], ...] = ()
     # compat:noneValue: a train whose values include one makes the rule not applicable (#103), so
     # the profile writes nothing for it and TripleTrail does not check it.
     none_values: frozenset[str] = frozenset()
@@ -274,7 +274,7 @@ class VehiclePath:
             return values
         return values + sorted(self.without_matches - {str(v) for v in values})
 
-    def option_values(self, choices: list) -> list[str]:
+    def option_values(self, choices: list) -> list[str | bool]:
         """The track values every picked choice accepts: the intersection of their sets, none
         when every choice accepts any track (the rule is then not checked). An unknown choice
         is a ValueError."""
@@ -287,14 +287,20 @@ class VehiclePath:
             sets.append(known[c])
         if all(m is None for m in sets):
             return []
-        return sorted(frozenset.intersection(*(every if m is None else m for m in sets)))
+        return sorted(frozenset.intersection(*(every if m is None else m for m in sets)), key=str)
 
 
-def _options(g: Graph, rule) -> tuple[tuple[str, frozenset[str] | None], ...]:
+def _options(g: Graph, rule) -> tuple[tuple[str, frozenset[str | bool] | None], ...]:
     out = []
     for o in g.objects(rule, RR.option):
         any_track = g.value(o, RR.anyTrack)
-        accepted = frozenset(str(x) for p in (RR.matches, RR.maybe) for x in g.objects(o, p))
+        # a boolean track value (severe weather, rinf-atlas#213) stays a boolean, so the profile
+        # writes it as xsd:boolean
+        accepted = frozenset(
+            x.toPython() if isinstance(x, Literal) and x.datatype == XSD.boolean else str(x)
+            for p in (RR.matches, RR.maybe)
+            for x in g.objects(o, p)
+        )
         out.append((str(g.value(o, RR.choice)), None if any_track is not None and any_track.toPython() else accepted))
     return tuple(sorted(out, key=lambda x: x[0]))
 

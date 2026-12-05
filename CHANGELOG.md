@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
+  needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
+  `rr:matches` may now be a boolean (rinf-atlas#213).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).

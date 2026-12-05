@@ -495,7 +495,7 @@ class Evaluator:
             return None
         if g.value(node, RR.requires) == Literal(True):
             return PassCondition(constraint="equipped")
-        vals = {str(e) for e in out.edge}
+        vals = {_opt(e) for e in out.edge}
         if (node, RR.option, None) in g:  # the choices whose matches hold every track value
             ok = [
                 str(g.value(o, RR.choice))
@@ -639,7 +639,7 @@ class Evaluator:
             maybe = mm if maybe is None else maybe & mm
         if not edge:
             return self._missing(node, data, focus, fail_missing)
-        vals = {str(e) for e in edge}
+        vals = {_opt(e) for e in edge}
         return Outcome(PASS if vals <= (ok or set()) else UNKNOWN if vals <= (maybe or set()) else FAIL, edge)
 
     def _missing(self, node, data: Graph, focus, fail_missing: bool) -> Outcome:
@@ -989,6 +989,12 @@ class _Cache:
     rep: dict[tuple, str] = field(default_factory=dict)  # signature to the track evaluated for it
     found: dict[tuple, list[Finding]] = field(default_factory=dict)  # (signature, train) to findings
     findings: int = 0  # in found
+
+
+def _opt(v) -> str:
+    """A track value as an rr:option's matches name it: a boolean as its literal, true or false
+    (severe weather, rinf-atlas#213), anything else as its string."""
+    return str(v).lower() if isinstance(v, bool) else str(v)
 
 
 def _per_track(cache: _Cache) -> int:
