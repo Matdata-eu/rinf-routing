@@ -159,6 +159,9 @@ rr:withoutLabel a owl:AnnotationProperty ; rdfs:range xsd:string ;
 rr:anyOf a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "any of" ;
     rdfs:comment "A name shared by alternative rules (ETCS level and class B train protection: trainProtection): a track passes them when it passes any one of them that the train has a value for, the best result of the group counting for each. A rule whose rr:withoutValue the train picked carries no system: it is no alternative for the others and passes only when another passes (a train without ETCS runs on its class B system). Ported from RINF Atlas (atlas:anyOf). For TripleTrail the build adds one rule per group over the alternatives' paths (network/tiers.py)." .
+rr:allOf a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
+    rdfs:label "all of" ;
+    rdfs:comment "With rr:anyOf: rules of a group with the same rr:allOf name make one alternative together, which counts as the worst of them (the ETCS level and the ETCS system compatibility: ETCS is an alternative to class B only when both match; GSM-R voice and data against class B radio). For TripleTrail the group's rule takes any member, which is more lenient: the Reporter gives the exact level. Ported from RINF Atlas (atlas:allOf)." .
 rr:withoutValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "without value" ;
     rdfs:comment "The IRI a vehicle picks to say it does not have the system at all (No ETCS installed: etcs-levels/10, level N), labelled by rr:withoutLabel. A train whose values include it is compared with the track as if it also had the rr:withoutMatches values: a track that only has other values requires the system. Ported from RINF Atlas (atlas:withoutValue). Read by the planner's evaluator and the train profile." .
@@ -180,7 +183,12 @@ rr:impliedValue a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:comment "A track value said another way: a track without a value on the edge path that has rr:when on rr:path (era:notApplicable era:redLightsRequired) has rr:value. Read by the planner's evaluator only; TripleTrail lets the track pass as if it had no value." .
 rr:path a owl:ObjectProperty ; rdfs:label "path" ; rdfs:comment "A SHACL path from the track, for rr:impliedValue." .
 rr:when a owl:ObjectProperty ; rdfs:label "when" ; rdfs:comment "The value rr:path must reach, for rr:impliedValue." .
-rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue." .
+rr:alsoFits a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "also fits" ;
+    rdfs:comment "[ rr:value v ; rr:fits w, ... ]: a vehicle with the value v also has the values w, and what those fit in turn (a vehicle built to gauging profile GA also fits GB and GC, #229). The planner adds them to each vehicle's values before combining the train; the TripleTrail train profile is written from the combined values." .
+rr:fits a owl:ObjectProperty ; rdfs:label "fits" ; rdfs:comment "A value a vehicle with the rr:value also has, for rr:alsoFits." .
+
+rr:value a owl:DatatypeProperty ; rdfs:label "value" ; rdfs:comment "The implied track value, for rr:impliedValue; the vehicle value, for rr:valueAlias; the vehicle value that fits others, for rr:alsoFits." .
 
 rr:currentLimitation a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
     rdfs:label "current limitation on board" ;
@@ -210,6 +218,12 @@ rr:anyTrack a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:bool
 rr:noneFrom a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:Rule ;
     rdfs:label "none from" ;
     rdfs:comment "The rule whose compat:noneValue says the system is absent (the power supply rule for the contact line). A track without a value for this rule that states only that rule's noneValue there (not electrified, also through its rr:impliedValue) makes the rule not applicable, for the reason rr:missingReason; it is unknown where the track says nothing there. Read by the planner's evaluator only; TripleTrail lets such a track pass." .
+
+rr:valueAlias a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "value alias" ;
+    rdfs:comment "[ rr:value <vehicle value> ; rr:sameAs <track value> ]: a vehicle value that stands for a track value of another code list (ERATV's \"axle counters\" is RINF's \"wheel detector\"). The evaluator and the TripleTrail profile compare the train with both. Ported from RINF Atlas (atlas:valueAlias)." .
+rr:sameAs a owl:ObjectProperty ; rdfs:label "same as" ;
+    rdfs:comment "In an rr:valueAlias: the track value the vehicle value stands for." .
 
 rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
     rdfs:label "missing reason" ;
@@ -289,6 +303,20 @@ rr:atOperationalPoint a owl:ObjectProperty ; rdfs:domain rr:Facility ; rdfs:rang
     rdfs:comment "An operational point of the environment with the facility's UOPID, written by the build (each version of the point)." .
 rr:handlesGauge a owl:ObjectProperty ; rdfs:domain rr:Facility ;
     rdfs:comment "A track gauge the facility serves (era:nominal-track-gauges concept)." .
+# ---- operating languages of infrastructure managers (ADR 0016, #234) ----
+
+rr:OperatingLanguages a owl:Class ; rdfs:label "Operating languages" ;
+    rdfs:comment "The languages an infrastructure manager designates for safety communication with drivers (Directive 2007/59/EC Annex VI, as amended by Directive (EU) 2016/882). A driver needs one of them at rr:requiredLevel. Curated in data/im-languages.ttl, per country (rr:forCountry) or per IM (rr:infrastructureManager, which wins)." .
+rr:forCountry a owl:ObjectProperty ; rdfs:domain rr:OperatingLanguages ;
+    rdfs:comment "The country (EU authority table IRI) whose IMs the entry is for." .
+rr:infrastructureManager a owl:ObjectProperty ; rdfs:domain rr:OperatingLanguages ;
+    rdfs:comment "The IM the entry is for (era:infrastructureManager's value)." .
+rr:language a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguages ; rdfs:range xsd:string ;
+    rdfs:comment "An ISO 639-1 code; any one of the entry's languages is enough." .
+rr:requiredLevel a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguages ; rdfs:range xsd:string ;
+    rdfs:comment "CEFR level a driver needs (A1 to C2), B1 by law unless the IM says otherwise." .
+rr:checked a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguages ; rdfs:range xsd:boolean ;
+    rdfs:comment "True once the entry was checked against the IM's current Network Statement." .
 
 # ---- routing networks (planner/rinf_routing/network, ADR 0009, 0012 and 0013) ----
 
