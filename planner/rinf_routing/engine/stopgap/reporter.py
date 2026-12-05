@@ -47,6 +47,7 @@ from ...models import (
     Mitigation,
     NetworkLevel,
     PassCondition,
+    RuleCategory,
     RuleResult,
     Train,
 )
@@ -701,6 +702,25 @@ BATCH = 500  # elements per CONSTRUCT
 PARALLEL = 16
 
 
+NOT_IN_RINF = "http://w3id.org/rinf-routing/ns#NotInRinf"
+
+
+def not_in_rinf(track: str, sources: Sequence[str] = ()) -> Finding:
+    """The finding on a curated track (#225): RINF does not publish it, so its values come from
+    public sources and every rule they leave out answers unknown. Unknown, so the track is level
+    B at best, and the plan says that part of it is not RINF data."""
+    cited = f" ({', '.join(sources)})" if sources else ""
+    return Finding(
+        rule=NOT_IN_RINF,
+        key="notInRinf",
+        result=RuleResult.UNKNOWN,
+        category=RuleCategory.OPERATIONAL,
+        derogable=False,
+        message=f"Not in RINF: curated from public sources{cited}.",
+        elements=[track],
+    )
+
+
 class StopgapReporter:
     """The Reporter (engine.Reporter) until rail:compatibilityReport: reads what the rules need of
     a route's elements from ``net-{env}`` in one query and evaluates them here."""
@@ -715,8 +735,12 @@ class StopgapReporter:
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
-        # an edge without a track (a connector, a border link) names its edge id: no IRI, no findings
-        named = [e for e in elements if is_iri(e)]
+        # an edge without a track (a connector, a border link) names its edge id, which can look
+        # like an IRI (urn:rr:link:prod:5#0): no findings
+        linked = {
+            e.element for e in route.edges if e.network_level in (NetworkLevel.BORDER_LINK, NetworkLevel.CONNECTOR)
+        }
+        named = [e for e in elements if is_iri(e) and e not in linked]
         if not named:
             return {e: {} for e in elements}
         sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)]
@@ -739,6 +763,7 @@ class StopgapReporter:
         )
         for nt in parts:
             data.parse(data=nt, format="nt")
+        curated = await self._curated(env, focus)
         labels = await self._labels_of(env, data, combined)
         vehicles = {v.id: v.label for v in train.vehicles}
         kinds = group_kinds(train)
@@ -750,7 +775,25 @@ class StopgapReporter:
                 found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
             else:
                 found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles, kinds)
+        for t, sources in curated.items():  # #225
+            found[t] = [*found[t], not_in_rinf(t, sources)]
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+
+    async def _curated(self, env: str, focus: Sequence[str]) -> dict[str, list[str]]:
+        """The curated tracks among ``focus`` (network/curated.py), with their sources."""
+        out: dict[str, list[str]] = {}
+        for i in range(0, len(focus), BATCH):
+            values = " ".join(f"<{t}>" for t in focus[i : i + BATCH])
+            rows = await self.tt.select(
+                net_dataset(env),
+                f"""SELECT ?t ?s WHERE {{ VALUES ?t {{ {values} }}
+  ?t <{RR.curated}> true . OPTIONAL {{ ?t <http://purl.org/dc/terms/source> ?s }} }}""",
+            )
+            for r in rows:
+                out.setdefault(r["t"], [])
+                if r.get("s"):
+                    out[r["t"]].append(r["s"])
+        return {t: sorted(set(s)) for t, s in out.items()}
 
     async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
         """English labels (skos:prefLabel, else rdfs:label) of the concepts the findings show, read
