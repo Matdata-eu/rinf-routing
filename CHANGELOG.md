@@ -9,6 +9,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
+  to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
@@ -27,6 +29,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
   rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
   what would help. The cut places are marked on the map (#157).
+- Web: compare up to five trains on one journey (`POST /api/journeys/compare`): trains as
+  columns, the rules whose result differs as rows, worst first, with each train's best plan
+  level; a cell opens that train's plan. The compared trains go into the link (`cmp`), and the
+  matrix downloads as CSV (#181).
 - Web: the journey's date: today by default, any past or future date, and the days the RINF
   data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
   planner has it). The date goes into the request, the link and the journey's title; Plan

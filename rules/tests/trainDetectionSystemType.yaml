@@ -23,3 +23,8 @@ cases:
     track: |
       <urn:track> era:trainDetectionSystem <urn:tds1>, <urn:tds2> . <urn:tds1> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> . <urn:tds2> era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/wheeldetector> .
     train: {}
+  - expect: pass
+    why: ERATV's axle counters stand for RINF's wheel detector (rr:valueAlias)
+    track: |
+      <urn:track> era:trainDetectionSystem [ era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/20> ] .
+    train: {"trainDetectionSystemType": ["http://data.europa.eu/949/concepts/train-detection/eratv/axle-counters"]}
