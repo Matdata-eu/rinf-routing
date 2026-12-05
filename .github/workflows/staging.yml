@@ -210,6 +210,7 @@ jobs:
         if: steps.token.outputs.present == 'true'
         env:
           RR_URL: http://127.0.0.1:18090   # the tunnel below; 8090 may be taken on a self-hosted runner
+          RR_SERVER_URL: http://127.0.0.1:8090   # the server-side timing curls on the server itself, not through the tunnel
           RR_WARMUPS: "6"   # at least the planner's 4 workers, each with its own cache (#365)
           RR_MILESTONE: ${{ inputs.milestone || vars.RR_MILESTONE }}   # milestones not listed are expected failures (docs/qa)
           RR_DATASETS: ${{ inputs.datasets || 'prod' }}
