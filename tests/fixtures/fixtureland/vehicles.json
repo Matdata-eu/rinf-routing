@@ -47,7 +47,7 @@
       ],
       "trainIntegrity": true,
       "safeConsistLength": [
-        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+        "http://data.europa.eu/949/concepts/safe-consist-length/04"
       ],
       "etcsSystemCompatibility": [
         "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
@@ -124,7 +124,7 @@
       ],
       "trainIntegrity": true,
       "safeConsistLength": [
-        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+        "http://data.europa.eu/949/concepts/safe-consist-length/04"
       ],
       "etcsSystemCompatibility": [
         "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
@@ -201,7 +201,7 @@
       ],
       "trainIntegrity": true,
       "safeConsistLength": [
-        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+        "http://data.europa.eu/949/concepts/safe-consist-length/04"
       ],
       "etcsSystemCompatibility": [
         "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
@@ -314,7 +314,7 @@
       ],
       "trainIntegrity": true,
       "safeConsistLength": [
-        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+        "http://data.europa.eu/949/concepts/safe-consist-length/04"
       ],
       "etcsSystemCompatibility": [
         "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
