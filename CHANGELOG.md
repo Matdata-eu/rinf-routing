@@ -56,6 +56,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
+  search; further trains are reported along the main train's candidate routes, and the response
+  names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422
+  (#260).
 - Curated LHS (#225): RINF PROD does not publish the LHS broad-gauge line (1520 mm,
   Hrubieszów to Sławków), so `data/curated/lhs.ttl` adds its three sections of line from public
   sources (kilometre posts, gauge, not electrified; drawn as straight lines between the points),
