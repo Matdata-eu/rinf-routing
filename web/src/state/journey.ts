@@ -2,6 +2,7 @@
 // screens, so moving between them does not ask the planner again. While the planner cannot
 // compute journeys (it answers 501), example plans from api/fixtures stand in.
 import EXAMPLE from '../api/fixtures/journey-antwerpen-milano.json';
+import STAGED from '../api/fixtures/journey-staged.json';
 import { api, getEnv, PlannerError, type Diagnosis, type JourneyRequest, type JourneyResponse } from '../api/client';
 import { knownPlaceName } from '../api/places';
 
@@ -28,6 +29,25 @@ export interface Loaded {
   example: boolean;
 }
 
+/** A request that may change trains on the way (ADR 0015). */
+export const isStaged = (req: JourneyRequest) => req.trains.length > 1 || !!req.options?.allow_traction_change || !!req.options?.allow_transloading;
+
+/** The example plans: with a staged plan first when the request may hand over, its legs run by
+ *  the request's own trains ("main" and "alt" in the fixture). */
+function exampleFor(req: JourneyRequest): JourneyResponse {
+  if (!isStaged(req)) return EXAMPLE as JourneyResponse;
+  const ids: Record<string, string> = { main: req.trains[0].id, alt: (req.trains[1] ?? req.trains[0]).id };
+  const res = structuredClone(STAGED) as JourneyResponse;
+  for (const p of res.plans) {
+    for (const l of p.legs) l.train = ids[l.train] ?? l.train;
+    for (const ho of p.handovers ?? []) {
+      if (ho.from_train) ho.from_train = ids[ho.from_train] ?? ho.from_train;
+      if (ho.to_train) ho.to_train = ids[ho.to_train] ?? ho.to_train;
+    }
+  }
+  return res;
+}
+
 let cache: { key: string; p: Promise<Loaded> } | null = null;
 
 export function loadJourney(req: JourneyRequest): Promise<Loaded> {
@@ -36,7 +56,7 @@ export function loadJourney(req: JourneyRequest): Promise<Loaded> {
   const p = api.journeys(req).then(
     (res) => ({ res: named(res), example: false }),
     (e: unknown) => {
-      if (e instanceof PlannerError && e.status === 501) return { res: EXAMPLE as JourneyResponse, example: true };
+      if (e instanceof PlannerError && e.status === 501) return { res: exampleFor(req), example: true };
       throw e;
     },
   );

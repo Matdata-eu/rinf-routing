@@ -2,6 +2,8 @@
 // screen). Runs the request the Plan screen built. Until the planner computes journeys (it
 // answers 501), it shows example plans from api/fixtures and says so.
 import { PlannerError, type JourneyResponse, type Plan } from '../api/client';
+import type { Train } from '../api/types';
+import { isStagedPlan, legTimeline } from '../ui/legs';
 import { loadDiagnosis, loadJourney } from '../state/journey';
 import { diagnosisBox, showCuts } from '../ui/diagnosis';
 import { hm, km, networkShare, titles, uniq } from '../ui/plan-text';
@@ -12,7 +14,7 @@ import type { ScreenDef } from './index';
 import { currentRequest, currentTitle, missingTrain } from './plan';
 import { shareButton } from '../ui/share';
 
-function card(p: Plan, name: string, selected: boolean, onPick: () => void, detail: HTMLElement): HTMLElement {
+function card(p: Plan, name: string, selected: boolean, onPick: () => void, detail: HTMLElement, trains: Train[]): HTMLElement {
   const segs = p.legs.flatMap((l) => l.segments);
   const findings = segs.flatMap((s) => s.findings ?? []);
   const ims = uniq(segs.map((s) => s.infrastructure_manager).filter(Boolean));
@@ -30,6 +32,7 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
       p.est_minutes ? h('span', {}, 'about ', h('b', {}, hm(p.est_minutes))) : null,
       h('span', {}, p.handovers?.length ? `${p.handovers.length} handover${p.handovers.length > 1 ? 's' : ''}` : 'no handover'),
       h('span', { class: 'muted' }, (p.countries ?? []).join(' · '))),
+    isStagedPlan(p) ? legTimeline(p, trains) : null,
     ims.length ? h('div', { class: 'muted small' }, `Infrastructure managers: ${ims.join(', ')}`) : null,
     worst ? h('div', { class: 'why' }, worst.message) : null,
     // What the via and avoid places cost this plan (#155): the best route without them.
@@ -63,6 +66,11 @@ export const plansScreen: ScreenDef = {
       return a;
     };
     const toPlan = planLink('Plan screen');
+    const compareLink = () => {
+      const a = h('a', { href: '#screen=compare' }, 'Compare trains');
+      a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'compare' }); });
+      return a;
+    };
     const detailLink = (p: Plan) => {
       const a = h('a', { href: `#screen=detail&plan=${encodeURIComponent(p.id)}`, class: 'more' }, `Why ${p.level}? Findings and data of plan ${p.rank}`);
       a.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'detail', plan: p.id }); });
@@ -82,12 +90,12 @@ export const plansScreen: ScreenDef = {
       const names = titles(res.plans);
       const render = () => {
         body.replaceChildren(...[
-          h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change'), ' ', shareButton()),
+          h('div', { class: 'journey' }, h('b', {}, currentTitle()), ' ', planLink('Change'), ' ', example ? null : compareLink(), ' ', shareButton()),
           example ? h('div', { class: 'note', role: 'status' }, h('b', {}, 'Example plans. '), 'The planner cannot compute journeys yet, so these come from example data and are not your journey.') : null,
           why,
           h('h3', {}, res.plans.length === 1 ? '1 plan found' : `${res.plans.length} plans found`),
           res.diagnosis_available ? h('p', { class: 'muted small' }, 'None of these reaches the levels you accept: they show where the shortest ways fail.') : null,
-          ...res.plans.map((p) => card(p, names.get(p.id)!, p.id === selected, () => { selected = p.id; routes.select(selected); render(); }, detailLink(p))),
+          ...res.plans.map((p) => card(p, names.get(p.id)!, p.id === selected, () => { selected = p.id; routes.select(selected); render(); }, detailLink(p), req!.trains)),
         ].filter((x): x is HTMLElement => !!x));
       };
       // No plan at the accepted levels: ask the planner where and why the network is cut (#157).

@@ -31,7 +31,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
 from ..tripletrail import TripleTrail
-from . import gate, links, materialise, rule_data, tiers, tracks, validity
+from . import facilities, gate, links, materialise, rule_data, tiers, tracks, validity
 from .queries import (
     DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
@@ -54,7 +54,9 @@ ROUTING_DATASET = "routing"
 # What the build writes into net-{env}: bump it in every change to the materialised network
 # (edges, rule data, derived facts, networks), so the next refresh after a deploy rebuilds
 # a network that was built by the previous code even if the RINF data did not change (#171).
-SCHEMA_VERSION = 2
+# 2: #174 rr:unknownValue left out of the rule data; 3: #170 edge geometries;
+# 4: #175 ETCS and radio rule data; 5: #205 facilities
+SCHEMA_VERSION = 5
 
 
 @dataclass
@@ -69,6 +71,7 @@ class BuildReport:
     validity: dict = field(default_factory=dict)  # the build date and what it left out (issue #91)
     tracks: dict = field(default_factory=dict)
     rule_data: dict = field(default_factory=dict)  # what the rules read, copied into net-{env}
+    facilities: dict = field(default_factory=dict)  # curated facilities matched by UOPID (#205)
     network: dict = field(default_factory=dict)  # pgr:networkInfo
     schema_version: int = SCHEMA_VERSION
 
@@ -214,6 +217,7 @@ async def build(
     await tt.put_graph(net, rule_data.RULES_GRAPH, tiers.tripletrail_rules(rules_ttl), timeout=BUILD_TIMEOUT_S)
     for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
         await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
+    report.facilities = await facilities.load(tt, env, timeout=BUILD_TIMEOUT_S)  # ADR 0015
     nets = network_turtle(report) + windows_turtle(windows)
     await materialise.publish(tt, net, materialise.subgraph(edges, nets), timeout=BUILD_TIMEOUT_S, fill=fill)
     report.rule_data = copied[0].stats

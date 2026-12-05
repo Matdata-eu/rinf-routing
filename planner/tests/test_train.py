@@ -262,3 +262,72 @@ def test_handover_kinds_from_the_groups():
     )
     assert classify(_t("ice", ("ice", "traction", 1)), _t("ice", ("ice", "traction", 1))) is None
     assert classify(_t("light", ("m62", "traction", 1)), broad) is HandoverKind.TRANSLOADING
+
+
+GAUGING = """
+PREFIX compat: <http://w3id.org/tripletrail/compat#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX rr: <http://w3id.org/rinf-routing/ns#>
+PREFIX g: <http://ex/gauge/>
+<http://ex/rule#gauging> a compat:Rule ; rr:key "gaugingProfile" ; compat:constraint sh:hasValue ;
+    rr:scope rr:AllVehicles ; rr:category rr:Technical ; rr:derogable true ;
+    rr:alsoFits [ rr:value g:GA ; rr:fits g:GB ] , [ rr:value g:GB ; rr:fits g:GC ] .
+"""
+
+
+def _gauging(loco: list[str], wagon: list[str]) -> tuple:
+    rules = parse_rules(Graph().parse(data=GAUGING, format="turtle"))
+    train = Train.model_validate(
+        {
+            "id": "t",
+            "label": "t",
+            "vehicles": [
+                {"id": "loco", "label": "Loco", "values": {"gaugingProfile": loco}},
+                {"id": "wagon", "label": "Wagon", "values": {"gaugingProfile": wagon}},
+            ],
+            "groups": [{"vehicle": "loco", "kind": "traction"}, {"vehicle": "wagon", "count": 10}],
+        }
+    )
+    (v,) = combine(rules, train).values
+    return v.value, v.set_by
+
+
+def test_also_fits_is_closed_under_itself():
+    (rule,) = parse_rules(Graph().parse(data=GAUGING, format="turtle"))
+    assert dict(rule.also_fits) == {
+        "http://ex/gauge/GA": ("http://ex/gauge/GB", "http://ex/gauge/GC"),
+        "http://ex/gauge/GB": ("http://ex/gauge/GC",),
+    }
+
+
+def test_a_gc_loco_with_ga_wagons_fits_gc():
+    """#229: a GA wagon also fits GB and GC, so the train is not left without a common profile."""
+    g = "http://ex/gauge/"
+    assert _gauging([g + "GC"], [g + "GA"]) == ([g + "GC"], ["loco"])
+    assert _gauging([g + "GB"], [g + "GA"]) == ([g + "GB", g + "GC"], ["loco"])
+    # a profile the table does not name stays as it is
+    assert _gauging([g + "DE3"], [g + "GA"])[0] == [NO_COMMON]
+
+
+def test_the_gauging_rule_nests_g1_ga_gb_gc():
+    """#229, with ERA's gaugings concepts (/40 G1, /10 GA, /20 GB, /30 GC; UIC 506, EN 15273)."""
+    era = "http://data.europa.eu/949/concepts/gaugings/"
+    (rule,) = [r for r in load_rules(ROOT / "rules" / "rules.ttl") if r.key == "gaugingProfile"]
+    fits = dict(rule.also_fits)
+    assert fits[era + "40"] == (era + "10", era + "20", era + "30")
+    assert fits[era + "10"] == (era + "20", era + "30")
+    assert fits[era + "20"] == (era + "30",)
+    assert era + "60" not in fits  # G2 is not inside GA
+    train = Train.model_validate(
+        {
+            "id": "t",
+            "label": "t",
+            "vehicles": [
+                {"id": "loco", "label": "Loco", "values": {"gaugingProfile": [era + "30"]}},
+                {"id": "wagon", "label": "Wagon", "values": {"gaugingProfile": [era + "10"]}},
+            ],
+            "groups": [{"vehicle": "loco", "kind": "traction"}, {"vehicle": "wagon", "count": 10}],
+        }
+    )
+    (v,) = [c for c in combine([rule], train).values]
+    assert v.value == [era + "30"]
