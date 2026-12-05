@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from rinf_routing import main
 from rinf_routing.main import app
 from rinf_routing.models import Level, NetworkLevels
 from rinf_routing.network import view
@@ -105,3 +106,22 @@ def test_a_tripletrail_error_is_a_502(monkeypatch):
     with TestClient(app) as c:
         r = c.post("/api/network/levels", json={"bbox": [4, 50, 5, 51]})
         assert r.status_code == 502 and "TripleTrail" in r.json()["detail"]
+
+
+def test_an_unknown_edge_is_a_404_and_the_edge_is_in_the_contract(monkeypatch):
+    async def none(*a, **k):
+        raise view.NoSuchEdge("no edge 'x' in prod on 2026-12-05")
+
+    monkeypatch.setattr(view, "edge", none)
+    monkeypatch.setattr(main, "_engine", lambda: (None, None, None))
+    train = {"id": "t", "label": "T", "vehicles": [{"id": "v", "label": "V"}], "groups": [{"vehicle": "v"}]}
+    with TestClient(app) as c:
+        assert c.post("/api/network/edge", json={"id": "x", "train": train}).status_code == 404
+        assert c.post("/api/network/edge", json={"id": "", "train": train}).status_code == 422
+        spec = c.get("/api/openapi.json").json()
+        assert "/api/network/edge" in spec["paths"] and "NetworkEdge" in spec["components"]["schemas"]
+
+
+def test_the_edge_query_quotes_the_id():
+    q = view.edge_query('a" } DROP ALL #')
+    assert 'rr:edgeId "a\\" } DROP ALL #"' in q

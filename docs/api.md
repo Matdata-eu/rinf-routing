@@ -251,6 +251,21 @@ takes 0.6 s cold; Germany at the 20,000 cap 2.6 s cold and 0.8 s warm, most of i
 response. `web/src/api/fixtures/network-levels-fixtureland.json` is the Fixtureland answer for
 that train, one edge at each level and more.
 
+## POST /api/network/edge
+
+One edge of the Network view explained for a train (#222). Request: `NetworkEdgeRequest`
+`{env, date?, id, train}`, where `id` is a feature's `id` from `POST /api/network/levels`.
+Response: `NetworkEdge` `{id, level, track, findings}`: the level and findings that a plan's
+segment over this edge alone shows. They come from the Reporter's findings for the edge's track,
+or on a section of line from the section's best track, with the same fail, unknown and
+not-checked findings, messages and `passes_with`. An edge without a track has `level: null`
+and no findings. 404 when there is no such edge in `env` on `date` (default today), 422 for
+a bad train, 502 when TripleTrail fails.
+
+The level can be lower than the map's (B instead of A): the map's level is the search tiers',
+which skip a rule the train has no value for, while the Reporter reports it as not checked. On
+PROD a click takes about 0.08 s.
+
 ## ERATV
 
 Ported unchanged from RINF Atlas (`api/app2/eratv2.py`), so the web app can pick a vehicle type
