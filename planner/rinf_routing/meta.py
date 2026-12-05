@@ -151,10 +151,12 @@ class MetaBuilder:
                     scope=r.scope,
                     mitigation=list(r.mitigation),
                     help=_en(self.graph, URIRef(r.iri), RDFS.comment),
+                    order=int(o) if (o := self.graph.value(URIRef(r.iri), RR.order)) is not None else None,
                     vehicle=vehicle,
                 )
             )
-        return out
+        # rr:order (shared with RINF Atlas); a rule without one comes last, in file order
+        return sorted(out, key=lambda i: i.order if i.order is not None else 10**6)
 
     async def load_vocabulary(self, tt: TripleTrail, dataset: str) -> bool:
         """Read the code lists, labels and comments from ``dataset``; False when it failed."""
