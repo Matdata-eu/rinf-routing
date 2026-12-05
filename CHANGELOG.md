@@ -8,6 +8,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Network builds on a TripleTrail shared with RINF Atlas can wait for a build window
   (`RR_BUILD_WINDOW`, `RR_BUILD_TZ`) and pause between stages, backing off while TripleTrail
   answers slowly (`RR_BUILD_PAUSE_S`) (#436).
+- Acceptance: RINF-03 (M3, #218) starts at the LHS's km 0 (1520 mm only) and checks the
+  transload plan, Sławków among the plans and the 1520 train alone without transloading; a
+  second case from Hrubieszów runs the 1435 train the whole way. New runner checks
+  `first_leg_km`, `handover_among_plans` and `without_transloading`.
 - Security workflow: Trivy scans the lock files and both images on PRs that change dependencies
   and weekly; a HIGH or CRITICAL finding with a fix fails it, accepted findings go in
   `.trivyignore.yaml` with a reason and review date. Releases carry a CycloneDX SBOM per image,
@@ -52,7 +56,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Local stack: docker-compose.yml pins the RINF Atlas worker to 2.1.0 (RR_ATLAS_VERSION) instead
   of `latest`, so a cached Atlas 1.x image no longer waits for a Postgres host `db`; RR_ENVS
-  accepts spaces ("prod, uat").
+  accepts spaces ("prod, uat"). The worker skips Atlas's SHACL quality pass, which rinf-routing
+  doesn't use (RR_ATLAS_QUALITY=1 turns it back on).
 - Driver cover: where the driver changes, a border link or a run inside a station just before
   the change goes to the next driver, so the change is at the border point of the first driver's
   network (Gouvy-Frontière, not Troisvierges across the border) (#237).
@@ -108,6 +113,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- Help and About open as dialogs over the screen, from icons at the top right, as in RINF Atlas;
+  they are no longer in the screen navigation. Their links still work.
+- Trains and Drivers use the whole width of the window, with the map hidden.
+- The map's TripleTrail credit links to https://tripletrail.eu.
 - RINF Routing is proprietary (#421, #420): LICENSE replaces MIT with an all-rights-reserved notice,
   the package metadata and the OpenAPI document say so, and CONTRIBUTING.md takes no outside
   contributions. Each image carries `THIRD_PARTY_LICENSES.txt` with the licences of the

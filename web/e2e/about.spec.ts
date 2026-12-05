@@ -25,11 +25,14 @@ test('the disclaimer shows on the first visit, has to be acknowledged, then the 
 
 test('About: what it is, the disclaimer, data versions, links, licence and What\'s new', async ({ page }) => {
   await mockPlanner(page);
-  await page.goto('/#screen=help');
-  await page.getByRole('navigation', { name: 'Screens' }).getByRole('link', { name: 'About' }).click();
+  await page.goto('/');
+  await page.locator('header.top').getByRole('button', { name: 'About' }).click();
   await expect(page).toHaveURL(/screen=about/);
-  await expect(page.getByRole('heading', { name: 'About RINF Routing' })).toBeFocused();
-  await expect(page.locator('#panel')).toContainText('Matdata');
+  // About is a dialog over the screen, opened from the icon at the top right (no navigation link).
+  const dialog = page.getByRole('dialog', { name: 'About RINF Routing' });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Screens' }).getByRole('link', { name: 'About' })).toHaveCount(0);
+  await expect(dialog).toContainText('Matdata');
   await expect(page.locator('#about-disclaimer')).toContainText('do not replace the route compatibility check');
   const data = page.locator('#about-data');
   await expect(data).toContainText('ERATV');
@@ -63,7 +66,7 @@ test('About: what it is, the disclaimer, data versions, links, licence and What\
 test('What\'s new: a dot on About after an update, gone once About is opened; none on a first visit', async ({ page }) => {
   await mockPlanner(page);
   await page.goto('/');
-  const about = page.getByRole('navigation', { name: 'Screens' }).getByRole('link', { name: /^About/ });
+  const about = page.locator('header.top').getByRole('button', { name: /^About/ });
   await expect(about).toBeVisible();
   await expect(about.locator('.news-dot')).toHaveCount(0);
 
