@@ -32,6 +32,7 @@ GAUGING = {
     "GB": ERA + "concepts/gaugings/20",
     "GC": ERA + "concepts/gaugings/30",
 }
+DC3 = (ERA + "concepts/energy-supply-systems/DC30", "DC 3 kV")  # ERA code DC30 (#125)
 AC25 = (ERA + "concepts/energy-supply-systems/AC10", "AC 25 kV-50 Hz")  # ERA calls it AC10 (#125)
 # The energy rule's compat:noneValue: a diesel vehicle declares it as its only value, which
 # makes the energy rule not_applicable instead of not_checked (ADR 0004).
@@ -112,6 +113,12 @@ OPS = {
     "U2": ("Victor", 2.40, 55.50),    # transloading facility, 1520 meets 1435
     "U3": ("Whiskey", 2.90, 55.50),   # 1435 mm port
     "U4": ("Yankee", 2.20, 55.40),    # 1520 meets 1435 too, but no facility
+    "J": ("Juliett", 2.00, 57.00),    # staged journeys (#217): 25 kV AC origin
+    "K": ("Kilo", 2.30, 57.00),       # border yard, 25 kV AC meets 3 kV DC, traction change
+    "L": ("Lima", 2.60, 57.00),       # 3 kV DC destination
+    "N": ("November", 2.00, 57.30),   # 1520 mm origin
+    "O": ("Oscar", 2.30, 57.30),      # 1520 meets 1435, no facility at all
+    "P": ("Papa", 2.60, 57.30),       # 1435 mm destination
 }
 
 GOOD = {
@@ -141,18 +148,25 @@ SOLS = [
     ("U4", "U3", 10, DIESEL_1435, "the shorter 1435 mm way from that place"),
     ("C", "X", 10, {**GOOD, "validFrom": "2099-01-01"},
      "planned: valid only from 2099-01-01, so Xray is not connected today (issue #91)"),
+    ("J", "K", 20, GOOD, "staged: 25 kV AC up to the border yard"),
+    ("K", "L", 20, {**GOOD, "energy": DC3}, "staged: 3 kV DC beyond it, so a traction change at Kilo"),
+    ("N", "O", 20, DIESEL_1520, "staged: 1520 mm up to Oscar"),
+    ("O", "P", 20, DIESEL_1435, "staged: 1435 mm beyond, but Oscar has no facility"),
 ]
 
 # Facilities where a journey may hand over (plan: rr:Facility, linked by primary location code).
 # TODO(qa): align the facility terms with ontology/rr.ttl once facilities are modelled.
 FACILITIES = {
     "U2": ("Victor grain terminal", ["Transloading"]),
+    "K": ("Kilo border yard", ["TractionChange"]),
 }
 
 # Vehicle types: key -> values. Missing keys mean the vehicle has no value (not checked).
 VEHICLES = {
     "loco-e25": {"label": "Electric locomotive 25 kV", "gauge": [1435], "energy": AC25,
                  "gauging": ["GC"], "length": 20},
+    "loco-e3dc": {"label": "Electric locomotive 3 kV DC", "gauge": [1435], "energy": DC3,
+                  "gauging": ["GC"], "length": 20},
     "loco-diesel-1435": {"label": "Diesel locomotive 1435", "gauge": [1435], "gauging": ["GC"],
                          "energy": NOT_ELECTRIFIED,
                          "length": 20},
@@ -182,6 +196,7 @@ def network() -> str:
     for label, iri in GAUGING.items():
         out.append(f"<{iri}> skos:prefLabel {lit(label)}@en .")
     out.append(f"<{AC25[0]}> skos:prefLabel {lit(AC25[1])}@en .")
+    out.append(f"<{DC3[0]}> skos:prefLabel {lit(DC3[1])}@en .")
     out.append(f"<{NOT_ELECTRIFIED[0]}> skos:prefLabel {lit(NOT_ELECTRIFIED[1])}@en .\n")
     for key, (name, lon, lat) in OPS.items():
         out.append(
@@ -266,7 +281,7 @@ def vehicles_json() -> str:
             values.update(ALL_VEHICLES_FULL)
         if key.startswith("loco-"):
             values.update(CAB_FULL)
-        if v.get("energy") == AC25:
+        if v.get("energy") in (AC25, DC3):  # electric: raises a pantograph
             values.update(PANTOGRAPH_FULL)
         out[key] = {"id": key, "label": v["label"], "values": values}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
@@ -277,7 +292,7 @@ def facilities() -> str:
     for op, (name, kinds) in FACILITIES.items():
         k = " , ".join(f"rr:{x}" for x in kinds)
         out.append(f"fx:facility-{op} a rr:Facility ; rdfs:label {lit(name)}@en ;\n"
-                   f"    rr:atOperationalPoint fx:op-{op} ; rr:kind {k} .\n")
+                   f"    rr:atOperationalPoint fx:op-{op} ; rr:uopid {lit('FX' + op)} ; rr:kind {k} .\n")
     return "\n".join(out)
 
 

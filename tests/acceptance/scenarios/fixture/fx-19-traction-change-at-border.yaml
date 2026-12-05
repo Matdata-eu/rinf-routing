@@ -1,0 +1,19 @@
+id: FX-19
+title: Traction change at the border yard, 25 kV AC to 3 kV DC, the load stays
+milestone: M3
+# Staged journeys (ADR 0015, #217): same load groups, different traction, so traction_change.
+request:
+  origin: FXJ
+  destination: FXL
+  train: e-freight-600
+  alternatives: [dc-freight-600]
+  options: {allowTractionChange: true, maxHandovers: 1}
+expect:
+  best:
+    level: A
+    legs:
+      - {train: e-freight-600, route: [FXJ, FXK]}
+      - {train: dc-freight-600, route: [FXK, FXL]}
+    handovers:
+      - {at: FXK, kind: traction_change}
+  max_seconds: 5
