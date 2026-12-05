@@ -21,6 +21,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   route by level, findings by segment, train, date and dataset versions, always light), a CSV
   of segments and findings, one row per finding, and the route as GeoJSON with the level per
   segment. No driver data in any of them. See docs/exports.md.
+- Web: adding a vehicle from ERATV fills the values the rules read from the type's Turtle, per
+  configuration (as RINF Atlas). Filled values are marked ERATV in the editor until changed.
 - Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
   rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
   "How is this checked?" from the rule, validation per field, code lists with a filter, and how
@@ -105,6 +107,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.
+- Web: a saved vehicle's note no longer goes along when it is put in a train; the planner
+  refused such a train (its `Vehicle` takes no other fields).
 - Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
   type `contact-line-systems/40` without an energy supply system: an electric-only train now
   fails there (level E) instead of unknown.

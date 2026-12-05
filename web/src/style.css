@@ -463,3 +463,4 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ps-muted { color: var(--muted); font-size: 8.5pt; }
 .ps-foot { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 4px; font-size: 8pt; color: var(--muted); }
 .ps-link { word-break: break-all; font-family: var(--mono); }
+.eratv-tag { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
