@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
+  taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
+  id together with their values (#403).
 - Place search finds the curated points RINF lacks, such as "Hrubieszów LHS" (#225), which
   were only in the routing network (#403).
 - Network view: a section's findings can be opened without a mouse. "Sections in view" lists the
