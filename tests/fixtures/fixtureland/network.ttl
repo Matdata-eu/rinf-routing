@@ -79,6 +79,12 @@ fx:op-O a era:OperationalPoint ; rdfs:label "Oscar"@en ; era:opName "Oscar"@en ;
 fx:op-P a era:OperationalPoint ; rdfs:label "Papa"@en ; era:opName "Papa"@en ;
     era:uopid "FXP" ; era:inCountry country:XXX ;
     geo:hasGeometry [ geo:asWKT "POINT(2.6 57.3)"^^geo:wktLiteral ] .
+fx:op-Q a era:OperationalPoint ; rdfs:label "Quebec"@en ; era:opName "Quebec"@en ;
+    era:uopid "FXQ" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.0 57.6)"^^geo:wktLiteral ] .
+fx:op-R a era:OperationalPoint ; rdfs:label "Romeo"@en ; era:opName "Romeo"@en ;
+    era:uopid "FXR" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.3 57.6)"^^geo:wktLiteral ] .
 
 # Alpha - Bravo: level A: every rule passes
 fx:sol-A-B a era:SectionOfLine ; rdfs:label "Alpha <-> Bravo"@en ;
@@ -104,12 +110,18 @@ fx:track-A-B a era:RunningTrack ; rdfs:label "A-B track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-A-B ;
     era:etcs fx:etcs-A-B ;
     era:trainDetectionSystem fx:tds-A-B ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-A-B .
 fx:lc-A-B era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-A-B era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-A-B era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-A-B era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-A-B era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-A-B a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -141,12 +153,18 @@ fx:track-B-C a era:RunningTrack ; rdfs:label "B-C track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-B-C ;
     era:etcs fx:etcs-B-C ;
     era:trainDetectionSystem fx:tds-B-C ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-C .
 fx:lc-B-C era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-B-C era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-B-C era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-B-C era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-C era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-C a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -180,12 +198,18 @@ fx:track-B-D a era:RunningTrack ; rdfs:label "B-D track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-B-D ;
     era:etcs fx:etcs-B-D ;
     era:trainDetectionSystem fx:tds-B-D ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-D .
 fx:lc-B-D era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-B-D era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-B-D era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-B-D era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-D era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-D a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -217,12 +241,18 @@ fx:track-B-E a era:RunningTrack ; rdfs:label "B-E track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-B-E ;
     era:etcs fx:etcs-B-E ;
     era:trainDetectionSystem fx:tds-B-E ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-E .
 fx:lc-B-E era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-B-E era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-B-E era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-B-E era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-E era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-E a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -256,12 +286,18 @@ fx:track-B-F a era:RunningTrack ; rdfs:label "B-F track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-B-F ;
     era:etcs fx:etcs-B-F ;
     era:trainDetectionSystem fx:tds-B-F ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-F .
 fx:lc-B-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-B-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-B-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-B-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -295,12 +331,18 @@ fx:track-A-G a era:RunningTrack ; rdfs:label "A-G track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-A-G ;
     era:etcs fx:etcs-A-G ;
     era:trainDetectionSystem fx:tds-A-G ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-A-G .
 fx:lc-A-G era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-A-G era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-A-G era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-A-G era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-A-G era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-A-G a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -334,12 +376,18 @@ fx:track-G-F a era:RunningTrack ; rdfs:label "G-F track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-G-F ;
     era:etcs fx:etcs-G-F ;
     era:trainDetectionSystem fx:tds-G-F ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-G-F .
 fx:lc-G-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-G-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-G-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-G-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-G-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-G-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -373,12 +421,18 @@ fx:track-B-H a era:RunningTrack ; rdfs:label "B-H track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-B-H ;
     era:etcs fx:etcs-B-H ;
     era:trainDetectionSystem fx:tds-B-H ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-B-H .
 fx:lc-B-H era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-B-H era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-B-H era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-B-H era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-H era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-B-H a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
@@ -406,12 +460,18 @@ fx:track-A-I a era:RunningTrack ; rdfs:label "A-I track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-A-I ;
     era:etcs fx:etcs-A-I ;
     era:trainDetectionSystem fx:tds-A-I ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-A-I .
 fx:lc-A-I era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-A-I era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-A-I era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-A-I era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-A-I era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 
@@ -439,12 +499,18 @@ fx:track-U1-U2 a era:RunningTrack ; rdfs:label "U1-U2 track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-U1-U2 ;
     era:etcs fx:etcs-U1-U2 ;
     era:trainDetectionSystem fx:tds-U1-U2 ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-U1-U2 .
 fx:lc-U1-U2 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-U1-U2 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-U1-U2 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-U1-U2 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-U1-U2 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U1-U2 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
@@ -473,12 +539,18 @@ fx:track-U2-U3 a era:RunningTrack ; rdfs:label "U2-U3 track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-U2-U3 ;
     era:etcs fx:etcs-U2-U3 ;
     era:trainDetectionSystem fx:tds-U2-U3 ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-U2-U3 .
 fx:lc-U2-U3 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-U2-U3 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-U2-U3 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-U2-U3 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-U2-U3 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U2-U3 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
@@ -507,12 +579,18 @@ fx:track-U1-U4 a era:RunningTrack ; rdfs:label "U1-U4 track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-U1-U4 ;
     era:etcs fx:etcs-U1-U4 ;
     era:trainDetectionSystem fx:tds-U1-U4 ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-U1-U4 .
 fx:lc-U1-U4 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-U1-U4 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-U1-U4 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-U1-U4 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-U1-U4 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U1-U4 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
@@ -541,12 +619,18 @@ fx:track-U4-U3 a era:RunningTrack ; rdfs:label "U4-U3 track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-U4-U3 ;
     era:etcs fx:etcs-U4-U3 ;
     era:trainDetectionSystem fx:tds-U4-U3 ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-U4-U3 .
 fx:lc-U4-U3 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-U4-U3 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-U4-U3 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-U4-U3 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-U4-U3 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-U4-U3 a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
@@ -577,12 +661,18 @@ fx:track-C-X a era:RunningTrack ; rdfs:label "C-X track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-C-X ;
     era:etcs fx:etcs-C-X ;
     era:trainDetectionSystem fx:tds-C-X ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-C-X .
 fx:lc-C-X era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-C-X era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-C-X era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-C-X era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-C-X era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:validity-C-X a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
@@ -617,12 +707,18 @@ fx:track-J-K a era:RunningTrack ; rdfs:label "J-K track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-J-K ;
     era:etcs fx:etcs-J-K ;
     era:trainDetectionSystem fx:tds-J-K ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-J-K .
 fx:lc-J-K era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-J-K era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-J-K era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-J-K era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-J-K era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-J-K a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
@@ -656,12 +752,18 @@ fx:track-K-L a era:RunningTrack ; rdfs:label "K-L track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-K-L ;
     era:etcs fx:etcs-K-L ;
     era:trainDetectionSystem fx:tds-K-L ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-K-L .
 fx:lc-K-L era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-K-L era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-K-L era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-K-L era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-K-L era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-K-L a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/DC30> ;
@@ -695,12 +797,18 @@ fx:track-N-O a era:RunningTrack ; rdfs:label "N-O track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-N-O ;
     era:etcs fx:etcs-N-O ;
     era:trainDetectionSystem fx:tds-N-O ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-N-O .
 fx:lc-N-O era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-N-O era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-N-O era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-N-O era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-N-O era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-N-O a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
@@ -729,14 +837,120 @@ fx:track-O-P a era:RunningTrack ; rdfs:label "O-P track 1"@en ;
     era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
     era:maximumPermittedSpeed "100.0"^^xsd:double ;
     era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
     era:trackLoadCapability fx:lc-O-P ;
     era:etcs fx:etcs-O-P ;
     era:trainDetectionSystem fx:tds-O-P ;
     era:trackRaisedPantographsDistanceAndSpeed fx:rp-O-P .
 fx:lc-O-P era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
-fx:etcs-O-P era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:etcs-O-P era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
 fx:tds-O-P era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-O-P era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:cls-O-P a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+
+# Quebec - Romeo: versioned: today's version, 750 m, valid until 2098-12-31
+fx:sol-Q-R a era:SectionOfLine ; rdfs:label "Quebec <-> Romeo"@en ;
+    era:opStart fx:op-Q ; era:opEnd fx:op-R ;
+    era:lengthOfSectionOfLine "10.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-Q-R ;
+    era:canonicalURI fx:canonical-sol-Q-R ;
+    era:validity fx:validity-Q-R .
+fx:track-Q-R a era:RunningTrack ; rdfs:label "Q-R track 1"@en ;
+    era:isPartOf fx:sol-Q-R ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-Q-R ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double ;
+    era:validity fx:validity-Q-R ;
+    era:canonicalURI fx:canonical-track-Q-R ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
+    era:trackLoadCapability fx:lc-Q-R ;
+    era:etcs fx:etcs-Q-R ;
+    era:trainDetectionSystem fx:tds-Q-R ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-Q-R .
+fx:lc-Q-R era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-Q-R era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
+fx:tds-Q-R era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-Q-R era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:validity-Q-R a era:TemporalFeature ; time:hasEnd [ a time:Instant ; time:inXSDDate "2098-12-31"^^xsd:date ] .
+fx:cls-Q-R a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
+    era:maxTrainCurrent "1000.0"^^xsd:double ;
+    era:maximumContactWireHeight "6.2"^^xsd:double ;
+    era:minimumContactWireHeight "5.0"^^xsd:double ;
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
+
+# Quebec - Romeo: versioned: the 2099 version of the same track, 400 m
+fx:sol-Q-R-2099 a era:SectionOfLine ; rdfs:label "Quebec <-> Romeo"@en ;
+    era:opStart fx:op-Q ; era:opEnd fx:op-R ;
+    era:lengthOfSectionOfLine "10.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-Q-R-2099 ;
+    era:canonicalURI fx:canonical-sol-Q-R ;
+    era:validity fx:validity-Q-R-2099 .
+fx:track-Q-R-2099 a era:RunningTrack ; rdfs:label "Q-R track 1"@en ;
+    era:isPartOf fx:sol-Q-R-2099 ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-Q-R-2099 ;
+    era:maxPermittedTrainLength "400.0"^^xsd:double ;
+    era:validity fx:validity-Q-R-2099 ;
+    era:canonicalURI fx:canonical-track-Q-R ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:minimumHorizontalRadius "300.0"^^xsd:double ;
+    era:temperatureRange <http://data.europa.eu/949/concepts/temperature-ranges/20> ;
+    era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ;
+    era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ;
+    era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> ;
+    era:automaticDroppingDeviceRequired "true"^^xsd:boolean ;
+    era:trackLoadCapability fx:lc-Q-R-2099 ;
+    era:etcs fx:etcs-Q-R-2099 ;
+    era:trainDetectionSystem fx:tds-Q-R-2099 ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-Q-R-2099 .
+fx:lc-Q-R-2099 era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-Q-R-2099 era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean ; era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
+fx:tds-Q-R-2099 era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-Q-R-2099 era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:validity-Q-R-2099 a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
+fx:cls-Q-R-2099 a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
+    era:maxTrainCurrent "1000.0"^^xsd:double ;
+    era:maximumContactWireHeight "6.2"^^xsd:double ;
+    era:minimumContactWireHeight "5.0"^^xsd:double ;
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
 
 fx:im rdfs:label "Fixtureland Infrastructure"@en .
