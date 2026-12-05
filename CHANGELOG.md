@@ -13,6 +13,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   requests a minute (`RR_RATE_LIMIT_PER_MIN`; off on staging).
 
 ### Changed
+- The Reporter keeps what it has read and evaluated until the network is rebuilt: each track's
+  rule data is read from TripleTrail once, and evaluated once per train. A repeated Antwerp to
+  Milan takes 1.0 s instead of 3.7 s locally, with the same answer (#365).
 - The planner's number of uvicorn workers is a setting, `RR_WORKERS` (default 2). Staging runs 4,
   since its load test left six of eight vCPU idle (#366).
 

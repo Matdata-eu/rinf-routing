@@ -260,7 +260,11 @@ def _engine() -> tuple[NetworkSnapper, TripleTrailRouter, StopgapReporter]:
     s = app.state
     if s.engine is None:
         rules_ttl = Path(s.settings.rules_path).read_text()
-        s.engine = (NetworkSnapper(s.tt), TripleTrailRouter(s.tt, rules_ttl), StopgapReporter(s.tt, rules_ttl))
+        s.engine = (
+            NetworkSnapper(s.tt),
+            TripleTrailRouter(s.tt, rules_ttl),
+            StopgapReporter(s.tt, rules_ttl, s.settings.app_dataset),
+        )
     return s.engine
 
 
