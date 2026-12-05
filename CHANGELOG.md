@@ -17,6 +17,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Plans: segments carry their sections of line and national line numbers; a staged plan
+  reports each leg with its own train and takes the worst leg's level (#211).
 - Operating languages of the infrastructure managers (#234, ADR 0016): `data/im-languages.ttl`
   per country (an entry per IM wins), any one language at CEFR B1, cited to Directive (EU)
   2016/882, read by `rinf_routing.im_languages` for the driver cover (`RR_IM_LANGUAGES_PATH`).

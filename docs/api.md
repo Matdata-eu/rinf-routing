@@ -141,6 +141,12 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - A **segment** is a run of consecutive edges with the same network level (`micro`, `sol`,
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
+  `sections` lists the sections of line those elements are part of, and `line_ids` their national
+  line numbers (`era:nationalLine/era:lineId`, for example "6343"), for the driver cover (ADR
+  0015). A segment inside a station, whose tracks belong to an operational point only, has none.
+- In a staged journey each leg is reported with its own train (`leg.train`), and the plan's level
+  is the worst leg's level. Its length is the legs' lengths added up, and its `handovers` say
+  where the trains change.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
   with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
   and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.

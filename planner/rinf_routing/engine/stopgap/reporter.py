@@ -638,6 +638,18 @@ def _signature(data: Graph, focus: URIRef) -> tuple:
     return node(focus, frozenset({focus})), inverse
 
 
+def sections_query(values: str) -> str:
+    """The sections of line of the elements in ``values`` (IRIs), with their national line ids."""
+    return f"""PREFIX era: <http://data.europa.eu/949/>
+SELECT DISTINCT ?e ?sol ?line WHERE {{
+  {{ VALUES ?e {{ {values} }} ?sol era:hasPart ?e }}
+  UNION {{ VALUES ?e {{ {values} }} ?e era:isPartOf ?sol }}
+  UNION {{ VALUES ?sol {{ {values} }} BIND(?sol AS ?e) }}
+  ?sol a era:SectionOfLine .
+  OPTIONAL {{ ?sol era:nationalLine/era:lineId ?line }}
+}}"""
+
+
 def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) -> str:
     """One CONSTRUCT of every triple the rules read from ``elements`` (``rule_data.chains``);
     each chain has its own variables, so a branch only fills its own triples."""
@@ -738,6 +750,24 @@ class StopgapReporter:
         except Exception as e:  # TripleTrail down or no vocabulary: codes instead of labels
             log.warning("concept labels not read: %s", e)
         return {k: v for k, v in self.labels.items() if v and k in iris}
+
+    async def sections(self, env: str, elements: Sequence[str]) -> dict[str, tuple[list[str], list[str]]]:
+        """Per element its sections of line and their national line numbers, read from the
+        environment's RINF dataset. A track is part of a section by ``era:hasPart`` on the section
+        (every country) or ``era:isPartOf`` on the track (not all); a station track hangs off an
+        operational point only and has none. The line number is ``era:nationalLine/era:lineId``."""
+        named = [e for e in dict.fromkeys(elements) if is_iri(e)]
+        out: dict[str, tuple[list[str], list[str]]] = {}
+        for i in range(0, len(named), BATCH):
+            values = " ".join(f"<{e}>" for e in named[i : i + BATCH])
+            rows = await self.tt.select(env, sections_query(values))
+            for r in rows:
+                sols, lines = out.setdefault(r["e"], ([], []))
+                if r["sol"] not in sols:
+                    sols.append(r["sol"])
+                if r.get("line") and r["line"] not in lines:
+                    lines.append(r["line"])
+        return {e: (sorted(s), sorted(ln)) for e, (s, ln) in out.items()}
 
     async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of
