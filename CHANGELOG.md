@@ -20,6 +20,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- Web: braking inputs in the editors. A vehicle has a braked mass and a braked mass percentage
+  (filled from ERATV 4.7.6 where known), and a train shows the λ the planner works out from its
+  vehicles, which can be overridden, and takes a brake position (G, P or R) (#353).
 - Train inputs for braking: braked mass and braked mass percentage (λ, worked out from every
   vehicle's ERATV 4.7.6 values, never from part of the train) and brake position G/P/R. No rule
   reads λ yet: its conversion to a stopping distance waits for a verified source (#349).
