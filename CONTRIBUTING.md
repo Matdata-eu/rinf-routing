@@ -23,7 +23,7 @@ first. If an issue conflicts with an accepted ADR, the ADR wins: say so on the i
 |---|---|
 | `planner/` | FastAPI planner (`rinf_routing`), its tests and the generated `openapi.json` |
 | `web/` | TypeScript + MapLibre app, served by nginx; browser tests in `web/e2e/` |
-| `rules/` | `rules.ttl`, the single rule set (ADR 0005) |
+| `rules/` | `rules.ttl`, the single rule set (ADR 0005), vendored from the public rinf-routing-rules repository at the tag in `rules/PIN`: change rules there, then run `scripts/sync-rules.sh <tag>` (#440) |
 | `ontology/` | `rr.ttl`, the app vocabulary |
 | `tests/` | QA's acceptance scenarios and fixture networks |
 | `docs/` | architecture, ADRs, API, URL contract |

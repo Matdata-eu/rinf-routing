@@ -29,6 +29,6 @@ if grep -qxF -e scripts/ci-changes.sh ${workflow:+-e "$workflow"} <<<"$files"; t
 has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
 planner_re='^(planner|rules|ontology|data)/'
 echo "web=$(has '^web/|^planner/openapi\.json$')"
-echo "planner=$(has "$planner_re"'|^web/src/api/types\.ts$')"
+echo "planner=$(has "$planner_re"'|^web/src/api/types\.ts$|^scripts/sync-rules\.sh$')"
 echo "stack=$(has "$planner_re"'|^tests/(acceptance|fixtures)/|^deploy/|^docker-compose[^/]*\.ya?ml$|^web/(Dockerfile|nginx\.conf|security-headers[^/]*\.conf)$')"
 echo "monitoring=$(has '^deploy/monitoring/')"
