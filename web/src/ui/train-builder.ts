@@ -51,11 +51,6 @@ function valueText(v: CombinedValue['value']): string {
 // service only, such as the freight length limit, does not concern the other.
 const RR = 'http://w3id.org/rinf-routing/ns#';
 export const SERVICE = { key: 'service', passenger: `${RR}PassengerService`, freight: `${RR}FreightService` } as const;
-/** The brake position, entered for the whole train (rule brakePosition, PR 351): the choices from
- *  /api/meta when a rule lists it, else these. */
-export const BRAKE_POSITION = { key: 'brakePosition', choices: [
-  { iri: `${RR}BrakePositionG`, label: 'builder.brakeG' }, { iri: `${RR}BrakePositionP`, label: 'builder.brakeP' }, { iri: `${RR}BrakePositionR`, label: 'builder.brakeR' },
-] as const };
 const serviceOf = (tr: Train): string => { const v = tr.values?.[SERVICE.key]; return (Array.isArray(v) ? v[0] : v) as string ?? ''; };
 /** A locomotive with load behind it: the service is most likely freight. */
 const looksFreight = (tr: Train) => tr.groups.length > 1 && tr.groups.some((g) => g.kind === 'load');
@@ -72,6 +67,8 @@ export function trainBuilder(): HTMLElement {
   let note = '';
   /** The service was filled in here from the load groups, not by the user. */
   let serviceGuessed = false;
+  /** A stopping distance or speed typed without the other: kept across redraws, not sent. */
+  let stopDraft: { train: string; d: string; v: string } | undefined;
   /** The user picked a service (or none) for this train: no more guessing. */
   let serviceTouched = false;
 
@@ -377,52 +374,62 @@ export function trainBuilder(): HTMLElement {
       h('div', { class: 'help', id: 'train-response-help' }, t('builder.responseHelp')), err);
   }
 
-  /** The brake position for the whole train (rule brakePosition, #353): G, P or R, or not said. */
-  function brakePositionField(): HTMLElement {
-    const key = BRAKE_POSITION.key;
-    const v = current!.values?.[key];
-    return choiceField({
-      key, id: 'train-brake-position', label: t('builder.brakePosition'), help: t('builder.brakePositionHelp'),
-      fallback: BRAKE_POSITION.choices.map((c) => ({ iri: c.iri, label: t(c.label) })),
-      value: ((Array.isArray(v) ? v[0] : v) as string) ?? '',
-      onChange: (x) => {
-        const values = { ...(current!.values ?? {}) };
-        if (x) values[key] = x; else delete values[key];
-        current!.values = values;
-        changed();
-      },
-    });
-  }
-
-  /** The braked mass percentage λ (rule brakedMassPercentage, #353): worked out by the planner from
-   *  the vehicles' braked mass and percentage (combine), or entered here, which wins. */
-  function lambdaField(): HTMLElement {
-    const key = 'brakedMassPercentage';
-    const entered = current!.values?.[key];
-    const computed = !entered && combined && !('error' in combined) ? combined.values.find((r) => r.key === key) : undefined;
-    const field = h('input', {
-      id: 'train-lambda', class: 'fld num', type: 'number', min: '0', max: '250', step: '1', inputmode: 'decimal',
-      value: entered == null ? '' : String(entered), placeholder: computed?.value != null ? num(Number(computed.value), 1) : '',
-      'aria-describedby': 'train-lambda-help train-lambda-err',
+  /** The stopping distance from the operator's own brake calculation and the speed it is from
+   *  (rules stoppingDistance and stoppingDistanceSpeed, #349): entered as a pair, since the planner
+   *  needs both. Without them the planner uses the emergency stopping distance declared for the
+   *  vehicle types (ERATV 4.7.5) when every vehicle has one, from the train's maximum speed: the
+   *  fields show those as placeholders. */
+  function stoppingDistanceField(): HTMLElement {
+    const DIST = 'stoppingDistance', SPEED = 'stoppingDistanceSpeed';
+    const values = current!.values ?? {};
+    const enteredDist = values[DIST] as number | undefined;
+    const enteredSpeed = values[SPEED] as number | undefined;
+    const rows = combined && !('error' in combined) ? combined.values : [];
+    const declared = rows.find((r) => r.key === 'emergencyStoppingDistance')?.value;
+    const maxSpeed = rows.find((r) => r.key === 'maxSpeed')?.value;
+    const fromVehicles = enteredDist == null && typeof declared === 'number' && typeof maxSpeed === 'number'
+      ? { d: declared, v: maxSpeed } : undefined;
+    const draft = stopDraft?.train === current!.id ? stopDraft : undefined;
+    const dist = h('input', {
+      id: 'train-stop-dist', class: 'fld num', type: 'number', min: '1', max: '10000', step: '1', inputmode: 'decimal',
+      value: draft ? draft.d : enteredDist == null ? '' : String(enteredDist), placeholder: fromVehicles ? String(Math.round(fromVehicles.d)) : '',
+      'aria-describedby': 'train-stop-help train-stop-err',
     }) as HTMLInputElement;
-    const err = h('div', { class: 'err', id: 'train-lambda-err' });
-    field.addEventListener('change', () => {
-      const raw = field.value.trim();
-      const n = Number(raw);
-      if (raw && (!Number.isFinite(n) || n <= 0 || n > 250)) { err.textContent = t('builder.lambdaBad'); field.setAttribute('aria-invalid', 'true'); return; }
-      err.textContent = '';
-      field.removeAttribute('aria-invalid');
-      const values = { ...(current!.values ?? {}) };
-      if (raw) values[key] = n; else delete values[key];
-      current!.values = values;
+    const speed = h('input', {
+      id: 'train-stop-speed', class: 'fld num', type: 'number', min: '1', max: '500', step: '1', inputmode: 'decimal',
+      value: draft ? draft.v : enteredSpeed == null ? '' : String(enteredSpeed), placeholder: fromVehicles ? String(Math.round(fromVehicles.v)) : '',
+      'aria-describedby': 'train-stop-help train-stop-err',
+    }) as HTMLInputElement;
+    const half = (rd: string, rs: string) => (rd === '') !== (rs === '') ? t(rd === '' ? 'builder.stopNeedDist' : 'builder.stopNeedSpeed') : '';
+    const err = h('div', { class: 'err', id: 'train-stop-err' }, draft ? half(draft.d, draft.v) : '');
+    const update = () => {
+      const rd = dist.value.trim(), rs = speed.value.trim();
+      const d = Number(rd), v = Number(rs);
+      const badD = rd !== '' && (!Number.isFinite(d) || d <= 0 || d > 10000);
+      const badV = rs !== '' && (!Number.isFinite(v) || v <= 0 || v > 500);
+      dist.toggleAttribute('aria-invalid', badD);
+      speed.toggleAttribute('aria-invalid', badV);
+      if (badD || badV) { err.textContent = t(badD ? 'builder.stopDistBad' : 'builder.stopSpeedBad'); return; }
+      // the planner refuses one without the other: store the pair only when both are there
+      err.textContent = half(rd, rs);
+      stopDraft = err.textContent ? { train: current!.id, d: rd, v: rs } : undefined;
+      const next = { ...(current!.values ?? {}) };
+      if (rd !== '' && rs !== '') { next[DIST] = d; next[SPEED] = v; } else { delete next[DIST]; delete next[SPEED]; }
+      if (next[DIST] === values[DIST] && next[SPEED] === values[SPEED]) return;
+      current!.values = next;
       changed();
-    });
-    const help = entered != null ? t('builder.lambdaEntered')
-      : computed?.value != null ? t('builder.lambdaComputed', { n: num(Number(computed.value), 1) })
-      : computed ? t('builder.lambdaMissing') : t('builder.lambdaHelp');
-    return h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'train-lambda' }, t('builder.lambda')), h('span', { class: 'unit-row' }, field, ' %'),
-      h('div', { class: 'help', id: 'train-lambda-help' }, help), err);
+    };
+    dist.addEventListener('change', update);
+    speed.addEventListener('change', update);
+    const help = enteredDist != null ? t('builder.stopEntered')
+      : fromVehicles ? t('builder.stopDeclared', { m: num(fromVehicles.d, 0), kmh: num(fromVehicles.v, 0) })
+      : t('builder.stopHelp');
+    return h('fieldset', { class: 'field pair' },
+      h('legend', { class: 'lbl' }, t('builder.stop')),
+      h('span', { class: 'unit-row' },
+        h('label', { class: 'sr', for: 'train-stop-dist' }, t('builder.stopDist')), dist, ' ', t('builder.metres'), ' ',
+        h('span', { 'aria-hidden': 'true' }, t('builder.stopFrom')), h('label', { class: 'sr', for: 'train-stop-speed' }, t('builder.stopSpeed')), ' ', speed, ' ', t('builder.kmh')),
+      h('div', { class: 'help', id: 'train-stop-help' }, help), err);
   }
 
   // ---------- combined values ----------
@@ -485,8 +492,7 @@ export function trainBuilder(): HTMLElement {
           h('div', {}, h('label', { class: 'lbl', for: 'train-name' }, t('builder.name')), nameField),
           serviceField(),
           responseField(),
-          lambdaField(),
-          brakePositionField(),
+          stoppingDistanceField(),
           current.groups.length ? drawing() : h('p', { class: 'muted small' }, t('builder.empty')),
           lead > 0 ? h('p', { class: 'err' }, t('builder.cabNotFront')) : null,
           current.groups.length && lead < 0 ? h('p', { class: 'help' }, t('builder.noCab')) : null,
