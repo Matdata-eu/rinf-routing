@@ -102,7 +102,7 @@ def test_outcome_levels_are_described_in_order():
 def test_mitigations_have_a_unique_rank():
     g = _load("ontology/rr.ttl")
     ranks = [int(g.value(m, RR.rank)) for m in g.subjects(RDF.type, RR.Mitigation)]
-    assert len(ranks) == 6 and len(set(ranks)) == len(ranks)
+    assert len(ranks) == 7 and len(set(ranks)) == len(ranks)
 
 
 def test_rule_file_conforms():

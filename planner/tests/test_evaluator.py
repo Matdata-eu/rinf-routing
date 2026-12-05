@@ -307,7 +307,9 @@ def test_a_rule_whose_scope_selects_no_vehicle_is_not_applicable():
     by_key = {f.key: f for f in Evaluator(RULES, rules).evaluate(data, "urn:track", combined)}
     assert by_key["maxTrainCurrent"].result is RuleResult.NOT_APPLICABLE
     assert "has no vehicle this rule is about" in by_key["maxTrainCurrent"].message
-    assert by_key["trainLength"].result is RuleResult.UNKNOWN  # in scope: checked, the track has no value
+    # in scope: checked; the track has no freight length limit, which RINF does not require everywhere
+    assert by_key["trainLength"].result is RuleResult.NOT_APPLICABLE
+    assert "RINF publishes no freight length limit here" in by_key["trainLength"].message
 
 
 def test_no_contact_line_is_the_reason_a_contact_line_rule_does_not_apply():
@@ -422,3 +424,25 @@ def test_group_kinds_per_vehicle():
         "loco": frozenset({GroupKind.TRACTION, GroupKind.LOAD}),
         "wagon": frozenset({GroupKind.LOAD}),
     }
+
+
+def test_a_passenger_train_is_not_concerned_by_the_freight_length():
+    """rinf-atlas#161 (architect): rr:notApplicableWhen on the input service; TripleTrail gets
+    nothing for the rule either, and an empty service keeps the rule."""
+    from rinf_routing.engine.stopgap.profiles import profile
+    from rinf_routing.network.rule_data import vehicle_paths
+
+    passenger = "http://w3id.org/rinf-routing/ns#PassengerService"
+    f = _run(
+        "trainLength", "<urn:track> era:maxPermittedTrainLength 400 .", {"trainLength": 600, "service": [passenger]}
+    )
+    assert f.result is RuleResult.NOT_APPLICABLE and f.set_by == []
+    assert "It is a passenger train, so the rule does not apply" in f.message
+    paths = vehicle_paths((ROOT / "rules" / "rules.ttl").read_text())
+    length = "http://data.europa.eu/949/lengthOfVehicle"
+    assert not [t for t in profile({"trainLength": 600, "service": [passenger]}, paths).triples if length in t]
+    assert [t for t in profile({"trainLength": 600}, paths).triples if length in t]
+    bad = _run("trainLength", "<urn:track> era:maxPermittedTrainLength 400 .", {"trainLength": 600})
+    assert bad.result is RuleResult.FAIL
+    assert bad.mitigation[:2] == [Mitigation.OTHER_ROUTE, Mitigation.SPECIAL_PERMISSION]
+    assert "needs a special permission" in bad.message

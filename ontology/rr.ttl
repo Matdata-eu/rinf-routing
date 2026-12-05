@@ -93,15 +93,17 @@ rr:rank a owl:DatatypeProperty ; rdfs:range xsd:integer ;
 rr:Mitigation a owl:Class ; rdfs:label "Mitigation" .
 rr:OtherRoute a rr:Mitigation ; rr:rank 1 ; rdfs:label "other route" ;
     rdfs:comment "Avoid the element: search a route around it." .
-rr:ReplanTrain a rr:Mitigation ; rr:rank 2 ; rdfs:label "replan the train" ;
+rr:SpecialPermission a rr:Mitigation ; rr:rank 2 ; rdfs:label "special permission" ;
+    rdfs:comment "Ask the infrastructure manager for a special permission: the track's value is a planning limit that a train may exceed with one (freight train length, rinf-atlas#161)." .
+rr:ReplanTrain a rr:Mitigation ; rr:rank 3 ; rdfs:label "replan the train" ;
     rdfs:comment "Change how the train is planned: shorter, lighter, slower, another stop." .
-rr:TractionChange a rr:Mitigation ; rr:rank 3 ; rdfs:label "traction change" ;
+rr:TractionChange a rr:Mitigation ; rr:rank 4 ; rdfs:label "traction change" ;
     rdfs:comment "Exchange the traction unit mid route for a compatible one." .
-rr:Transloading a rr:Mitigation ; rr:rank 4 ; rdfs:label "transloading" ;
+rr:Transloading a rr:Mitigation ; rr:rank 5 ; rdfs:label "transloading" ;
     rdfs:comment "Move the cargo or passengers to another train at a facility." .
-rr:ExceptionalTransport a rr:Mitigation ; rr:rank 5 ; rdfs:label "exceptional transport" ;
+rr:ExceptionalTransport a rr:Mitigation ; rr:rank 6 ; rdfs:label "exceptional transport" ;
     rdfs:comment "Request the path as exceptional transport; the infrastructure manager sets conditions." .
-rr:CompleteData a rr:Mitigation ; rr:rank 6 ; rdfs:label "complete the data" ;
+rr:CompleteData a rr:Mitigation ; rr:rank 7 ; rdfs:label "complete the data" ;
     rdfs:comment "Ask the infrastructure manager for the missing value, or complete the vehicle." .
 
 # ---- outcome levels (ADR 0004). Computed only by planner/rinf_routing/levels.py; ----
@@ -225,9 +227,25 @@ rr:valueAlias a owl:ObjectProperty ; rdfs:domain compat:Rule ;
 rr:sameAs a owl:ObjectProperty ; rdfs:label "same as" ;
     rdfs:comment "In an rr:valueAlias: the track value the vehicle value stands for." .
 
+rr:notApplicableWhen a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "not applicable when" ;
+    rdfs:comment "A node [ rr:key k ; rr:value v ]: when the train's value for the rr:Input with rr:key k includes v, the rule does not concern the train. Its finding is not applicable, for the reason rr:notApplicableReason, and the train profile writes nothing for the rule, so TripleTrail does not filter on it either. A train without a value for k is checked: the conservative side. The freight train length does not concern a passenger train (service rr:PassengerService; architect, rinf-atlas#161)." .
+rr:notApplicableReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "not applicable reason" ;
+    rdfs:comment "Why a rule with rr:notApplicableWhen does not concern the train (It is a passenger train)." .
+rr:whenMissing a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "when missing" ;
+    rdfs:comment "What a track without a value for the rule means. Only rr:NotApplicable: the finding is not applicable, for the reason rr:missingReason, where RINF requires the value on part of the network only, so its absence is not missing data (the TEN-T freight train length; architect, rinf-atlas#161, ADR 0004). A rule without it is unknown (level B) where the track has no value." .
+rr:NotApplicable a owl:NamedIndividual ; rdfs:label "not applicable" ;
+    rdfs:comment "rr:whenMissing: a missing track value makes the rule not applicable." .
+rr:service a owl:DatatypeProperty ;
+    rdfs:label "service" ;
+    rdfs:comment "Whether the train is a passenger or a freight train (rr:PassengerService, rr:FreightService), entered for the whole train (rule service). ERA has no vehicle type property for it." .
+rr:PassengerService a owl:NamedIndividual ; rdfs:label "passenger" .
+rr:FreightService a owl:NamedIndividual ; rdfs:label "freight" .
 rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
     rdfs:label "missing reason" ;
-    rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line): the finding is not applicable, with this reason (architect, #142). Ported from RINF Atlas (atlas:missingReason)." .
+    rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line), or why a rule with rr:whenMissing rr:NotApplicable does not apply where the track has no value: the finding is not applicable, with this reason (architect, #142, rinf-atlas#161). Ported from RINF Atlas (atlas:missingReason)." .
 
 rr:linked a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "linked" ;

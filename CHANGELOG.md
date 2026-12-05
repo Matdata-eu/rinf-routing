@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the train length rule is what RINF's value is, the freight train length without special
+  permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
+  concerned, a track without the value publishes no limit (not applicable, not unknown), and a
+  longer freight train needs a special permission (new mitigation `special_permission`, level C).
+  Network schema 14.
 - Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
   minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
   `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`

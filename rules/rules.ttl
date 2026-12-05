@@ -541,9 +541,14 @@ lclc:120 rule:maxAxleLoad 25.0 ; rule:maxMassPerMetre 8.8 .
 
 # ---- length and speed ----
 
+# ERA defines era:maxPermittedTrainLength as the TEN-T limit for freight trains without special
+# permission (Regulation (EU) 2024/1679): a planning limit, not a physical one, required on the
+# TEN-T freight network only. A passenger train is not concerned, a longer freight train needs a
+# special permission, and a track without the value publishes no limit (architect,
+# rinf-atlas#161). The usable length of platforms and sidings is TSI OPE's check (#105).
 rule:trainLength a compat:Rule ;
-    rdfs:label "Train length"@en ;
-    rdfs:comment "The track's maximum permitted train length is not below the train's length (m), the sum of its vehicles."@en ;
+    rdfs:label "Freight train length without special permission"@en ;
+    rdfs:comment "The track's maximum length for freight trains without special permission is not below the train's length (m), the sum of its vehicles. A passenger train is not concerned; a longer freight train needs a special permission from the infrastructure manager."@en ;
     rr:key "trainLength" ;
     rr:order 110 ;
     rr:paramGroup "Gauge and dimensions"@en ;
@@ -553,11 +558,30 @@ rule:trainLength a compat:Rule ;
     compat:edgePath era:maxPermittedTrainLength ;
     compat:constraint sh:minInclusive ;
     rr:combineBy rr:Sum ;
+    rr:notApplicableWhen [ rr:key "service" ; rr:value rr:PassengerService ] ;
+    rr:notApplicableReason "It is a passenger train"@en ;
+    rr:whenMissing rr:NotApplicable ;
+    rr:missingReason "RINF publishes no freight length limit here"@en ;
     rr:category rr:Operational ;
     rr:scope rr:AllVehicles ;
-    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
-    sh:message "The maximum train length here is {edge} m and the train is {vehicle} m."@en ;
-    rr:messageWhenMissing "RINF has no maximum train length for this track."@en .
+    rr:mitigation rr:SpecialPermission, rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "Freight trains up to {edge} m run here without special permission and the train is {vehicle} m: it needs a special permission from the infrastructure manager."@en ;
+    rr:messageWhenMissing "RINF publishes no freight length limit for this track."@en .
+
+# An input: not checked on its own, read by rr:notApplicableWhen (the freight train length).
+# Empty: every rule applies.
+rule:service a rr:Input ;
+    rdfs:label "Service"@en ;
+    rdfs:comment "Whether the train is a passenger or a freight train, entered for the whole train. Rules for one service only do not concern the other; when empty every rule applies."@en ;
+    rr:key "service" ;
+    rr:order 100 ;
+    rr:paramGroup "Gauge and dimensions"@en ;
+    rr:group "length" ;
+    compat:vehiclePath rr:service ;
+    rr:option [ rr:choice rr:PassengerService ; rdfs:label "Passenger"@en ; sh:order 1 ] ,
+        [ rr:choice rr:FreightService ; rdfs:label "Freight"@en ; sh:order 2 ] ;
+    rr:combineBy rr:Union ;
+    rr:scope rr:WholeTrain .
 
 # An input: not checked on its own, read by the rules' compat:selectBy sub-rules (rr:key
 # "maxSpeed"): only the load capabilities at a speed of at least the train's apply.
