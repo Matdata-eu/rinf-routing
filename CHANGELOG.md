@@ -4,6 +4,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+## [0.4.0] - 2026-12-05
+
+The first release: journeys from A to B with explanations and comparisons, staged journeys,
+and driver analysis (roadmap 0.1.0 to 0.4.0). Verified on PROD data for milestone M1 only
+(Oslo S to Bergen, Antwerp to Milan, #34). M2 (explain and compare), M3 (staged journeys, #218)
+and M4 (driver analysis, #237) pass on the Fixtureland test network but are not yet verified on
+real data; that is part of 1.0.0.
+
 ### Added
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
@@ -13,6 +21,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
   needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
   `rr:matches` may now be a boolean (rinf-atlas#213).
+- Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
+  plan's via points, in a new tab. Only the route and the environment go along. Shown when
+  `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of
+  rinf-routebook#55.
+- Journeys: legs give `place_uopids` next to `places`, and segments `from_place_uopid` and
+  `to_place_uopid`, so the plan can link to RINF Routebook by UOPID (rinf-routebook#55).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).
@@ -28,6 +42,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Driver cover: stretches split at the operational points a leg passes (`Leg.stops`, with
+  km and sections of line), so drivers can change inside a merged segment (#385).
+- Fixtureland: an overhead contact line type on every electrified track and the electric
+  locomotive, so the contact line type rule (#334) passes and plain journeys reach level A again.
+- Acceptance: the fixture stack runs without the per-client rate limit, which the scenarios and
+  their warm-ups exceeded (429).
 - Acceptance: warm-ups go on new connections and staging sends six, so every planner worker's
   cache is warm before the timed request (#365).
 - Acceptance: on staging the time budget gates on the time measured on the server, not through

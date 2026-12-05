@@ -16,6 +16,7 @@ import { routeStrip } from '../ui/route-strip';
 import { driverCoverPanel } from '../ui/driver-cover';
 import { printSheet } from '../ui/print-sheet';
 import { download, exportName, planCsv, planGeoJson } from '../state/plan-export';
+import { routebookLink } from '../state/routebook-link';
 import type { ScreenDef } from './index';
 import { helpLink } from './help';
 import { currentRequest, currentTitle } from './plan';
@@ -221,7 +222,10 @@ export const detailScreen: ScreenDef = {
       csvBtn.addEventListener('click', () => download(exportName(plan, title, 'csv'), planCsv(plan, req, lastMeta()?.rules ?? []), 'text/csv;charset=utf-8'));
       const geoBtn = h('button', { type: 'button', class: 'btn small' }, t('detail.geojson'));
       geoBtn.addEventListener('click', () => download(exportName(plan, title, 'geojson'), `${JSON.stringify(planGeoJson(plan, req, title), null, 1)}\n`, 'application/geo+json'));
-      head.append(h('div', { class: 'row exports', role: 'group', 'aria-label': t('detail.exports') }, printBtn, csvBtn, geoBtn));
+      // The same route in RINF Routebook (rinf-routebook#55): only the route and the environment travel.
+      const rbHref = routebookLink(env?.routebook_url, store.get().env, plan);
+      const rbLink = rbHref ? h('a', { class: 'btn small routebook-link', href: rbHref, target: '_blank', rel: 'noopener', title: t('detail.routebookTitle') }, t('detail.routebook')) : null;
+      head.append(h('div', { class: 'row exports', role: 'group', 'aria-label': t('detail.exports') }, printBtn, csvBtn, geoBtn, rbLink));
 
       const data = dataPanel(plan, res, req);
       const drivers = driverCoverPanel(plan, req, { onDriversScreen: () => store.set({ screen: 'drivers' }) });
