@@ -97,10 +97,12 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
 def _inputs(g: Graph, rule: URIRef, inputs: set[str]) -> list[str]:
     """The rr:Input keys a rule reads: an rr:key on its compat:selectBy or compat:field nodes
     (maximum speed for the load capabilities, pantograph spacing for raised pantographs), and the
-    input its rr:brakingDistance takes the speed from (rr:speedFrom: maximum speed)."""
+    inputs its rr:brakingDistance takes the speed and declared stopping distance from."""
     subs = [*g.objects(rule, COMPAT.field), *g.objects(rule, COMPAT.selectBy)]
     subs += [s for f in list(subs) for s in g.objects(f, COMPAT.selectBy)]
-    subs += [s for b in g.objects(rule, RR.brakingDistance) for s in g.objects(b, RR.speedFrom)]
+    subs += [
+        s for b in g.objects(rule, RR.brakingDistance) for p in (RR.speedFrom, RR.declaredFrom) for s in g.objects(b, p)
+    ]
     keys = [str(k) for s in subs if (k := g.value(s, RR.key)) is not None and str(k) in inputs]
     return list(dict.fromkeys(keys))
 

@@ -366,8 +366,30 @@ infrastructure manager publishes more braking requirements is unknown too, as a 
 
 It stays an estimate (rinf-atlas#164). A pass reads "compatible on this estimate" with the
 computed distance. A failure names the speed at which the train would meet the distance, since
-the usual answer is a lower speed. The vehicle's declared stopping distances (ERATV 4.7.5 and
-4.7.7) are not used yet.
+the usual answer is a lower speed.
+
+**Declared stopping distance (#316).** When the train has a declared emergency stopping distance
+*D* (the input `emergencyStoppingDistance`, `rr:declaredFrom`) and a maximum speed *V*, the rule
+uses it before the mean deceleration. ERATV 4.7.5 declares *D* per load condition from the
+vehicle type's maximum design speed (TSI LOC&PAS 4.2.4.5.2): one number per unit, not per speed.
+So *a* becomes the deceleration that gives *D* from *V* after the response time
+(*D* = *V*·t + *V*²/2a), and the formula above runs with it:
+
+- On a track whose speed is *V* or higher and that has no gradient, this is *D* itself. The
+  finding reads "Declared emergency stopping distance from *V* km/h: *D* m", without "on this
+  estimate".
+- From a lower speed or on a gradient, it is an estimate "from the declared emergency stopping
+  distance", and it names the declared values.
+- Without *V* the declared distance says nothing, so the mean deceleration counts. With neither,
+  the rule is not checked.
+
+Combining: each unit brakes itself, so a train counts the longest declared distance of its
+vehicles (`rr:combineBy rr:Max`). It counts only when every vehicle declares one (`rr:scope
+rr:AllVehicles`). Units in general operation (locomotives, wagons) declare none, so a train with
+one of them keeps the estimate from the deceleration, and its finding says "at a mean
+deceleration of …". A unit with several load conditions should give its longest distance. The
+maximum service brake's distance (4.7.7) is not used, because RINF's maximum braking distance
+goes with the emergency brake.
 
 `compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
 the train profile writes nothing for the rule and TripleTrail does not filter on it. A route

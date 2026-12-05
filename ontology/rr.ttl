@@ -293,6 +293,7 @@ rr:speedPath a owl:ObjectProperty ; rdfs:label "speed path" ; rdfs:comment "A SH
 rr:speedFrom a owl:ObjectProperty ; rdfs:label "speed from" ; rdfs:comment "The rr:Input holding the train's maximum speed, for rr:brakingDistance." .
 rr:responseFrom a owl:ObjectProperty ; rdfs:label "response from" ; rdfs:comment "The rr:Input holding the train's equivalent brake response time (s), for rr:brakingDistance." .
 rr:responseDefault a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "response default" ; rdfs:comment "The brake response time (s) rr:brakingDistance uses when the train has no rr:responseFrom value." .
+rr:declaredFrom a owl:ObjectProperty ; rdfs:label "declared from" ; rdfs:comment "The rr:Input holding the train's declared stopping distance (m) from its rr:speedFrom maximum speed V, for rr:brakingDistance. When the train has both, a is the deceleration that gives that distance after the response time t (D = V·t + V²/2a), in place of the train's own value: the declared distance itself where the track's speed is V and it has no gradient, an estimate from a otherwise. Without V the declared distance is not used." .
 rr:gradientPath a owl:ObjectProperty ; rdfs:label "gradient path" ; rdfs:comment "A SHACL path from the track to its gradient profile (RINF 1.1.1.1.3.6, literals \"±gradient(±km)\" in mm/m), for rr:brakingDistance." .
 rr:brakeResponseTime a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "brake response time" ;

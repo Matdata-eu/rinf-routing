@@ -205,6 +205,15 @@ def _input(g: Graph, b, prop, values: Mapping, positive: bool = False) -> list[f
     return [n for n in nums if n > 0] if positive else nums
 
 
+def _declared(g: Graph, b, values: Mapping) -> tuple[float, float] | None:
+    """rr:declaredFrom on a braking distance: the train's declared emergency stopping distance
+    (m) and the maximum speed (km/h, rr:speedFrom) it is declared from, when the train has both
+    (rinf-routing#316). The longest distance counts, from the lowest maximum speed."""
+    dist = _input(g, b, RR.declaredFrom, values, positive=True)
+    top = _input(g, b, RR.speedFrom, values, positive=True)
+    return (max(dist), min(top)) if dist and top else None
+
+
 def _list(v: Any) -> list:
     return [] if v is None or v == "" else list(v) if isinstance(v, list | tuple) else [v]
 
@@ -454,12 +463,15 @@ class Evaluator:
             return self._records(node, data, focus, path, kind, fail_missing, fields, values, key)
         cv = values.get(key) if key else None
         train = _list(cv.value) if cv is not None else []
+        braking = g.value(node, RR.brakingDistance)
+        if braking is not None and _declared(g, braking, values):
+            return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if not train:
             return Outcome(NOT_CHECKED, [])
         # rr:valueAlias: a vehicle value that stands for a track value (axle counters, wheel detector)
         have = {str(v) for v in train}
         train += [s for a, s in rule_data.value_aliases(g, node) if a in have and s not in have]
-        if (braking := g.value(node, RR.brakingDistance)) is not None:
+        if braking is not None:
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
             return Outcome(PASS, [])  # nothing linked to compare with (a track without a tunnel)
@@ -621,8 +633,9 @@ class Evaluator:
         exceed the track's maximum braking distance. t is the brake response time, a' the
         deceleration less g·i/1000 on the track's steepest gradient i (rinf-atlas#164)."""
         g = self.g
+        declared = _declared(g, b, values)
         decs = [n for n in map(_num, train) if n is not None]
-        if not decs or min(decs) <= 0:
+        if not declared and (not decs or min(decs) <= 0):
             raise TrainValueError(f"{key}: the deceleration must be a number above 0")
         edge = [_py(t) for t in data.objects(focus, path)]
         dists = [n for n in map(_num, edge) if n is not None]
@@ -641,7 +654,23 @@ class Evaluator:
         grad_node = g.value(b, RR.gradientPath)
         grads = [] if grad_node is None else _gradients(data.objects(focus, shacl_path(g, grad_node)))
         steepest = max(grads, default=0.0)
-        dec = min(decs) - 9.81 * steepest / 1000
+        if declared:
+            # rinf-routing#316: the deceleration that gives the declared stopping distance from the
+            # train's maximum speed V after the response time: D = V·t + V²/2a. From a lower speed
+            # and on the level it gives less than D; on a gradient it is the estimate's a.
+            dist, top = declared
+            vt = top / 3.6
+            if dist <= vt * response:
+                raise TrainValueError(
+                    f"{key}: the declared stopping distance ({dist:g} m) is shorter than the "
+                    f"{vt * response:.0f} m the train runs in its {response:g} s response time"
+                )
+            base = vt * vt / (2 * (dist - vt * response))
+            source = f"from the declared emergency stopping distance ({dist:g} m from {top:g} km/h)"
+        else:
+            base = min(decs)
+            source = f"at a mean deceleration of {base:g} m/s²"
+        dec = base - 9.81 * steepest / 1000
         limit = min(dists)
         terms = f"{response:g} s response time" + (f", {steepest:g} mm/m gradient" if steepest else "")
         if dec <= 0:
@@ -650,9 +679,15 @@ class Evaluator:
             )
         v = speed / 3.6
         need = v * response + v * v / (2 * dec)
-        est = f"Estimated braking distance from {speed:g} km/h: {need:.0f} m ({terms})"
-        if need <= limit:
-            return Outcome(PASS, edge, note=f"{est}: compatible on this estimate.")
+        if declared and not steepest and speed == declared[1]:
+            est = f"Declared emergency stopping distance from {speed:g} km/h: {declared[0]:g} m"
+            need = declared[0]
+            if need <= limit:
+                return Outcome(PASS, edge, note=f"{est}: compatible.")
+        else:
+            est = f"Estimated braking distance from {speed:g} km/h, {source}: {need:.0f} m ({terms})"
+            if need <= limit:
+                return Outcome(PASS, edge, note=f"{est}: compatible on this estimate.")
         meets = math.floor(3.6 * dec * (math.sqrt(response * response + 2 * limit / dec) - response))
         return Outcome(FAIL, edge, note=f"{est}. It meets the {limit:g} m at up to {meets} km/h.")
 
