@@ -97,6 +97,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
+    license_info={"name": "Proprietary. Copyright Matdata, all rights reserved."},
     title="RINF Routing planner",
     version=__version__,
     lifespan=lifespan,

@@ -4001,6 +4001,9 @@
   }
  },
  "info": {
+  "license": {
+   "name": "Proprietary. Copyright Matdata, all rights reserved."
+  },
   "title": "RINF Routing planner",
   "version": "0.0.0"
  },

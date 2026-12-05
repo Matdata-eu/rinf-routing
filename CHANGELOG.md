@@ -32,6 +32,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- RINF Routing is proprietary (#421, #420): LICENSE replaces MIT with an all-rights-reserved notice,
+  the package metadata and the OpenAPI document say so, and CONTRIBUTING.md takes no outside
+  contributions. Each image carries `THIRD_PARTY_LICENSES.txt` with the licences of the
+  packages it ships (`/app` in the planner, `/THIRD_PARTY_LICENSES.txt` in the web app).
 - Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
   again after a network build, so the first user after a restart gets steady-state times. Bounded
   by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
