@@ -13,9 +13,10 @@ import { busyBox, cancelledBox, problemBox, problemOf } from '../ui/problem';
 import { LEVEL_TEXT, LEVELS, levelBadge } from '../ui/levels';
 import type { ScreenDef } from './index';
 import { allTrains, currentRequest } from './plan';
+import { fixed, num, rich, t } from '../i18n';
 
-const RESULT_TEXT: Record<RuleResult, string> = { pass: 'Passes', fail: 'Fails', unknown: 'No value in RINF', not_checked: 'Train has no value', not_applicable: 'Does not apply' };
-const UNKNOWN_TEXT = { short: 'Unknown', help: 'No track is known behind this section, so nothing can be checked.' };
+const resultText = (r: RuleResult) => t(`result.${r}`);
+const UNKNOWN_TEXT = { get short() { return t('net.unknown'); }, get help() { return t('net.unknownHelp'); } };
 const textOf = (l: NetLevel) => (l === 'unknown' ? UNKNOWN_TEXT : LEVEL_TEXT[l]);
 const RANK: Record<Level, number> = { E: 0, D: 1, C: 2, B: 3, A: 4 };
 const shortName = (iri: string) => decodeURIComponent(iri.split(/[/#]/).pop() ?? iri);
@@ -29,28 +30,28 @@ export const networkScreen: ScreenDef = {
     let alive = true;
     const trains = allTrains();
     const journey = currentRequest(store.get());
-    const pick = (label: string) => trains.find((t) => t.label === label);
+    const pick = (label: string) => trains.find((tr) => tr.label === label);
     let train: Train | undefined = pick(lastTrain) ?? (journey?.trains[0]) ?? pick(store.get().trn) ?? trains[0];
     let date = store.get().date;
     const shown = new Set<NetLevel>(NET_LEVELS);
 
-    const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, 'Network');
-    const intro = h('p', { class: 'help' }, 'Every section of line in the map view, coloured by what it means for your train. Click a section to see why.');
+    const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, t('screen.network'));
+    const intro = h('p', { class: 'help' }, t('net.intro'));
 
     // Train.
     const select = h('select', { id: 'net-train', class: 'fld' }) as HTMLSelectElement;
-    const options = journey && !trains.some((t) => t.label === journey.trains[0].label) ? [journey.trains[0], ...trains] : trains;
-    for (const t of options) select.append(h('option', { value: t.label }, t.label));
+    const options = journey && !trains.some((tr) => tr.label === journey.trains[0].label) ? [journey.trains[0], ...trains] : trains;
+    for (const tr of options) select.append(h('option', { value: tr.label, translate: 'no' }, tr.label));
     if (train) select.value = train.label;
-    select.addEventListener('change', () => { train = options.find((t) => t.label === select.value); lastTrain = select.value; closeEdge(); load(); });
-    const trainField = h('div', { class: 'field' }, h('label', { for: 'net-train', class: 'lbl' }, 'Train'), select);
+    select.addEventListener('change', () => { train = options.find((tr) => tr.label === select.value); lastTrain = select.value; closeEdge(); load(); });
+    const trainField = h('div', { class: 'field' }, h('label', { for: 'net-train', class: 'lbl' }, t('net.train')), select);
 
     // Date.
     const dateBox = dateField({ value: date, env: getEnv(), onChange: (v) => { date = v; store.set({ date: v }, { replace: true }); closeEdge(); load(); } });
 
     // Legend with a filter per level.
     const counts = new Map<NetLevel, HTMLElement>();
-    const legend = h('fieldset', { class: 'net-legend' }, h('legend', { class: 'lbl' }, 'Show'),
+    const legend = h('fieldset', { class: 'net-legend' }, h('legend', { class: 'lbl' }, t('net.show')),
       ...NET_LEVELS.map((l) => {
         const box = h('input', { type: 'checkbox', id: `net-lvl-${l}`, checked: true }) as HTMLInputElement;
         box.checked = true;
@@ -58,7 +59,7 @@ export const networkScreen: ScreenDef = {
         const count = h('span', { class: 'muted small net-count' });
         counts.set(l, count);
         const swatch = h('span', { class: `net-swatch${l === 'B' || l === 'unknown' ? ' dash' : ''}`, style: `--c:${l === 'unknown' ? '#9aa5b1' : LEVELS[l].colour}`, 'aria-hidden': 'true' });
-        return h('div', { class: 'opt' }, box, h('label', { for: `net-lvl-${l}`, title: textOf(l).help }, swatch, l === 'unknown' ? 'Unknown' : `${l} · ${textOf(l).short}`, ' ', count));
+        return h('div', { class: 'opt' }, box, h('label', { for: `net-lvl-${l}`, title: textOf(l).help }, swatch, l === 'unknown' ? t('net.unknown') : t('level.badge', { level: l, label: textOf(l).short }), ' ', count));
       }));
 
     const status = h('div', { class: 'net-status', 'aria-live': 'polite' });
@@ -68,14 +69,14 @@ export const networkScreen: ScreenDef = {
     let ends: maplibregl.LngLat[] = [];
     const pins: maplibregl.Marker[] = [];
     const endsText = h('p', { class: 'help', id: 'net-ends' });
-    const planBtn = h('button', { type: 'button', class: 'btn pri', disabled: true }, 'Plan this journey');
-    const clearBtn = h('button', { type: 'button', class: 'btn small', hidden: true }, 'Clear');
+    const planBtn = h('button', { type: 'button', class: 'btn pri', disabled: true }, t('net.plan'));
+    const clearBtn = h('button', { type: 'button', class: 'btn small', hidden: true }, t('net.clear'));
     const drawEnds = () => {
       pins.splice(0).forEach((m) => m.remove());
       ends.forEach((ll, i) => pins.push(new maplibregl.Marker({ element: h('div', { class: `pin ${i ? 'pin-b' : 'pin-a'}`, 'aria-hidden': 'true' }, i ? 'B' : 'A') }).setLngLat(ll).addTo(map)));
-      const at = (ll: maplibregl.LngLat) => `${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}`;
-      endsText.textContent = !ends.length ? 'Click the map away from a section to set where a journey starts, then where it ends.'
-        : ends.length === 1 ? `From ${at(ends[0])}. Click the map again for where it ends.` : `From ${at(ends[0])} to ${at(ends[1])}.`;
+      const at = (ll: maplibregl.LngLat) => `${fixed(ll.lat, 4)} / ${fixed(ll.lng, 4)}`;
+      endsText.textContent = !ends.length ? t('net.endsNone')
+        : ends.length === 1 ? t('net.endsOne', { from: at(ends[0]) }) : t('net.endsTwo', { from: at(ends[0]), to: at(ends[1]) });
       (planBtn as HTMLButtonElement).disabled = ends.length < 2 || !train;
       clearBtn.hidden = !ends.length;
     };
@@ -85,7 +86,7 @@ export const networkScreen: ScreenDef = {
       const p = (ll: maplibregl.LngLat) => placeItem({ lon: ll.lng, lat: ll.lat });
       store.set({ screen: 'plan', from: p(ends[0]), to: p(ends[1]), via: '', avoid: '', trn: train.label, train: '', plan: '', date });
     });
-    const journeyBox = h('section', { class: 'net-journey' }, h('h3', {}, 'Plan from here'), endsText, h('div', { class: 'row' }, planBtn, clearBtn));
+    const journeyBox = h('section', { class: 'net-journey' }, h('h3', {}, t('net.planHere')), endsText, h('div', { class: 'row' }, planBtn, clearBtn));
 
     panel.replaceChildren(heading, intro, trainField, dateBox.el, legend, status, edgeBox, journeyBox);
     drawEnds();
@@ -108,18 +109,25 @@ export const networkScreen: ScreenDef = {
       layer.mark(geom);
       const run = ++edgeRun;
       const props = current?.features.find((x) => x.id === id)?.properties;
-      const title = props?.track ? `Track ${shortName(props.track)}` : 'Section without a track';
-      const close = h('button', { type: 'button', class: 'btn small', 'aria-label': 'Close section details' }, '✕');
+      const title = props?.track ? t('net.track', { name: shortName(props.track) }) : t('net.noTrack');
+      const close = h('button', { type: 'button', class: 'btn small', 'aria-label': t('net.closeEdge') }, '✕');
       close.addEventListener('click', closeEdge);
       const head = h('div', { class: 'net-edge-head' }, h('h3', {}, title), close);
       edgeBox.hidden = false;
-      edgeBox.replaceChildren(head, props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, 'Checking this section…'));
+      edgeBox.replaceChildren(head, props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, t('net.checkingEdge')));
       api.networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) edgeBox.replaceChildren(head, ...edgeDetails(res, props?.level)); }, (e: unknown) => {
         if (!alive || run !== edgeRun) return;
         // 404: an edge id the planner no longer has (the network was rebuilt): ask the view again.
-        const p = problemOf(e, { doing: 'check this section', notYet: 'The planner cannot explain a section yet.', status: { 404: 'This section is no longer in the planner\'s network. Move the map to load it again.' } });
+        const p = problemOf(e, { doing: t('net.doingEdge'), notYet: t('net.notYetEdge'), status: { 404: t('net.goneEdge') } });
         if (p) edgeBox.replaceChildren(head, problemBox(p, () => openEdge(id, geom)));
       });
+    }
+
+    /** "RINF: 22.5 · Train: 25", the values kept as the planner gave them. */
+    function values(f: EdgeResponse['findings'][number]): (Node | string)[] {
+      const v = (x: string) => h('span', { translate: 'no' }, x);
+      const parts = [f.infra_value ? rich('net.rinfValue', { value: v(f.infra_value) }) : null, f.train_value ? rich('net.trainValue', { value: v(f.train_value) }) : null];
+      return parts.filter((p) => p !== null).flatMap((p, i) => (i ? [' · ', ...p] : p));
     }
 
     function edgeDetails(res: EdgeResponse, mapLevel: Level | null | undefined): Node[] {
@@ -127,20 +135,20 @@ export const networkScreen: ScreenDef = {
       // The map's level comes from the search tiers, which skip rules the train has no value
       // for; the section's findings list those as not checked, so its level can be lower.
       if (res.level && mapLevel && res.level !== mapLevel) {
-        out.push(h('p', { class: 'muted small' }, `The map shows ${mapLevel} here: it leaves out rules the train has no value for, which this list counts as not checked.`));
+        out.push(h('p', { class: 'muted small' }, t('net.mapShows', { level: mapLevel })));
       }
       const lowering = res.findings.filter((f) => findingLevel(f) !== 'A').sort((a, b) => RANK[findingLevel(a)] - RANK[findingLevel(b)]);
       const passing = res.findings.length - lowering.length;
       if (!res.track) out.push(h('p', {}, UNKNOWN_TEXT.help));
-      else if (!lowering.length) out.push(h('p', {}, 'Every rule passes for this train here.'));
+      else if (!lowering.length) out.push(h('p', {}, t('net.allPass')));
       if (lowering.length) {
         out.push(h('ul', { class: 'net-findings' }, ...lowering.map((f) => {
           const l = findingLevel(f);
-          return h('li', {}, levelBadge(l, { short: true }), ' ', h('strong', {}, RESULT_TEXT[f.result]), ': ', f.message,
-            f.infra_value || f.train_value ? h('div', { class: 'muted small' }, [f.infra_value ? `RINF: ${f.infra_value}` : '', f.train_value ? `Train: ${f.train_value}` : ''].filter(Boolean).join(' · ')) : null);
+          return h('li', {}, levelBadge(l, { short: true }), ' ', h('strong', {}, resultText(f.result)), ': ', h('span', { translate: 'no' }, f.message),
+            f.infra_value || f.train_value ? h('div', { class: 'muted small' }, ...values(f)) : null);
         })));
       }
-      if (passing && lowering.length) out.push(h('p', { class: 'muted small' }, `${passing} other ${passing === 1 ? 'rule passes' : 'rules pass'}.`));
+      if (passing && lowering.length) out.push(h('p', { class: 'muted small' }, t('net.otherPass', { n: passing })));
       return out;
     }
 
@@ -151,22 +159,22 @@ export const networkScreen: ScreenDef = {
     let levelsCtl: AbortController | null = null;
     function load() {
       clearTimeout(timer);
-      if (!train) { status.replaceChildren(h('p', {}, 'Add a train on the Trains screen to colour the network.')); return; }
+      if (!train) { status.replaceChildren(h('p', {}, t('net.addTrain'))); return; }
       timer = window.setTimeout(() => {
         // The environment is known once the shell has read /api/meta: ask then, never without it.
         if (!getEnv()) { if (alive) load(); return; }
         const b = map.getBounds();
         const mine = ++run;
-        const t = train!;
+        const tr = train!;
         levelsCtl?.abort();
         const ctl = levelsCtl = new AbortController();
-        const busy = busyBox('Checking the network in view', () => ctl.abort(), { slowText: 'Zoom in to check fewer sections.' });
+        const busy = busyBox(t('net.checking'), () => ctl.abort(), { slowText: t('net.slow') });
         status.replaceChildren(busy.el);
         // Country zoom and wider: fewer edges, so the answer stays small (~0.5 kB an edge).
         const limit = map.getZoom() < 7 ? 8000 : 20000;
         const clamp = (x: number, m: number) => Math.max(-m, Math.min(m, x));
         const bbox: [number, number, number, number] = [clamp(b.getWest(), 180), clamp(b.getSouth(), 90), clamp(b.getEast(), 180), clamp(b.getNorth(), 90)];
-        api.networkLevels({ bbox, train: t, limit, ...(date ? { date } : {}) }, ctl.signal).finally(() => busy.stop()).then((res) => {
+        api.networkLevels({ bbox, train: tr, limit, ...(date ? { date } : {}) }, ctl.signal).finally(() => busy.stop()).then((res) => {
           if (!alive || mine !== run) return;
           current = res;
           status.removeAttribute('data-drawn');
@@ -175,17 +183,17 @@ export const networkScreen: ScreenDef = {
           map.once('idle', () => { if (mine === run) status.setAttribute('data-drawn', 'true'); });
           for (const l of NET_LEVELS) {
             const n = res.levels?.[l === 'unknown' ? 'none' : l] ?? 0;
-            counts.get(l)!.textContent = `(${n.toLocaleString('en')})`;
+            counts.get(l)!.textContent = `(${num(n)})`;
           }
           const total = res.features.length;
           status.replaceChildren(
-            h('p', { class: 'muted small' }, total ? `${total.toLocaleString('en')} sections in view for ${t.label}.` : 'No sections in view.'),
-            res.truncated ? h('p', { class: 'note' }, 'There are more sections here than the map can show at once. Zoom in to see them all.') : '',
+            h('p', { class: 'muted small' }, total ? t('net.inView', { n: total, train: tr.label }) : t('net.noneInView')),
+            res.truncated ? h('p', { class: 'note' }, t('net.truncated')) : '',
           );
         }, (e: unknown) => {
           if (!alive || mine !== run) return;
-          const p = problemOf(e, { doing: 'colour the network', notYet: 'The planner cannot colour the network yet.', status: { 404: 'The planner cannot colour the network yet.' } });
-          status.replaceChildren(p ? problemBox(p, load) : cancelledBox('Checking the network', load));
+          const p = problemOf(e, { doing: t('net.doing'), notYet: t('net.notYet'), status: { 404: t('net.notYet') } });
+          status.replaceChildren(p ? problemBox(p, load) : cancelledBox(t('net.checkingShort'), load));
         });
       }, 300);
     }

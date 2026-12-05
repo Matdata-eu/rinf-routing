@@ -1,4 +1,4 @@
-import { globSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { expect, META, mockPlanner, test } from './fixtures';
 import type { Meta } from '../src/api/types';
 import { scan } from './i18n-scan';
@@ -6,27 +6,24 @@ import type { Locator, Page } from '@playwright/test';
 
 // Translatable UI (#259, docs/i18n.md).
 
-/** Files whose text is not in the catalogue yet. Each conversion PR removes its files; #259 is
- *  done when the list is empty. A file listed here that has no text left fails the test, so the
- *  list only shrinks. */
-const NOT_YET = [
-  'src/map/facilities-layer.ts',
-  'src/map/index.ts',
-  'src/screens/compare.ts',
-  'src/screens/drivers.ts',
-  'src/screens/network.ts',
-  'src/state/drivers.ts',
-  'src/ui/datasets.ts',
-  'src/ui/driver-cover.ts',
+const data = (f: string) => JSON.parse(readFileSync(new URL(`./data/${f}`, import.meta.url), 'utf8'));
+const COVER = data('cover-simplon.json');
+const COMPARE = data('fx-compare.json');
+const LEVELS = data('network-levels.json');
+const EDGE = data('network-edge.json');
+const DATASETS = JSON.parse(readFileSync(new URL('../src/api/fixtures/datasets-prod.json', import.meta.url), 'utf8'));
+const DRIVERS = [
+  { id: 'd1', code: 'D-001', name: 'An Peeters', pool: 'Antwerp', languages: [{ lang: 'nl', level: 'native' }, { lang: 'de', level: 'B1' }] },
+  { id: 'd2', code: 'D-002', pool: 'Basel', languages: [{ lang: 'de', level: 'native' }] },
+  { id: 'd3', code: 'D-003', pool: 'Basel' },
 ];
+const JOURNEY = 'env=uat&from=op:BE00ANR&to=op:IT00MIS&acc=B,C&trn=Container+train+600+m+(example)';
 
 const SOURCES = globSync('src/**/*.ts').filter((f) => !f.startsWith('src/i18n/') && f !== 'src/api/types.ts' && !f.endsWith('.d.ts')).sort();
 
 test('no user-facing text in the code outside the message catalogue', () => {
-  const found = SOURCES.filter((f) => !NOT_YET.includes(f)).flatMap(scan);
+  const found = SOURCES.flatMap(scan);
   expect(found.map((x) => `${x.file}:${x.line}  ${JSON.stringify(x.text)}`), 'Put these in src/i18n/en.ts and use t() or rich(); see docs/i18n.md').toEqual([]);
-  const done = NOT_YET.filter((f) => !SOURCES.includes(f) || scan(f).length === 0);
-  expect(done, 'These files have no text left: take them off NOT_YET').toEqual([]);
 });
 
 /** Text and accessible names in `root` that did not come through the catalogue: under the
@@ -88,16 +85,75 @@ test('pseudo-locale: the Plan screen, its errors and the handover form', async (
   expect(await untranslated(page.locator('#panel'))).toEqual([]);
 });
 
-test('pseudo-locale: Plans, the diagnosis and Plan detail', async ({ page }) => {
+test('pseudo-locale: Plans, the diagnosis, Plan detail and its driver cover', async ({ page }) => {
   await pseudo(page);
-  await page.goto('/#screen=plans&env=uat&from=op:BE00ANR&to=op:IT00MIS&acc=B,C&trn=Container+train+600+m+(example)');
+  await page.route((u) => u.pathname === '/api/drivers/cover', (r) => r.fulfill({ json: COVER }));
+  await page.addInitScript((d) => localStorage.setItem('rr.drivers', JSON.stringify(d)), DRIVERS);
+  await page.goto(`/#screen=plans&${JOURNEY}`);
   await expect(page.locator('.plan-card').first()).toBeVisible();
   expect(await untranslated(page.locator('#panel, .map-legend'))).toEqual([]);
   await page.locator('.plan-card a.more').nth(1).click();
   await expect(page.locator('[role=tab]').first()).toBeVisible();
   await page.locator('.finding-more summary').first().click();
-  // The Drivers tab is converted with the drivers screen.
-  expect(await untranslated(page.locator('#panel, .route-strip'), '#detail-tab-2-panel')).toEqual([]);
+  expect(await untranslated(page.locator('#panel, .route-strip'))).toEqual([]);
+  await page.locator('[role=tab]').nth(2).click();
+  await page.locator('.cover button.btn.pri').click();
+  await expect(page.locator('.cover-leg').first()).toBeVisible();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
+});
+
+test('pseudo-locale: Compare trains', async ({ page }) => {
+  await pseudo(page);
+  await page.route((u) => u.pathname === '/api/journeys/compare', (r) => {
+    const ids: string[] = r.request().postDataJSON().trains.map((x: { id: string }) => x.id);
+    const old: string[] = COMPARE.trains.map((x: { train: string }) => x.train);
+    const remap = (id: string) => ids[old.indexOf(id)] ?? id;
+    return r.fulfill({ json: { ...COMPARE, trains: COMPARE.trains.map((x: { train: string }) => ({ ...x, train: remap(x.train) })), rules: COMPARE.rules.map((x: { results: Record<string, string> }) => ({ ...x, results: Object.fromEntries(Object.entries(x.results).map(([k, v]) => [remap(k), v])) })) } });
+  });
+  await page.goto(`/#screen=compare&${JOURNEY}`);
+  await expect(page.locator('#screen-title')).toHaveText(/^⟦.*⟧$/);
+  await page.locator('form.cmp-pick button[type=submit]').click();
+  await expect(page.locator('#cmp-err')).not.toBeEmpty();
+  await page.locator('form.cmp-pick input[type=checkbox]').nth(1).check();
+  await page.locator('form.cmp-pick button[type=submit]').click();
+  await expect(page.locator('.cmp-table')).toBeVisible();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
+});
+
+test('pseudo-locale: the Network view and a section', async ({ page }) => {
+  await pseudo(page);
+  await page.route((u) => u.pathname.startsWith('/api/network/'), (r) => r.fulfill({ json: new URL(r.request().url()).pathname === '/api/network/edge' ? EDGE : LEVELS }));
+  await page.goto('/#screen=network&env=uat');
+  await expect(page.locator('.net-status[data-drawn="true"]')).toBeAttached();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
+  await page.locator('.maplibregl-canvas').click();
+  await expect(page.locator('.net-findings')).toBeVisible();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
+  // MapLibre's own controls and the layer switcher.
+  expect(await untranslated(page.locator('.maplibregl-ctrl-top-right'))).toEqual([]);
+});
+
+test('pseudo-locale: the datasets dialog', async ({ page }) => {
+  await pseudo(page);
+  await page.route((u) => u.pathname === '/api/datasets', (r) => r.fulfill({ json: DATASETS }));
+  await page.goto('/');
+  await page.locator('header.top button', { hasText: '2026-11-28' }).click();
+  await expect(page.locator('.ds-table')).toBeVisible();
+  await page.locator('.ds-about summary').click();
+  expect(await untranslated(page.getByRole('dialog'))).toEqual([]);
+});
+
+test('pseudo-locale: Drivers and the driver editor', async ({ page }) => {
+  await pseudo(page);
+  await page.addInitScript((d) => localStorage.setItem('rr.drivers', JSON.stringify(d)), DRIVERS);
+  await page.goto('/#screen=drivers');
+  await expect(page.locator('#screen-title')).toHaveText(/^⟦.*⟧$/);
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
+  await page.locator('#drv-new').click();
+  for (const id of ['drv-vehicles', 'drv-routes', 'drv-systems', 'drv-languages']) await page.locator(`#${id} > button.link`).click();
+  await page.locator('form.drv-form button[type=submit]').click();
+  await expect(page.locator('.err-summary')).toBeVisible();
+  expect(await untranslated(page.locator('#panel'))).toEqual([]);
 });
 
 test('pseudo-locale: Trains, the vehicle editor, the train builder and Files', async ({ page }) => {

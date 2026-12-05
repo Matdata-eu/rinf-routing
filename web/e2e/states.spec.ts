@@ -13,6 +13,8 @@ async function ask(page: Page, journeys: () => JourneyAnswer) {
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Köln'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
+    // Enter picks the first suggestion, so wait for the suggestions (slow under a loaded run).
+    await expect(page.getByRole('listbox', { name: `${name} suggestions` }).getByRole('option').first()).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption('example-container');

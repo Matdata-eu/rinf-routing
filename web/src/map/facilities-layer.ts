@@ -6,6 +6,7 @@ import { api, PlannerError, type Facility } from '../api/client';
 import { displayName } from '../state/journey';
 import { CHANGED, FACILITY_KINDS, savedFacilities } from '../state/facilities';
 import { h } from '../ui/dom';
+import { t } from '../i18n';
 
 export const FACILITY_LAYER = 'facility-icon';
 const SOURCE = 'facilities';
@@ -101,9 +102,9 @@ export function facilitiesOnMap(map: maplibregl.Map) {
     if (!p) return;
     popup?.remove();
     const body = h('div', { class: 'fac-pop', role: 'dialog', 'aria-label': p.label },
-      h('b', {}, p.label),
+      h('b', { translate: 'no' }, p.label),
       h('div', {}, p.kinds),
-      h('div', { class: 'muted small' }, p.source === 'user' ? 'One of your handover places' : 'From the curated list of facilities'));
+      h('div', { class: 'muted small' }, p.source === 'user' ? t('map.facUser') : t('map.facCurated')));
     popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat(ev.lngLat).setDOMContent(body).addTo(map);
   });
   map.on('mouseenter', FACILITY_LAYER, () => { map.getCanvas().dataset.cursor = map.getCanvas().style.cursor; map.getCanvas().style.cursor = 'pointer'; });
