@@ -20,6 +20,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Acceptance: warm-ups go on new connections and staging sends six, so every planner worker's
+  cache is warm before the timed request (#365).
 - Acceptance: on staging the time budget gates on the time measured on the server, not through
   the runner's SSH tunnel (#371); the tunnel time stays in the timings table.
 - Acceptance: two untimed warm-up requests before each timed one (`RR_WARMUPS`).

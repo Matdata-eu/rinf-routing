@@ -50,6 +50,9 @@ WARMUP_TIMEOUT = float(os.environ.get("RR_WARMUP_TIMEOUT", "300"))
 # Untimed requests before the timed one: two, since the second request on a fresh staging server
 # was still well above steady state (PM, 2026-12-05).
 WARMUPS = max(1, int(os.environ.get("RR_WARMUPS", "2")))
+# Each planner worker keeps its own Reporter cache (#365): warm-ups go on new connections so they
+# spread over the workers; set RR_WARMUPS to at least the worker count (4 on staging).
+CLOSE = {"Connection": "close"}
 # Staging reaches the planner through an SSH tunnel that no user goes through (#371). With
 # RR_SERVER_TIME_CMD (e.g. "ssh -i key root@host") the budget gates on the time measured on the
 # server itself: curl there against RR_SERVER_URL (default RR_URL). The tunnel's wall time stays
@@ -105,10 +108,10 @@ def test_scenario(client, req, exp, record_property):
         # The time budget is steady state (PM, 2026-12-05): untimed warm-up requests first (RR_WARMUPS).
         # The cold time is recorded as information, never as a failure.
         t0 = time.perf_counter()
-        client.post(endpoint(req), json=body, timeout=WARMUP_TIMEOUT)
+        client.post(endpoint(req), json=body, timeout=WARMUP_TIMEOUT, headers=CLOSE)
         cold = time.perf_counter() - t0
         for _ in range(WARMUPS - 1):  # a fresh server's store warms over more than one request
-            client.post(endpoint(req), json=body, timeout=WARMUP_TIMEOUT)
+            client.post(endpoint(req), json=body, timeout=WARMUP_TIMEOUT, headers=CLOSE)
         record_property("cold_seconds", f"{cold:.2f}")
         print(f"cold first request: {cold:.2f} s")
     on_server = None
