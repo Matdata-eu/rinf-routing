@@ -1,7 +1,6 @@
 # RINF Routing
 
 [![CI](https://github.com/Matdata-eu/rinf-routing/actions/workflows/ci.yml/badge.svg)](https://github.com/Matdata-eu/rinf-routing/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **How do I move this cargo or these passengers from A to B by rail?** RINF Routing finds routes
 across the European rail network for a given vehicle or train, checks each route against the
@@ -80,5 +79,9 @@ drivers stay in your browser.
 
 ## Licence
 
-MIT. RINF data © the infrastructure managers, published by the European Union Agency for
+Proprietary: Copyright Matdata, all rights reserved ([LICENSE](LICENSE)). The public demo is for
+evaluation only. Third-party software in the images keeps its own licence
+(`THIRD_PARTY_LICENSES.txt` in each image).
+
+RINF data © the infrastructure managers, published by the European Union Agency for
 Railways.
