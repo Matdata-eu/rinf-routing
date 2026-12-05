@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: a section of line takes only the tracks valid on the plan's date. Another version
+  of the same section (Germany publishes 2026 and 2027 in full) no longer counts as a parallel
+  track whose values can make the section pass (#303).
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
