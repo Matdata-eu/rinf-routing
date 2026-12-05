@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
+  SimpleMemory graph instead of rdflib's parser. Antwerp to Milan on PROD: about 3.6 s to 2.7 s (#285).
 - Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
   A looser tier often runs a few metres shorter through a station track the train cannot use, and
   the better route was dropped (Voss to Arna, electric: level E instead of B; #276).
