@@ -50,13 +50,16 @@ function setBy(f: Finding, req: JourneyRequest, leg: string): string {
 
 function actions(f: Finding, s: Segment): string[] {
   const im = s.infrastructure_manager ?? 'the infrastructure manager';
+  // A value is missing: completing it is what helps, not the rule's remedies for a failure.
+  if (f.result === 'not_checked') return ['Add the missing value to the train.'];
+  if (f.result === 'unknown') return [`Ask ${im} to publish the value in RINF.`];
   const text: Record<string, string> = {
     other_route: 'Find a route that avoids this segment.',
     traction_change: 'Change the locomotive before this segment.',
     transloading: 'Transload to another train.',
     exceptional_transport: `Ask ${im} for an exceptional transport.`,
     replan_train: 'Plan the train differently: shorter, slower or with another stop.',
-    complete_data: f.result === 'not_checked' ? 'Add the missing value to the train.' : `Ask ${im} to publish the value in RINF.`,
+    complete_data: `Ask ${im} to publish the value in RINF.`,
   };
   return (f.mitigation ?? []).map((m) => text[m]).filter(Boolean);
 }

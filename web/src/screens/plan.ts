@@ -20,8 +20,9 @@ interface Draft {
   destination: PlaceValue;
   via: PlaceValue[];
   train: string;
-  /** Kept from a link; the form has no fields for them yet. */
-  avoid: PlaceRef[];
+  /** Places the route keeps away from (#156). */
+  avoid: PlaceValue[];
+  /** Kept from a link; the form has no field for it yet (#94). */
   date: string;
   options: Required<Pick<JourneyOptions, 'accept_missing_data' | 'accept_operational' | 'accept_exceptional_transport'>>;
 }
@@ -49,7 +50,10 @@ const toRef = (v: PlaceValue): PlaceRef => (v.place ? { iri: v.place.iri } : { l
 const fromRefValue = (r: PlaceRef): PlaceValue => (r.iri ? { place: placeByIri(r.iri) ?? { iri: r.iri, label: r.iri.split('/').pop() ?? r.iri } } : { place: null, point: { lon: r.lon!, lat: r.lat! } });
 const isSet = (v: PlaceValue) => !!(v.place || v.point);
 const allTrains = (): Train[] => [...(shared ? [shared] : []), ...savedTrains(), ...exampleTrains];
-const titleOf = (r: JourneyRequest) => `${valueText(fromRefValue(r.origin))} to ${valueText(fromRefValue(r.destination))}, ${r.trains[0]?.label ?? ''}`;
+/** "A to B via C, avoiding D, with train": the journey in words, for the Plans screen and the print view. */
+const journeyTitle = (o: PlaceValue, d: PlaceValue, via: PlaceValue[], avoid: PlaceValue[], train: string) =>
+  `${valueText(o)} to ${valueText(d)}${via.length ? ` via ${via.map(valueText).join(', ')}` : ''}${avoid.length ? `, avoiding ${avoid.map(valueText).join(', ')}` : ''}, ${train}`;
+const titleOf = (r: JourneyRequest) => journeyTitle(fromRefValue(r.origin), fromRefValue(r.destination), (r.via ?? []).map(fromRefValue), (r.avoid ?? []).map(fromRefValue), r.trains[0]?.label ?? '');
 
 /** The train a link names: the train it carries (shared), else the user's train by that name. */
 let sharedKey = '';
@@ -95,18 +99,19 @@ export const planScreen: ScreenDef = {
       Object.assign(draft, {
         origin: pl(link.from), destination: pl(link.to),
         via: splitItems(link.via).map(pl),
-        avoid: splitItems(link.avoid).map(parsePlace).filter((r): r is PlaceRef => !!r),
+        avoid: splitItems(link.avoid).map(pl),
         date: link.date, train: t?.id ?? '',
       });
       const acc = (link.acc || 'B,C').split(',');
       draft.options = { accept_missing_data: acc.includes('B'), accept_operational: acc.includes('C'), accept_exceptional_transport: acc.includes('D') };
     }
     // Which field a map click fills: the one last focused, else the first empty endpoint.
-    let focusKey: 'origin' | 'destination' | number | null = null;
+    let focusKey: 'origin' | 'destination' | { list: 'via' | 'avoid'; i: number } | null = null;
     const markers: maplibregl.Marker[] = [];
     const drawMarkers = () => {
       markers.splice(0).forEach((m) => m.remove());
-      const pts: [PlaceValue, string, string][] = [[draft.origin, 'A', 'pin-a'], ...draft.via.map((v, i): [PlaceValue, string, string] => [v, String(i + 1), 'pin-via']), [draft.destination, 'B', 'pin-b']];
+      const pts: [PlaceValue, string, string][] = [[draft.origin, 'A', 'pin-a'], ...draft.via.map((v, i): [PlaceValue, string, string] => [v, String(i + 1), 'pin-via']), [draft.destination, 'B', 'pin-b'],
+        ...draft.avoid.map((v): [PlaceValue, string, string] => [v, '✕', 'pin-avoid'])];
       for (const [v, text, cls] of pts) {
         const ll = v.point ?? (v.place?.lon != null && v.place.lat != null ? { lon: v.place.lon, lat: v.place.lat } : null);
         if (!ll) continue;
@@ -129,28 +134,81 @@ export const planScreen: ScreenDef = {
     const from = endpoint('origin', 'From', 'Where the journey starts: an operational point by name or code (for example BE00ANR), or click the map.');
     const to = endpoint('destination', 'To', 'Where the journey ends.');
 
-    const viaBox = h('div', { class: 'via' });
-    const renderVia = () => {
-      viaBox.replaceChildren(
-        ...draft.via.map((v, i) => {
-          const f = placeField({
-            label: `Via ${i + 1}`, help: 'The route passes here, in this order.', value: v,
-            onChange: (nv) => { draft.via[i] = nv; drawMarkers(); },
-            onFocus: () => { focusKey = i; },
+    // Via points (in order, reorderable) and places to avoid: one list component for both.
+    const LISTS = {
+      via: { label: (i: number) => `Via ${i + 1}`, help: 'The route passes here, in this order.', add: '+ Add a via point' },
+      avoid: { label: (i: number) => `Avoid ${i + 1}`, help: 'The route keeps away from this place.', add: '+ Add a place to avoid' },
+    } as const;
+    const boxes = { via: h('ol', { class: 'via', 'aria-label': 'Via points, in order' }), avoid: h('ul', { class: 'via avoid', 'aria-label': 'Places to avoid' }) };
+    const status = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'via-status' });
+    let dragFrom = -1;
+    const renderList = (which: 'via' | 'avoid', focus?: { i: number; what: 'input' | 'up' | 'down' | 'row' }) => {
+      const items = draft[which];
+      const move = (from: number, to: number, what: 'up' | 'down' | 'row') => {
+        if (to < 0 || to >= items.length || from === to) return;
+        const [v] = items.splice(from, 1);
+        items.splice(to, 0, v);
+        renderList(which, { i: to, what });
+        drawMarkers();
+        status.textContent = `${valueText(v) || 'Empty via point'} is now via ${to + 1} of ${items.length}.`;
+      };
+      boxes[which].replaceChildren(...items.map((v, i) => {
+        const f = placeField({
+          label: LISTS[which].label(i), help: LISTS[which].help, value: v,
+          onChange: (nv) => { items[i] = nv; drawMarkers(); },
+          onFocus: () => { focusKey = { list: which, i }; },
+        });
+        const name = valueText(v) || LISTS[which].label(i);
+        const rm = h('button', { type: 'button', class: 'link', 'aria-label': `Remove ${LISTS[which].label(i).toLowerCase()}` }, 'Remove');
+        rm.addEventListener('click', () => {
+          items.splice(i, 1);
+          renderList(which);
+          drawMarkers();
+          ((boxes[which].children[Math.min(i, items.length - 1)]?.querySelector('input') ?? (which === 'via' ? addBtn.via : addBtn.avoid)) as HTMLElement).focus();
+        });
+        const row = h('li', { class: 'via-item', 'data-i': String(i) }, f.el);
+        const tools = h('div', { class: 'row via-tools' });
+        if (which === 'via' && items.length > 1) {
+          const up = h('button', { type: 'button', class: 'btn small', 'aria-label': `Move ${name} earlier`, disabled: i === 0 }, '↑');
+          const down = h('button', { type: 'button', class: 'btn small', 'aria-label': `Move ${name} later`, disabled: i === items.length - 1 }, '↓');
+          up.addEventListener('click', () => move(i, i - 1, 'up'));
+          down.addEventListener('click', () => move(i, i + 1, 'down'));
+          const grip = h('span', { class: 'grip', title: 'Drag to reorder', 'aria-hidden': 'true' }, '⠿');
+          row.draggable = true;
+          row.addEventListener('dragstart', (ev) => { dragFrom = i; ev.dataTransfer?.setData('text/plain', String(i)); row.classList.add('dragging'); });
+          row.addEventListener('dragend', () => row.classList.remove('dragging'));
+          row.addEventListener('dragover', (ev) => { if (dragFrom >= 0) ev.preventDefault(); });
+          row.addEventListener('drop', (ev) => { ev.preventDefault(); const from = dragFrom; dragFrom = -1; if (from >= 0) move(from, i, 'row'); });
+          // Alt+Arrow keys in the field move the via point, as in the train builder.
+          f.input.addEventListener('keydown', (ev) => {
+            if (!ev.altKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+            ev.preventDefault();
+            move(i, ev.key === 'ArrowUp' ? i - 1 : i + 1, 'row');
           });
-          const rm = h('button', { type: 'button', class: 'link', 'aria-label': `Remove via ${i + 1}` }, 'Remove');
-          rm.addEventListener('click', () => { draft.via.splice(i, 1); renderVia(); drawMarkers(); });
-          f.el.append(rm);
-          return f.el;
-        }),
-      );
+          tools.append(grip, up, down);
+        }
+        tools.append(rm);
+        row.append(tools);
+        return row;
+      }));
+      if (focus) {
+        const row = boxes[which].children[focus.i] as HTMLElement | undefined;
+        const target = focus.what === 'up' ? row?.querySelector<HTMLButtonElement>('button[aria-label$="earlier"]') : focus.what === 'down' ? row?.querySelector<HTMLButtonElement>('button[aria-label$="later"]') : null;
+        (target && !target.disabled ? target : row?.querySelector('input'))?.focus();
+      }
     };
-    const addVia = h('button', { type: 'button', class: 'link' }, '+ Add a via point');
-    addVia.addEventListener('click', () => {
-      draft.via.push(empty());
-      renderVia();
-      (viaBox.lastElementChild?.querySelector('input') as HTMLInputElement | null)?.focus();
-    });
+    const addBtn = {
+      via: h('button', { type: 'button', class: 'link' }, LISTS.via.add),
+      avoid: h('button', { type: 'button', class: 'link' }, LISTS.avoid.add),
+    };
+    for (const which of ['via', 'avoid'] as const) {
+      addBtn[which].addEventListener('click', () => {
+        draft[which].push(empty());
+        renderList(which, { i: draft[which].length - 1, what: 'input' });
+      });
+    }
+    const addVia = addBtn.via;
+    const renderVia = () => { renderList('via'); renderList('avoid'); };
     const swap = h('button', { type: 'button', class: 'btn small', 'aria-label': 'Swap from and to' }, 'Swap');
     swap.addEventListener('click', () => {
       [draft.origin, draft.destination] = [draft.destination, draft.origin];
@@ -201,7 +259,8 @@ export const planScreen: ScreenDef = {
 
     const submit = h('button', { type: 'submit', class: 'btn pri' }, 'Find routes');
     form.append(
-      h('div', { class: 'endpoints' }, from.el, h('div', { class: 'row' }, addVia, h('span', { class: 'spacer' }), swap), viaBox, to.el),
+      h('div', { class: 'endpoints' }, from.el, h('div', { class: 'row' }, addVia, h('span', { class: 'spacer' }), swap), boxes.via, to.el, status),
+      h('div', { class: 'avoids' }, boxes.avoid, addBtn.avoid),
       h('div', { class: 'train' }, h('label', { class: 'lbl', for: 'train' }, 'With'), trainSel, trainHelp, sharedNote, trainErr),
       options, errSummary, submit,
     );
@@ -217,6 +276,7 @@ export const planScreen: ScreenDef = {
       trainErr.textContent = train ? '' : 'Choose a train.';
       if (!train) errors.push(['Choose a train.', trainSel]);
       const via = draft.via.filter(isSet);
+      const avoid = draft.avoid.filter(isSet);
       if (errors.length) {
         errSummary.replaceChildren(h('b', {}, 'The journey is not complete. '), errors.map((e) => e[0]).join(' '));
         errSummary.hidden = false;
@@ -229,11 +289,11 @@ export const planScreen: ScreenDef = {
         ...(env === 'prod' || env === 'uat' ? { env } : {}),
         origin: toRef(draft.origin), destination: toRef(draft.destination),
         ...(via.length ? { via: via.map(toRef) } : {}),
-        ...(draft.avoid.length ? { avoid: draft.avoid } : {}),
+        ...(avoid.length ? { avoid: avoid.map(toRef) } : {}),
         ...(draft.date ? { date: draft.date } : {}),
         trains: [train!], options: { ...draft.options },
       };
-      lastTitle = `${valueText(draft.origin)} to ${valueText(draft.destination)}, ${train!.label}`;
+      lastTitle = journeyTitle(draft.origin, draft.destination, via, avoid, train!.label);
       const req = lastRequest;
       submit.disabled = true;
       const packed = await encodeTrain(train!).catch(() => '');
@@ -244,15 +304,15 @@ export const planScreen: ScreenDef = {
       addRecentJourney({
         label: lastTitle,
         request: lastRequest,
-        places: { origin: draft.origin.place, destination: draft.destination.place, via: via.map((v) => v.place) },
+        places: { origin: draft.origin.place, destination: draft.destination.place, via: via.map((v) => v.place), avoid: avoid.map((v) => v.place) },
         at: new Date().toISOString(),
       });
       store.set({ screen: 'plans', plan: '', ...lastLink });
     });
 
     // Recent and example journeys fill the form.
-    const fill = (o: PlaceValue, d: PlaceValue, trainId: string, via: PlaceValue[] = []) => {
-      Object.assign(draft, { origin: o, destination: d, via, train: trainId, avoid: [], date: '' });
+    const fill = (o: PlaceValue, d: PlaceValue, trainId: string, via: PlaceValue[] = [], avoid: PlaceValue[] = []) => {
+      Object.assign(draft, { origin: o, destination: d, via, train: trainId, avoid, date: '' });
       from.set(o); to.set(d); renderVia(); trainSel.value = trainId; drawMarkers();
       from.input.focus();
     };
@@ -269,6 +329,7 @@ export const planScreen: ScreenDef = {
             fromRef(j.request.origin, j.places.origin), fromRef(j.request.destination, j.places.destination),
             allTrains().some((t) => t.id === j.request.trains[0]?.id) ? j.request.trains[0].id : '',
             (j.request.via ?? []).map((r, i) => fromRef(r, j.places.via[i] ?? null)),
+            (j.request.avoid ?? []).map((r, i) => fromRef(r, j.places.avoid?.[i] ?? null)),
           ))))
         : h('p', { class: 'help' }, 'Your last journeys appear here.'),
       h('ul', { 'aria-label': 'Example journeys' }, ...EXAMPLES.map((e) => journeyLink(e.label, () => fill({ place: placeByCode(e.origin) ?? null }, { place: placeByCode(e.destination) ?? null }, e.train)))),
@@ -285,7 +346,7 @@ export const planScreen: ScreenDef = {
     const onClick = (ev: maplibregl.MapMouseEvent) => {
       const v: PlaceValue = { place: null, point: { lon: ev.lngLat.lng, lat: ev.lngLat.lat } };
       const key = focusKey ?? (!isSet(draft.origin) ? 'origin' : 'destination');
-      if (typeof key === 'number') { if (key < draft.via.length) draft.via[key] = v; renderVia(); }
+      if (typeof key === 'object') { if (key.i < draft[key.list].length) draft[key.list][key.i] = v; renderList(key.list); }
       else if (key === 'origin') { draft.origin = v; from.set(v); }
       else { draft.destination = v; to.set(v); }
       focusKey = null;

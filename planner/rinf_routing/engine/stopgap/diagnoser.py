@@ -14,6 +14,10 @@ For each leg, under the search tier the request's options accept:
    leaves each edge out; the cuts are grouped by rule, with the operational points on the
    origin's side.
 
+With via points each leg is diagnosed in turn; when a leg is cut but the journey without the via
+points is not, the kind is ``cut-by-via``. Avoided places and tracks (#155) are left out of every
+search and reach; when avoiding them is what leaves no route, the kind is ``cut-by-avoid``.
+
 The destination's part is undirected: railway edges mostly run both ways, and pgRouting has no
 reverse search, so a one-way approach to the destination can make the frontier a little wide.
 """
@@ -40,19 +44,27 @@ from ...models import (
 from ...network import build, places, tiers, validity
 from ...network.queries import PGR, RR, net_dataset
 from ...tripletrail import TripleTrail
-from .. import Reporter, Route, RouteEdge, Snapped
-from ..tt_router import DateOutOfRange, TripleTrailRouter, edge_places
+from .. import Avoid, Reporter, Route, RouteEdge, Snapped
+from ..tt_router import DateOutOfRange, TripleTrailRouter, avoid_constraint, edge_places
 
 TIMEOUT_S = 60.0
 FAR = "1e15"  # a driving distance past every route: the whole reachable part
 
 
 def reach(
-    vertices: Sequence[str], network: str, vehicle: str | None, rules: str | None, directed: bool, var: str
+    vertices: Sequence[str],
+    network: str,
+    vehicle: str | None,
+    rules: str | None,
+    directed: bool,
+    var: str,
+    constraint: str | None = None,
 ) -> str:
     """The SERVICE block binding ``?{var}`` to every vertex reached from ``vertices``."""
     starts = " ; ".join(f"pgr:start_vid {json.dumps(v)}" for v in vertices)
     filt = f'pgr:vehicle <{vehicle}> ; pgr:rules <{rules}> ; pgr:focus "c_track" ; ' if vehicle and rules else ""
+    if constraint:
+        filt += f"pgr:constraint {json.dumps(constraint)} ; "
     return f"""SERVICE <http://w3id.org/tripletrail/pgr> {{
     [] pgr:function pgr:pgr_drivingDistance ; pgr:network <{network}> ; pgr:directed {str(directed).lower()} ;
        {starts} ; pgr:distance {FAR} ; {filt}pgr:node ?{var} . }}"""
@@ -137,20 +149,37 @@ class StopgapDiagnoser:
         self._tt, self._router, self._reporter = tt, router, reporter
 
     async def diagnose(
-        self, env: str, stops: Sequence[Snapped], train: Train, tier: int, date: str | None
+        self,
+        env: str,
+        stops: Sequence[Snapped],
+        train: Train,
+        tier: int,
+        date: str | None,
+        avoid: Avoid = Avoid(),
     ) -> Diagnosis:
         t0 = time.perf_counter()
         day = date or validity.today()
         network = await build.network_for(self._tt, env, day)
         if network is None:
             raise DateOutOfRange(f"no network for {day} in {env}: before its first validity window")
+
+        async def route(a: Snapped, b: Snapped, t: int, keep_away: Avoid = avoid) -> bool:
+            return bool(await self._router.routes(env, a, b, [], train, t, 1, date, keep_away))
+
         for leg, (a, b) in enumerate(zip(stops, stops[1:], strict=False)):
-            if await self._router.routes(env, a, b, [], train, tier, 1, date):
+            if await route(a, b, tier):
                 continue
-            if not await self._router.routes(env, a, b, [], train, 5, 1, date):
-                d = await self._not_connected(env, a, b, tier, day)
+            if avoid and await route(a, b, tier, Avoid()):
+                d = self._avoided(a, b, tier, avoid, "at this level")
+            elif len(stops) > 2 and await route(stops[0], stops[-1], tier):
+                d = self._via(a, b, stops, tier)
+            elif not await route(a, b, 5):
+                if avoid and await route(a, b, 5, Avoid()):
+                    d = self._avoided(a, b, tier, avoid, "for any train")
+                else:
+                    d = await self._not_connected(env, a, b, tier, day)
             else:
-                d = await self._cut(env, a, b, train, tier, day, network)
+                d = await self._cut(env, a, b, train, tier, day, network, avoid_constraint(avoid))
             d.leg = leg
             d.timings_ms["total"] = round((time.perf_counter() - t0) * 1000, 1)
             return d
@@ -159,6 +188,25 @@ class StopgapDiagnoser:
             tier=tier,
             message=f"A route reaches the accepted level (search tier {tier}): nothing cuts the network.",
             timings_ms={"total": round((time.perf_counter() - t0) * 1000, 1)},
+        )
+
+    @staticmethod
+    def _avoided(a: Snapped, b: Snapped, tier: int, avoid: Avoid, scope: str) -> Diagnosis:
+        return Diagnosis(
+            kind=DiagnosisKind.CUT_BY_AVOID,
+            tier=tier,
+            message=f"Avoiding {_list(list(avoid.labels))} leaves no route from {a.label} to {b.label} {scope}; "
+            "without avoiding it there is one.",
+        )
+
+    @staticmethod
+    def _via(a: Snapped, b: Snapped, stops: Sequence[Snapped], tier: int) -> Diagnosis:
+        vias = _list([s.label for s in stops[1:-1]])
+        return Diagnosis(
+            kind=DiagnosisKind.CUT_BY_VIA,
+            tier=tier,
+            message=f"No route at this level runs from {a.label} to {b.label}, so none passes {vias}; "
+            f"{stops[0].label} to {stops[-1].label} has one without the via points.",
         )
 
     async def _graphs(self, env: str, op: str | None) -> list[str]:
@@ -185,18 +233,26 @@ class StopgapDiagnoser:
         )
 
     async def _cut(
-        self, env: str, a: Snapped, b: Snapped, train: Train, tier: int, day: str, network: str
+        self,
+        env: str,
+        a: Snapped,
+        b: Snapped,
+        train: Train,
+        tier: int,
+        day: str,
+        network: str,
+        constraint: str | None = None,
     ) -> Diagnosis:
         timings: dict[str, float] = {}
         t0 = time.perf_counter()
         vehicle = await self._router.vehicle(env, train, tier)
         rules = tiers.graph(tier)
-        origin = reach(a.depart, network, vehicle, rules, True, "f")
-        dest = reach(b.arrive, network, vehicle, rules, False, "d")
+        origin = reach(a.depart, network, vehicle, rules, True, "f", constraint)
+        dest = reach(b.arrive, network, vehicle, rules, False, "d", constraint)
         ds = net_dataset(env)
         rows = await self._tt.select(ds, between_query(origin, dest, day), timeout=TIMEOUT_S)
         if not rows:  # another cut lies between the two parts: say where the origin's part ends
-            again = reach(a.depart, network, vehicle, rules, True, "d")
+            again = reach(a.depart, network, vehicle, rules, True, "d", constraint)
             rows = await self._tt.select(ds, leaving_query(origin, again, day), timeout=TIMEOUT_S)
         timings["reach"] = round((time.perf_counter() - t0) * 1000, 1)
 
