@@ -27,6 +27,8 @@ export interface CompareRequest {
   /** The trains to compare, up to 5 */
   trains: Train[];
   options?: JourneyOptions;
+  /** The user's own facilities (ADR 0015) */
+  facilities?: Facility[];
 }
 
 export interface CompareResponse {
@@ -65,6 +67,24 @@ export interface ConstraintCost {
   /** Its length */
   length_km: number;
   message: string;
+}
+
+export interface CoverPart {
+  driver: string;
+  from_place: string;
+  to_place: string;
+}
+
+export interface CoverRequest {
+  env?: "prod" | "uat";
+  date?: string | null;
+  plan: Plan;
+  trains: Train[];
+  drivers: Driver[];
+}
+
+export interface CoverResponse {
+  legs: LegCover[];
 }
 
 /** One rule cutting the network at one or more places. */
@@ -152,6 +172,23 @@ export interface Diagnosis {
 
 export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule" | "cut-by-avoid" | "cut-by-via";
 
+export interface Driver {
+  id: string;
+  code: string;
+  name?: string | null;
+  category?: "A" | "B";
+  pool?: string | null;
+  vehicles?: VehicleCompetence[];
+  routes?: RouteKnowledge[];
+  systems?: SystemCompetence[];
+  languages?: LanguageSkill[];
+}
+
+export interface DriverCoverage {
+  driver: string;
+  parts: StretchCoverage[];
+}
+
 export interface Environment {
   id: string;
   label: string;
@@ -206,6 +243,23 @@ export interface EratvTypeItem {
   fetchedAt?: string | null;
 }
 
+/** A place where a handover can happen (ADR 0015): curated, or the user's own. */
+export interface Facility {
+  /** rr:Facility IRI; empty for a user facility */
+  iri?: string | null;
+  label: string;
+  /** Primary location code of its operational point */
+  uopid?: string | null;
+  /** The operational point, when known */
+  place?: PlaceRef | null;
+  kinds: FacilityKind[];
+  /** Track gauge concept IRIs it serves */
+  gauges?: string[];
+  source?: "curated" | "user";
+}
+
+export type FacilityKind = "transloading" | "traction_change" | "gauge_change";
+
 /** One rule's result on one segment. Also expressible as a sh:ValidationResult. */
 export interface Finding {
   /** Rule IRI */
@@ -239,6 +293,14 @@ export interface Handover {
   place: Place;
   kind: HandoverKind;
   after_leg: number;
+  /** Train.id before the handover */
+  from_train?: string | null;
+  /** Train.id after the handover */
+  to_train?: string | null;
+  /** Facility IRI or label used, if any */
+  facility?: string | null;
+  /** Planning weight added by the handover (km-equivalent) */
+  cost_km?: number | null;
 }
 
 export type HandoverKind = "traction_change" | "transloading" | "change_of_trains";
@@ -255,6 +317,8 @@ export interface JourneyOptions {
   allow_traction_change?: boolean;
   allow_transloading?: boolean;
   max_handovers?: number;
+  /** Allow a traction change at any station, freight terminal or border point (ADR 0015) */
+  handover_at_stations?: boolean;
   max_plans?: number;
 }
 
@@ -270,6 +334,8 @@ export interface JourneyRequest {
   /** trains[0] is the main train; others are alternatives */
   trains: Train[];
   options?: JourneyOptions;
+  /** The user's own facilities (ADR 0015) */
+  facilities?: Facility[];
 }
 
 export interface JourneyResponse {
@@ -284,6 +350,12 @@ export interface JourneyResponse {
   timings_ms?: Record<string, number>;
 }
 
+export interface LanguageSkill {
+  /** ISO 639-1 */
+  lang: string;
+  level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | "native";
+}
+
 export interface Leg {
   /** Train.id used on this leg */
   train: string;
@@ -295,6 +367,15 @@ export interface Leg {
   places?: string[];
   /** GeoJSON LineString or MultiLineString */
   geometry?: Record<string, unknown> | null;
+}
+
+export interface LegCover {
+  leg: number;
+  required_vehicle?: string | null;
+  stretches: Stretch[];
+  coverage: DriverCoverage[];
+  cover: CoverPart[];
+  gaps?: Stretch[];
 }
 
 /** The five outcome levels, best first. Computed, never assigned (levels.py). */
@@ -369,6 +450,21 @@ export interface Plan {
   constraint_cost?: ConstraintCost | null;
 }
 
+export interface RouteKnowledge {
+  kind: "section" | "line" | "between";
+  /** sectionOfLine IRI (kind section) */
+  section?: string | null;
+  /** National line number (kind line) */
+  line_id?: string | null;
+  /** ISO 3166 alpha-2 (kind line) */
+  country?: string | null;
+  /** Operational point IRI (kind between) */
+  from_op?: string | null;
+  /** Operational point IRI (kind between) */
+  to_op?: string | null;
+  valid_until?: string | null;
+}
+
 export type RuleCategory = "technical" | "operational";
 
 export interface RuleInfo {
@@ -404,10 +500,30 @@ export interface Segment {
   infrastructure_manager?: string | null;
   /** The infrastructure manager's name */
   infrastructure_manager_label?: string | null;
+  /** Section of line IRIs the segment runs over */
+  sections?: string[];
+  /** National line numbers the segment runs over */
+  line_ids?: string[];
   elements?: string[];
   findings?: Finding[];
   /** Best resulting level first */
   suggestions?: Suggestion[];
+}
+
+export interface Stretch {
+  from_place: string;
+  to_place: string;
+  length_km: number;
+  sections?: string[];
+  line_ids?: string[];
+  im?: string | null;
+  language?: string | null;
+}
+
+export interface StretchCoverage {
+  stretch: number;
+  ok: boolean;
+  reasons?: ("route_knowledge" | "vehicle" | "system" | "language" | "category" | "expired")[];
 }
 
 /** A change that would raise a segment's level (issue #138, ADR 0004). */
@@ -421,6 +537,12 @@ export interface Suggestion {
   passes_with?: PassCondition | null;
   /** The segment's level with this finding resolved, the others unchanged */
   level: Level;
+}
+
+export interface SystemCompetence {
+  /** Train protection or signalling system IRI (an option of the rule's values) */
+  system: string;
+  valid_until?: string | null;
 }
 
 export interface Train {
@@ -449,6 +571,16 @@ export interface Vehicle {
   /** ERATV type id when loaded from ERATV */
   eratv?: string | null;
   values?: Record<string, string | number | boolean | string[] | number[]>;
+}
+
+export interface VehicleCompetence {
+  /** Vehicle.id from the user's vehicles */
+  vehicle?: string | null;
+  /** ERATV type id */
+  eratv?: string | null;
+  /** Free text, matched against Vehicle.label */
+  series?: string | null;
+  valid_until?: string | null;
 }
 
 export interface VehicleGroup {

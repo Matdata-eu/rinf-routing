@@ -1,0 +1,29 @@
+# Minimum horizontal curve radius (ported from RINF Atlas): the track's minimum radius is not
+# below the smallest curve the train can negotiate. A radius of 0 says nothing (rr:unknownValue).
+rule: minimumHorizontalRadius
+cases:
+  - expect: pass
+    why: the track's curves are wider than the train needs
+    track: |
+      <urn:track> era:minimumHorizontalRadius 300 .
+    train: {"minimumHorizontalRadius": 150}
+  - expect: fail
+    why: the track has tighter curves than the train can take
+    track: |
+      <urn:track> era:minimumHorizontalRadius 100 .
+    train: {"minimumHorizontalRadius": 150}
+  - expect: unknown
+    why: the track has no radius
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"minimumHorizontalRadius": 150}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:minimumHorizontalRadius 300 .
+    train: {}
+  - expect: unknown
+    why: a radius of 0 (some sidings) says nothing
+    track: |
+      <urn:track> era:minimumHorizontalRadius 0 .
+    train: {"minimumHorizontalRadius": 150}

@@ -77,6 +77,11 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     if (isFilled(value)) values[key] = value!;
     else delete values[key];
     v.values = values;
+    // Changed by the user: no longer ERATV's value.
+    if (v.fromEratv?.includes(key)) {
+      v.fromEratv = v.fromEratv.filter((k) => k !== key);
+      if (!v.fromEratv.length) delete v.fromEratv;
+    }
   }, focusId);
 
   // ---------- inputs per datatype ----------
@@ -163,8 +168,9 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     return h('div', {}, h('label', { for: fid, class: 'sr-only' }, f.param.label), input);
   }
 
-  function card(f: Field, values: Values): HTMLElement {
+  function card(f: Field, values: Values, eratvKeys: string[]): HTMLElement {
     const p = f.param;
+    const fromEratv = eratvKeys.includes(p.key);
     const fid = `vp-${p.key.replace(/[^\w-]/g, '_')}`;
     const cur = values[p.key];
     const filled = isFilled(cur);
@@ -179,8 +185,10 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
       : p.datatype === 'string' ? textInput(f, cur, fid)
         : choiceList(f, cur, fid);
     det.append(
-      h('summary', {}, h('span', { class: 'vcard-name' }, p.label), h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur))),
+      h('summary', {}, h('span', { class: 'vcard-name' }, p.label),
+        h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: 'Taken from the ERATV type: check it' }, 'ERATV') : null)),
       h('div', { class: 'vcard-body' },
+        fromEratv ? h('p', { class: 'muted small' }, 'Taken from the vehicle’s ERATV type. Change it if it does not match this vehicle.') : null,
         comment ? h('p', { class: 'muted small', id: `${fid}-help` }, comment) : h('span', { id: `${fid}-help`, hidden: true }) as HTMLElement,
         input,
         h('details', { class: 'how' }, h('summary', {}, 'How is this checked?'), ...how)));
@@ -207,14 +215,14 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
 
     root.replaceChildren(...[
       h('div', { class: 'veditor-head' }, h('h3', { id: 'veditor-title', class: 'lbl' }, `Vehicle: ${v.label}`), done),
-      v.eratv ? h('p', { class: 'muted small' }, `From ERATV type ${v.eratv}. Check the values: they describe one configuration.`) : null,
+      v.eratv ? h('p', { class: 'muted small' }, `From ERATV type ${v.eratv}.${v.fromEratv?.length ? ` ${v.fromEratv.length} value${v.fromEratv.length === 1 ? ' is' : 's are'} marked ERATV: check them, they describe the configuration as registered.` : ''}`) : null,
       h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'veh-name' }, 'Name'), nameIn),
       h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'veh-note' }, 'Note'), noteIn),
       rules.length
         ? h('p', { class: 'checkable', role: 'status' }, h('b', {}, `${count.can} of ${count.of}`), ' rules can be checked with this vehicle. Fill in only what you know: an empty value is not checked, and the plan says so.')
         : h('p', { class: 'checkable', role: 'status' }, 'The planner’s rules are not loaded, so the fields cannot be shown.'),
       note ? h('p', { class: 'err', role: 'alert' }, note) : null,
-      ...groups.map((g) => h('section', { class: 'vgroup', 'aria-label': g.group }, h('h4', { class: 'vgroup-title' }, g.group), ...g.fields.map((f) => card(f, values)))),
+      ...groups.map((g) => h('section', { class: 'vgroup', 'aria-label': g.group }, h('h4', { class: 'vgroup-title' }, g.group), ...g.fields.map((f) => card(f, values, v.fromEratv ?? [])))),
       unknown.length ? h('p', { class: 'muted small' }, `Also kept, no rule reads them: ${unknown.join(', ')}.`) : null,
     ].filter((x): x is HTMLElement => !!x));
     if (focusId) document.getElementById(focusId)?.focus();

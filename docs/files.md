@@ -45,6 +45,9 @@ Each vehicle is an `era:VehicleType`, as RINF Atlas writes them:
 
 Each value is written with the ERA vehicle property its rule reads (`RuleInfo.vehicle[].path` in
 `/api/meta`); numbers are typed `xsd:integer` or `xsd:decimal` after the parameter's datatype.
+Numbers are in the ERA property's unit, as ERATV publishes them: where the rule uses another
+unit, `era_factor` converts (axle load: ERA kg, rule t, factor 0.001). Export divides by it,
+import and the ERATV fill multiply by it.
 A value with no known property is left out, and the export says which. Until the planner lists
 the properties (#90), Turtle export says so and JSON is the way.
 

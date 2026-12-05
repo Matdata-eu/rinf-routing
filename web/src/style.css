@@ -418,6 +418,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .strip-info p { margin: 0; }
 .strip-findings { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 3px; }
 @media (max-width: 720px) { .route-strip { left: 6px; right: 6px; bottom: 26px; padding: 8px; max-height: 40%; } }
+/* The journey's date and the days the data changes (#94). */
+.date { display: grid; gap: 4px; }
+.date .fld { max-width: 12em; }
+.change-dates { display: grid; gap: 4px; }
+.change-dates .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.date-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; }
+.date-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* Why no route reaches the accepted levels (#157). */
 .diag { display: grid; gap: 8px; margin: 8px 0 14px; padding: 10px 12px; border: 1px solid var(--warn-border); border-left: 4px solid var(--signal); border-radius: 8px; background: var(--surface); }
@@ -471,3 +478,4 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ps-muted { color: var(--muted); font-size: 8.5pt; }
 .ps-foot { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 4px; font-size: 8pt; color: var(--muted); }
 .ps-link { word-break: break-all; font-family: var(--mono); }
+.eratv-tag { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
