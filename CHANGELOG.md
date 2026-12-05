@@ -4,6 +4,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- The rules, the rr: vocabulary, its shapes, the rule cases and the authoring guide now live in
+  the public repository Matdata-eu/rinf-routing-rules (CC BY 4.0). This repository vendors a
+  tagged version (`scripts/sync-rules.sh`, pinned in `rules/PIN`), and CI fails when the copy
+  differs from the pin (#440).
+
 ### Added
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
