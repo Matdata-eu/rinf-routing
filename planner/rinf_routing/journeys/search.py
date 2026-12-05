@@ -196,8 +196,11 @@ def place_segments(leg: Leg, route: Route) -> None:
         seg.from_place_label = route.labels.get(seg.from_place or "")
         seg.to_place_label = route.labels.get(seg.to_place or "")
         seg.infrastructure_manager_label = route.labels.get(seg.infrastructure_manager or "")
+        seg.from_place_uopid = route.uopids.get(seg.from_place or "")
+        seg.to_place_uopid = route.uopids.get(seg.to_place or "")
     leg.places = list(signature(route))
     leg.stops = stops(route)
+    leg.place_uopids = [route.uopids.get(p) for p in leg.places]
 
 
 def _plan_id(keys: Sequence[str]) -> str:

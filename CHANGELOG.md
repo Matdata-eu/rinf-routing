@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Journeys: legs give `place_uopids` next to `places`, and segments `from_place_uopid` and
+  `to_place_uopid`, so the plan can link to RINF Routebook by UOPID (rinf-routebook#55).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).
@@ -22,6 +24,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Driver cover: stretches split at the operational points a leg passes (`Leg.stops`, with
   km and sections of line), so drivers can change inside a merged segment (#385).
+- Fixtureland: an overhead contact line type on every electrified track and the electric
+  locomotive, so the contact line type rule (#334) passes and plain journeys reach level A again.
+- Acceptance: the fixture stack runs without the per-client rate limit, which the scenarios and
+  their warm-ups exceeded (429).
 - Acceptance: warm-ups go on new connections and staging sends six, so every planner worker's
   cache is warm before the timed request (#365).
 - Acceptance: on staging the time budget gates on the time measured on the server, not through

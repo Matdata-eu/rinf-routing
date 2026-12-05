@@ -146,6 +146,16 @@ def test_legs_list_their_stops_with_km_and_the_sections_between():
     assert "_elements" not in leg.model_dump_json()
 
 
+def test_segments_and_legs_carry_the_uopids_the_router_read():
+    """rinf-routebook#55: an OP's IRI holds its UOPID in few countries, so the plan gives it."""
+    r = route("A", "G", "F")
+    r.uopids = {OP + "A": "NO99725", OP + "F": "NOBRG"}
+    leg = search._plan(search.Candidate(r, search.signature(r), 1), {}, "t").legs[0]
+    seg = leg.segments[0]
+    assert (seg.from_place_uopid, seg.to_place_uopid) == ("NO99725", "NOBRG")
+    assert leg.place_uopids == ["NO99725", None, "NOBRG"]
+
+
 def _plan(level: Level, km: float, tier: int, shortest=False):
     r = route("A", "B", km=km, tier=tier)
     p = search._plan(search.Candidate(r, search.signature(r), tier, shortest), {}, "t")

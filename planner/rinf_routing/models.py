@@ -287,6 +287,8 @@ class Segment(_Model):
     from_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     to_place: str | None = None
     to_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
+    from_place_uopid: str | None = Field(default=None, description="The operational point's era:uopid, as published")
+    to_place_uopid: str | None = Field(default=None, description="The operational point's era:uopid, as published")
     country: str | None = None
     infrastructure_manager: str | None = None
     infrastructure_manager_label: str | None = Field(default=None, description="The infrastructure manager's name")
@@ -324,6 +326,11 @@ class Leg(_Model):
         default_factory=list,
         description="The operational points of places with their km and the sections of line between them, "
         "so a driver cover can change drivers at any of them (#385)",
+    )
+    place_uopids: list[str | None] = Field(
+        default_factory=list,
+        description="era:uopid of each of places, in the same order (null where RINF gives none). "
+        "An operational point's IRI does not contain its UOPID in most countries.",
     )
     geometry: dict | None = Field(default=None, description="GeoJSON LineString or MultiLineString")
 
