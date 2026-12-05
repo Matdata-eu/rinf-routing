@@ -1,0 +1,71 @@
+# promtool test rules rules.test.yml (CI, #434): the burn-rate alerts fire on a fast burn and
+# stay quiet on a healthy or idle planner.
+rule_files: [rules.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: half the journeys fail for an hour
+    interval: 1m
+    input_series:
+      - series: 'rr_http_requests_total{method="POST",route="/api/journeys",status="200"}'
+        values: '0+50x120'
+      - series: 'rr_http_requests_total{method="POST",route="/api/journeys",status="503"}'
+        values: '0+50x120'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: JourneyErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: page, slo: journeys-errors}
+            exp_annotations:
+              summary: Journeys fail (5xx) fast enough to use the month's 2 % error budget early
+              runbook: docs/operations.md#service-levels
+
+  - name: healthy journeys raise nothing
+    interval: 1m
+    input_series:
+      - series: 'rr_http_requests_total{method="POST",route="/api/journeys",status="200"}'
+        values: '0+100x120'
+      - series: 'rr_http_request_duration_seconds_count{method="POST",route="/api/journeys"}'
+        values: '0+100x120'
+      - series: 'rr_http_request_duration_seconds_bucket{method="POST",route="/api/journeys",le="5"}'
+        values: '0+99x120'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: JourneyErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: JourneyLatencyBudgetBurn
+        exp_alerts: []
+
+  - name: an idle planner raises nothing
+    interval: 1m
+    input_series:
+      - series: 'rr_http_request_duration_seconds_count{method="POST",route="/api/journeys"}'
+        values: '0x120'
+      - series: 'rr_http_request_duration_seconds_bucket{method="POST",route="/api/journeys",le="5"}'
+        values: '0x120'
+      - series: 'rr_http_requests_total{method="POST",route="/api/journeys",status="200"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: JourneyLatencyBudgetBurn
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: JourneyErrorBudgetBurn
+        exp_alerts: []
+
+  - name: most journeys take over 5 s for an hour
+    interval: 1m
+    input_series:
+      - series: 'rr_http_request_duration_seconds_count{method="POST",route="/api/journeys"}'
+        values: '0+100x120'
+      - series: 'rr_http_request_duration_seconds_bucket{method="POST",route="/api/journeys",le="5"}'
+        values: '0+10x120'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: JourneyLatencyBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: page, slo: journeys-latency}
+            exp_annotations:
+              summary: Journeys over 5 s use the month's latency budget early
+              runbook: docs/operations.md#service-levels

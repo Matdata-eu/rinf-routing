@@ -70,6 +70,13 @@ NETWORK_BUILT_AT = Gauge(
     multiprocess_mode="mostrecent",
 )
 
+NETWORK_BUILD_REJECTED = Gauge(
+    "rr_network_build_rejected",
+    "1 when the last network build was rejected as clearly worse than the network in use (#431)",
+    ["env"],
+    multiprocess_mode="mostrecent",
+)
+
 # Search timings that become metrics; the others (train_<id>, ...) name what the user sent.
 STAGES = {
     "snap": "snap",
@@ -96,6 +103,10 @@ def observe_network(env: str, seconds: float | None, built_at: str | None) -> No
         except ValueError:
             return
         NETWORK_BUILT_AT.labels(env).set((when if when.tzinfo else when.replace(tzinfo=UTC)).timestamp())
+
+
+def observe_rejected(env: str, rejected: bool) -> None:
+    NETWORK_BUILD_REJECTED.labels(env).set(1 if rejected else 0)
 
 
 def metrics_response() -> Response:
