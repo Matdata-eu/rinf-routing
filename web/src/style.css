@@ -578,6 +578,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cover-gaps { border-left: 4px solid var(--lv-E-ink); background: var(--lv-E-bg); color: var(--lv-E-ink); border-radius: 6px; padding: 8px 10px; }
 .cover-gaps ul { margin: 4px 0 0; padding-left: 18px; }
 .cover-gaps .muted { color: inherit; }
+.cover-gap-more summary { cursor: pointer; text-decoration: underline; width: fit-content; }
+.cover-gap-more ol { margin: 4px 0; padding-left: 28px; }
 .cover-scroll { overflow-x: auto; }
 .cover-table { width: 100%; border-collapse: separate; border-spacing: 0 3px; table-layout: fixed; font-size: 13px; }
 .cover-table col.cover-who { width: 7.5rem; }

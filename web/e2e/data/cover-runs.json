@@ -1,0 +1,21 @@
+{
+ "legs": [{
+  "leg": 0,
+  "required_vehicle": "loco",
+  "stretches": [
+   {"from_place": "Antwerpen", "to_place": "Aachen", "length_km": 171.7, "im": "Infrabel", "language": "nl"},
+   {"from_place": "Aachen", "to_place": "Basel", "length_km": 564.3, "im": "DB InfraGO", "language": "de"},
+   {"from_place": "Basel", "to_place": "Domodossola", "length_km": 208.6, "im": "SBB Infrastructure", "language": "de"},
+   {"from_place": "Domodossola", "to_place": "Milano", "length_km": 145.9, "im": "RFI", "language": "it"}
+  ],
+  "coverage": [
+   {"driver": "d1", "parts": [], "runs": [{"from_stretch": 0, "to_stretch": 1, "ok": true, "reasons": []}, {"from_stretch": 2, "to_stretch": 3, "ok": false, "reasons": ["route_knowledge"]}]},
+   {"driver": "d2", "parts": [], "runs": [{"from_stretch": 0, "to_stretch": 0, "ok": false, "reasons": ["language"]}, {"from_stretch": 1, "to_stretch": 1, "ok": true, "reasons": []}, {"from_stretch": 2, "to_stretch": 2, "ok": false, "reasons": ["system"]}, {"from_stretch": 3, "to_stretch": 3, "ok": false, "reasons": ["language", "system"]}]}
+  ],
+  "cover": [
+   {"driver": "d1", "from_place": "Antwerpen", "to_place": "Basel"}
+  ],
+  "gaps": [],
+  "gap_runs": [{"from_stretch": 2, "to_stretch": 3, "from_place": "Basel", "to_place": "Milano", "length_km": 354.5}]
+ }]
+}

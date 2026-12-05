@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
+  a point with the reasons that stop the drivers there, and opens into its stretches; the table
+  shows one cell per run of stretches with the same answer.
 - Network builds on a TripleTrail shared with RINF Atlas can wait for a build window
   (`RR_BUILD_WINDOW`, `RR_BUILD_TZ`) and pause between stages, backing off while TripleTrail
   answers slowly (`RR_BUILD_PAUSE_S`) (#436).
