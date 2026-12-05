@@ -93,3 +93,15 @@ def test_the_web_fixture_matches_the_contract():
     fixture = Path(__file__).parents[2] / "web" / "src" / "api" / "fixtures" / "network-levels-fixtureland.json"
     out = NetworkLevels.model_validate_json(fixture.read_text())
     assert {f.properties.level for f in out.features} == set(Level)
+
+
+def test_a_tripletrail_error_is_a_502(monkeypatch):
+    from rinf_routing.tripletrail import TripleTrailError
+
+    async def fail(*a, **k):
+        raise TripleTrailError("500: validation failed", 500)
+
+    monkeypatch.setattr(view, "levels", fail)
+    with TestClient(app) as c:
+        r = c.post("/api/network/levels", json={"bbox": [4, 50, 5, 51]})
+        assert r.status_code == 502 and "TripleTrail" in r.json()["detail"]

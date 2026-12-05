@@ -16,10 +16,12 @@ from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
 from .engine.stopgap.reporter import StopgapReporter, TrainValueError
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
-from .journeys import search
+from .journeys import compare, search
 from .meta import MetaBuilder, etag
 from .models import (
     CombinedTrain,
+    CompareRequest,
+    CompareResponse,
     DatasetList,
     Diagnosis,
     Environment,
@@ -35,7 +37,7 @@ from .models import (
 from .network import places, rule_data, sync, validity, view
 from .rules import load_rules
 from .train import TrainError, combine
-from .tripletrail import TripleTrail
+from .tripletrail import TripleTrail, TripleTrailError
 
 
 @asynccontextmanager
@@ -157,6 +159,22 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
 
 
+@app.post("/api/journeys/compare", response_model=CompareResponse)
+async def journeys_compare(req: CompareRequest) -> CompareResponse:
+    """One journey for up to five trains: each train's best plan and level, and the rules whose
+    result differs between them (docs/api.md, #160)."""
+    try:
+        return await compare.compare(req, *_engine())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
 def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:
     snapper, router, reporter = _engine()
     return snapper, StopgapDiagnoser(app.state.tt, router, reporter)
@@ -187,6 +205,8 @@ async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
     except view.BadBox as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     try:
+        # The profile is the same for every tier (only the rules graph differs); tier 2 is any
+        # tier below 5, for which vehicle() writes it and returns its IRI.
         profile = await _engine()[1].vehicle(req.env, req.train, 2) if req.train else None
         out = await view.levels(app.state.tt, req.env, profile, req.bbox, req.date or validity.today(), req.limit)
         return NetworkLevels.model_validate(out)
@@ -194,6 +214,8 @@ async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+    except TripleTrailError as e:  # a query or the SHACL validation failed upstream
+        raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
 
 def _env(env: str) -> str:
