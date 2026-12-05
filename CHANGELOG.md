@@ -4,7 +4,23 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Findings on speed-dependent records (load capabilities, raised pantographs) name only the
+  records at the train's speed, not the slower ones the check skipped (#383).
+
+## [0.4.0] - 2026-12-05
+
+The first release: journeys from A to B with explanations and comparisons, staged journeys,
+and driver analysis (roadmap 0.1.0 to 0.4.0). Verified on PROD data for milestone M1 only
+(Oslo S to Bergen, Antwerp to Milan, #34). M2 (explain and compare), M3 (staged journeys, #218)
+and M4 (driver analysis, #237) pass on the Fixtureland test network but are not yet verified on
+real data; that is part of 1.0.0.
+
 ### Added
+- Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
+  plan's via points, in a new tab. Only the route and the environment go along. Shown when
+  `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of
+  rinf-routebook#55.
 - Journeys: legs give `place_uopids` next to `places`, and segments `from_place_uopid` and
   `to_place_uopid`, so the plan can link to RINF Routebook by UOPID (rinf-routebook#55).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
@@ -27,6 +43,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
+- Driver cover: stretches split at the operational points a leg passes (`Leg.stops`, with
+  km and sections of line), so drivers can change inside a merged segment (#385).
 - Fixtureland: an overhead contact line type on every electrified track and the electric
   locomotive, so the contact line type rule (#334) passes and plain journeys reach level A again.
 - Acceptance: the fixture stack runs without the per-client rate limit, which the scenarios and

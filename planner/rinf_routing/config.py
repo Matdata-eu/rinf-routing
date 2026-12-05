@@ -59,6 +59,14 @@ class Settings:
     max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "2")))
     heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
 
+    def routebook_url(self, env: str) -> str | None:
+        """RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's "Open in Routebook"
+        link (rinf-routebook#55); RR_ROUTEBOOK_URL_<ENV> overrides it for one environment. None
+        when unset or empty, or when not http(s), since the browser puts it in an href."""
+        url = os.environ.get(f"RR_ROUTEBOOK_URL_{env.upper()}")
+        url = (url if url is not None else _env("RR_ROUTEBOOK_URL", "")).strip()
+        return url if url.lower().startswith(("http://", "https://")) else None
+
     def describe_url(self, env: str) -> str | None:
         """RINF Describe's base URL for an environment (RR_DESCRIBE_URL_PROD, RR_DESCRIBE_URL_UAT);
         None when unset or empty."""

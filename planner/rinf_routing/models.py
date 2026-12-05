@@ -14,7 +14,7 @@ from datetime import date as date_type
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 # Request bounds (#289): every list and string a client sends has a ceiling, so one request cannot
 # make the planner build an unbounded query or hold an unbounded body; above it is a 422.
@@ -302,6 +302,20 @@ class Segment(_Model):
     suggestions: list[Suggestion] = Field(default_factory=list, description="Best resulting level first")
 
 
+class Stop(_Model):
+    """An operational point a leg passes, where a driver can change (#385)."""
+
+    place: str = Field(description="IRI of the operational point")
+    km: float = Field(description="Where the leg passes it, from the leg's start")
+    sections: list[str] = Field(
+        default_factory=list, description="Sections of line from the previous stop to this one, in order"
+    )
+    line_ids: list[str] = Field(
+        default_factory=list, description="National line numbers from the previous stop to this one"
+    )
+    _elements: list[str] = PrivateAttr(default_factory=list)  # read by fill_sections, not sent
+
+
 class Leg(_Model):
     train: str = Field(description="Train.id used on this leg")
     level: Level
@@ -310,6 +324,11 @@ class Leg(_Model):
     segments: list[Segment]
     places: list[str] = Field(
         default_factory=list, description="IRIs of the operational points the leg passes, in order, first to last"
+    )
+    stops: list[Stop] = Field(
+        default_factory=list,
+        description="The operational points of places with their km and the sections of line between them, "
+        "so a driver cover can change drivers at any of them (#385)",
     )
     place_uopids: list[str | None] = Field(
         default_factory=list,
@@ -781,6 +800,11 @@ class Environment(_Model):
     describe_url: str | None = Field(
         default=None,
         description="RINF Describe's base URL for this environment, to link an element's page; none when not configured",
+    )
+    routebook_url: str | None = Field(
+        default=None,
+        description="RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's \"Open in Routebook\" link; "
+        "none when not configured, and the link is hidden",
     )
 
 

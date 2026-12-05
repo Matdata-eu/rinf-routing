@@ -4,9 +4,11 @@ each leg, a cover with the fewest drivers, and the gaps.
 Driver records are personal data (ADR 0007): this module only computes. It never logs, stores or
 caches a driver, and no error it raises names one.
 
-- A leg's **stretches** are its segments, consecutive ones merged where nothing a driver needs
+- A leg's **stretches** are the runs between the operational points it passes (its stops; for an
+  older plan without them, its segments), consecutive ones merged where nothing a driver needs
   changes (sections of line, national lines, infrastructure manager, operating language). A
-  driver changes only at the operational point between two stretches.
+  driver changes only at the operational point between two stretches, so at every point where a
+  section of line ends (#385).
 - A driver can take a stretch when every requirement holds; otherwise the reasons say why:
   ``category`` (category B drives trains, Directive 2007/59/EC), ``vehicle`` (a competence for
   the leading traction unit: its vehicle id, ERATV type, or a series matched against its label),
@@ -82,12 +84,69 @@ def leading_vehicle(train: Train) -> Vehicle | None:
     return by_id.get(lead.vehicle) if lead is not None else None
 
 
+@dataclass
+class _Part:
+    """A piece of a leg with what a driver needs on it: a segment, or the run between two stops."""
+
+    from_place: str
+    to_place: str
+    from_km: float
+    to_km: float
+    sections: list[str]
+    line_ids: list[str]
+    im: str | None
+    country: str | None
+
+
+def _parts(leg: Leg) -> list[_Part]:
+    """The runs between consecutive stops, each with the infrastructure manager and country of the
+    segment it lies in, so a driver can change at any stop where something changes (#385). A plan
+    without stops (made before them) gives its segments."""
+    segs = leg.segments
+    if len(leg.stops) < 2 or not segs:
+        return [
+            _Part(
+                s.from_place or "",
+                s.to_place or "",
+                s.from_km,
+                s.to_km,
+                list(s.sections),
+                list(s.line_ids),
+                s.infrastructure_manager,
+                s.country,
+            )
+            for s in segs
+        ]
+
+    def segment_at(km: float):
+        return next((s for s in segs if s.from_km <= km < s.to_km), segs[-1])
+
+    out = []
+    for a, b in zip(leg.stops, leg.stops[1:], strict=False):
+        seg = segment_at((a.km + b.km) / 2)
+        out.append(
+            _Part(
+                a.place,
+                b.place,
+                a.km,
+                b.km,
+                list(b.sections),
+                list(b.line_ids),
+                seg.infrastructure_manager,
+                seg.country,
+            )
+        )
+    out[-1].to_km = max(out[-1].to_km, segs[-1].to_km)  # the leg's end lies past its last stop
+    out[0].from_km = min(out[0].from_km, segs[0].from_km)
+    return out
+
+
 def stretches(leg: Leg, languages: Languages = im_languages.required) -> list[_Stretch]:
     out: list[_Stretch] = []
-    for seg in leg.segments:
-        req = languages(seg.infrastructure_manager, seg.country)
+    for seg in _parts(leg):
+        req = languages(seg.im, seg.country)
         lang = (req.languages, req.level) if req is not None and req.languages else None
-        key = (tuple(seg.sections), tuple(seg.line_ids), seg.infrastructure_manager, lang)
+        key = (tuple(seg.sections), tuple(seg.line_ids), seg.im, lang)
         last = out[-1] if out else None
         if last is not None and _key(last) == key:
             last.model.to_place = seg.to_place or last.model.to_place
@@ -96,12 +155,12 @@ def stretches(leg: Leg, languages: Languages = im_languages.required) -> list[_S
         out.append(
             _Stretch(
                 Stretch(
-                    from_place=seg.from_place or "",
-                    to_place=seg.to_place or "",
+                    from_place=seg.from_place,
+                    to_place=seg.to_place,
                     length_km=round(seg.to_km - seg.from_km, 3),
                     sections=list(seg.sections),
                     line_ids=list(seg.line_ids),
-                    im=seg.infrastructure_manager,
+                    im=seg.im,
                     language="/".join(lang[0]) if lang else None,
                 ),
                 seg.country,
