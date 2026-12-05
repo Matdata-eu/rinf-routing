@@ -237,6 +237,18 @@ rr:maximumDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "maximum deceleration" ;
     rdfs:comment "The train's highest deceleration when braking (m/s²), entered for the whole train (rule maxDeceleration)." .
 
+# ---- braking distance (RINF Atlas atlas:brakingDistance) ----
+
+rr:brakingDistance a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "braking distance" ;
+    rdfs:comment "The train's value is a mean braking deceleration a (m/s²). The braking distance (v/3.6)²/2a from v, the lower of the track's highest rr:speedPath value and the train's rr:speedFrom input, must not exceed the track's value on compat:edgePath (compat:constraint sh:minInclusive). Without either speed, or where rr:caveatPath is true (the infrastructure manager publishes more braking requirements), the result is unknown. Read by the planner's evaluator only: the train profile writes nothing for the rule, so TripleTrail does not filter on it." .
+rr:speedPath a owl:ObjectProperty ; rdfs:label "speed path" ; rdfs:comment "A SHACL path from the track to its speed (km/h), for rr:brakingDistance." .
+rr:speedFrom a owl:ObjectProperty ; rdfs:label "speed from" ; rdfs:comment "The rr:Input holding the train's maximum speed, for rr:brakingDistance." .
+rr:caveatPath a owl:ObjectProperty ; rdfs:label "caveat path" ; rdfs:comment "A SHACL path from the track to a boolean: true makes the result unknown, for rr:brakingDistance." .
+rr:meanBrakingDeceleration a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "mean braking deceleration" ;
+    rdfs:comment "Mean deceleration of the train in a full service brake application, m/s², entered for the whole train (rule brakingDeceleration)." .
+
 # ---- trains, plans and the rest: classes only for now (see docs/architecture.md) ----
 
 rr:Train a owl:Class .

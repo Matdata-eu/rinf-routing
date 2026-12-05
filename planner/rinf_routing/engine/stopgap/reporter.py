@@ -87,6 +87,11 @@ class EvaluatorError(ValueError):
     """A rule the evaluator cannot run (a construct beyond compat:, or a malformed value)."""
 
 
+class TrainValueError(EvaluatorError):
+    """The train's value for a rule is not one it can take (a deceleration of 0, a choice the
+    rule does not have): the request's fault, a 422, not the rules file's."""
+
+
 class _RulesGraph(Graph):
     """The rules graph, read only: its lookups are remembered, since the evaluator asks the same
     ones for every track of a route (a few thousand on a long route)."""
@@ -276,12 +281,14 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if (braking := g.value(node, RR.brakingDistance)) is not None:
+            return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
             return Outcome(PASS, [])  # nothing linked to compare with (a track without a tunnel)
         if g.value(node, RR.requires) == Literal(True):
             # equipment: a train with it accepts every track value, one without it only false
             if any(not isinstance(v, bool) for v in train):
-                raise EvaluatorError(f"{key}: expected true or false")
+                raise TrainValueError(f"{key}: expected true or false")
             if True in train:
                 return Outcome(PASS, self._edge(node, data, focus, path))
             train = [False]
@@ -304,7 +311,7 @@ class Evaluator:
         if kind in _ADMITS:
             nums = [_num(v) for v in train]
             if None in nums:
-                raise EvaluatorError(f"{key}: the train's value {train} is not a number")
+                raise TrainValueError(f"{key}: the train's value {train} is not a number")
             bound = max(nums) if kind in _HIGHEST else min(nums)
             edge_nums = [n for n in map(_num, edge) if n is not None]
             if not edge_nums:
@@ -322,7 +329,7 @@ class Evaluator:
         picked = []
         for v in train:
             if str(v) not in options:
-                raise EvaluatorError(f"{key}: {v!r} is not one of the rule's options")
+                raise TrainValueError(f"{key}: {v!r} is not one of the rule's options")
             picked.append(options[str(v)])
         edge = self._edge(node, data, focus, path)
         anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
@@ -420,6 +427,33 @@ class Evaluator:
         if not seen:
             return UNKNOWN
         return PASS if all(seen) else FAIL
+
+    def _braking(self, b, data: Graph, focus, path, train: list, values, fail_missing: bool, key) -> Outcome:
+        """rr:brakingDistance: the train's value is a mean deceleration a (m/s²); the distance
+        (v/3.6)²/2a from v, the lower of the line speed and the train's maximum speed, must not
+        exceed the track's maximum braking distance."""
+        g = self.g
+        decs = [n for n in map(_num, train) if n is not None]
+        if not decs or min(decs) <= 0:
+            raise TrainValueError(f"{key}: the deceleration must be a number above 0")
+        edge = [_py(t) for t in data.objects(focus, path)]
+        dists = [n for n in map(_num, edge) if n is not None]
+        if not dists:
+            return Outcome(FAIL if fail_missing else UNKNOWN, edge)
+        caveat = g.value(b, RR.caveatPath)
+        if caveat is not None and any(_py(t) is True for t in data.objects(focus, shacl_path(g, caveat))):
+            return Outcome(UNKNOWN, edge)
+        speed_path = shacl_path(g, g.value(b, RR.speedPath))
+        # a line speed of 0 (or none) says nothing about the speed trains run at: left out
+        line = [n for n in (_num(_py(t)) for t in data.objects(focus, speed_path)) if n]
+        source = g.value(b, RR.speedFrom)
+        cv = values.get(str(g.value(source, RR.key))) if source is not None else None
+        own = [n for n in map(_num, _list(cv.value if cv is not None else None)) if n]
+        speeds = ([max(line)] if line else []) + ([min(own)] if own else [])
+        if not speeds:
+            return Outcome(UNKNOWN, edge)
+        need = (min(speeds) / 3.6) ** 2 / (2 * min(decs))
+        return Outcome(FAIL if any(d < need for d in dists) else PASS, edge)
 
     def _records(self, node, data, focus, path, kind, fail_missing, fields, values, key) -> Outcome:
         if kind not in ("hasValue", "in"):

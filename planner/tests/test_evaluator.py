@@ -244,6 +244,14 @@ async def test_reporter_without_any_track_asks_nothing():
     assert await reporter.report("prod", route, train) == {"op A#dep": {}}
 
 
+def test_a_deceleration_of_zero_is_the_trains_fault():
+    """#75 review: the request's value, a 422 in /api/journeys, not a broken rule."""
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    with pytest.raises(TrainValueError):
+        _run("brakingDeceleration", "<urn:track> era:maximumBrakingDistance 1000 .", {"brakingDeceleration": 0})
+
+
 def test_tracks_with_the_same_rule_data_share_a_signature():
     from rdflib import URIRef
 

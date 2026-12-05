@@ -22,6 +22,8 @@ def test_the_shipped_rules_give_their_paths_and_vehicle_predicates():
     assert (Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem")) in chains
     assert (Step(ERA + "wheelSetGauge"),) in chains
     assert (Step(ERA + "trackLoadCapability"), Step(ERA + "loadCapabilityLineCategory")) in chains
+    assert (Step(ERA + "maximumPermittedSpeed"),) in chains  # rr:brakingDistance's speed
+    assert (Step(ERA + "hasAdditionalBrakingInformation"),) in chains
     assert (Step(ERA + "notApplicable"),) in chains  # rr:impliedValue of the tail light rule
     tunnel = Step(ERA + "isPartOf", inverse=True)
     assert (tunnel, Step("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")) in chains  # rr:linked
