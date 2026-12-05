@@ -5,6 +5,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
+  minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
+  `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`
+  (4.10.14). The braking distance no longer takes ERATV's peak deceleration as its mean
+  deceleration (`rr:meanBrakingDeceleration`, entered). Values a train already has keep their
+  keys. Network schema 10.
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
