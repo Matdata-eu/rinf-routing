@@ -152,8 +152,9 @@ rrsh:option sh:path rr:option ;
         sh:property [ sh:path rr:choice ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ,
             [ sh:path rdfs:label ; sh:minCount 1 ; sh:languageIn ( "en" ) ] ,
             [ sh:path sh:order ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ,
-            [ sh:path rr:matches ; sh:nodeKind sh:IRI ] ,
-            [ sh:path rr:maybe ; sh:nodeKind sh:IRI ] ,
+            # an IRI, or a boolean for a yes/no track value (severe weather, rinf-atlas#213)
+            [ sh:path rr:matches ; sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:boolean ] ) ] ,
+            [ sh:path rr:maybe ; sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:boolean ] ) ] ,
             [ sh:path rr:anyTrack ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
         sh:or ( [ sh:path rr:matches ; sh:minCount 1 ] [ sh:path rr:anyTrack ; sh:hasValue true ] ) ;
     ] ;

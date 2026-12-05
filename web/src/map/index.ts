@@ -12,9 +12,9 @@ import { t } from '../i18n';
 
 maplibregl.setWorkerUrl(workerUrl);
 
-/** TripleTrail collections drawn as the RINF network; each is a source layer of the tiles. */
-export const SOL = 'section-of-line';
-export const OP = 'operational-point';
+import { OP, SOL, whenStyle } from './style';
+
+export { OP, SOL, whenStyle } from './style';
 
 /** TripleTrail's tiles for one environment, read through the web server's /tt/{env}/ proxy. */
 export function networkTilesUrl(env: string): string {
@@ -48,12 +48,6 @@ function themed(dark: boolean) {
     : { osm: { 'raster-saturation': -0.35, 'raster-brightness-max': 1, 'raster-contrast': 0 }, sol: '#4a5868', opFill: '#ffffff', opStroke: '#10273f' };
 }
 
-/** Runs fn once the style can take changes. After the first load, 'load' never fires again, so a
- *  style that is busy (layers just removed) is waited for with 'idle'. */
-export function whenStyle(map: maplibregl.Map, fn: () => void) {
-  if (map.isStyleLoaded()) fn();
-  else map.once('idle', fn);
-}
 
 export type RRMap = maplibregl.Map & { setEnv(env: string): void };
 

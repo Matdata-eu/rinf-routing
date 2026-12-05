@@ -145,6 +145,26 @@ jobs:
           ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
             "bash /opt/rinf-routing/deploy/staging/wait-for-network.sh 60 '$RR_DATASETS'"
 
+      # Each planner worker warms itself up before it takes requests (#394). Restart the planner,
+      # time how long it takes to be ready, then time the first journeys on new connections (one
+      # per worker and more), measured inside the planner container, so without the SSH tunnel.
+      - name: First requests after a restart
+        if: steps.token.outputs.present == 'true'
+        env:
+          RR_FIRST_REQUEST_BUDGET_S: ${{ vars.RR_FIRST_REQUEST_BUDGET_S || '10' }}
+        run: |
+          set -o pipefail
+          [[ "$RR_FIRST_REQUEST_BUDGET_S" =~ ^[0-9.]+$ ]] || { echo "budget must be a number" >&2; exit 1; }
+          ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} "set -e
+            cd /opt/rinf-routing
+            compose='docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml'
+            t0=\$(date +%s); \$compose restart planner >/dev/null; \$compose up -d --wait --wait-timeout 600 planner >/dev/null
+            echo \"Planner ready \$(( \$(date +%s) - t0 )) s after the restart.\"; echo
+            workers=\$(\$compose exec -T planner printenv RR_WORKERS)
+            \$compose exec -T planner python -m rinf_routing.warmup --repeat \$(( workers + 2 )) --budget $RR_FIRST_REQUEST_BUDGET_S
+          " | tee first-requests.md
+          { echo "### First requests after a restart (#394)"; cat first-requests.md; } >> "$GITHUB_STEP_SUMMARY"
+
       # Only the planner may raise TripleTrail's timeout (up to 1800 s); nginx refuses a public
       # `timeout` argument on the map API (#342).
       - name: Public timeout is refused
@@ -157,6 +177,12 @@ jobs:
             done
             code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?f=json")
             echo "?f=json -> $code"; [ "$code" = 200 ]'
+
+      # The public face of the stack (#393): headers, refused paths, body limit. The staging
+      # overlay raises nginx's rate limit for the scenarios, so it is not checked here.
+      - name: Hardening checks
+        if: steps.token.outputs.present == 'true'
+        run: ssh -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} 'bash -s' < deploy/check-hardening.sh http://127.0.0.1:8090 --no-rate-limit
 
       - uses: actions/setup-python@v7
         if: steps.token.outputs.present == 'true'

@@ -1,0 +1,38 @@
+# Hot axle box detection (rinf-atlas#214): never fails; a non-compliant detector or a specific case asks for a check.
+rule: hotAxleBox
+cases:
+  - expect: pass
+    why: a vehicle detectable by trackside detectors, on a track whose detector is TSI compliant
+    track: |
+      <urn:track> era:hasHotAxleBoxDetector true ; era:tracksideHabd <urn:habd> . <urn:habd> era:hotAxleBoxDetectorTSICompliant true .
+    train: {"hotAxleBox": ["http://data.europa.eu/949/concepts/axle-monitoring/eratv/Trackside"]}
+  - expect: unknown
+    why: a linked detector states it is not TSI compliant
+    track: |
+      <urn:track> era:hasHotAxleBoxDetector true ; era:tracksideHabd <urn:habd> . <urn:habd> era:hotAxleBoxDetectorTSICompliant false .
+    train: {"hotAxleBox": ["http://data.europa.eu/949/concepts/axle-monitoring/eratv/Trackside"]}
+  - expect: pass
+    why: on-board monitoring needs no check, even at a non-compliant detector
+    track: |
+      <urn:track> era:hasHotAxleBoxDetector true ; era:tracksideHabd <urn:habd> . <urn:habd> era:hotAxleBoxDetectorTSICompliant false .
+    train: {"hotAxleBox": ["http://data.europa.eu/949/concepts/axle-monitoring/eratv/Onboard"]}
+  - expect: unknown
+    why: a specific case where the track has a detector (Austria's "1")
+    track: |
+      <urn:track> era:hasHotAxleBoxDetector "1"^^xsd:boolean .
+    train: {"hotAxleBox": ["http://data.europa.eu/949/concepts/axle-monitoring/eratv/SpecificCase"]}
+  - expect: pass
+    why: a specific case where the track has no detector (Austria's "0")
+    track: |
+      <urn:track> era:hasHotAxleBoxDetector "0"^^xsd:boolean .
+    train: {"hotAxleBox": ["http://data.europa.eu/949/concepts/axle-monitoring/eratv/SpecificCase"]}
+  - expect: unknown
+    why: the track has no value, for a specific case
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"hotAxleBox": ["http://data.europa.eu/949/concepts/axle-monitoring/eratv/SpecificCase"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:hasHotAxleBoxDetector true .
+    train: {}

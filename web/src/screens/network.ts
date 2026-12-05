@@ -2,7 +2,8 @@
 // on it (POST /api/network/levels), with a filter per level. Clicking an edge shows its findings
 // (POST /api/network/edge); two clicks on empty map set a journey's from and to.
 import { addMarker, isNoMap } from '../map/no-map';
-import * as maplibregl from 'maplibre-gl';
+import { afterMap, isPending } from '../map/pending';
+import type * as maplibregl from 'maplibre-gl';
 import { api, type NetworkEdge as EdgeResponse, type NetworkLevels as LevelsResponse } from '../api/client';
 import { findingLevel } from '../ui/plan-text';
 import { getEnv, type Level, type RuleResult, type Train } from '../api/client';
@@ -68,13 +69,13 @@ export const networkScreen: ScreenDef = {
 
     // From and to by clicking the map.
     let ends: maplibregl.LngLat[] = [];
-    const pins: maplibregl.Marker[] = [];
+    const pins: { remove(): void }[] = [];
     const endsText = h('p', { class: 'help', id: 'net-ends' });
     const planBtn = h('button', { type: 'button', class: 'btn pri', disabled: true }, t('net.plan'));
     const clearBtn = h('button', { type: 'button', class: 'btn small', hidden: true }, t('net.clear'));
     const drawEnds = () => {
       pins.splice(0).forEach((m) => m.remove());
-      ends.forEach((ll, i) => pins.push(addMarker(map, new maplibregl.Marker({ element: h('div', { class: `pin ${i ? 'pin-b' : 'pin-a'}`, 'aria-hidden': 'true' }, i ? 'B' : 'A') }).setLngLat(ll))));
+      ends.forEach((ll, i) => pins.push(addMarker(map, (ml) => new ml.Marker({ element: h('div', { class: `pin ${i ? 'pin-b' : 'pin-a'}`, 'aria-hidden': 'true' }, i ? 'B' : 'A') }).setLngLat(ll))));
       const at = (ll: maplibregl.LngLat) => `${fixed(ll.lat, 4)} / ${fixed(ll.lng, 4)}`;
       endsText.textContent = !ends.length ? t('net.endsNone')
         : ends.length === 1 ? t('net.endsOne', { from: at(ends[0]) }) : t('net.endsTwo', { from: at(ends[0]), to: at(ends[1]) });
@@ -161,6 +162,8 @@ export const networkScreen: ScreenDef = {
     function load() {
       clearTimeout(timer);
       if (isNoMap(map)) { status.replaceChildren(h('p', { class: 'note' }, t('net.needsMap'))); return; }
+      // Before MapLibre has loaded there is no view to ask for (#400).
+      if (isPending(map)) { afterMap(map, () => { if (alive) load(); }); return; }
       if (!train) { status.replaceChildren(h('p', {}, t('net.addTrain'))); return; }
       timer = window.setTimeout(() => {
         // The environment is known once the shell has read /api/meta: ask then, never without it.
