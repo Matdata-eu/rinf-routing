@@ -120,10 +120,14 @@ A build:
    in the `routing` dataset;
 3. copies what the rules read from every track (`network/rule_data.py`: for each
    `compat:edgePath` of `rules/rules.ttl`, one CONSTRUCT per step over the union of RINF graphs),
-   with the rules' implied values where RINF states none (derived facts, below), and loads `rules/rules.ttl` as the named graph `http://w3id.org/rinf-routing/graph/rules` of
-   `net-{env}`, which `pgr:rules` names;
-4. writes the edges, the copied rule data and the `pgr:Network` (whose edge query reads only the
-   default graph) into a named graph of `net-{env}` and moves it to the default graph in one
+   with the rules' implied values where RINF states none (derived facts, below), and loads
+   `rules/rules.ttl` as the named graph `http://w3id.org/rinf-routing/graph/rules` of
+   `net-{env}`, which `pgr:rules` names. A path read only for an implied value is copied only
+   where it ends in the value the rule looks for: a track's `era:notApplicable` names dozens of
+   parameters (6.5 M triples on PROD) and the rules look for a few (#136);
+4. writes the edges and the `pgr:Network` (whose edge query reads only the default graph) into a
+   named graph of `net-{env}`, adds the copied rule data to it one query at a time (Graph Store
+   POST, so the build never holds it whole, #136), and moves it to the default graph in one
    update (`network/materialise.py`);
 5. asks TripleTrail for `pgr:networkInfo` on `net-{env}`, which builds and caches the graph and
    reports its size and timings, and keeps the build report and data version in `routing`
@@ -143,7 +147,9 @@ written by `engine/stopgap/profiles.py` (until tripletrail#942): an `rr:TrainPro
 the train's values for the rules' `compat:vehiclePath`s, named by the SHA-256 of those values and
 written only when absent, so the same train reuses TripleTrail's cached filter. A rebuild drops
 the profiles with the old default graph; the next request writes its profile again. On PROD
-(2026-12-04) the build's `rule_data` stats are 2 paths, 3 queries and 742,066 triples, adding about 25 s, and a
+(2026-12-05) the build's `rule_data` stats are 37 paths, 42 queries, 3,828,025 triples and 40,703
+derived ones, adding about 70 s; the whole build takes 330 s, 196 s of it TripleTrail committing
+the move to the default graph, with the build process at 2.5 GB at most. A
 filtered route takes under 0.2 s: Vilnius to Klaipėda routes for a 1520 mm train and not for a
 1435 mm one, Kaunas to Białystok for 1435 mm only, over Rail Baltica.
 

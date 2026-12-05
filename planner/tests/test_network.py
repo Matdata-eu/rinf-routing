@@ -126,6 +126,9 @@ def fake_tripletrail(state: dict) -> TripleTrail:
         if request.method == "PUT":
             state.setdefault("puts", []).append((path.split("/")[1], request.url.params["graph"]))
             return httpx.Response(204)
+        if request.method == "POST" and "graph" in request.url.params:
+            state.setdefault("posts", []).append((path.split("/")[1], request.url.params["graph"]))
+            return httpx.Response(204)
         form = dict(httpx.QueryParams(request.content.decode()))
         if "update" in form:
             state.setdefault("updates", []).append((path.split("/")[1], form["update"]))
@@ -166,6 +169,8 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
         ("routing", "urn:rr:network:prod"),
     }
     assert state["puts"][-1] == ("routing", "urn:rr:network:prod")
+    # The rule data is added to the build graph per query, not held whole (#136).
+    assert state["posts"] and set(state["posts"]) == {("net-prod", "urn:rr:build")}
     assert state["updates"] == [("net-prod", "MOVE <urn:rr:build> TO DEFAULT")]
 
     state["built"] = report.data_version

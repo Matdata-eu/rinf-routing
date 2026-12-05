@@ -18,6 +18,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network: the PROD network build no longer runs out of memory. It copied every parameter each
+  track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
+  rule data at once; it now copies only those and streams the rest to TripleTrail (#136).
 - Routing: an electric-only train is no longer routed over track RINF states as not electrified
   (contact line type `contact-line-systems/40`), and a track that declares red tail lights or
   ETCS not applicable is read as such by the route search too. The network build writes these
