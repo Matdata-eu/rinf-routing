@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
+  A looser tier often runs a few metres shorter through a station track the train cannot use, and
+  the better route was dropped (Voss to Arna, electric: level E instead of B; #276).
 - Journeys: the Reporter reads and evaluates each track once for all the plans of a search, reads
   the curated graph alone, and parses repeated rule data once. Antwerp to Milan on PROD: report
   6.8 s to about 3.2 s. Finding datasets are read in batches, side by side with the datasets used,
