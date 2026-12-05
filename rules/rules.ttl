@@ -542,9 +542,14 @@ lclc:120 rule:maxAxleLoad 25.0 ; rule:maxMassPerMetre 8.8 .
 
 # ---- length and speed ----
 
+# ERA defines era:maxPermittedTrainLength as the TEN-T limit for freight trains without special
+# permission (Regulation (EU) 2024/1679): a planning limit, not a physical one, required on the
+# TEN-T freight network only. A passenger train is not concerned, a longer freight train needs a
+# special permission, and a track without the value publishes no limit (architect,
+# rinf-atlas#161). The usable length of platforms and sidings is TSI OPE's check (#105).
 rule:trainLength a compat:Rule ;
-    rdfs:label "Train length"@en ;
-    rdfs:comment "The track's maximum permitted train length is not below the train's length (m), the sum of its vehicles."@en ;
+    rdfs:label "Freight train length without special permission"@en ;
+    rdfs:comment "The track's maximum length for freight trains without special permission is not below the train's length (m), the sum of its vehicles. A passenger train is not concerned; a longer freight train needs a special permission from the infrastructure manager."@en ;
     rr:key "trainLength" ;
     rr:order 110 ;
     rr:paramGroup "Gauge and dimensions"@en ;
@@ -554,11 +559,30 @@ rule:trainLength a compat:Rule ;
     compat:edgePath era:maxPermittedTrainLength ;
     compat:constraint sh:minInclusive ;
     rr:combineBy rr:Sum ;
+    rr:notApplicableWhen [ rr:key "service" ; rr:value rr:PassengerService ] ;
+    rr:notApplicableReason "It is a passenger train"@en ;
+    rr:whenMissing rr:NotApplicable ;
+    rr:missingReason "RINF publishes no freight length limit here"@en ;
     rr:category rr:Operational ;
     rr:scope rr:AllVehicles ;
-    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
-    sh:message "The maximum train length here is {edge} m and the train is {vehicle} m."@en ;
-    rr:messageWhenMissing "RINF has no maximum train length for this track."@en .
+    rr:mitigation rr:SpecialPermission, rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "Freight trains up to {edge} m run here without special permission and the train is {vehicle} m: it needs a special permission from the infrastructure manager."@en ;
+    rr:messageWhenMissing "RINF publishes no freight length limit for this track."@en .
+
+# An input: not checked on its own, read by rr:notApplicableWhen (the freight train length).
+# Empty: every rule applies.
+rule:service a rr:Input ;
+    rdfs:label "Service"@en ;
+    rdfs:comment "Whether the train is a passenger or a freight train, entered for the whole train. Rules for one service only do not concern the other; when empty every rule applies."@en ;
+    rr:key "service" ;
+    rr:order 100 ;
+    rr:paramGroup "Gauge and dimensions"@en ;
+    rr:group "length" ;
+    compat:vehiclePath rr:service ;
+    rr:option [ rr:choice rr:PassengerService ; rdfs:label "Passenger"@en ; sh:order 1 ] ,
+        [ rr:choice rr:FreightService ; rdfs:label "Freight"@en ; sh:order 2 ] ;
+    rr:combineBy rr:Union ;
+    rr:scope rr:WholeTrain .
 
 # An input: not checked on its own, read by the rules' compat:selectBy sub-rules (rr:key
 # "maxSpeed"): only the load capabilities at a speed of at least the train's apply.
@@ -576,8 +600,9 @@ rule:maxSpeed a rr:Input ;
     rr:scope rr:AllVehicles .
 
 # The braking distance from the line speed (or the train's maximum speed, if lower) at the
-# train's mean deceleration must not exceed the track's maximum braking distance
-# (rr:brakingDistance, read by the planner's evaluator only).
+# train's mean deceleration, after the brake response time and on the track's steepest
+# gradient, must not exceed the track's maximum braking distance (rr:brakingDistance, read by
+# the planner's evaluator only). An estimate (rinf-atlas#164): a pass is "on this estimate".
 rule:brakingDeceleration a compat:Rule ;
     rdfs:label "Braking distance"@en ;
     rdfs:comment "The train's braking distance at its mean braking deceleration (m/s², entered for the whole train), from the line speed or its own maximum speed if lower, does not exceed the track's maximum braking distance."@en ;
@@ -595,14 +620,34 @@ rule:brakingDeceleration a compat:Rule ;
     rr:brakingDistance [
         rr:speedPath era:maximumPermittedSpeed ;
         rr:speedFrom rule:maxSpeed ;
+        # the train keeps its speed while the brakes apply: v·t is added (2 s when not entered,
+        # the low end for passenger brakes)
+        rr:responseFrom rule:brakeResponseTime ;
+        rr:responseDefault 2.0 ;
+        # RINF 1.1.1.1.3.6: the steepest gradient lowers the deceleration by g·i/1000
+        rr:gradientPath era:gradientProfile ;
         rr:caveatPath era:hasAdditionalBrakingInformation ;
     ] ;
     rr:combineBy rr:Min ;
     rr:category rr:Operational ;
     rr:scope rr:WholeTrain ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
-    sh:message "The track allows a braking distance of {edge} m and the train, braking at {vehicle} m/s², needs more, set by {setBy}."@en ;
+    sh:message "The track allows a braking distance of {edge} m and the train, braking at {vehicle} m/s², needs more on this estimate, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no maximum braking distance for this track, no speed to compute the train's from, or the infrastructure manager publishes more braking requirements."@en .
+
+# An input: not checked on its own, read by the braking distance (rr:responseFrom).
+rule:brakeResponseTime a rr:Input ;
+    rdfs:label "Brake response time"@en ;
+    rdfs:comment "The equivalent response time of the train's brakes (s), entered for the whole train: it keeps its speed this long before the mean deceleration applies. Read by the braking distance; 2 s when empty, the low end for passenger trains (long freight trains in G mode take far more)."@en ;
+    rr:key "brakeResponseTime" ;
+    rr:order 215 ;
+    rr:paramGroup "Speed and braking"@en ;
+    rr:unit "s" ;
+    rr:datatype xsd:double ;
+    rr:group "speed" ;
+    compat:vehiclePath rr:brakeResponseTime ;  # ERA has no vehicle type property for it
+    rr:combineBy rr:Max ;
+    rr:scope rr:WholeTrain .
 
 rule:maxDeceleration a compat:Rule ;
     rdfs:label "Maximum deceleration"@en ;
@@ -758,6 +803,21 @@ rule:automaticDroppingDevice a compat:Rule ;
 # 30 only for the emergency brake, 40 under conditions only for the emergency brake, 50 not
 # allowed. "Under conditions" is an rr:maybe: unknown.
 
+# An input: whether the vehicles can prevent the use of the brake (ERATV 4.7.4.2.2). A failure of
+# rule magneticBrake is operational for a train that can switch the brake off where the track does
+# not allow it, and technical for one that cannot (rr:technicalUnless, rinf-atlas#156).
+rule:magneticBrakePrevention a rr:Input ;
+    rdfs:label "Magnetic track brake can be switched off"@en ;
+    rdfs:comment "Whether every vehicle that uses the brake can switch it off where the track does not allow it (TSI OPE Appendix D1). Not checked on its own: without it, rule magneticBrake stays operational; with false, its failure is technical."@en ;
+    rr:key "magneticBrakePrevention" ;
+    rr:order 405 ;
+    rr:paramGroup "Brakes"@en ;
+    rr:group "brakes" ;
+    rr:datatype xsd:boolean ;
+    compat:vehiclePath era:hasMagneticBrakePrevention ;
+    rr:combineBy rr:All ;
+    rr:scope rr:AllVehicles .
+
 rule:magneticBrake a compat:Rule ;
     rdfs:label "Magnetic track brake"@en ;
     rdfs:comment "A track that does not allow a magnetic track brake, or allows it only for the emergency brake, is not for a train whose vehicles use one beyond that."@en ;
@@ -774,11 +834,27 @@ rule:magneticBrake a compat:Rule ;
         [ rr:choice rr:BrakeService ; rdfs:label "Service and emergency brake"@en ; sh:order 3 ;
             rr:matches mb:10 ; rr:maybe mb:20 ; rr:pathValue true ] ;
     rr:combineBy rr:Union ;
+    rr:technicalUnless rule:magneticBrakePrevention ;
     rr:category rr:Operational ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
     sh:message "The track allows the magnetic track brake as {edge} and the train uses it as {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF does not say whether this track allows a magnetic track brake."@en .
+
+# An input: whether the vehicles can prevent the use of the brake (ERATV 4.7.4.1.2). A failure of
+# rule eddyCurrentBrake is operational for a train that can switch the brake off where the track does
+# not allow it, and technical for one that cannot (rr:technicalUnless, rinf-atlas#156).
+rule:eddyCurrentBrakePrevention a rr:Input ;
+    rdfs:label "Eddy current brake can be switched off"@en ;
+    rdfs:comment "Whether every vehicle that uses the brake can switch it off where the track does not allow it (TSI OPE Appendix D1). Not checked on its own: without it, rule eddyCurrentBrake stays operational; with false, its failure is technical."@en ;
+    rr:key "eddyCurrentBrakePrevention" ;
+    rr:order 415 ;
+    rr:paramGroup "Brakes"@en ;
+    rr:group "brakes" ;
+    rr:datatype xsd:boolean ;
+    compat:vehiclePath era:hasEddyCurrentBrakePrevention ;
+    rr:combineBy rr:All ;
+    rr:scope rr:AllVehicles .
 
 rule:eddyCurrentBrake a compat:Rule ;
     rdfs:label "Eddy current brake"@en ;
@@ -796,11 +872,27 @@ rule:eddyCurrentBrake a compat:Rule ;
         [ rr:choice rr:BrakeService ; rdfs:label "Service and emergency brake"@en ; sh:order 3 ;
             rr:matches ecb:10 ; rr:maybe ecb:20 ; rr:pathValue true ] ;
     rr:combineBy rr:Union ;
+    rr:technicalUnless rule:eddyCurrentBrakePrevention ;
     rr:category rr:Operational ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
     sh:message "The track allows the eddy current brake as {edge} and the train uses it as {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF does not say whether this track allows an eddy current brake."@en .
+
+# An input: whether the vehicles can prevent the use of the brake (ERATV 4.7.4.3.2). A failure of
+# rule regenerativeBrake is operational for a train that can switch the brake off where the track does
+# not allow it, and technical for one that cannot (rr:technicalUnless, rinf-atlas#156).
+rule:regenerativeBrakePrevention a rr:Input ;
+    rdfs:label "Regenerative brake can be switched off"@en ;
+    rdfs:comment "Whether every vehicle that uses the brake can switch it off where the track does not allow it (TSI OPE Appendix D1). Not checked on its own: without it, rule regenerativeBrake stays operational; with false, its failure is technical."@en ;
+    rr:key "regenerativeBrakePrevention" ;
+    rr:order 425 ;
+    rr:paramGroup "Brakes"@en ;
+    rr:group "brakes" ;
+    rr:datatype xsd:boolean ;
+    compat:vehiclePath era:hasRegenerativeBrakePrevention ;
+    rr:combineBy rr:All ;
+    rr:scope rr:RaisedPantographs .
 
 rule:regenerativeBrake a compat:Rule ;
     rdfs:label "Regenerative brake"@en ;
@@ -818,6 +910,7 @@ rule:regenerativeBrake a compat:Rule ;
         [ rr:choice rr:BrakeService ; rdfs:label "Used"@en ; sh:order 2 ;
             rr:matches regb:10 ; rr:maybe regb:20 ; rr:pathValue true ] ;
     rr:combineBy rr:Union ;
+    rr:technicalUnless rule:regenerativeBrakePrevention ;
     rr:category rr:Operational ;
     rr:scope rr:RaisedPantographs ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;

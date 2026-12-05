@@ -186,3 +186,30 @@ def test_parse_nt_reads_what_rdflib_reads():
     ours = Graph(store="SimpleMemory")
     parse_nt(text, ours)
     assert isomorphic(ours, Graph().parse(data=text, format="nt"))
+
+
+async def test_a_section_takes_only_the_tracks_valid_on_the_plan_date():
+    """#303: two versions of a section (RINF republishes a network) are no parallel tracks."""
+    from pathlib import Path
+
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+
+    ttl = """PREFIX rr: <http://w3id.org/rinf-routing/ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+<urn:e1> rr:level "sol" ; rr:source "a" ; rr:target "b" ; rr:track <urn:t-old> ;
+    rr:validUntil "2098-12-31"^^xsd:date .
+<urn:e2> rr:level "sol" ; rr:source "a" ; rr:target "b" ; rr:track <urn:t-new> ;
+    rr:validFrom "2099-01-01"^^xsd:date .
+<urn:e3> rr:level "sol" ; rr:source "a" ; rr:target "b" ; rr:track <urn:t-always> .
+"""
+    rules = (Path(__file__).resolve().parents[2] / "rules" / "rules.ttl").read_text()
+    reporter = StopgapReporter(_GraphTT(ttl), rules)
+    assert await reporter._section_tracks("prod", ["urn:t-new"], "2099-06-01") == {
+        "urn:t-new": ["urn:t-always", "urn:t-new"]
+    }
+    assert await reporter._section_tracks("prod", ["urn:t-old"], "2026-12-05") == {
+        "urn:t-old": ["urn:t-always", "urn:t-old"]
+    }
+    assert await reporter._section_tracks("prod", ["urn:t-old"]) == {
+        "urn:t-old": ["urn:t-always", "urn:t-new", "urn:t-old"]
+    }

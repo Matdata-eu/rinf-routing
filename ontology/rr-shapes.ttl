@@ -56,7 +56,7 @@ rrsh:scope sh:path rr:scope ;
 
 rrsh:mitigation sh:path rr:mitigation ;
     sh:minCount 1 ;
-    sh:in ( rr:OtherRoute rr:ReplanTrain rr:TractionChange rr:Transloading rr:ExceptionalTransport rr:CompleteData ) ;
+    sh:in ( rr:OtherRoute rr:SpecialPermission rr:ReplanTrain rr:TractionChange rr:Transloading rr:ExceptionalTransport rr:CompleteData ) ;
     sh:message "A rule has one or more rr:mitigation from ontology/rr.ttl." .
 
 rrsh:group sh:path rr:group ;

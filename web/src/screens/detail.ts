@@ -8,6 +8,8 @@ import { loadJourney } from '../state/journey';
 import { h } from '../ui/dom';
 import { problemBox, problemOf } from '../ui/problem';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
+import { changesPanel } from '../ui/changes';
+import { showClosed } from '../map/closed-layer';
 import { checkedOnlyNote, findingLevel, hm, km, NETWORK, placeOf, segFacts, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
 import { driverCoverPanel } from '../ui/driver-cover';
@@ -59,6 +61,7 @@ function actions(f: Finding, s: Segment): string[] {
   if (f.result === 'unknown') return [t('act.publish', { im })];
   const text: Record<string, string> = {
     other_route: t('act.other_route'),
+    special_permission: t('act.special_permission', { im }),
     traction_change: t('act.traction_change'),
     transloading: t('act.transloading'),
     exceptional_transport: t('act.exceptional_transport', { im }),
@@ -85,6 +88,7 @@ export const detailScreen: ScreenDef = {
     panel.replaceChildren(back, heading, body);
     let alive = true;
     let strip: HTMLElement | null = null;
+    let closedOff: () => void = () => undefined;
     let sheet: HTMLElement | null = null;
     let makeSheet: ((img: string | null) => HTMLElement) | null = null;
     // Ctrl+P works too: the sheet is then built at once, without waiting for a picture of the map.
@@ -94,7 +98,7 @@ export const detailScreen: ScreenDef = {
     addEventListener('beforeprint', beforePrint);
     addEventListener('afterprint', afterPrint);
     const done = () => {
-      alive = false; routes.remove(); legend.remove(); strip?.remove(); map.getContainer().classList.remove('has-strip');
+      alive = false; closedOff(); routes.remove(); legend.remove(); strip?.remove(); map.getContainer().classList.remove('has-strip');
       afterPrint(); removeEventListener('beforeprint', beforePrint); removeEventListener('afterprint', afterPrint);
     };
 
@@ -133,6 +137,8 @@ export const detailScreen: ScreenDef = {
       back.textContent = t('detail.allPlansN', { n: res.plans.length });
       heading.textContent = titles(res.plans).get(plan.id)!;
       routes.set([plan], plan.id).then(() => routes.fit([plan]));
+      closedOff();
+      closedOff = showClosed(map, (res.closed_today ?? []).map((c) => c.element));
       renderPlan(plan, res, example, req);
     }, (e: unknown) => {
       if (!alive) return;
@@ -163,6 +169,12 @@ export const detailScreen: ScreenDef = {
         ims.length ? h('div', { class: 'muted small' }, t('plans.ims', { names: ims.join(', ') })) : null,
         checkedOnlyNote(plan, res.trains_not_searched, req.trains),
         h('div', { class: `summary lv-${plan.level}` }, ...said),
+        changesPanel(plan, res.closed_today ?? [], {
+          date: res.date ?? req.date,
+          element: (iri) => h('a', { href: describeUrl(iri, store.get().env), target: '_blank', rel: 'noopener', title: iri, translate: 'no' }, lastPart(iri), h('span', { class: 'sr' }, ` ${t('detail.newTab')}`)),
+          rule: (key) => ruleLabel({ key, rule: '' } as Finding),
+          show: (s) => routes.highlight(plan, s.from_km, s.to_km),
+        }),
         h('div', { class: 'journey' }, h('span', { translate: 'no' }, currentTitle())),
         example ? h('div', { class: 'note', role: 'status' }, ...rich('detail.example')) : null,
       );
