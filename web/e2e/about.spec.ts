@@ -42,7 +42,10 @@ test('About: what it is, the disclaimer, data versions, links, licence and What\
   await expect(links).toContainText('RINF Routing is offered for evaluation only, not for production use.');
   await expect(links).not.toContainText('Licence');
   await expect(page.locator('#panel a[href*="github.com"]')).toHaveCount(0);
-  await expect(links).toContainText('checked against WCAG 2.1 AA');
+  await links.getByRole('link', { name: 'Accessibility' }).click();
+  await expect(page).toHaveURL(/screen=help.*topic=accessibility/);
+  await expect(page.locator('#help-accessibility')).toContainText('WCAG 2.1 level AA');
+  await page.goBack();
   await links.getByRole('link', { name: 'What stays in this browser' }).click();
   await expect(page).toHaveURL(/screen=help.*topic=privacy/);
   await page.goBack();

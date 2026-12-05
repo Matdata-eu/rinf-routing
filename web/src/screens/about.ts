@@ -59,7 +59,7 @@ export const aboutScreen: ScreenDef = {
       section('links', 'about.links', h('ul', {},
         h('li', {}, ...rich('about.links.atlas', { link: ext(ATLAS, 'RINF Atlas', true) })), // i18n-ok: the product's name
         h('li', {}, ...rich('about.links.privacy', { link: helpLink('privacy', store, t('help.privacy.title')) })),
-        h('li', {}, t('about.links.a11y'))),
+        h('li', {}, ...rich('about.links.a11y', { link: helpLink('accessibility', store, t('help.accessibility.title')) }))),
         // The terms of use: one key, which Mathias's final wording replaces (#421).
         h('p', { class: 'terms' }, t('legal.evaluation'))),
       section('news', 'about.news', ...whatsNew()),

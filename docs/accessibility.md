@@ -1,5 +1,7 @@
 # Accessibility
 
+The app shows this statement as the Help topic "Accessibility" (`#screen=help&topic=accessibility`, linked from About), since the repository is private (#421). Change both together.
+
 RINF Routing aims at [WCAG 2.1](https://www.w3.org/TR/WCAG21/) level AA on every screen.
 
 ## What is checked
@@ -17,9 +19,8 @@ The checks are automated in `web/e2e/a11y.spec.ts`, so CI fails when a change br
 ## Known limits
 
 - **The map.** The map is a picture of the route. Everything it shows is also in the side panel as text: plans, segments, findings and handover places, each with "Show on the map". Points can be typed instead of clicked. The map itself can be moved and zoomed with the keyboard, but a screen reader cannot read its lines.
-- **Network screen.** A section's findings open only by clicking its line on the map, so they cannot be reached with a keyboard yet (#397).
 - **Translations.** Machine translations of the interface may read awkwardly in a screen reader until a native speaker has reviewed them.
 
 ## Reporting a problem
 
-Open an issue at <https://github.com/Matdata-eu/rinf-routing/issues> with the screen, what you tried to do, and your browser and assistive technology (for example NVDA with Firefox, VoiceOver with Safari). Accessibility problems are fixed with the same priority as other bugs.
+Tell Matdata, with the screen, what you tried to do, and your browser and assistive technology (for example NVDA with Firefox, VoiceOver with Safari). Accessibility problems are fixed with the same priority as other bugs.
