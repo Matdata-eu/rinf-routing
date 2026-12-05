@@ -493,6 +493,44 @@ checks results, not speed.
    the edge job.
 4. When it holds, remove the workaround's code and its setting, and file the swap in #36.
 
+## Dependency scanning
+
+`.github/workflows/security.yml` (#432) runs [Trivy](https://trivy.dev) on:
+
+- **the lock files**: `planner/uv.lock` and `web/package-lock.json` without dev dependencies
+  (the bundle nginx serves);
+- **the images**: the planner and web images built from the PR, which hold what really runs (the
+  planner image installs from `pyproject.toml`, so its Python packages may be newer than
+  `uv.lock`; the web image holds nginx and Alpine).
+
+It runs on PRs that change `pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`, a
+Dockerfile, the allowlist or the workflow, every Monday at 05:17 UTC on main, and by hand. A
+**HIGH or CRITICAL finding with a fixed version fails the job**. Every finding, of any severity,
+is listed in the job summary. The images job also keeps CycloneDX SBOMs of the images it built
+as the artifact `sbom` (30 days).
+
+Both images upgrade their base image's OS packages when built (`apt-get upgrade`,
+`apk upgrade`), and the planner image drops pip after installing, since the libraries pip
+vendors (urllib3, msgpack) are flagged on their own and pip is not needed at run time.
+
+**A finding that can't be fixed yet** (the fix breaks something, or the vulnerable code is not
+reachable) goes in `.trivyignore.yaml` with its id, the package, a statement with the reason and
+issue number, and `expired_at`, the review date, at most three months ahead. After that date
+the finding fails the job again, and someone decides again.
+
+**Releases.** A `v*` tag waits for its published images (`publish.yml`, #417) and its release,
+then attaches `rinf-routing-planner-X.Y.Z.cdx.json` and `rinf-routing-web-X.Y.Z.cdx.json` to the
+release. For a release tagged before this workflow (v0.4.0), run "Security" by hand with input
+`tag`.
+
+**Dependabot** (`.github/dependabot.yml`) proposes updates every Monday, grouped per ecosystem
+(pip, npm, Docker base images, GitHub Actions; minor and patch together, majors one by one), and
+security updates as soon as GitHub knows them.
+
+Trivy runs through `aquasecurity/trivy-action` pinned to a commit, not a tag: in March 2026
+that action's tags 0.0.1 to 0.34.2 were hijacked (CVE-2026-33634). Dependabot keeps the pin up to
+date.
+
 ## Threat model
 
 What the planner exposes and how it is protected. Reviewed for #289.
@@ -510,6 +548,7 @@ What the planner exposes and how it is protected. Reviewed for #289.
 | One address floods the API or the map API | nginx's rate limits per address (`RR_NGINX_API_RATE`, `RR_NGINX_TILE_RATE`), before the planner's own (#393). |
 | An uploaded ERATV file is trusted | Uploads are marked `source: upload` and never answer a lookup (eratv.py). |
 | Memory grows with what clients send | The Reporter's label cache is capped (50,000 concepts). |
+| A dependency or base image has a known vulnerability | The Security workflow scans the lock files and both images on every PR that changes them and weekly on main; a HIGH or CRITICAL finding with a fix fails it. Dependabot proposes updates weekly. Each release carries a CycloneDX SBOM per image (see Dependency scanning, #432). |
 
 **Known risk, until tripletrail#942.** Each distinct train writes a small profile node into
 `net-{env}` (`engine/stopgap/profiles.py`), and the write drops TripleTrail's cached filters for

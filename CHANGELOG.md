@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Security workflow: Trivy scans the lock files and both images on PRs that change dependencies
+  and weekly; a HIGH or CRITICAL finding with a fix fails it, accepted findings go in
+  `.trivyignore.yaml` with a reason and review date. Releases carry a CycloneDX SBOM per image,
+  and Dependabot runs weekly (#432).
 - Build guard: a network build with clearly fewer edges or links, a lost RINF graph or micro
   topology, or fewer connected sample pairs than the last accepted build is rejected before it
   changes anything; the network in use stays. `/readyz` shows the last rejected build, the
