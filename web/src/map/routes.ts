@@ -28,7 +28,7 @@ export function sliceLine(coords: Pos[], f0: number, f1: number): Pos[] {
   return [at(d0), ...coords.filter((_, i) => cum[i] > d0 && cum[i] < d1), at(d1)];
 }
 
-function lines(geom: Record<string, unknown> | null | undefined): Pos[] {
+export function lines(geom: Record<string, unknown> | null | undefined): Pos[] {
   if (!geom) return [];
   if (geom.type === 'LineString') return geom.coordinates as Pos[];
   if (geom.type === 'MultiLineString') return (geom.coordinates as Pos[][]).flat();
