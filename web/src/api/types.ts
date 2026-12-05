@@ -15,6 +15,51 @@ export interface CombinedValue {
   applicable?: boolean;
 }
 
+export interface CompareRequest {
+  /** RINF environment (ADR 0011) */
+  env?: "prod" | "uat";
+  origin: PlaceRef;
+  destination: PlaceRef;
+  via?: PlaceRef[];
+  avoid?: PlaceRef[];
+  /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
+  date?: string | null;
+  /** The trains to compare, up to 5 */
+  trains: Train[];
+  options?: JourneyOptions;
+  /** The user's own facilities (ADR 0015) */
+  facilities?: Facility[];
+}
+
+export interface CompareResponse {
+  request_id: string;
+  /** In the order of the request */
+  trains: CompareTrain[];
+  /** Only the rules whose result differs between the trains, in rules order of first appearance */
+  rules: CompareRule[];
+  timings_ms?: Record<string, number>;
+}
+
+export interface CompareRule {
+  /** Rule IRI */
+  rule: string;
+  /** Rule characteristic key; the web names it from RuleInfo */
+  key: string;
+  /** Per Train.id, the rule's worst result on that train's best plan (pass when it found nothing) */
+  results: Record<string, RuleResult>;
+}
+
+export interface CompareTrain {
+  /** Train.id */
+  train: string;
+  /** The best plan's level; null when no route was found */
+  level: Level | null;
+  /** The train's best plan (rank 1 of its search) */
+  plan?: Plan | null;
+  /** True when no plan reaches the accepted level; diagnose with this train first */
+  diagnosis_available?: boolean;
+}
+
 /** What the via and avoid places cost a plan (#155): the best route without them. */
 export interface ConstraintCost {
   /** Level of the best route without via and avoid places */
