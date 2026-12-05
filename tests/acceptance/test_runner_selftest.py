@@ -75,3 +75,33 @@ def test_request_validates_against_the_planner_models():
         body = to_request({"origin": "FXA", "destination": "FXB", "train": tid}, load_trains()["fixture"], "fixture")
         models.JourneyRequest.model_validate(body)
     models.JourneyResponse.model_validate(GOOD)
+
+
+FX16 = next(s for s in load_scenarios() if s["id"] == "FX-16")
+LENGTH_FAIL = {"rule": "http://w3id.org/rinf-routing/rules#trainLength", "key": "trainLength",
+               "result": "fail", "category": "operational", "derogable": False,
+               "passes_with": {"constraint": "at_most", "values": ["400.0"]},
+               "message": "The track allows 400 m and the train is 600 m long."}
+LENGTH_SUGGESTION = {"rule": LENGTH_FAIL["rule"], "key": "trainLength", "kind": "vehicle", "level": "A",
+                     "passes_with": {"constraint": "at_most", "values": ["400.0"]}}
+
+
+def fx16_answer(suggestion):
+    s = seg(1, "B", "D", [LENGTH_FAIL])
+    s["suggestions"] = [suggestion] if suggestion else []
+    return {"request_id": "t", "plans": [plan(1, "C", True, 20, [seg(0, "A", "B"), s])]}
+
+
+def test_segment_suggestion_passes_and_numbers_compare_as_numbers():
+    check(from_response(fx16_answer(LENGTH_SUGGESTION)), FX16["expect"], elapsed=0.1)
+
+
+@pytest.mark.parametrize(
+    "suggestion",
+    [None, {**LENGTH_SUGGESTION, "level": "B"}, {**LENGTH_SUGGESTION, "kind": "data"},
+     {**LENGTH_SUGGESTION, "passes_with": {"constraint": "at_most", "values": ["350"]}}],
+    ids=["missing", "wrong-level", "wrong-kind", "wrong-bound"],
+)
+def test_wrong_segment_suggestion_fails(suggestion):
+    with pytest.raises(AssertionError):
+        check(from_response(fx16_answer(suggestion)), FX16["expect"], elapsed=0.1)
