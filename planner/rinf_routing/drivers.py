@@ -30,12 +30,14 @@ from datetime import date as Date
 from . import im_languages
 from .im_languages import Required
 from .models import (
+    CoverageRun,
     CoverPart,
     CoverRequest,
     CoverResponse,
     Driver,
     DriverCoverage,
     DriverReason,
+    GapRun,
     GroupKind,
     Leg,
     LegCover,
@@ -181,14 +183,13 @@ def _key(s: _Stretch) -> tuple:
     return (tuple(m.sections), tuple(m.line_ids), m.im, (s.languages, s.level) if s.languages else None)
 
 
-def _knows(driver: Driver, s: _Stretch, leg_places: Sequence[str], day: str) -> DriverReason | None:
+def _knows(driver: Driver, s: _Stretch, order: dict[str, int], day: str) -> DriverReason | None:
     """None when the driver knows the stretch: the route between two operational points of the
     leg that enclose it, or every section of line (by section, or all its national lines in its
     country). ``expired`` when only knowledge past its date would do."""
     m = s.model
     if not m.sections and not m.line_ids:
         return None  # inside a station or across a border link: nothing to know
-    order = {p: i for i, p in enumerate(leg_places)}
     ends = (order.get(m.from_place), order.get(m.to_place))
 
     def between(k) -> bool:
@@ -268,9 +269,10 @@ def coverage(driver: Driver, strs: Sequence[_Stretch], leg: Leg, v: Vehicle | No
         if r and r not in fixed:
             fixed.append(r)
     parts = []
+    order = {p: i for i, p in enumerate(leg.places)}  # once per driver, not per stretch (#428)
     for i, s in enumerate(strs):
         reasons = list(fixed)
-        for r in (_knows(driver, s, leg.places, day), _language(driver, s)):
+        for r in (_knows(driver, s, order, day), _language(driver, s)):
             if r and r not in reasons:
                 reasons.append(r)
         parts.append(StretchCoverage(stretch=i, ok=not reasons, reasons=reasons))
@@ -305,6 +307,38 @@ def greedy_cover(strs: Sequence[_Stretch], cov: Sequence[DriverCoverage]) -> tup
     return parts, gaps
 
 
+def runs(c: DriverCoverage) -> list[CoverageRun]:
+    """A driver's parts grouped where ok and the reasons stay the same (#428)."""
+    out: list[CoverageRun] = []
+    for p in c.parts:
+        last = out[-1] if out else None
+        if last is not None and last.ok == p.ok and last.reasons == p.reasons and last.to_stretch + 1 == p.stretch:
+            last.to_stretch = p.stretch
+        else:
+            out.append(CoverageRun(from_stretch=p.stretch, to_stretch=p.stretch, ok=p.ok, reasons=list(p.reasons)))
+    return out
+
+
+def gap_runs(strs: Sequence[_Stretch], cov: Sequence[DriverCoverage]) -> list[GapRun]:
+    """The stretches nobody can take, grouped where they follow each other (#428)."""
+    out: list[GapRun] = []
+    for i, s in enumerate(strs):
+        if any(c.parts[i].ok for c in cov):
+            continue
+        m = s.model
+        last = out[-1] if out else None
+        if last is not None and last.to_stretch + 1 == i:
+            last.to_stretch, last.to_place = i, m.to_place
+            last.length_km = round(last.length_km + m.length_km, 3)
+        else:
+            out.append(
+                GapRun(
+                    from_stretch=i, to_stretch=i, from_place=m.from_place, to_place=m.to_place, length_km=m.length_km
+                )
+            )
+    return out
+
+
 def cover(req: CoverRequest, languages: Languages = im_languages.required, today: Date | None = None) -> CoverResponse:
     day = req.date or (today or Date.today()).isoformat()
     trains = {t.id: t for t in req.trains}
@@ -315,6 +349,13 @@ def cover(req: CoverRequest, languages: Languages = im_languages.required, today
         strs = stretches(leg, languages)
         cov = [coverage(d, strs, leg, v, day) for d in req.drivers]
         parts, gaps = greedy_cover(strs, cov)
+        grouped = gap_runs(strs, cov)
+        for c in cov:
+            c.runs = runs(c)
+            if req.detail == "runs":
+                c.parts = []
+        if req.detail == "runs":
+            gaps = []
         out.append(
             LegCover(
                 leg=n,
@@ -323,6 +364,7 @@ def cover(req: CoverRequest, languages: Languages = im_languages.required, today
                 coverage=cov,
                 cover=parts,
                 gaps=gaps,
+                gap_runs=grouped,
             )
         )
     return CoverResponse(legs=out)

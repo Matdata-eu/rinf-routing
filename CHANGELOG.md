@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
+  answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
+  Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
 - API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
   marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
   the stability promise and deprecation rules, and CI fails on a breaking change to a stable

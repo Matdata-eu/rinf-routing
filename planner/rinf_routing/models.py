@@ -901,6 +901,11 @@ class CoverRequest(_Model):
     plan: Plan
     trains: list[Train] = Field(min_length=1, max_length=MAX_TRAINS)
     drivers: list[Driver] = Field(max_length=MAX_DRIVERS)
+    detail: Literal["stretches", "runs"] = Field(
+        "stretches",
+        description="stretches: every driver's coverage per stretch (parts) and every gap stretch (gaps), as "
+        "before; runs: only the grouped runs and gap_runs, a fraction of the size with many drivers (#428)",
+    )
 
 
 class Stretch(_Model):
@@ -922,9 +927,21 @@ class StretchCoverage(_Model):
     reasons: list[DriverReason] = Field(default_factory=list)
 
 
+class CoverageRun(_Model):
+    """Consecutive stretches with the same answer for one driver (#428)."""
+
+    from_stretch: int = Field(description="Index of the first stretch in the leg's stretches")
+    to_stretch: int = Field(description="Index of the last stretch, inclusive")
+    ok: bool
+    reasons: list[DriverReason] = Field(default_factory=list)
+
+
 class DriverCoverage(_Model):
     driver: str
-    parts: list[StretchCoverage]
+    parts: list[StretchCoverage] = Field(description="Per stretch; empty when the request asked for detail=runs")
+    runs: list[CoverageRun] = Field(
+        default_factory=list, description="parts grouped where ok and reasons stay the same"
+    )
 
 
 class CoverPart(_Model):
@@ -933,13 +950,26 @@ class CoverPart(_Model):
     to_place: str
 
 
+class GapRun(_Model):
+    """Consecutive stretches nobody can take (#428): one gap from a point to a point."""
+
+    from_stretch: int
+    to_stretch: int = Field(description="Inclusive")
+    from_place: str
+    to_place: str
+    length_km: float
+
+
 class LegCover(_Model):
     leg: int
     required_vehicle: str | None = None
     stretches: list[Stretch]
     coverage: list[DriverCoverage]
     cover: list[CoverPart]
-    gaps: list[Stretch] = Field(default_factory=list)
+    gaps: list[Stretch] = Field(
+        default_factory=list, description="Every stretch nobody can take; empty when the request asked for detail=runs"
+    )
+    gap_runs: list[GapRun] = Field(default_factory=list, description="gaps grouped where they follow each other")
 
 
 class CoverResponse(_Model):
