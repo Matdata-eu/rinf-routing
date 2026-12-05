@@ -1,0 +1,3 @@
+{
+  "default": { "timeout": 120, "maxTimeout": 1800 }
+}

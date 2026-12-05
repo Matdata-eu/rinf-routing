@@ -182,16 +182,21 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
       h('b', { translate: 'no' }, r.label), ` · ${t(r.derogable ? 'veh.ruleKindDerogable' : 'veh.ruleKind', { category: t(r.category === 'technical' ? 'category.technical' : 'category.operational') })} `,
       h('span', { translate: 'no' }, r.help ?? '')));
     const comment = p.comment && !f.rules.some((r) => r.help === p.comment) ? p.comment : null;
+    // A value that only gives an estimate without another one (rr:estimateWithout, PR 326): the
+    // rule's own note, until that other value is entered. Driven by /api/meta, not by rule keys.
+    const estimates = filled ? f.rules.filter((r) => r.estimate_without && r.estimate_note && !isFilled(values[r.estimate_without])) : [];
     const input = p.datatype === 'decimal' || p.datatype === 'integer' ? numberInput(f, cur, fid)
       : p.datatype === 'string' ? textInput(f, cur, fid)
         : choiceList(f, cur, fid);
     det.append(
       h('summary', {}, h('span', { id: `${fid}-name`, class: 'vcard-name', translate: 'no' }, p.label),
-        h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: t('veh.fromEratvTitle'), translate: 'no' }, 'ERATV') : null)),
+        h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: t('veh.fromEratvTitle'), translate: 'no' }, 'ERATV') : null,
+          estimates.length ? h('span', { class: 'tag estimate-tag' }, t('veh.estimate')) : null)),
       h('div', { class: 'vcard-body' },
         fromEratv ? h('p', { class: 'muted small' }, t('veh.fromEratv')) : null,
         comment ? h('p', { class: 'muted small', id: `${fid}-help`, translate: 'no' }, comment) : h('span', { id: `${fid}-help`, hidden: true }) as HTMLElement,
         input,
+        ...estimates.map((r) => h('p', { class: 'estimate-note small', id: `${fid}-estimate-${r.key}` }, h('b', {}, `${t('veh.estimate')}: `), h('span', { translate: 'no' }, r.estimate_note!))),
         h('details', { class: 'how' }, h('summary', {}, t('veh.how')), ...how)));
     return det;
   }

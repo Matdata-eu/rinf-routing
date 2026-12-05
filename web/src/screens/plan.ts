@@ -1,6 +1,7 @@
 // Plan: where from, where to, with what (UI mockups, Main screen). Builds a JourneyRequest; the
 // Plans screen (#30) runs it. Places come from fixtures until /api/places exists. The journey
 // goes into the link (state/journey-link.ts), so a link opens it again, also in another browser.
+import { addMarker } from '../map/no-map';
 import * as maplibregl from 'maplibre-gl';
 import EXAMPLES from '../api/fixtures/example-journeys.json';
 import { placeByCode, placeByIri } from '../api/places';
@@ -142,7 +143,7 @@ export const planScreen: ScreenDef = {
         const ll = v.point ?? (v.place?.lon != null && v.place.lat != null ? { lon: v.place.lon, lat: v.place.lat } : null);
         if (!ll) continue;
         const el = h('div', { class: `pin ${cls}`, 'aria-hidden': 'true' }, text);
-        markers.push(new maplibregl.Marker({ element: el }).setLngLat([ll.lon, ll.lat]).addTo(map));
+        markers.push(addMarker(map, new maplibregl.Marker({ element: el }).setLngLat([ll.lon, ll.lat])));
       }
     };
 

@@ -23,6 +23,7 @@ services:
             --dataset routing --dataset atlas
             --union-default-graph prod --union-default-graph uat
             --allowed-host tripletrail --timeout 120
+            --limits /etc/tripletrail/limits.json
             --base-path /tt
             --text-properties "*=http://data.europa.eu/949/opName"
             --text-properties "*=http://data.europa.eu/949/uopid"
@@ -34,6 +35,9 @@ services:
       - "127.0.0.1:${RR_TRIPLETRAIL_PORT:-7879}:7878"
     volumes:
       - tripletrail:/data
+      # 120 s for a request that asks for no timeout (the map API through nginx), up to 1800 s
+      # for one that asks: the planner always asks, a network build for its long steps (#340)
+      - ./deploy/tripletrail-limits.json:/etc/tripletrail/limits.json:ro
 
   # RINF Atlas's worker image, unchanged (ADR 0002): polls ERA, loads changed graphs,
   # validates them, runs ERATV lookups.

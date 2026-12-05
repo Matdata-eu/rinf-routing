@@ -37,10 +37,13 @@ async def test_tripletrail_urls():
         tt = TripleTrail(Settings(tripletrail_url=base), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
         assert await tt.select("prod", "SELECT * {}") == [{"x": "1"}]
         await tt.update("routing", "INSERT DATA {}")
+        await tt.update("net-prod", "MOVE <urn:a> TO DEFAULT", timeout=900)
         assert await tt.healthy()
+        # every call asks TripleTrail for its own timeout: the planner's 30 s, or a build's 900 (#340)
         assert seen == [
-            ("POST", "http://tt:7878/prod/query"),
-            ("POST", "http://tt:7878/routing/update"),
+            ("POST", "http://tt:7878/prod/query?timeout=30"),
+            ("POST", "http://tt:7878/routing/update?timeout=30"),
+            ("POST", "http://tt:7878/net-prod/update?timeout=900"),
             ("GET", "http://tt:7878/$/ready"),
         ]
 

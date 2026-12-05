@@ -4,11 +4,20 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Network build: TripleTrail cut every request at 120 s, so a PROD rebuild on staging failed at
+  its final MOVE (about 7M triples, minutes long) and started again, for ever. Each planner call
+  now asks TripleTrail for its own timeout (API requests `RR_TIMEOUT_S`, the build 900 s), which
+  `deploy/tripletrail-limits.json` allows up to 1800 s; the map API keeps 120 s. The build logs
+  each stage with its duration (#340).
+
 ### Added
 - Web: an About page (what the app is, who makes it, data sources and the loaded data versions,
   links, a licence placeholder) with What's new from CHANGELOG.md, and a dot on About after an
   update. A disclaimer to acknowledge on the first visit says the plans do not replace an RU's
   route compatibility check (#338).
+- Web: the vehicle editor marks a value as an estimate while the value it needs as well is
+  missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
 - Web: the train editor has a brake response time (s) for the whole train, used by the braking
   distance estimate; empty means the planner's 2 s (#315).
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and
@@ -19,7 +28,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   750 V DC third rail (rinf-atlas#155). The vehicle's value is `rr:contactLineSystemType`: ERA
   defines the property only for the track's contact line. Network schema 19.
 
+### Changed
+
+- Web: the performance budget counts the best of up to three Lighthouse runs per screen
+  instead of the median, and stops once a run is within budget, so runner noise no longer fails
+  unrelated PRs (#329).
+
 ### Fixed
+- Web: in a browser without WebGL the app no longer stops before it starts. The map area says the
+  map needs WebGL; planning, plans, trains, drivers and help work without it, and the network
+  view says it needs the map (#328).
 - Rules: a track that says its energy supply system or contact line does not apply
   (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
   electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).

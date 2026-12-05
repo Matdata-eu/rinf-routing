@@ -1,6 +1,7 @@
 // Network view (#159): every edge in the map view coloured by the level the chosen train reaches
 // on it (POST /api/network/levels), with a filter per level. Clicking an edge shows its findings
 // (POST /api/network/edge); two clicks on empty map set a journey's from and to.
+import { addMarker, isNoMap } from '../map/no-map';
 import * as maplibregl from 'maplibre-gl';
 import { api, type NetworkEdge as EdgeResponse, type NetworkLevels as LevelsResponse } from '../api/client';
 import { findingLevel } from '../ui/plan-text';
@@ -73,7 +74,7 @@ export const networkScreen: ScreenDef = {
     const clearBtn = h('button', { type: 'button', class: 'btn small', hidden: true }, t('net.clear'));
     const drawEnds = () => {
       pins.splice(0).forEach((m) => m.remove());
-      ends.forEach((ll, i) => pins.push(new maplibregl.Marker({ element: h('div', { class: `pin ${i ? 'pin-b' : 'pin-a'}`, 'aria-hidden': 'true' }, i ? 'B' : 'A') }).setLngLat(ll).addTo(map)));
+      ends.forEach((ll, i) => pins.push(addMarker(map, new maplibregl.Marker({ element: h('div', { class: `pin ${i ? 'pin-b' : 'pin-a'}`, 'aria-hidden': 'true' }, i ? 'B' : 'A') }).setLngLat(ll))));
       const at = (ll: maplibregl.LngLat) => `${fixed(ll.lat, 4)} / ${fixed(ll.lng, 4)}`;
       endsText.textContent = !ends.length ? t('net.endsNone')
         : ends.length === 1 ? t('net.endsOne', { from: at(ends[0]) }) : t('net.endsTwo', { from: at(ends[0]), to: at(ends[1]) });
@@ -159,6 +160,7 @@ export const networkScreen: ScreenDef = {
     let levelsCtl: AbortController | null = null;
     function load() {
       clearTimeout(timer);
+      if (isNoMap(map)) { status.replaceChildren(h('p', { class: 'note' }, t('net.needsMap'))); return; }
       if (!train) { status.replaceChildren(h('p', {}, t('net.addTrain'))); return; }
       timer = window.setTimeout(() => {
         // The environment is known once the shell has read /api/meta: ask then, never without it.
