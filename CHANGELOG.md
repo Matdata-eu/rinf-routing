@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: the vehicle editor marks a value as an estimate while the value it needs as well is
+  missing (axle load without mass per metre), with the rule's note from `/api/meta` (#330).
 - Web: the train editor has a brake response time (s) for the whole train, used by the braking
   distance estimate; empty means the planner's 2 s (#315).
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and
@@ -22,6 +24,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   unrelated PRs (#329).
 
 ### Fixed
+- Web: in a browser without WebGL the app no longer stops before it starts. The map area says the
+  map needs WebGL; planning, plans, trains, drivers and help work without it, and the network
+  view says it needs the map (#328).
 - Rules: a track that says its energy supply system or contact line does not apply
   (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
   electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).
