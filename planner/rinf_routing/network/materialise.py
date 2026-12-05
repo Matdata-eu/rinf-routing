@@ -45,6 +45,7 @@ class Edge:
     speed: float | None = None
     link: str | None = None
     geom: str | None = None  # WKT LINESTRING from source to target
+    ops: tuple[str, ...] = ()  # operational points placed on the micro element the edge enters
     valid_from: str | None = None  # ISO date, inclusive (validity.py); None: open
     valid_until: str | None = None  # ISO date, inclusive; None: open
 
@@ -68,6 +69,19 @@ async def geometries(
         rows = await tt.select(env, query(name, micro_graphs=graph_list(micro_graphs)), timeout=timeout)
         out.update((r["x"], r["wkt"]) for r in rows if r.get("wkt"))
     return out
+
+
+async def op_elements(
+    tt: TripleTrail, env: str, micro_graphs: list[str], timeout: float | None = None
+) -> dict[str, list[str]]:
+    """The operational points placed on each linear element of the micro graphs."""
+    if not micro_graphs:
+        return {}
+    rows = await tt.select(env, query("op-elements", micro_graphs=graph_list(micro_graphs)), timeout=timeout)
+    out: dict[str, set[str]] = {}
+    for r in rows:
+        out.setdefault(r["e"], set()).add(r["op"])
+    return {e: sorted(ops) for e, ops in out.items()}
 
 
 def linestring(points: list[tuple[float, float]]) -> str | None:
@@ -97,20 +111,22 @@ def edges_from_rows(
     op_coords: Mapping[str, tuple[float, float]] | None = None,
     periods: Mapping[str, Period] | None = None,
     day: str | None = None,
+    element_ops: Mapping[str, list[str]] | None = None,
 ) -> list[Edge]:
     """Edges from the source edge query, with the track behind the micro element each enters;
     an element on several tracks gives one edge per track (ADR 0012). ``geoms`` holds the WKT of
-    elements and sections of line, ``op_coords`` the position of operational points.
+    elements and sections of line, ``op_coords`` the position of operational points and
+    ``element_ops`` the operational points placed on each element.
 
     ``periods`` holds the validity of RINF entities (validity.py): an edge is valid while every
-    entity it names is, and carries that period. With ``day``, only edges valid on it are kept,
-    and of an element's tracks only those valid on it (Germany publishes two versions of a track
-    on the same element)."""
+    entity it names is, and carries that period; an element gives one edge per track version that
+    overlaps it (Germany publishes two versions of a track on the same element). With ``day``,
+    only edges valid on that day are kept."""
     periods = periods or {}
     out = []
     for r in rows:
         period = period_of(row_entities(r), periods)
-        if day and not period.contains(day):
+        if period.empty or (day and not period.contains(day)):
             continue
         base = dict(
             id=r["id"],
@@ -124,6 +140,8 @@ def edges_from_rows(
             valid_until=period.end,
         )
         element = r.get("element")
+        if element and r["c_level"] == "micro" and "#reverse#" not in r["id"]:
+            base["ops"] = tuple((element_ops or {}).get(element, ()))
         if not element:
             out.append(
                 Edge(
@@ -137,6 +155,7 @@ def edges_from_rows(
             continue
         on = sorted(tracks.tracks.get(element, ())) or ([tracks.derived[element]] if element in tracks.derived else [])
         on = [(t, period & periods.get(t, ALWAYS)) for t in on]
+        on = [(t, p) for t, p in on if not p.empty]
         if day:
             on = [(t, p) for t, p in on if p.contains(day)]
         if not on:
@@ -148,12 +167,25 @@ def edges_from_rows(
     return out
 
 
-def edges_from_links(links: list[Link], node_of: dict[int, str]) -> list[Edge]:
+def edges_from_links(
+    links: list[Link], node_of: dict[int, str], periods: Mapping[int, Period] | None = None
+) -> list[Edge]:
     """One edge per arc of a derived link: cost 0, navigable both ways (both arcs). An arc whose
     ends are one vertex (the same point IRI published in two graphs, both on sections of line) is
-    left out: the graphs already meet there."""
+    left out: the graphs already meet there. ``periods`` gives a link's validity (by index)."""
+    periods = periods or {}
     return [
-        Edge(id=f"{node_of[i]}#{j}", source=s, target=t, cost=0.0, reverse_cost=None, level="border", link=node_of[i])
+        Edge(
+            id=f"{node_of[i]}#{j}",
+            source=s,
+            target=t,
+            cost=0.0,
+            reverse_cost=None,
+            level="border",
+            link=node_of[i],
+            valid_from=periods.get(i, ALWAYS).start,
+            valid_until=periods.get(i, ALWAYS).end,
+        )
         for i, link in enumerate(links)
         for j, (s, t) in enumerate(link.arcs)
         if s != t
@@ -178,6 +210,8 @@ def edge_turtle(e: Edge) -> str:
     for p, v in (("track", e.track), ("country", e.country), ("im", e.im), ("link", e.link)):
         if v:
             parts.append(f" ; rr:{p} <{v}>")
+    for op in e.ops:
+        parts.append(f" ; rr:op <{op}>")
     if e.speed is not None:
         parts.append(f" ; rr:speed {_n(e.speed)}")
     if e.valid_from:

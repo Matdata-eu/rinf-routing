@@ -5,7 +5,7 @@ rule filter can tell from the train and the track:
 
 | Tier | Admits | Rules graph |
 |---|---|---|
-| 1 | A | every rule, with ``compat:whenMissing compat:Fail``: a track without a value is left out |
+| 1 | A | every rule and record field, with ``compat:whenMissing compat:Fail``: a track without a value is left out |
 | 2 | A, B | every rule as written (``RULES_GRAPH``): a track without a value passes (unknown) |
 | 3 | A to C | technical rules only: an operational fail passes |
 | 4 | A to D | technical rules that are not derogable: a derogable fail passes |
@@ -112,7 +112,9 @@ def rules(rules_ttl: str, tier: int) -> str | None:
         if not _keeps(g, rule, tier):
             _drop(g, rule)
         elif tier == 1:
-            g.set((rule, COMPAT.whenMissing, COMPAT.Fail))
+            # also each record field: a load capability without a line category is unknown too
+            for node in [rule, *g.objects(rule, COMPAT.field)]:
+                g.set((node, COMPAT.whenMissing, COMPAT.Fail))
     return g.serialize(format="turtle")
 
 

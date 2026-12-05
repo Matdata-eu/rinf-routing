@@ -12,7 +12,7 @@ describes behaviour. ADR 0008 governs changes.
 | `GET /api/places?q=` | done | Operational points by name or code (facilities later) |
 | `GET /api/places/nearest?lon=&lat=` | done | The operational point on the routing network nearest a map position |
 | `POST /api/trains/combine` | done | A train's vehicles combined into one profile, with `set_by` |
-| `POST /api/journeys` | 501 | Ranked plans with legs, segments, findings, geometry |
+| `POST /api/journeys` | done (one train) | Ranked plans with legs, segments, findings, geometry |
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
 | `POST /api/journeys/diagnose` | planned (phase 2) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
@@ -75,7 +75,9 @@ first group, raised pantographs, the last group, or a value entered in `Train.va
 whole train), and `rr:combineBy` makes one value of theirs (docs/rules.md). A value entered in
 `Train.values` always wins. `set_by` names the vehicles without which the value would differ
 (all of them for a sum; each tied vehicle for a tie). `value` is `null` when a vehicle that
-counts has no value: the rule is then not checked. Vehicles with no value in common for a
+counts has no value: the rule is then not checked. `applicable` is `false` (and `value` `null`)
+when the scope selects no group, for example raised pantographs on a diesel train: the rule is
+then not applicable (ADR 0004). Vehicles with no value in common for a
 terms rule give `["urn:rinf-routing:no-common-value"]`, which matches no track.
 
 Errors: 422 when a group names a vehicle the train does not have, or a value has the wrong
@@ -95,8 +97,37 @@ route is always included (`is_shortest: true`), even at level E. Each plan's lev
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
 reaches the level the options accept.
 
-Errors: 422 for an invalid request; 404 when a place cannot be snapped (body names it); 503 when
+Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
+
+How plans are found (ADR 0014, `journeys/search.py`): the five search tiers run at once, each
+asking for 3 routes; tier 5 has no rule filter and its first route is the shortest. Routes that
+pass the same operational points in the same order differ only inside stations, so only the
+shorter is kept (the stricter tier on a tie). Every distinct route is reported, then ranked by
+level, handovers, length and tier. `plan.tier` is the tier that found it. `timings_ms` gives
+`snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
+
+For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
+0.3.0, and `avoid` is not used yet. `date` picks the network of its validity window (ADR 0011, #92).
+
+### Plan structure
+
+A plan has legs (one per train used), a leg has segments, in route order (ADR 0014):
+
+- A **segment** is a run of consecutive edges with the same network level (`micro`, `sol`,
+  `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
+  along the leg; `elements` lists the tracks (or sections without tracks) it covers.
+- `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
+  with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
+  sentence. All results, passes included, come from `/api/journeys/explain`.
+- On a **section of line** the route does not pick a track: the segment takes the running track
+  of the section with the best level, and its sentences end with "(at least one track of this
+  section)". A section without tracks is judged on its own.
+- `segment.from_place` and `to_place` are the first and last operational point of the segment
+  (the last point before, or the first after, when it starts or ends inside a micro element).
+  `leg.places` lists every operational point the leg passes, in order, even inside one segment.
+- Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
+  (`levels.py`). `finding_counts` counts a plan's segments per level.
 
 ## ERATV
 
@@ -117,6 +148,7 @@ them and queues requests. Field names stay camelCase, as in Atlas.
 Errors: 400 for a malformed Type ID or upload, 404 for an unknown type or request, 413 for an
 upload over 5 MB, 429 when 20 requests are already queued, 503 when lookups are turned off.
 Uploads are untrusted: they are converted by the worker and never answer a lookup.
+
 ## GET /api/datasets?env=
 
 Response: `DatasetList`, one `DatasetInfo` per provider graph of `env` (`prod` or `uat`; 404
