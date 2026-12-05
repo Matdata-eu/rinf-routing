@@ -18,7 +18,7 @@ import pytest
 
 from rinf_routing import datasets
 from rinf_routing.config import Settings
-from rinf_routing.network import build, places, rule_data, sync, tiers, validity
+from rinf_routing.network import build, facilities, places, rule_data, sync, tiers, validity
 from rinf_routing.network.queries import HYBRID, PGR, net_dataset
 from rinf_routing.tripletrail import TripleTrail
 
@@ -114,10 +114,11 @@ async def test_the_build_never_writes_the_environment_dataset(tt):
     after = await tt.select(DS, "SELECT ?g (COUNT(*) AS ?n) WHERE { GRAPH ?g { ?s ?p ?o } } GROUP BY ?g")
     assert sorted(map(sorted, (r.items() for r in after))) == sorted(map(sorted, (r.items() for r in before)))
     # The network reads only net-test's default graph; the named graphs there are the rules
-    # graphs pgr:rules reads by name: the rules (issue #44) and those of tiers 1, 3 and 4 (#19).
+    # graphs pgr:rules reads by name: the rules (issue #44) and those of tiers 1, 3 and 4 (#19),
+    # plus the derived facts and the curated facilities (#205).
     named = await tt.select(net_dataset(DS), "SELECT DISTINCT ?g WHERE { GRAPH ?g { ?s ?p ?o } }")
     expected = {rule_data.RULES_GRAPH, *tiers.derived_graphs("")}
-    assert expected <= {r["g"] for r in named} <= expected | {rule_data.DERIVED_GRAPH}
+    assert expected <= {r["g"] for r in named} <= expected | {rule_data.DERIVED_GRAPH, facilities.FACILITIES_GRAPH}
 
 
 async def test_places_and_snapping_on_the_built_network(tt):

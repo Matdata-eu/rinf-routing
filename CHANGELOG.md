@@ -5,10 +5,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- A plan no longer fails when TripleTrail cannot list the datasets it passes: the list is empty.
 - Web, checked against a real Fixtureland journey: place search asks the planner
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
+  to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
@@ -25,6 +28,40 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   handovers. The user's own handover places (name, place, what can happen there) are kept in
   this browser (`rr.facilities`) and sent with a journey that may hand over. The link carries
   the choices as `alt` and `hnd`.
+- Web: accessibility checks (#195). axe checks every screen and the datasets dialog against WCAG
+  2.1 AA in light and dark, and two reflow checks cover 200 % and 400 % zoom. They run with the
+  browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
+  whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
+  the screen.
+- Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
+  transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
+  `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
+  the LHS, and the ports of Koper, Rijeka, Bakar and Trieste). Each network build matches them by
+  UOPID into `net-{env}` (`RR_FACILITIES_PATH`); all seven match on PROD.
+- Web: derive trains in the train builder (#213). The same load with each of my other
+  locomotives, each a new saved train that keeps the load and the traction's count and roles,
+  for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
+  group's kind is labelled Kind, and a vehicle used as traction in one of my trains is offered
+  as traction when added.
+- Web: the Drivers screen (#196). It keeps a table of drivers in this browser, in the Driver
+  shape of ADR 0016: code, optional name, licence category, pool, the vehicles they may drive
+  (own vehicles, ERATV types or series names), route knowledge (sections of line typed or picked
+  on the map, national lines, or every section between two places), the train protection and
+  signalling systems they are trained on, and languages with their level. Drivers can be
+  filtered by pool, removed with undo, and exported and imported as JSON. They are never put in
+  a link.
+- Plans: segments carry their sections of line and national line numbers; a staged plan
+  reports each leg with its own train and takes the worst leg's level (#211).
+- Operating languages of the infrastructure managers (#234, ADR 0016): `data/im-languages.ttl`
+  per country (an entry per IM wins), any one language at CEFR B1, cited to Directive (EU)
+  2016/882, read by `rinf_routing.im_languages` for the driver cover (`RR_IM_LANGUAGES_PATH`).
+  Entries are not yet checked against each IM's Network Statement (`rr:checked false`).
+- Rules: `rr:alsoFits` on a rule says that a vehicle value implies others (a GA vehicle also
+  fits GB and GC); the planner adds them before combining the train. The gauging rule nests
+  G1, GA, GB and GC, so a GC locomotive with GA wagons is a GC train, not one without a common
+  profile (#229).
+- `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
+  edge with the train's level (A to E) on its track, for the Network view.
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by
@@ -33,6 +70,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
   rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
   what would help. The cut places are marked on the map (#157).
+- Web: compare up to five trains on one journey (`POST /api/journeys/compare`): trains as
+  columns, the rules whose result differs as rows, worst first, with each train's best plan
+  level; a cell opens that train's plan. The compared trains go into the link (`cmp`), and the
+  matrix downloads as CSV (#181).
 - Web: the journey's date: today by default, any past or future date, and the days the RINF
   data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
   planner has it). The date goes into the request, the link and the journey's title; Plan

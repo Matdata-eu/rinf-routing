@@ -1,0 +1,23 @@
+# Class B radio (ported from RINF Atlas): an alternative to GSM-R (rr:anyOf).
+rule: legacyRadioSystem
+cases:
+  - expect: pass
+    why: the track's value is one the leading cab has passed
+    track: |
+      <urn:track> era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> .
+    train: {"legacyRadioSystem": ["http://data.europa.eu/949/concepts/legacy-radio-systems/30"]}
+  - expect: fail
+    why: the leading cab has not passed the track's value
+    track: |
+      <urn:track> era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> .
+    train: {"legacyRadioSystem": ["http://data.europa.eu/949/concepts/legacy-radio-systems/40"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"legacyRadioSystem": ["http://data.europa.eu/949/concepts/legacy-radio-systems/30"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> .
+    train: {}

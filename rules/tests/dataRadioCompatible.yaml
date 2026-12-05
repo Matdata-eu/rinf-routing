@@ -1,0 +1,38 @@
+# GSM-R data RSC (ported from RINF Atlas): with the voice RSC one alternative to class B radio (rr:allOf).
+rule: dataRadioCompatible
+cases:
+  - expect: pass
+    why: the track's value is one the leading cab has passed
+    track: |
+      <urn:track> era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> .
+    train: {"dataRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20"]}
+  - expect: fail
+    why: the leading cab has not passed the track's value
+    track: |
+      <urn:track> era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> .
+    train: {"dataRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-data/30"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"dataRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> .
+    train: {}
+  - expect: unknown
+    why: a Not Defined value says nothing about the track
+    track: |
+      <urn:track> era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/10> .
+    train: {"dataRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20"]}
+  - expect: fail
+    why: GSM-R counts only when voice and data both match, and the class B radio is not on the track
+    track: |
+      <urn:track> era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ; era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ; era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> .
+    train: {"voiceRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20"], "dataRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-data/30"], "legacyRadioSystem": ["http://data.europa.eu/949/concepts/legacy-radio-systems/40"]}
+  - expect: pass
+    why: GSM-R data does not match, but the train's class B radio is on the track
+    track: |
+      <urn:track> era:voiceRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20> ; era:dataRadioCompatible <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20> ; era:legacyRadioSystem <http://data.europa.eu/949/concepts/legacy-radio-systems/30> .
+    train: {"voiceRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20"], "dataRadioCompatible": ["http://data.europa.eu/949/concepts/radio-system-compatibilities-data/30"], "legacyRadioSystem": ["http://data.europa.eu/949/concepts/legacy-radio-systems/30"]}
