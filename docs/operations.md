@@ -162,11 +162,10 @@ get 503. Throughput stops at about 3 requests a second.
   own buckets, so a client can get up to twice that.
 - **Planner workers.** Two workers use two of eight vCPU. A third and fourth worker would add
   about 0.5 GiB each and should double the capacity at 10 users, since TripleTrail has room. The
-  image now fixes two (`--workers 2`). Making that a setting is a small follow-up.
+  worker count becomes a setting in #366.
 - **Code.** Long journeys are slow because of the Reporter. Antwerp to Milan evaluates every rule
   for each of 1,848 tracks: about 1.1 s goes to the parse and 0.8 s to the evaluation (#285).
-  The next step is to evaluate each track once per train profile and reuse the result across
-  tiers and trains, which also speeds up compare.
+  #365 keeps each track's data and findings per train until the network is rebuilt.
 
 Budget per server class, for one user with a warm TripleTrail, measured from outside the server:
 
