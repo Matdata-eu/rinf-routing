@@ -490,6 +490,19 @@ export interface NetworkLevelsRequest {
   limit?: number;
 }
 
+export interface NetworkReady {
+  env: string;
+  /** A routing network is built for this environment */
+  built: boolean;
+  data_version?: string | null;
+  /** The build's SCHEMA_VERSION */
+  schema_version?: number | null;
+  /** Built by this planner's SCHEMA_VERSION; else a rebuild is due */
+  current_schema?: boolean;
+  built_at?: string | null;
+  build_seconds?: number | null;
+}
+
 /** One value a vehicle parameter can take (a concept of the ERA code list). */
 export interface ParamValue {
   iri: string;
@@ -542,6 +555,14 @@ export interface Plan {
   network_levels?: NetworkLevel[];
   /** Set when the request's via or avoid places make this plan worse than the best without them */
   constraint_cost?: ConstraintCost | null;
+}
+
+/** GET /readyz (#288): ready when TripleTrail answers and every environment has a network. */
+export interface Ready {
+  status: "ready" | "not_ready";
+  version: string;
+  tripletrail: boolean;
+  networks?: NetworkReady[];
 }
 
 export interface RouteKnowledge {

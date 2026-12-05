@@ -31,6 +31,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
+from ..ops import observe_network
 from ..tripletrail import TripleTrail
 from . import curated, facilities, gate, links, materialise, rule_data, tiers, tracks, validity
 from .queries import (
@@ -243,6 +244,7 @@ async def build(
     report.seconds = round(time.monotonic() - t0, 2)
     await tt.put_graph(routing_dataset, network_graph(env), report_turtle(report), timeout=BUILD_TIMEOUT_S)
     log.info("network %s built in %.1f s: %s", env, report.seconds, json.dumps(asdict(report), sort_keys=True))
+    observe_network(env, report.seconds, report.started_at)
     return report
 
 
