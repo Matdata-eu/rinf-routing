@@ -28,6 +28,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Findings name a concept by its English label ("1435 mm", "GC") instead of its code ("40"),
+  read from the environment's ERA vocabulary and kept between requests (#120).
 - Routing: an electric-only train is no longer routed over track RINF states as not electrified
   (contact line type `contact-line-systems/40`), and a track that declares red tail lights or
   ETCS not applicable is read as such by the route search too. The network build writes these
