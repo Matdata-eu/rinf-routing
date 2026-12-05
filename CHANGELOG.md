@@ -8,6 +8,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner problems read in plain words with what to do: a network still loading after an RINF
   update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
   example journeys find their places in the planner by code, so they work on real data (#411).
+- Network view: a section's findings can be opened without a mouse. "Sections in view" lists the
+  sections on the map, lowest level first, and opens the same findings (#397).
 - Findings on speed-dependent records (load capabilities, raised pantographs) name only the
   records at the train's speed, not the slower ones the check skipped (#383).
 - A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no

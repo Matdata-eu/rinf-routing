@@ -1,6 +1,7 @@
 // Network view (#159): every edge in the map view coloured by the level the chosen train reaches
 // on it (POST /api/network/levels), with a filter per level. Clicking an edge shows its findings
-// (POST /api/network/edge); two clicks on empty map set a journey's from and to.
+// (POST /api/network/edge); two clicks on empty map set a journey's from and to. Without a mouse,
+// "Sections in view" lists the same sections, worst level first, and opens the same findings (#397).
 import { addMarker, isNoMap } from '../map/no-map';
 import { afterMap, isPending } from '../map/pending';
 import type * as maplibregl from 'maplibre-gl';
@@ -21,6 +22,7 @@ const resultText = (r: RuleResult) => t(`result.${r}`);
 const UNKNOWN_TEXT = { get short() { return t('net.unknown'); }, get help() { return t('net.unknownHelp'); } };
 const textOf = (l: NetLevel) => (l === 'unknown' ? UNKNOWN_TEXT : LEVEL_TEXT[l]);
 const RANK: Record<Level, number> = { E: 0, D: 1, C: 2, B: 3, A: 4 };
+type EdgeResponse_ = LevelsResponse['features'][number];
 const shortName = (iri: string) => decodeURIComponent(iri.split(/[/#]/).pop() ?? iri);
 
 /** The train the view starts with: the journey's, else the link's by name, else the first one. */
@@ -57,7 +59,7 @@ export const networkScreen: ScreenDef = {
       ...NET_LEVELS.map((l) => {
         const box = h('input', { type: 'checkbox', id: `net-lvl-${l}`, checked: true }) as HTMLInputElement;
         box.checked = true;
-        box.addEventListener('change', () => { if (box.checked) shown.add(l); else shown.delete(l); layer.filter(shown); });
+        box.addEventListener('change', () => { if (box.checked) shown.add(l); else shown.delete(l); layer.filter(shown); listed = PAGE; drawSections(); });
         const count = h('span', { class: 'muted small net-count' });
         counts.set(l, count);
         const swatch = h('span', { class: `net-swatch${l === 'B' || l === 'unknown' ? ' dash' : ''}`, style: `--c:${l === 'unknown' ? '#9aa5b1' : LEVELS[l].colour}`, 'aria-hidden': 'true' });
@@ -66,6 +68,22 @@ export const networkScreen: ScreenDef = {
 
     const status = h('div', { class: 'net-status', 'aria-live': 'polite' });
     const edgeBox = h('section', { class: 'net-edge', 'aria-live': 'polite', hidden: true });
+
+    // Sections in view, for the keyboard and screen readers (#397): one entry per track, worst
+    // level first, then nearest the map's centre; the level filter applies here too.
+    const PAGE = 10;
+    let listed = PAGE;
+    const secList = h('ul', { class: 'net-sections', 'aria-labelledby': 'net-sections-h' });
+    const secMore = h('button', { type: 'button', class: 'btn small', hidden: true });
+    const secNote = h('p', { class: 'muted small' });
+    const secBox = h('section', { class: 'net-sec-box', hidden: true },
+      h('h3', { id: 'net-sections-h' }, t('net.sections')), secNote, secList, secMore);
+    secMore.addEventListener('click', () => {
+      const first = listed;
+      listed += PAGE * 2;
+      drawSections();
+      (secList.children[first]?.querySelector('button') as HTMLElement | null)?.focus();
+    });
 
     // From and to by clicking the map.
     let ends: maplibregl.LngLat[] = [];
@@ -90,7 +108,7 @@ export const networkScreen: ScreenDef = {
     });
     const journeyBox = h('section', { class: 'net-journey' }, h('h3', {}, t('net.planHere')), endsText, h('div', { class: 'row' }, planBtn, clearBtn));
 
-    panel.replaceChildren(heading, intro, trainField, dateBox.el, legend, status, edgeBox, journeyBox);
+    panel.replaceChildren(heading, intro, trainField, dateBox.el, legend, status, edgeBox, secBox, journeyBox);
     drawEnds();
 
     // The map layer.
@@ -102,7 +120,65 @@ export const networkScreen: ScreenDef = {
       drawEnds();
     });
 
-    function closeEdge() { picked = null; layer.mark(null); edgeBox.hidden = true; edgeBox.replaceChildren(); }
+    /** The list button that opened the findings: focus goes back to it when they close. */
+    let opener: HTMLElement | null = null;
+    function closeEdge() {
+      picked = null;
+      layer.mark(null);
+      const back = edgeBox.contains(document.activeElement) ? opener : null;
+      edgeBox.hidden = true;
+      edgeBox.replaceChildren();
+      opener = null;
+      markListed();
+      if (back?.isConnected) back.focus();
+    }
+
+    function sectionsInView(): EdgeResponse_[] {
+      if (!current) return [];
+      const c = map.getCenter();
+      const near = (f: EdgeResponse_) => {
+        const pts = f.geometry.coordinates;
+        const [x, y] = pts[Math.floor(pts.length / 2)] ?? [c.lng, c.lat];
+        return (x - c.lng) ** 2 + (y - c.lat) ** 2;
+      };
+      const seen = new Set<string>();
+      return current.features
+        .filter((f) => f.properties.track && shown.has(f.properties.level ?? 'unknown'))
+        .map((f) => ({ f, rank: f.properties.level ? RANK[f.properties.level] : 5, d: near(f) }))
+        .sort((a, b) => a.rank - b.rank || a.d - b.d)
+        .filter(({ f }) => !seen.has(f.properties.track!) && !!seen.add(f.properties.track!))
+        .map(({ f }) => f);
+    }
+
+    function drawSections() {
+      const all = sectionsInView();
+      secBox.hidden = !current;
+      secNote.textContent = all.length ? t('net.sectionsHelp') : t('net.sectionsNone');
+      secList.replaceChildren(...all.slice(0, listed).map((f) => {
+        const name = shortName(f.properties.track!);
+        const b = h('button', { type: 'button', class: 'net-sec', 'data-edge': f.id },
+          f.properties.level ? levelBadge(f.properties.level, { short: true }) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short),
+          ' ', h('span', { translate: 'no' }, t('net.track', { name })));
+        b.addEventListener('click', () => {
+          opener = b;
+          openEdge(f.id, f.geometry as GeoJSON.Geometry);
+          (edgeBox.querySelector('h3') as HTMLElement | null)?.focus();
+        });
+        return h('li', {}, b);
+      }));
+      const rest = all.length - listed;
+      secMore.hidden = rest <= 0;
+      if (rest > 0) secMore.textContent = t('net.sectionsMore', { n: Math.min(rest, PAGE * 2) });
+      markListed();
+    }
+
+    /** The open section's entry shows as current. */
+    function markListed() {
+      for (const b of secList.querySelectorAll<HTMLElement>('button[data-edge]')) {
+        if (b.dataset.edge === picked) b.setAttribute('aria-current', 'true');
+        else b.removeAttribute('aria-current');
+      }
+    }
 
     let edgeRun = 0;
     function openEdge(id: string, geom: GeoJSON.Geometry) {
@@ -114,14 +190,18 @@ export const networkScreen: ScreenDef = {
       const title = props?.track ? t('net.track', { name: shortName(props.track) }) : t('net.noTrack');
       const close = h('button', { type: 'button', class: 'btn small', 'aria-label': t('net.closeEdge') }, '✕');
       close.addEventListener('click', closeEdge);
-      const head = h('div', { class: 'net-edge-head' }, h('h3', {}, title), close);
+      const head = h('div', { class: 'net-edge-head' }, h('h3', { tabindex: '-1' }, title), close);
       edgeBox.hidden = false;
-      edgeBox.replaceChildren(head, props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, t('net.checkingEdge')));
-      api.networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) edgeBox.replaceChildren(head, ...edgeDetails(res, props?.level)); }, (e: unknown) => {
+      markListed();
+      // The heading stays in place while the rest is swapped, so focus on it survives (#397).
+      const body = (...nodes: Node[]) => { edgeBox.replaceChildren(head, ...nodes); };
+      const swap = (...nodes: Node[]) => { while (head.nextSibling) head.nextSibling.remove(); head.after(...nodes); };
+      body(props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, t('net.checkingEdge')));
+      api.networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) swap(...edgeDetails(res, props?.level)); }, (e: unknown) => {
         if (!alive || run !== edgeRun) return;
         // 404: an edge id the planner no longer has (the network was rebuilt): ask the view again.
         const p = problemOf(e, { doing: t('net.doingEdge'), notYet: t('net.notYetEdge'), status: { 404: t('net.goneEdge') } });
-        if (p) edgeBox.replaceChildren(head, problemBox(p, () => openEdge(id, geom)));
+        if (p) swap(problemBox(p, () => openEdge(id, geom)));
       });
     }
 
@@ -190,6 +270,8 @@ export const networkScreen: ScreenDef = {
             const n = res.levels?.[l === 'unknown' ? 'none' : l] ?? 0;
             counts.get(l)!.textContent = `(${num(n)})`;
           }
+          listed = PAGE;
+          drawSections();
           const total = res.features.length;
           status.replaceChildren(
             h('p', { class: 'muted small' }, total ? t('net.inView', { n: total, train: tr.label }) : t('net.noneInView')),
