@@ -471,8 +471,22 @@ export interface LevelCount {
   count: number;
 }
 
+/** What this instance offers (#361): a demo sets less than the full service. */
+export interface Limits {
+  /** The most handovers a journey may ask for (options.max_handovers) */
+  max_handovers: number;
+  /** The most trains /api/journeys/compare takes */
+  compare_trains: number;
+  /** Whether /api/drivers/cover answers */
+  drivers: boolean;
+  /** Whether the web app offers its downloads (plans, reports) */
+  exports: boolean;
+}
+
 export interface Meta {
   version: string;
+  /** What this instance offers (#361) */
+  limits?: Limits | null;
   environments: Environment[];
   rules: RuleInfo[];
   /** Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values. */

@@ -808,8 +808,18 @@ class Environment(_Model):
     )
 
 
+class Limits(_Model):
+    """What this instance offers (#361): a demo sets less than the full service."""
+
+    max_handovers: int = Field(description="The most handovers a journey may ask for (options.max_handovers)")
+    compare_trains: int = Field(description="The most trains /api/journeys/compare takes")
+    drivers: bool = Field(description="Whether /api/drivers/cover answers")
+    exports: bool = Field(description="Whether the web app offers its downloads (plans, reports)")
+
+
 class Meta(_Model):
     version: str
+    limits: Limits | None = Field(None, description="What this instance offers (#361)")
     environments: list[Environment]
     rules: list[RuleInfo]
     inputs: list[VehicleParam] = Field(

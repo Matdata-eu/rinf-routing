@@ -11,6 +11,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Deploy files for the public demo on the NUC (#361, deploy/nuc): planner and web from published
+  images next to RINF Atlas, on Atlas's TripleTrail with two more datasets (`net-prod`, `routing`)
+  and the timeout limits. The web image takes the client's address from a trusted reverse proxy
+  (`RR_NGINX_TRUSTED_PROXY`).
+- What an instance offers, as settings (#361): `RR_LIMIT_MAX_HANDOVERS`, `RR_LIMIT_COMPARE_TRAINS`,
+  `RR_DRIVERS` and `RR_EXPORTS`, listed in `/api/meta` under `limits`; past them, 403.
 - Every rule is not applicable where the track or its contact line states `era:notApplicable`
   for the property the rule reads; the network build copies those statements (ADR 0004).
 - Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that

@@ -1,0 +1,39 @@
+# What RINF Atlas's TripleTrail needs to also serve RINF Routing's demo (#361). Copy this file
+# into RINF Atlas's folder on the NUC as docker-compose.override.yml (compose reads it with
+# Atlas's docker-compose.yml), together with deploy/tripletrail-limits.json, then
+# `docker compose up -d tripletrail` there. deploy/nuc/README.md has the steps.
+#
+# Compared with Atlas's own command, this adds only:
+# - the datasets net-prod and routing. RINF Routing's planner writes them; Atlas never reads
+#   them. Its prod, uat and atlas datasets stay exactly as they are. Add net-uat only if the
+#   demo ever plans on UAT.
+# - --limits: requests time out after 120 s, as before, but one may ask for up to 1800 s. The
+#   planner asks for that only for the long steps of a network build (#340); nginx refuses a
+#   public `timeout` argument in both web apps.
+# Each dataset has its own store and caches: a write to net-prod (a network rebuild) does not
+# drop the routing networks or filter caches of prod, nor the other way round.
+#
+# A command here replaces Atlas's: when Atlas changes its TripleTrail command, update this copy.
+services:
+  tripletrail:
+    command: >
+      serve --bind 0.0.0.0:7878 --location /data
+            --dataset prod --dataset uat --dataset atlas
+            --dataset net-prod --dataset routing
+            --union-default-graph prod --union-default-graph uat
+            --allowed-host tripletrail --timeout 120
+            --limits /etc/tripletrail/limits.json
+            --base-path /tt
+            --text-properties "*=http://data.europa.eu/949/kmPostName"
+            --text-properties "*=http://data.europa.eu/949/opName"
+            --text-properties "*=http://data.europa.eu/949/platformId"
+            --text-properties "*=http://data.europa.eu/949/primaryLocationCode"
+            --text-properties "*=http://data.europa.eu/949/primaryLocationName"
+            --text-properties "*=http://data.europa.eu/949/radioNetworkId"
+            --text-properties "*=http://data.europa.eu/949/sidingId"
+            --text-properties "*=http://data.europa.eu/949/signalId"
+            --text-properties "*=http://data.europa.eu/949/trackId"
+            --text-properties "*=http://data.europa.eu/949/tunnelIdentification"
+            --text-properties "*=http://data.europa.eu/949/uopid"
+    volumes:
+      - ./tripletrail-limits.json:/etc/tripletrail/limits.json:ro

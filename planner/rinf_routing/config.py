@@ -10,6 +10,10 @@ def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
 
+def _flag(name: str, default: str) -> bool:
+    return _env(name, default).strip().lower() in ("1", "true", "yes", "on")
+
+
 @dataclass(frozen=True)
 class Settings:
     tripletrail_url: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_URL", "http://tripletrail:7878"))
@@ -58,6 +62,12 @@ class Settings:
     rate_limit_burst: int = field(default_factory=lambda: int(_env("RR_RATE_LIMIT_BURST", "20")))
     max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "2")))
     heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
+    # What a limited instance offers (#361, the public demo): the defaults offer everything, and a
+    # paid service lifts what a demo sets. /api/meta reports them, so the web can say why.
+    limit_max_handovers: int = field(default_factory=lambda: int(_env("RR_LIMIT_MAX_HANDOVERS", "4")))
+    limit_compare_trains: int = field(default_factory=lambda: int(_env("RR_LIMIT_COMPARE_TRAINS", "5")))
+    drivers_enabled: bool = field(default_factory=lambda: _flag("RR_DRIVERS", "1"))
+    exports_enabled: bool = field(default_factory=lambda: _flag("RR_EXPORTS", "1"))
     # Warm-up (#394): journeys each worker plans before it takes requests and after each network
     # build; a missing file or a timeout of 0 turns it off.
     warmup_path: str = field(default_factory=lambda: _env("RR_WARMUP_PATH", "/app/data/warmup.json"))

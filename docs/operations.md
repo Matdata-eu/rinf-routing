@@ -99,11 +99,23 @@ the rate limit uses must come from `X-Forwarded-For`. nginx appends the client's
 image sets this to loopback and the private ranges Docker networks use, where nginx is. Uvicorn
 then takes the right-most entry that is not trusted, which is the address nginx appended, so a
 client cannot choose its own bucket by sending the header. If another proxy (a TLS terminator)
-sits in front of nginx, configure nginx's `real_ip` module for it, or every user shares that
-proxy's bucket. Keep the planner's port unpublished, or published on loopback only as compose
+sits in front of nginx, set `RR_NGINX_TRUSTED_PROXY` (the web image, default loopback only) to
+the address or range it comes from, or every user shares that proxy's bucket. nginx then takes
+the client's address from that proxy's `X-Forwarded-For` (deploy/nuc does this). Keep the planner's port unpublished, or published on loopback only as compose
 does, because a caller inside a trusted range can set the header. The rate-limit defaults depend on how the
 planner is hosted, so set them for a public demo. 30 a minute with a burst of 20 lets a person
 plan freely.
+
+**What an instance offers (#361).** A limited instance, such as the public demo, sets these. Unset,
+the planner offers everything. `/api/meta` lists them under `limits`, so the web app can say why
+something is missing.
+
+| What | Default | Answer |
+|---|---|---|
+| Handovers a journey may ask for (`RR_LIMIT_MAX_HANDOVERS`), on journeys and diagnose | 4 (all) | 403 above it |
+| Trains in a comparison (`RR_LIMIT_COMPARE_TRAINS`) | 5 (all) | 403 above it |
+| Driver analysis (`RR_DRIVERS`) | on | 403 when 0, before the body is read |
+| Downloads in the web app (`RR_EXPORTS`) | on | The web app hides them when 0. The planner has no export endpoint. |
 
 ## Reporter cache
 
