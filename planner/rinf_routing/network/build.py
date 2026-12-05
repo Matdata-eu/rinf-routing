@@ -64,9 +64,12 @@ ROUTING_DATASET = "routing"
 # 11: rinf-atlas#159 a maximum train current of 0 left out of the rule data;
 # 12: rinf-atlas#156 brake prevention inputs in the rules graph;
 # 13: rinf-atlas#164 brake response time and gradient profile for the braking distance;
-# 17: rinf-atlas#155 not electrified from era:notApplicable, contact line type rule (14-16 are
-#     taken by open PRs 319, 321 and 322)
-SCHEMA_VERSION = 17
+# 14: rinf-atlas#161 freight train length: service input, rr:notApplicableWhen, rr:whenMissing;
+# 15: #308 safe consist length on the vehicle as era:safeConsistLengthInformationNecessary;
+# 16: rinf-atlas#162 contact strip material rule (its rule data in net-{env});
+# 17: rinf-atlas#162 specific check paths (rr:checkPath) in the rule data;
+# 18: rinf-atlas#155 not electrified from era:notApplicable, contact line type rule
+SCHEMA_VERSION = 18
 
 
 @dataclass

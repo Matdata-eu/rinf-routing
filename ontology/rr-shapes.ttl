@@ -22,7 +22,14 @@ rrsh:Rule a sh:NodeShape ;
         rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
         rrsh:paramGroup, rrsh:unit, rrsh:datatype, rrsh:requires, rrsh:impliedValue, rrsh:option,
         rrsh:noneFrom, rrsh:linked, rrsh:withoutValue, rrsh:withoutMatches, rrsh:brakingDistance,
-        rrsh:anyOf, rrsh:unknownValue .
+        rrsh:anyOf, rrsh:unknownValue, rrsh:checkMessage .
+
+rrsh:checkMessage sh:path rr:checkMessage ;
+    sh:maxCount 1 ;
+    sh:datatype rdf:langString ;
+    sh:languageIn ( "en" ) ;
+    sh:pattern "^(?:[^{}]|\\{check\\})*$" ;
+    sh:message "rr:checkMessage is one English template; its only placeholder is {check}." .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -56,7 +63,7 @@ rrsh:scope sh:path rr:scope ;
 
 rrsh:mitigation sh:path rr:mitigation ;
     sh:minCount 1 ;
-    sh:in ( rr:OtherRoute rr:ReplanTrain rr:TractionChange rr:Transloading rr:ExceptionalTransport rr:CompleteData ) ;
+    sh:in ( rr:OtherRoute rr:SpecialPermission rr:ReplanTrain rr:TractionChange rr:Transloading rr:ExceptionalTransport rr:CompleteData ) ;
     sh:message "A rule has one or more rr:mitigation from ontology/rr.ttl." .
 
 rrsh:group sh:path rr:group ;
@@ -109,10 +116,9 @@ rrsh:brakingDistance sh:path rr:brakingDistance ;
     sh:maxCount 1 ;
     sh:node [
         sh:property [ sh:path rr:speedPath ; sh:minCount 1 ; sh:maxCount 1 ] ,
-            [ sh:path rr:speedFrom ; sh:maxCount 1 ; sh:class rr:Input ] ,
-            [ sh:path rr:caveatPath ; sh:maxCount 1 ] ;
+            [ sh:path rr:speedFrom ; sh:maxCount 1 ; sh:class rr:Input ] ;
     ] ;
-    sh:message "An rr:brakingDistance has one rr:speedPath, and at most one rr:speedFrom (an rr:Input) and one rr:caveatPath." .
+    sh:message "An rr:brakingDistance has one rr:speedPath, and at most one rr:speedFrom (an rr:Input)." .
 rrsh:paramGroup sh:path rr:paramGroup ;
     sh:minCount 1 ;
     sh:languageIn ( "en" ) ;

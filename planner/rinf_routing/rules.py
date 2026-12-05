@@ -37,11 +37,13 @@ COMBINATIONS = {
 }
 MITIGATIONS = {
     RR.OtherRoute: Mitigation.OTHER_ROUTE,
+    RR.SpecialPermission: Mitigation.SPECIAL_PERMISSION,
     RR.ReplanTrain: Mitigation.REPLAN_TRAIN,
     RR.TractionChange: Mitigation.TRACTION_CHANGE,
     RR.Transloading: Mitigation.TRANSLOADING,
     RR.ExceptionalTransport: Mitigation.EXCEPTIONAL_TRANSPORT,
     RR.CompleteData: Mitigation.COMPLETE_DATA,
+    RR.SpecificCheck: Mitigation.SPECIFIC_CHECK,
 }
 # compat:constraint local name -> kind of value the train carries
 _TERMS = {"hasValue", "in"}
@@ -70,6 +72,9 @@ class Rule:
     requires: bool = False  # rr:requires: equipment the track may require, true or false on the train
     # rr:alsoFits: a vehicle value that implies others (a GA vehicle fits GB and GC), closed
     also_fits: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    input_kind: str = "number"  # an rr:Input with rr:option carries choices (terms)
+    # rr:notApplicableWhen: (input key, value) pairs that make the rule not concern the train
+    not_applicable_when: tuple[tuple[str, str], ...] = ()
     boolean_input: bool = False  # an rr:Input with rr:datatype xsd:boolean
     # rr:technicalUnless: the key of a boolean input; when the train says false, a failure of this
     # rule is technical, not its declared category (a brake it cannot switch off, rinf-atlas#156)
@@ -87,7 +92,7 @@ class Rule:
     def kind(self) -> str:
         """terms, number or boolean: the shape of the train's value."""
         if self.is_input:
-            return "boolean" if self.boolean_input else "number"
+            return "boolean" if self.boolean_input else self.input_kind
         if self.requires:
             return "boolean"
         if self.constraint in _NUMBER and self.ranks <= 1:
@@ -191,6 +196,12 @@ def parse_rules(g: Graph) -> list[Rule]:
                 ranks=len(list(g.objects(own, COMPAT.rank))),
                 requires=bool(getattr(_one(g, s, RR.requires), "toPython", lambda: False)()),
                 also_fits=_also_fits(g, s, str(key)),
+                input_kind="terms" if s in inputs and (s, RR.option, None) in g else "number",
+                not_applicable_when=tuple(
+                    sorted(
+                        (str(g.value(n, RR.key)), str(g.value(n, RR.value))) for n in g.objects(s, RR.notApplicableWhen)
+                    )
+                ),
                 boolean_input=s in inputs and _one(g, s, RR.datatype) == XSD.boolean,
                 technical_unless=_technical_unless(g, s),
                 fitted_with=fitted_with,

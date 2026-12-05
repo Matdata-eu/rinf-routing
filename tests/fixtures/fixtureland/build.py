@@ -51,6 +51,7 @@ ESC_20 = ERA + "concepts/etcs-system-compatibilities/20"
 VOICE_20 = ERA + "concepts/radio-system-compatibilities-voice/20"
 DATA_20 = ERA + "concepts/radio-system-compatibilities-data/20"
 RADIO_30 = ERA + "concepts/legacy-radio-systems/30"
+STRIP_CARBON = ERA + "concepts/contact-strip-materials/20"
 RR = "http://w3id.org/rinf-routing/ns#"
 TRACK_FULL = {  # on every track: (property, value) pairs
     "minimumWheelDiameter": 330,
@@ -70,6 +71,7 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "dataRadioCompatible": f"<{DATA_20}>",
     "legacyRadioSystem": f"<{RADIO_30}>",
     "automaticDroppingDeviceRequired": True,
+    "contactStripMaterial": f"<{STRIP_CARBON}>",
 }
 CONTACT_LINE_FULL = {  # on every contact line with an energy supply
     "maxTrainCurrent": 1000,
@@ -96,7 +98,7 @@ CAB_FULL = {  # rr:scope LeadingCab: the locomotives
     "etcsLevel": [ETCS_L1],
     "protectionLegacySystem": [TBL1],
     "trainIntegrity": True,
-    "safeConsistLength": [RR + "SafeConsistLengthSil4"],
+    "safeConsistLength": [f"{ERA}concepts/safe-consist-length/04"],
     "etcsSystemCompatibility": [ESC_20],
     "voiceRadioCompatible": [VOICE_20],
     "dataRadioCompatible": [DATA_20],
@@ -112,6 +114,7 @@ PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "raisedPantographs": 1,
     "pantographSpacing": 40,
     "automaticDroppingDevice": True,
+    "contactStripMaterial": [STRIP_CARBON],
 }
 
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that

@@ -31,9 +31,9 @@ cases:
       <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
     train: {"brakingDeceleration": 0.8, "maxSpeed": 100}
   - expect: unknown
-    why: the infrastructure manager publishes more braking requirements
+    why: the train passes (1077 m), but the infrastructure manager publishes more braking requirements, a specific check
     track: |
-      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation true .
+      <urn:track> era:maximumBrakingDistance 1100 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation true .
     train: {"brakingDeceleration": 1.0}
   - expect: unknown
     why: neither the track nor the train gives a speed
