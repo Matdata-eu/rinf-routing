@@ -223,6 +223,33 @@ edges between them are the ones the rules left out (when the parts do not touch,
 leaving the origin's part). The Reporter names the rule behind each. Errors as for
 `/api/journeys`.
 
+## POST /api/network/levels
+
+The Network view (#158). Request: `NetworkLevelsRequest`, with `bbox` as `[west, south, east,
+north]` in degrees, `env`, `date` (default today) and `train` (as in `POST /api/journeys`).
+Response: `NetworkLevels`, a GeoJSON FeatureCollection of the routed edges (`rr:Edge` in
+`net-{env}`, ADR 0013) whose geometry meets the bbox and that are valid on `date`, one
+LineString feature per edge with `track`, `network` (`micro` or `sol`) and `level`. `levels`
+counts the features per level (and `none`). At most `limit` edges (20,000, the default) come
+back; `truncated` says there were more, so the map should zoom in. Features come worst level
+first, so a map that draws them in order shows the best of a section's tracks on top. 422 for a
+bbox that is not west < east and south < north, a bad date or a bad train; 502 when TripleTrail
+fails a query or the validation.
+
+An edge's level is the train's level on its track as the search tiers see it (ADR 0004): A
+when the track passes tier 1's rules for the train, B tier 2, C tier 3, D tier 4, else E.
+TripleTrail compiles each tier's rules for the train's profile into SHACL shapes
+(`rail:compatibilityShapes`) and validates the bbox's tracks against them (`POST
+/net-{env}/shacl`). As in routing, a rule the train has no value for is not checked, so a
+route's level from the Reporter can be lower (B). An edge without a track (a section of line
+without running tracks) has no level; without `train` no edge has one. Levels are kept per
+train profile and track for 10 minutes, so panning validates only tracks not seen yet.
+
+On PROD (2026-12-05, a 500 m electric AC 25 kV train of gauging GC): Belgium (5,271 edges)
+takes 0.6 s cold; Germany at the 20,000 cap 2.6 s cold and 0.8 s warm, most of it the 10 MB
+response. `web/src/api/fixtures/network-levels-fixtureland.json` is the Fixtureland answer for
+that train, one edge at each level and more.
+
 ## ERATV
 
 Ported unchanged from RINF Atlas (`api/app2/eratv2.py`), so the web app can pick a vehicle type

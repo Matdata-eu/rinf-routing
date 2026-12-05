@@ -375,6 +375,9 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        # rr:valueAlias: a vehicle value that stands for a track value (axle counters, wheel detector)
+        have = {str(v) for v in train}
+        train += [s for a, s in rule_data.value_aliases(g, node) if a in have and s not in have]
         if (braking := g.value(node, RR.brakingDistance)) is not None:
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
