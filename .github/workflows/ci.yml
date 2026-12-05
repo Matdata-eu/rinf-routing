@@ -83,6 +83,9 @@ jobs:
       # Browser tests of the web app alone: each test answers /api itself (web/e2e/fixtures.ts).
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Performance budget (#279, docs/performance.md): bundle sizes and Lighthouse on the main
+      # screens against web/perf/budget.json, on the build above; the table goes to the summary.
+      - run: npm run perf
 
   compose:
     name: Compose file and images build
