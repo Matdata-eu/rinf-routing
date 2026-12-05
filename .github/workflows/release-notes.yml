@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   notes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

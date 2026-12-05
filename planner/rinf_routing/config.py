@@ -68,6 +68,8 @@ class Settings:
     limit_compare_trains: int = field(default_factory=lambda: int(_env("RR_LIMIT_COMPARE_TRAINS", "5")))
     drivers_enabled: bool = field(default_factory=lambda: _flag("RR_DRIVERS", "1"))
     exports_enabled: bool = field(default_factory=lambda: _flag("RR_EXPORTS", "1"))
+    # A public demo instance (#411): the web shows a notice; /api/meta says so.
+    demo: bool = field(default_factory=lambda: _env("RR_DEMO", "0").strip().lower() in ("1", "true", "yes", "on"))
     # Warm-up (#394): journeys each worker plans before it takes requests and after each network
     # build; a missing file or a timeout of 0 turns it off.
     warmup_path: str = field(default_factory=lambda: _env("RR_WARMUP_PATH", "/app/data/warmup.json"))
