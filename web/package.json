@@ -16,6 +16,7 @@
     "maplibre-gl": "^6.19.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.7",

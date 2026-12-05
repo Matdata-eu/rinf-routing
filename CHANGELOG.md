@@ -17,6 +17,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: accessibility checks (#195). axe checks every screen and the datasets dialog against WCAG
+  2.1 AA in light and dark, and two reflow checks cover 200 % and 400 % zoom. They run with the
+  browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
+  whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
+  the screen.
 - Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
   transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
   `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
