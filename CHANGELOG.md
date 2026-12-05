@@ -11,6 +11,41 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   differs from the pin (#440).
 
 ### Added
+- Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
+  a point with the reasons that stop the drivers there, and opens into its stretches; the table
+  shows one cell per run of stretches with the same answer.
+- Network builds on a TripleTrail shared with RINF Atlas can wait for a build window
+  (`RR_BUILD_WINDOW`, `RR_BUILD_TZ`) and pause between stages, backing off while TripleTrail
+  answers slowly (`RR_BUILD_PAUSE_S`) (#436).
+- Acceptance: RINF-03 (M3, #218) starts at the LHS's km 0 (1520 mm only) and checks the
+  transload plan, Sławków among the plans and the 1520 train alone without transloading; a
+  second case from Hrubieszów runs the 1435 train the whole way. New runner checks
+  `first_leg_km`, `handover_among_plans` and `without_transloading`.
+- Security workflow: Trivy scans the lock files and both images on PRs that change dependencies
+  and weekly; a HIGH or CRITICAL finding with a fix fails it, accepted findings go in
+  `.trivyignore.yaml` with a reason and review date. Releases carry a CycloneDX SBOM per image,
+  and Dependabot runs weekly (#432).
+- Build guard: a network build with clearly fewer edges or links, a lost RINF graph or micro
+  topology, or fewer connected sample pairs than the last accepted build is rejected before it
+  changes anything; the network in use stays. `/readyz` shows the last rejected build, the
+  metric `rr_network_build_rejected` drives an alert, and `RR_BUILD_FORCE=1` accepts a build
+  anyway (#431).
+- Service levels for the public demo (available 99 %, journeys without a server error 98 %,
+  journeys within 5 s 95 %), with Prometheus recording rules and multi-window burn-rate alerts
+  in `deploy/monitoring/` (checked and unit-tested in CI), and an outside probe of health, place
+  search and one journey through the public URL (#434).
+- TripleTrail upgrades become a version bump: the two query workarounds for TripleTrail 0.3.4
+  (tripletrail#970, #987) each sit behind a setting, a weekly "TripleTrail edge" workflow runs
+  the planner's TripleTrail tests against TripleTrail's main with each one off, and
+  docs/operations.md has the upgrade checklist (#433).
+- Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
+  and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
+  journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.
+- Acceptance: RINF-09 (driver change at Hønefoss) and RINF-10 (driver changes at three borders,
+  Antwerp to Milan), M4 on PROD, from Builder 4's pre-flight (#403).
+- Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
+  answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
+  Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
   `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
@@ -28,6 +63,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
+  tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
+  failure step prints the planner's error-level lines.
+- Local stack: docker-compose.yml pins the RINF Atlas worker to 2.1.0 (RR_ATLAS_VERSION) instead
+  of `latest`, so a cached Atlas 1.x image no longer waits for a Postgres host `db`; RR_ENVS
+  accepts spaces ("prod, uat"). The worker skips Atlas's SHACL quality pass, which rinf-routing
+  doesn't use (RR_ATLAS_QUALITY=1 turns it back on).
 - Driver cover: where the driver changes, a border link or a run inside a station just before
   the change goes to the next driver, so the change is at the border point of the first driver's
   network (Gouvy-Frontière, not Troisvierges across the border) (#237).
@@ -65,6 +107,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
   (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
   (rinf-atlas#212).
+- A demo instance (`RR_DEMO`) says so in a dismissible notice: public RINF data, no accounts,
+  data stays in the browser, with a link to About. While new RINF data is loaded into an
+  environment's network, a line under the top bar says answers may be slow or from the previous
+  data, and goes once the network is rebuilt (#411).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
@@ -79,9 +125,20 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- Help and About open as dialogs over the screen, from icons at the top right, as in RINF Atlas;
+  they are no longer in the screen navigation. Their links still work.
+- Trains and Drivers use the whole width of the window, with the map hidden.
+- The map's TripleTrail credit links to https://tripletrail.eu.
+- RINF Routing is proprietary (#421, #420): LICENSE replaces MIT with an all-rights-reserved notice,
+  the package metadata and the OpenAPI document say so, and CONTRIBUTING.md takes no outside
+  contributions. Each image carries `THIRD_PARTY_LICENSES.txt` with the licences of the
+  packages it ships (`/app` in the planner, `/THIRD_PARTY_LICENSES.txt` in the web app).
 - Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
   again after a network build, so the first user after a restart gets steady-state times. Bounded
   by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+- About says RINF Routing is offered for evaluation only, not for production use, and no longer
+  links to the source repository. The accessibility statement is a Help topic, linked from
+  About (#421).
 - The web app shows its panel before the map library has loaded: the first page loads 60 kB
   of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
   1.1 s instead of 2.7 s. The map follows when it is ready (#400).

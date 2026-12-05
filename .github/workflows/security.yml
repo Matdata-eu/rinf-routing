@@ -1,0 +1,208 @@
+# Known vulnerabilities in the dependencies and the images, and an SBOM per release (#432).
+#
+# A HIGH or CRITICAL finding that has a fixed version fails the job; everything else is listed
+# in the job summary only. A finding that cannot be fixed yet goes in .trivyignore.yaml with a
+# statement and an expiry date (expired_at): after that date it fails again, so it is reviewed.
+# docs/operations.md, "Dependency scanning".
+#
+# Trivy runs through aquasecurity/trivy-action pinned to the commit of v0.36.0 (Trivy 0.70.0).
+# Tags 0.0.1 to 0.34.2 of that action were hijacked in March 2026 (CVE-2026-33634, GHSA-69fq-xp46-6x23);
+# never pin it, or any third-party action here, by tag.
+name: Security
+
+on:
+  pull_request:
+    paths:
+      - planner/pyproject.toml
+      - planner/uv.lock
+      - planner/Dockerfile
+      - web/package.json
+      - web/package-lock.json
+      - web/Dockerfile
+      - .trivyignore.yaml
+      - .github/workflows/security.yml
+  schedule:
+    - cron: "17 5 * * 1" # Mondays, 05:17 UTC
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Attach SBOMs of the published images of this release tag, e.g. v0.4.0 (empty for a scan only)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IGNOREFILE: .trivyignore.yaml
+
+jobs:
+  dependencies:
+    name: Dependencies (lock files)
+    if: github.event_name != 'push'
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      # planner/uv.lock (the image installs from pyproject.toml; the image scan below sees what it
+      # holds) and web/package-lock.json without dev dependencies: the bundle nginx serves.
+      - name: Report (every severity)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          skip-dirs: tests,web/e2e
+          format: table
+          output: trivy-deps.txt
+          exit-code: "0"
+      - run: |
+          { echo "### Dependencies, every known finding"; echo '```'; cat trivy-deps.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Gate (HIGH and CRITICAL with a fix)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          skip-dirs: tests,web/e2e
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+
+  images:
+    name: Images
+    if: github.event_name != 'push'
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
+    # One image build at a time on a self-hosted runner (#422), as in ci.yml's compose job.
+    concurrency:
+      group: ${{ vars.RR_RUNNER && 'self-hosted-docker' || format('{0}-{1}', github.run_id, github.job) }}
+      queue: max
+    env:
+      RR_IMAGE: local/rr-security-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the images
+        run: |
+          docker build -f planner/Dockerfile -t "$RR_IMAGE-planner" .
+          docker build --build-context repo=. -t "$RR_IMAGE-web" web
+      - name: Report (every severity)
+        run: echo "### Images, every known finding" >> "$GITHUB_STEP_SUMMARY"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.RR_IMAGE }}-planner
+          scanners: vuln
+          format: table
+          output: trivy-planner.txt
+          exit-code: "0"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.RR_IMAGE }}-web
+          scanners: vuln
+          format: table
+          output: trivy-web.txt
+          exit-code: "0"
+          skip-setup-trivy: true
+      - run: |
+          for f in trivy-planner.txt trivy-web.txt; do
+            { echo "#### $f"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Gate planner (HIGH and CRITICAL with a fix)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.RR_IMAGE }}-planner
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+      - name: Gate web (HIGH and CRITICAL with a fix)
+        if: success() || failure()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.RR_IMAGE }}-web
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+      - name: SBOMs of the images built here (CycloneDX, kept 30 days)
+        if: success() || failure()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.RR_IMAGE }}-planner
+          format: cyclonedx
+          output: sbom-planner.cdx.json
+          skip-setup-trivy: true
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: success() || failure()
+        with:
+          image-ref: ${{ env.RR_IMAGE }}-web
+          format: cyclonedx
+          output: sbom-web.cdx.json
+          skip-setup-trivy: true
+      - uses: actions/upload-artifact@v7
+        if: success() || failure()
+        with:
+          name: sbom
+          path: sbom-*.cdx.json
+          retention-days: 30
+      - name: Remove the images
+        if: always()
+        run: |
+          docker image rm -f "$RR_IMAGE-planner" "$RR_IMAGE-web" 2>/dev/null || true
+          docker builder prune -f --filter until=72h >/dev/null
+
+  release-sbom:
+    name: SBOM of the released images
+    # A v* tag publishes the images (publish.yml, #417) and the release (release-notes.yml);
+    # this waits for both, then attaches one CycloneDX SBOM per published image to the release.
+    if: github.event_name == 'push' || inputs.tag != ''
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
+    permissions:
+      contents: write
+      packages: read
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version of the images
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+      - name: Wait for the published images (up to 60 min)
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for app in planner web; do
+            image="ghcr.io/matdata-eu/rinf-routing-$app:$VERSION"
+            for i in $(seq 1 60); do
+              docker pull -q "$image" && break
+              [ "$i" = 60 ] && { echo "::error::$image was not published within 60 min"; exit 1; }
+              sleep 60
+            done
+          done
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/matdata-eu/rinf-routing-planner:${{ env.VERSION }}
+          format: cyclonedx
+          output: rinf-routing-planner-${{ env.VERSION }}.cdx.json
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/matdata-eu/rinf-routing-web:${{ env.VERSION }}
+          format: cyclonedx
+          output: rinf-routing-web-${{ env.VERSION }}.cdx.json
+          skip-setup-trivy: true
+      - name: Attach to the release (waits for it up to 30 min)
+        run: |
+          for i in $(seq 1 30); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            [ "$i" = 30 ] && { echo "::error::no release $TAG within 30 min"; exit 1; }
+            sleep 60
+          done
+          gh release upload "$TAG" rinf-routing-*-"$VERSION".cdx.json --clobber
+      - name: Remove the images
+        if: always()
+        run: docker image rm -f "ghcr.io/matdata-eu/rinf-routing-planner:$VERSION" "ghcr.io/matdata-eu/rinf-routing-web:$VERSION" 2>/dev/null || true

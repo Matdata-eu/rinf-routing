@@ -1,0 +1,52 @@
+id: RINF-07
+title: Explain, mitigate, compare and plan for a future date on real data
+milestone: M2
+data: rinf-prod
+# #382: M2 on PROD, so 1.0.0 is gated on every milestone on real data. Expectations are first
+# calibrated on a staging run, then tightened (as RINF-01 and RINF-02 were).
+cases:
+  # Explain and mitigate: 819 m is longer than RINF allows anywhere (the corridor takes 740 m:
+  # a 739 m train passed on the first staging run), so the best plan fails on train length,
+  # says where and suggests the longest train that passes (FX-16 on PROD). The GC wagons also
+  # fail the gauging profile on the way, which suggests a derogation (FX-17 on PROD).
+  - request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: freight-multisystem-820}
+    expect:
+      best: {level_in: [C, D, E], network_level: sol, length_km: [950, 1300]}
+      findings:
+        - {rule: trainLength, result: fail, passes_with: {constraint: at_most}}
+      segment_suggestions:
+        - {rule: trainLength, kind: vehicle}
+        - {rule: gaugingProfile, kind: derogation}
+      every_failure_has_suggestion: true
+      every_finding_has: [message, rule, element, dataset]
+      max_seconds: 5
+  # Compare: the same journey with the electric and the diesel train of RINF-01. Electric is E
+  # on PROD today (#276, not electrified station tracks); diesel is A or B.
+  - request: {origin: "Oslo S", destination: "Bergen", trains: [emu-norway-15kv, diesel-norway], mode: matrix}
+    expect:
+      matrix:
+        emu-norway-15kv: E
+        diesel-norway: [A, B]
+      max_seconds: 4
+  # Future date: Germany publishes a second full version valid from 2027-01-01 (ADR 0011), with
+  # its own IRIs sharing era:canonicalURI. Places are picked today, so the planner must map
+  # them to the version valid on the date (Builder 4's snapper fix; before it, no plan at all).
+  # On this route the 2027 tracks differ only in gradient and cant deficiency, which change no
+  # result for this train, so no changes are expected here.
+  - request: {origin: "Köln Hbf", destination: "Basel SBB RB", train: freight-multisystem-600, date: "2027-02-01"}
+    expect:
+      date: "2027-02-01"
+      best: {countries_include: [DEU], length_km: [550, 700]}
+      max_seconds: 5
+  # The one German track whose gauging changes in 2027 (Builder 4, PROD schema 23): GC is in
+  # today's profiles and not in 2027's, so the plan lists gaugingProfile going from pass to fail.
+  - request: {origin: "Halle (Saale)", destination: "Halle (Saale) Gbf, 96W460", train: freight-multisystem-600, date: "2027-02-01"}
+    expect:
+      date: "2027-02-01"
+      changes_min: 1
+      max_seconds: 5
+  # The same journey today, as the baseline for the dated one.
+  - request: {origin: "Köln Hbf", destination: "Basel SBB RB", train: freight-multisystem-600}
+    expect:
+      best: {countries_include: [DEU]}
+      max_seconds: 5

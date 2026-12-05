@@ -351,3 +351,14 @@ def test_a_link_between_one_vertex_gives_no_edge():
     link = Link("uopid", a, b, None, arcs=[(a.out_vertex, b.in_vertex), (b.out_vertex, a.in_vertex)])
     edges = materialise.edges_from_links([link], {0: "urn:rr:link:prod:0"})
     assert edges == []
+
+
+def test_the_graph_union_workaround_can_be_switched_off(monkeypatch):
+    """tripletrail#970 (#433): RR_TT_SPLIT_GRAPH_UNION=0 sends the plain shape."""
+    graphs = ["http://data.europa.eu/949/graph/0076", "http://data.europa.eu/949/graph/0080"]
+    split = source_edge_query(graphs)
+    monkeypatch.setenv("RR_TT_SPLIT_GRAPH_UNION", "0")
+    plain = source_edge_query(graphs)
+    prepareQuery(plain)
+    assert "FILTER(?g IN (" not in split
+    assert f"FILTER(?g IN (<{graphs[0]}>, <{graphs[1]}>))" in plain

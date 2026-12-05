@@ -31,9 +31,9 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
-from ..ops import observe_network
+from ..ops import observe_network, observe_rejected
 from ..tripletrail import TripleTrail
-from . import curated, facilities, gate, links, materialise, rule_data, tiers, tracks, validity
+from . import curated, facilities, gate, guard, links, materialise, pacing, rule_data, tiers, tracks, validity
 from .queries import (
     DEFAULT_REVERSAL_MAX_M,
     DEFAULT_REVERSAL_PENALTY_M,
@@ -44,6 +44,7 @@ from .queries import (
     links_graph,
     net_dataset,
     network_graph,
+    rejected_graph,
     source_edge_query,
     tracks_graph,
     window_network,
@@ -97,6 +98,9 @@ class BuildReport:
     curated: dict = field(default_factory=dict)  # curated network data RINF lacks (#225)
     network: dict = field(default_factory=dict)  # pgr:networkInfo
     schema_version: int = SCHEMA_VERSION
+    guard: dict = field(default_factory=dict)  # what the build guard compares (guard.py, #431)
+    rejected: list[str] = field(default_factory=list)  # why the guard rejected it; empty: accepted
+    forced: bool = False  # accepted although worse, with RR_BUILD_FORCE
 
 
 def _lit(value: str) -> str:
@@ -184,17 +188,23 @@ async def build(
     reversal_penalty_m: float = DEFAULT_REVERSAL_PENALTY_M,
     routing_dataset: str = ROUTING_DATASET,
     reversal_max_m: float = DEFAULT_REVERSAL_MAX_M,
+    pace: pacing.Pacing | None = None,
+    thresholds: guard.Thresholds | None = None,
 ) -> BuildReport:
     t0 = time.monotonic()
     report = BuildReport(env=env, data_version=data_version, started_at=datetime.now(UTC).isoformat(timespec="seconds"))
     net = net_dataset(env)
     last = [t0]
 
-    def lap(stage: str) -> None:
-        """Log each stage with its duration, so a build that stalls shows where (#340)."""
+    pace = pace or pacing.Pacing()
+
+    async def lap(stage: str) -> None:
+        """Log each stage with its duration, so a build that stalls shows where (#340); then
+        give a shared TripleTrail room to breathe, when RR_BUILD_PAUSE_S asks for it (#436)."""
         now = time.monotonic()
         log.info("network %s: %s in %.1f s", env, stage, now - last[0])
-        last[0] = now
+        await pace.breathe(tt, env)
+        last[0] = time.monotonic()
 
     candidates = await links.micro_graphs(tt, env, timeout=BUILD_TIMEOUT_S)
     rows = await tt.select(
@@ -217,7 +227,7 @@ async def build(
         # The dates the network changes on, with what starts and ends (GET .../change-dates, #94).
         "changes": validity.change_dates(periods.values(), horizon.start),
     }
-    lap("source edges and validity")
+    await lap("source edges and validity")
     gates = gate.evaluate(rows, candidates)
     report.gate = {g: r.as_dict() for g, r in gates.items()}
     micro = [g for g in candidates if gates[g].use_micro]
@@ -228,14 +238,12 @@ async def build(
     dead = await links.load_dead_ends(tt, env, set(micro), timeout=BUILD_TIMEOUT_S)
     # Links between the points valid in each window; a link holds over the windows it was found in.
     found, link_periods, unmatched = links.infer_by_window(ops, dead, threshold_m, windows, periods, day)
-    await tt.put_graph(routing_dataset, links_graph(env), links.turtle(found, env), timeout=BUILD_TIMEOUT_S)
     report.links = links.summary(found, unmatched)
-    lap("links")
+    await lap("links")
 
     assignment = await tracks.load(tt, env, micro, timeout=BUILD_TIMEOUT_S)
-    await tt.put_graph(routing_dataset, tracks_graph(env), tracks.turtle(assignment), timeout=BUILD_TIMEOUT_S)
     report.tracks = assignment.stats()
-    lap("tracks")
+    await lap("tracks")
     track_attrs = await tracks.attributes(tt, env, micro, timeout=BUILD_TIMEOUT_S)
 
     geoms = await materialise.geometries(tt, env, micro, timeout=BUILD_TIMEOUT_S)
@@ -247,7 +255,7 @@ async def build(
     edges += materialise.edges_from_links(
         found, {i: links.link_node(env, i) for i in range(len(found))}, dict(enumerate(link_periods))
     )
-    lap("edges")
+    await lap("edges")
     rules_ttl = rule_data.read_rules()
     # What RINF lacks, from public sources (#225): its edges, transfer links to RINF points, and
     # its triples for the default graph (the router and the rules) and the curated graph.
@@ -257,6 +265,27 @@ async def build(
     transfer_edges, untransferred = curated.transfers(extra, ops)
     edges += curated_edges + transfer_edges
     report.curated = curated.summary(extra, curated_edges, transfer_edges, untransferred)
+
+    # Nothing in routing or net-{env} has changed yet: a build clearly worse than the last one
+    # stops here and leaves the running network, its links, tracks and caches as they were (#431).
+    thresholds = thresholds or guard.Thresholds()
+    report.guard = guard.measure(edges, len(found), micro, ops, guard.sample_pairs(thresholds.sample_path))
+    before = guard.previous(await accepted_report(tt, env, routing_dataset))
+    if reasons := guard.compare(before, report.guard, thresholds):
+        if not thresholds.force:
+            report.rejected = reasons
+            report.seconds = round(time.monotonic() - t0, 2)
+            await tt.put_graph(routing_dataset, rejected_graph(env), report_turtle(report), timeout=BUILD_TIMEOUT_S)
+            log.error(
+                "network %s: build of %s rejected, the last network stays: %s", env, data_version, "; ".join(reasons)
+            )
+            observe_rejected(env, True)
+            return report
+        report.forced = True
+        log.warning("network %s: build accepted with RR_BUILD_FORCE although %s", env, "; ".join(reasons))
+    await lap("build guard")
+    await tt.put_graph(routing_dataset, links_graph(env), links.turtle(found, env), timeout=BUILD_TIMEOUT_S)
+    await tt.put_graph(routing_dataset, tracks_graph(env), tracks.turtle(assignment), timeout=BUILD_TIMEOUT_S)
     copied: list[rule_data.RuleData] = []
 
     async def fill(add) -> None:  # the rule data goes straight into the build graph (#136)
@@ -269,10 +298,10 @@ async def build(
     curated_nt = extra.serialize(format="nt")
     await tt.put_graph(net, curated.CURATED_GRAPH, curated_nt, timeout=BUILD_TIMEOUT_S)
     nets = network_turtle(report) + windows_turtle(windows) + curated_nt
-    lap("rules, facilities and curated data")
+    await lap("rules, facilities and curated data")
     await materialise.publish(tt, net, materialise.subgraph(edges, nets), timeout=BUILD_TIMEOUT_S, fill=fill)
     report.rule_data = copied[0].stats
-    lap("network and rule data published")
+    await lap("network and rule data published")
     # The record of the implied values the build added (#126); they also go to the default graph.
     if copied[0].derived:
         await tt.put_graph(net, rule_data.DERIVED_GRAPH, copied[0].derived, timeout=BUILD_TIMEOUT_S)
@@ -283,17 +312,35 @@ async def build(
     await tt.put_graph(routing_dataset, network_graph(env), report_turtle(report), timeout=BUILD_TIMEOUT_S)
     log.info("network %s built in %.1f s: %s", env, report.seconds, json.dumps(asdict(report), sort_keys=True))
     observe_network(env, report.seconds, report.started_at)
+    observe_rejected(env, False)
     return report
 
 
-async def built_version(tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET) -> str | None:
-    """The data version the environment's network was last built from, if any. A network built
-    by code with another SCHEMA_VERSION (or none: before #171) answers its data version marked
-    with that schema, which matches no data version, so the next refresh rebuilds it."""
+async def accepted_report(tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET) -> dict | None:
+    """The report of the build the environment's network comes from, if any."""
     rows = await tt.select(
         routing_dataset,
         f"""PREFIX rr: <{RR}>
-SELECT ?v ?s WHERE {{ GRAPH <{network_graph(env)}> {{
+SELECT ?r WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> rr:buildReport ?r }} }}""",
+    )
+    try:
+        return json.loads(rows[0]["r"]) if rows else None
+    except ValueError:
+        return None
+
+
+async def built_version(
+    tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET, rejected: bool = False
+) -> str | None:
+    """The data version the environment's network was last built from, if any. A network built
+    by code with another SCHEMA_VERSION (or none: before #171) answers its data version marked
+    with that schema, which matches no data version, so the next refresh rebuilds it. With
+    ``rejected``, the same for the last build the build guard rejected (#431)."""
+    graph = rejected_graph(env) if rejected else network_graph(env)
+    rows = await tt.select(
+        routing_dataset,
+        f"""PREFIX rr: <{RR}>
+SELECT ?v ?s WHERE {{ GRAPH <{graph}> {{
   <{HYBRID}> rr:dataVersion ?v OPTIONAL {{ <{HYBRID}> rr:schemaVersion ?s }} }} }}""",
     )
     if not rows:

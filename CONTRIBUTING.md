@@ -1,5 +1,11 @@
 # Contributing
 
+RINF Routing is proprietary software of Matdata (see [LICENSE](LICENSE)). It takes no outside
+contributions: pull requests and patches from outside the team are closed unread. Report a
+problem with the public demo to Matdata instead.
+
+This guide is for the team.
+
 Read [docs/architecture.md](docs/architecture.md) and the [decision records](planning/decisions/README.md)
 first. If an issue conflicts with an accepted ADR, the ADR wins: say so on the issue.
 

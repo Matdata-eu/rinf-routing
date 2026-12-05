@@ -147,6 +147,18 @@ def test_scenario(client, req, exp, record_property):
         assert d.status_code == 200, f"diagnose: {d.status_code}: {d.text[:500]}"
         diagnosis = d.json()
     ans = from_response(r.json(), diagnosis)
+    if "without_transloading" in exp:
+        # The same journey with transloading off: what the user gets without a handover (#218).
+        alt = {**req, "options": {**req.get("options", {}), "allowTransloading": False}}
+        alt_body = to_request(alt, load_trains()[DATA if DATA == "fixture" else "rinf"], DATA, resolver(client))
+        a = client.post(endpoint(alt), json=alt_body)
+        assert a.status_code == 200, f"without transloading: {a.status_code}: {a.text[:500]}"
+        alt_diag = None
+        if "diagnosis" in exp["without_transloading"]:
+            d = client.post("/api/journeys/diagnose", json=alt_body)
+            assert d.status_code == 200, f"diagnose: {d.status_code}: {d.text[:500]}"
+            alt_diag = d.json()
+        ans.other["without_transloading"] = from_response(a.json(), alt_diag)
     if req.get("drivers"):
         driver_cover(client, req, body, ans, exp, resolver(client))
     check(ans, exp, elapsed if on_server is None else on_server)
@@ -379,7 +391,29 @@ def _failed_rules_only(ans, want, _):
 def _matrix(ans, want, _):
     got = ans.raw.get("matrix", {})
     for train_id, level in want.items():
-        assert got.get(train_id) == level, f"{train_id}: {got.get(train_id)}, expected {level}"
+        ok = got.get(train_id) in level if isinstance(level, list) else got.get(train_id) == level
+        assert ok, f"{train_id}: {got.get(train_id)}, expected {level}"
+
+
+def _date(ans, want, _):
+    """The plans were computed for the asked date (ADR 0011)."""
+    assert ans.raw.get("date") == str(want), f"plans for {ans.raw.get('date')}, expected {want}"
+
+
+def _changes_min(ans, want, _):
+    """#294 on real data: at least this many differences from today along the best plan."""
+    changes = (ans.raw.get("plans") or [{}])[0].get("changes", [])
+    kinds = sorted({c["kind"] for c in changes})
+    assert len(changes) >= want, f"{len(changes)} changes ({kinds}), expected at least {want}"
+
+
+def _every_failure_has_suggestion(ans, want, _):
+    """Mitigations (#138): each failing rule on the best plan has a segment suggestion."""
+    p = best(ans)
+    failed = {f.rule for f in p.findings if f.result == "fail"}
+    suggested = {s.rule for s in p.segment_suggestions}
+    got = [(s.rule, s.kind, s.level) for s in p.segment_suggestions]
+    assert not want or failed <= suggested, f"failing rules {sorted(failed - suggested)} have no suggestion; got {got}"
 
 
 def _changes(ans, want, _):
@@ -402,6 +436,24 @@ def _changes(ans, want, _):
         assert hits, f"no change matches {w}; got {[c for c in changes if c['element'] == FX + w['element']]}"
 
 
+def _first_leg_km(ans, want, _):
+    """The best plan's first leg (before the first handover) is this long."""
+    legs = best(ans).legs
+    assert legs, "the best plan has no legs"
+    assert in_range(legs[0]["length_km"], want), f"first leg {legs[0]['length_km']:.1f} km, expected {want}"
+
+
+def _handover_among_plans(ans, want, _):
+    """Some plan hands over at one of these places (the planner ranks the shortest first, #218)."""
+    got = {h["at"] for p in ans.plans for h in p.handovers}
+    assert got & set(want), f"handovers at {sorted(got)}, expected one of {want}"
+
+
+def _without_transloading(ans, want, elapsed):
+    """The same journey with transloading off, checked like a scenario of its own."""
+    other = ans.other.get("without_transloading")
+    assert other is not None, "the variant without transloading was not asked"
+    check(other, want, elapsed)
 def _cover(ans, want, _):
     """ADR 0016: the cover names these drivers for these stretches ({driver, from, to})."""
     assert ans.cover is not None, "no driver cover was asked for"
@@ -469,6 +521,12 @@ CHECKS = {
     "failed_rules_only": _failed_rules_only,
     "matrix": _matrix,
     "changes": _changes,
+    "date": _date,
+    "changes_min": _changes_min,
+    "every_failure_has_suggestion": _every_failure_has_suggestion,
+    "first_leg_km": _first_leg_km,
+    "handover_among_plans": _handover_among_plans,
+    "without_transloading": _without_transloading,
     "cover": _cover,
     "not_qualified": _not_qualified,
     "privacy": _privacy,

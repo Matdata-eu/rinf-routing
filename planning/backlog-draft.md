@@ -87,6 +87,6 @@ through compilation).
    phase 0 spikes have numbers (my recommendation: hold gap 3 until spike F4, file 10 and the
    #864 additions now)?
 3. **The plan's decisions table** (Atlas keeps its check until 0.2, one shared TripleTrail,
-   Python planner, open edition, no accounts in 1.0, MIT licence and the name RINF Routing):
+   Python planner, open edition, no accounts in 1.0, MIT licence (superseded 2026-12-05: closed source, #420) and the name RINF Routing):
    accept the recommendations?
 4. **Releases:** phases map to 0.1.0 (phases 0 and 1), 0.2.0, 0.3.0, 0.4.0 and 1.0.0. OK?

@@ -5,7 +5,7 @@ test('help lists its topics, and a link opens one topic', async ({ page }) => {
   await page.goto('/#screen=help');
   await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
   const toc = page.getByRole('navigation', { name: 'Help topics' });
-  await expect(toc.getByRole('link')).toHaveCount(6);
+  await expect(toc.getByRole('link')).toHaveCount(7);
   await toc.getByRole('link', { name: /drivers/i }).click();
   await expect(page).toHaveURL(/topic=drivers/);
   await expect(page.locator('#help-drivers-title')).toBeFocused();
@@ -20,12 +20,26 @@ test('the "?" at the top opens help about the screen in view', async ({ page }) 
   await mockPlanner(page);
   await page.goto('/#screen=drivers');
   await expect(page.getByRole('heading', { name: 'Drivers', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: /^Help: / }).click();
+  await page.getByRole('button', { name: 'New driver' }).click();
+  const code = page.getByRole('textbox', { name: 'Code' });
+  await code.fill('xyz-typed');
+  await page.getByRole('button', { name: /^Help: / }).click();
   await expect(page).toHaveURL(/screen=help/);
   await expect(page).toHaveURL(/topic=drivers/);
   await expect(page.locator('#help-drivers-title')).toBeFocused();
-  // On help itself, the "?" steps aside.
-  await expect(page.getByRole('link', { name: /^Help: / })).toBeHidden();
+  // Help is a dialog over the screen; closing it goes back to that screen, as it was.
+  const dialog = page.getByRole('dialog', { name: 'Help' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/screen=drivers/);
+  await expect(page.getByRole('heading', { name: 'Drivers', exact: true })).toBeVisible();
+  await expect(code).toHaveValue('xyz-typed');
+  // The same after × and About.
+  await page.locator('header.top').getByRole('button', { name: 'About' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(code).toHaveValue('xyz-typed');
 });
 
 test('the first-run guide shows once, steps through, and comes back from help', async ({ page }) => {
