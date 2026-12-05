@@ -2147,6 +2147,21 @@
      "level": {
       "$ref": "#/components/schemas/Level"
      },
+     "place_uopids": {
+      "description": "era:uopid of each of places, in the same order (null where RINF gives none). An operational point's IRI does not contain its UOPID in most countries.",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "title": "Place Uopids",
+      "type": "array"
+     },
      "places": {
       "description": "IRIs of the operational points the leg passes, in order, first to last",
       "items": {
@@ -3218,6 +3233,18 @@
       "description": "The operational point's name (era:opName)",
       "title": "From Place Label"
      },
+     "from_place_uopid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's era:uopid, as published",
+      "title": "From Place Uopid"
+     },
      "index": {
       "title": "Index",
       "type": "integer"
@@ -3301,6 +3328,18 @@
       ],
       "description": "The operational point's name (era:opName)",
       "title": "To Place Label"
+     },
+     "to_place_uopid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's era:uopid, as published",
+      "title": "To Place Uopid"
      }
     },
     "required": [
