@@ -1,0 +1,854 @@
+{
+ "request_id": "cf205ca0-ec73-41b8-91e5-3b19287409d8",
+ "plans": [
+  {
+   "id": "p-ab36befcc416",
+   "rank": 1,
+   "level": "E",
+   "is_shortest": true,
+   "tier": 5,
+   "length_km": 20.0,
+   "est_minutes": null,
+   "countries": [
+    "XXX"
+   ],
+   "legs": [
+    {
+     "train": "grain-1520",
+     "level": "E",
+     "length_km": 20.0,
+     "est_minutes": null,
+     "segments": [
+      {
+       "index": 0,
+       "from_km": 0.0,
+       "to_km": 10.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://example.org/fixtureland/op-U1",
+       "to_place": "http://example.org/fixtureland/op-U4",
+       "country": "XXX",
+       "infrastructure_manager": "http://example.org/fixtureland/im",
+       "elements": [
+        "http://example.org/fixtureland/track-U1-U4"
+       ],
+       "findings": [
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#currentLimitation",
+         "key": "currentLimitation",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Current or power limitation on board: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#energySupplySystem",
+         "key": "energySupplySystem",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Power supply: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maxTrainCurrent",
+         "key": "maxTrainCurrent",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train",
+          "traction_change"
+         ],
+         "message": "Maximum current drawn from the contact line: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maximumContactWireHeight",
+         "key": "maximumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Maximum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#minimumContactWireHeight",
+         "key": "minimumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Minimum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#pantographHead",
+         "key": "pantographHead",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Pantograph head: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#raisedPantographs",
+         "key": "raisedPantographs",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train"
+         ],
+         "message": "Raised pantographs: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#regenerativeBrake",
+         "key": "regenerativeBrake",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Regenerative brake: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U4"
+         ],
+         "dataset": null
+        }
+       ]
+      },
+      {
+       "index": 1,
+       "from_km": 10.0,
+       "to_km": 20.0,
+       "level": "E",
+       "network_level": "sol",
+       "from_place": "http://example.org/fixtureland/op-U4",
+       "to_place": "http://example.org/fixtureland/op-U3",
+       "country": "XXX",
+       "infrastructure_manager": "http://example.org/fixtureland/im",
+       "elements": [
+        "http://example.org/fixtureland/track-U4-U3"
+       ],
+       "findings": [
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#currentLimitation",
+         "key": "currentLimitation",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Current or power limitation on board: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#energySupplySystem",
+         "key": "energySupplySystem",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Power supply: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maxTrainCurrent",
+         "key": "maxTrainCurrent",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train",
+          "traction_change"
+         ],
+         "message": "Maximum current drawn from the contact line: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maximumContactWireHeight",
+         "key": "maximumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Maximum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#minimumContactWireHeight",
+         "key": "minimumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Minimum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#pantographHead",
+         "key": "pantographHead",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Pantograph head: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#raisedPantographs",
+         "key": "raisedPantographs",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train"
+         ],
+         "message": "Raised pantographs: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#regenerativeBrake",
+         "key": "regenerativeBrake",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Regenerative brake: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#wheelSetGauge",
+         "key": "wheelSetGauge",
+         "result": "fail",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "transloading"
+         ],
+         "message": "The track gauge is 30 and the train runs on 40.",
+         "infra_value": "30",
+         "train_value": "40",
+         "set_by": [
+          "loco-m62-1520",
+          "hopper-1520"
+         ],
+         "elements": [
+          "http://example.org/fixtureland/track-U4-U3"
+         ],
+         "dataset": null
+        }
+       ]
+      }
+     ],
+     "places": [
+      "http://example.org/fixtureland/op-U1",
+      "http://example.org/fixtureland/op-U4",
+      "http://example.org/fixtureland/op-U3"
+     ],
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        2.0,
+        55.5
+       ],
+       [
+        2.2,
+        55.4
+       ],
+       [
+        2.9,
+        55.5
+       ]
+      ]
+     }
+    }
+   ],
+   "handovers": [],
+   "finding_counts": [
+    {
+     "level": "A",
+     "count": 1
+    },
+    {
+     "level": "E",
+     "count": 1
+    }
+   ],
+   "network_levels": [
+    "sol"
+   ]
+  },
+  {
+   "id": "p-ef816f9c2a79",
+   "rank": 2,
+   "level": "E",
+   "is_shortest": false,
+   "tier": 5,
+   "length_km": 80.0,
+   "est_minutes": null,
+   "countries": [
+    "XXX"
+   ],
+   "legs": [
+    {
+     "train": "grain-1520",
+     "level": "E",
+     "length_km": 80.0,
+     "est_minutes": null,
+     "segments": [
+      {
+       "index": 0,
+       "from_km": 0.0,
+       "to_km": 30.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://example.org/fixtureland/op-U1",
+       "to_place": "http://example.org/fixtureland/op-U2",
+       "country": "XXX",
+       "infrastructure_manager": "http://example.org/fixtureland/im",
+       "elements": [
+        "http://example.org/fixtureland/track-U1-U2"
+       ],
+       "findings": [
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#currentLimitation",
+         "key": "currentLimitation",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Current or power limitation on board: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#energySupplySystem",
+         "key": "energySupplySystem",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Power supply: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maxTrainCurrent",
+         "key": "maxTrainCurrent",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train",
+          "traction_change"
+         ],
+         "message": "Maximum current drawn from the contact line: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maximumContactWireHeight",
+         "key": "maximumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Maximum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#minimumContactWireHeight",
+         "key": "minimumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Minimum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#pantographHead",
+         "key": "pantographHead",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Pantograph head: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#raisedPantographs",
+         "key": "raisedPantographs",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train"
+         ],
+         "message": "Raised pantographs: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#regenerativeBrake",
+         "key": "regenerativeBrake",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Regenerative brake: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U1-U2"
+         ],
+         "dataset": null
+        }
+       ]
+      },
+      {
+       "index": 1,
+       "from_km": 30.0,
+       "to_km": 80.0,
+       "level": "E",
+       "network_level": "sol",
+       "from_place": "http://example.org/fixtureland/op-U2",
+       "to_place": "http://example.org/fixtureland/op-U3",
+       "country": "XXX",
+       "infrastructure_manager": "http://example.org/fixtureland/im",
+       "elements": [
+        "http://example.org/fixtureland/track-U2-U3"
+       ],
+       "findings": [
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#currentLimitation",
+         "key": "currentLimitation",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Current or power limitation on board: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#energySupplySystem",
+         "key": "energySupplySystem",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Power supply: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maxTrainCurrent",
+         "key": "maxTrainCurrent",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train",
+          "traction_change"
+         ],
+         "message": "Maximum current drawn from the contact line: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#maximumContactWireHeight",
+         "key": "maximumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Maximum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#minimumContactWireHeight",
+         "key": "minimumContactWireHeight",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Minimum contact wire height reached: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#pantographHead",
+         "key": "pantographHead",
+         "result": "not_applicable",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Pantograph head: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#raisedPantographs",
+         "key": "raisedPantographs",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "replan_train"
+         ],
+         "message": "Raised pantographs: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#regenerativeBrake",
+         "key": "regenerativeBrake",
+         "result": "not_applicable",
+         "category": "operational",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "traction_change"
+         ],
+         "message": "Regenerative brake: the train has no vehicle this rule is about, so it does not apply.",
+         "infra_value": null,
+         "train_value": null,
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        },
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#wheelSetGauge",
+         "key": "wheelSetGauge",
+         "result": "fail",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route",
+          "transloading"
+         ],
+         "message": "The track gauge is 30 and the train runs on 40.",
+         "infra_value": "30",
+         "train_value": "40",
+         "set_by": [
+          "loco-m62-1520",
+          "hopper-1520"
+         ],
+         "elements": [
+          "http://example.org/fixtureland/track-U2-U3"
+         ],
+         "dataset": null
+        }
+       ]
+      }
+     ],
+     "places": [
+      "http://example.org/fixtureland/op-U1",
+      "http://example.org/fixtureland/op-U2",
+      "http://example.org/fixtureland/op-U3"
+     ],
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        2.0,
+        55.5
+       ],
+       [
+        2.4,
+        55.5
+       ],
+       [
+        2.9,
+        55.5
+       ]
+      ]
+     }
+    }
+   ],
+   "handovers": [],
+   "finding_counts": [
+    {
+     "level": "A",
+     "count": 1
+    },
+    {
+     "level": "E",
+     "count": 1
+    }
+   ],
+   "network_levels": [
+    "sol"
+   ]
+  }
+ ],
+ "datasets": [],
+ "diagnosis_available": true,
+ "timings_ms": {
+  "snap": 6.3,
+  "tier_5": 22.3,
+  "tier_1": 28.4,
+  "tier_2": 28.7,
+  "tier_4": 29.0,
+  "tier_3": 33.2,
+  "route": 34.1,
+  "report": 21.1,
+  "total": 61.8
+ }
+}

@@ -22,7 +22,7 @@ rrsh:Rule a sh:NodeShape ;
         rrsh:group, rrsh:message, rrsh:messageWhenMissing, rrsh:combineBy, rrsh:lengthFrom,
         rrsh:paramGroup, rrsh:unit, rrsh:datatype, rrsh:requires, rrsh:impliedValue, rrsh:option,
         rrsh:noneFrom, rrsh:linked, rrsh:withoutValue, rrsh:withoutMatches, rrsh:brakingDistance,
-        rrsh:anyOf .
+        rrsh:anyOf, rrsh:unknownValue .
 
 rrsh:key sh:path rr:key ;
     sh:minCount 1 ; sh:maxCount 1 ;
@@ -180,3 +180,7 @@ rrsh:linked sh:path rr:linked ;
             [ sh:path rr:valuePath ; sh:minCount 1 ; sh:maxCount 1 ] ;
     ] ;
     sh:message "An rr:linked has one rr:path, one IRI rr:featureClass and one rr:valuePath." .
+
+rrsh:unknownValue sh:path rr:unknownValue ;
+    sh:nodeKind sh:IRIOrLiteral ;
+    sh:message "rr:unknownValue is an IRI or a literal: a track value that says nothing." .

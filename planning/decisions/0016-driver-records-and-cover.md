@@ -24,6 +24,7 @@ Driver {
   pool: str | None                # a free group name for filtering
   vehicles: [VehicleCompetence]
   routes: [RouteKnowledge]
+  systems: [SystemCompetence]     # train protection and signalling systems trained on
   languages: [LanguageSkill]
 }
 VehicleCompetence {               # at least one of the three
@@ -41,6 +42,8 @@ RouteKnowledge {
   to_op: str | None               #   the shortest path between them, resolved at analysis time
   valid_until: date | None
 }
+SystemCompetence { system: str  # option IRI of the train protection rule (ETCS level, class B system)
+                   valid_until: date | None }
 LanguageSkill { lang: str  # ISO 639-1
                 level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | "native" }
 ```
@@ -63,12 +66,15 @@ LegCover {
 Stretch { from_place: str, to_place: str, length_km: float, sections: [str],
           line_ids: [str], im: str | None, language: str | None }
 DriverCoverage { driver: str, parts: [{ stretch: int, ok: bool,
-                 reasons: ["route_knowledge" | "vehicle" | "language" | "category" | "expired"] }] }
+                 reasons: ["route_knowledge" | "vehicle" | "system" | "language" | "category" | "expired"] }] }
 CoverPart { driver: str, from_place: str, to_place: str }
 ```
 - The required operating language per infrastructure manager comes from a small curated
   table in `data/im-languages.ttl`. The default required level is B1, and an IM entry can
   override it.
+- A stretch needs one of its train protection systems that the train also carries (from the
+  segment's train protection findings), and the driver must be trained on it. Otherwise the
+  reason is `system`.
 - Requirements are read from the plan's segments (`sections`, `line_ids`, `im`, ADR 0015), so
   the analysis makes no route call. Only `between` knowledge needs a TripleTrail path query.
 
