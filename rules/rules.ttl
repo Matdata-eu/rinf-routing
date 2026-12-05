@@ -67,9 +67,11 @@ rule:gaugingProfile a compat:Rule ;
     rr:category rr:Technical ; rr:derogable true ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:ExceptionalTransport, rr:Transloading ;
-    # A vehicle built to a profile also fits the larger ones: G1 ⊂ GA ⊂ GB ⊂ GC (UIC 506,
-    # EN 15273 parts 1-3; architect, #229). ERA's gaugings scheme states no containment itself.
-    # G2, GB1/GB2 and the national profiles match only themselves until an entry cites a source.
+    # A vehicle built to a profile also fits the larger ones: G1 ⊂ GA ⊂ GB ⊂ GC (architect, #229).
+    # Public source: the reference heights in https://en.wikipedia.org/wiki/Loading_gauge
+    # (G1 4.28 m, GA 4.32 m, GC 4.65 m static). ERA's gaugings scheme states no containment itself.
+    # G2, GB1/GB2 and the national profiles match only themselves: no free source states what
+    # they contain or fit in (architect, rinf-atlas#166).
     rr:alsoFits
         [ rr:value <http://data.europa.eu/949/concepts/gaugings/40> ;   # "G1"
           rr:fits <http://data.europa.eu/949/concepts/gaugings/10> ] ,  # "GA"
@@ -571,6 +573,13 @@ rule:axleLoad a compat:Rule ;
     # EN 15528 places a vehicle by its axle load, mass per metre and axle spacing, and does not
     # apply to an assessment on axle load alone (rinf-atlas#166)
     rr:estimateWithout rule:massPerMetre ;
+    # RINF's line category (1.1.1.1.2.4) encodes an axle load and a mass per metre together, so
+    # where the line category rule can be judged it checks the axle load too, and on the train's
+    # own category. Where it gives unknown or is not checked, axle load still applies
+    # (architect, rinf-atlas#166). The filter writes nothing for axle load when the train has a
+    # line category; the Reporter gives the result per track.
+    rr:notApplicableWhen [ rr:rule rule:lineCategory ] ;
+    rr:notApplicableReason "The train's line category is checked instead"@en ;
     rr:estimateNote "Axle load alone is only an estimate: EN 15528 also takes the mass per metre and the axle spacing. Enter the mass per metre too for a wagon; for a locomotive or multiple unit, use the line category ERATV gives."@en ;
     rr:category rr:Technical ; rr:derogable true ;
     rr:scope rr:AllVehicles ;

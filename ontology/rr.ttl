@@ -235,7 +235,10 @@ rr:sameAs a owl:ObjectProperty ; rdfs:label "same as" ;
 
 rr:notApplicableWhen a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "not applicable when" ;
-    rdfs:comment "A node [ rr:key k ; rr:value v ]: when the train's value for the rr:Input with rr:key k includes v, the rule does not concern the train. Its finding is not applicable, for the reason rr:notApplicableReason, and the train profile writes nothing for the rule, so TripleTrail does not filter on it either. A train without a value for k is checked: the conservative side. The freight train length does not concern a passenger train (service rr:PassengerService; architect, rinf-atlas#161)." .
+    rdfs:comment "A node [ rr:key k ; rr:value v ]: when the train's value for the rr:Input with rr:key k includes v, the rule does not concern the train. Its finding is not applicable, for the reason rr:notApplicableReason, and the train profile writes nothing for the rule, so TripleTrail does not filter on it either. A train without a value for k is checked: the conservative side. The freight train length does not concern a passenger train (service rr:PassengerService; architect, rinf-atlas#161). A node [ rr:rule r ] instead: on a track where rule r gives pass or fail, this rule is not applicable; where r gives unknown or is not checked, this rule applies. The train profile writes nothing for this rule when the train has a value for r, and the evaluator decides per track (axle load where the line category is judged; architect, rinf-atlas#166)." .
+rr:rule a owl:ObjectProperty ; rdfs:range compat:Rule ;
+    rdfs:label "rule" ;
+    rdfs:comment "In rr:notApplicableWhen: the rule whose pass or fail on a track makes this rule not applicable there." .
 rr:notApplicableReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
     rdfs:label "not applicable reason" ;
     rdfs:comment "Why a rule with rr:notApplicableWhen does not concern the train (It is a passenger train)." .
