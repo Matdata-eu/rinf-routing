@@ -79,8 +79,13 @@ async def test_an_input_is_a_parameter_of_the_rules_that_read_it():
         "Speed and braking",
     )
     assert [p.key for p in infos["axleLoad"].vehicle] == ["axleLoad", "maxSpeed"]
-    # the braking distance takes the train's own maximum speed (rr:speedFrom)
-    assert [p.key for p in infos["brakingDeceleration"].vehicle] == ["brakingDeceleration", "maxSpeed"]
+    # the braking distance takes the train's own maximum speed (rr:speedFrom) and its declared
+    # stopping distance (rr:declaredFrom, #316)
+    assert [p.key for p in infos["brakingDeceleration"].vehicle] == [
+        "brakingDeceleration",
+        "maxSpeed",
+        "emergencyStoppingDistance",
+    ]
 
 
 async def test_parameters_carry_datatype_unit_group_and_code_list():
