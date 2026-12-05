@@ -14,6 +14,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: the Drivers screen (#196). It keeps a table of drivers in this browser, in the Driver
+  shape of ADR 0016: code, optional name, licence category, pool, the vehicles they may drive
+  (own vehicles, ERATV types or series names), route knowledge (sections of line typed or picked
+  on the map, national lines, or every section between two places), the train protection and
+  signalling systems they are trained on, and languages with their level. Drivers can be
+  filtered by pool, removed with undo, and exported and imported as JSON. They are never put in
+  a link.
 - `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
   level, and the rules whose result differs between them; places are snapped and the unfiltered
   tier routed once for all (#160).
