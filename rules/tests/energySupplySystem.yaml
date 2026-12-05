@@ -58,3 +58,28 @@ cases:
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/10> .
     train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
+  - expect: fail
+    why: an electric-only train on a track that says its energy supply system does not apply (rinf-atlas#155)
+    track: |
+      <urn:track> era:notApplicable era:energySupplySystem .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
+  - expect: fail
+    why: an electric-only train on a track that says its contact line does not apply
+    track: |
+      <urn:track> era:notApplicable era:contactLineSystem .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
+  - expect: fail
+    why: an electric-only train where the contact line says its type does not apply
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:notApplicable era:contactLineSystemType .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
+  - expect: unknown
+    why: the contact line's data is not yet available
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:notYetAvailable era:energySupplySystem .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
+  - expect: not_applicable
+    why: a bi-mode train on a track whose energy supply system does not apply
+    track: |
+      <urn:track> era:notApplicable era:energySupplySystem .
+    train: {"energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}

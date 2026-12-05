@@ -67,8 +67,9 @@ ROUTING_DATASET = "routing"
 # 14: rinf-atlas#161 freight train length: service input, rr:notApplicableWhen, rr:whenMissing;
 # 15: #308 safe consist length on the vehicle as era:safeConsistLengthInformationNecessary;
 # 16: rinf-atlas#162 contact strip material rule (its rule data in net-{env});
-# 17: rinf-atlas#162 specific check paths (rr:checkPath) in the rule data
-SCHEMA_VERSION = 17
+# 17: rinf-atlas#162 specific check paths (rr:checkPath) in the rule data;
+# 18: rinf-atlas#155 not electrified from era:notApplicable, contact line type rule
+SCHEMA_VERSION = 18
 
 
 @dataclass

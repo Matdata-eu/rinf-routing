@@ -8,8 +8,21 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and
   `/api/meta` names the pair (`estimate_without`, `estimate_note`) so the vehicle editor can warn
   (EN 15528, rinf-atlas#166).
+- Rules: the contact line type (overhead line, third rail, fourth rail) is compared with the
+  types the vehicle collects current from, so a 750 V DC overhead vehicle no longer matches a
+  750 V DC third rail (rinf-atlas#155). Network schema 18.
 
 ### Fixed
+- Rules: a track that says its energy supply system or contact line does not apply
+  (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
+  electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).
+
+### Fixed
+- Web on phones: the page no longer jumps while it loads (layout shift 0.18 to 0.44 down to
+  under 0.02): the side panel has a fixed height, and the top bar keeps room for the environment
+  switch and data version (#279). The UAT notice no longer repeats the data version.
+- Web: Compare, Network, Trains, Drivers and Plan detail load when first shown, and nginx caches
+  the hashed assets for a year (#279).
 - Rules: the train length rule is what RINF's value is, the freight train length without special
   permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
   concerned, a track without the value publishes no limit (not applicable, not unknown), and a
@@ -112,6 +125,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: a performance budget checked in CI (#279; docs/performance.md): bundle sizes and mobile
+  Lighthouse (score, LCP, TBT, CLS) on Plan, Plans, Plan detail and Network against
+  `web/perf/budget.json`.
 - Web: a plan for another date lists what differs from today along it (new elements, and values
   that change with today's and the date's value and result), each with Show on the map, and the
   sections of today's shortest route that are gone on that date, dashed red on the map (#297).
