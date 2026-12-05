@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: compare up to five trains on one journey (`POST /api/journeys/compare`): trains as
+  columns, the rules whose result differs as rows, worst first, with each train's best plan
+  level; a cell opens that train's plan. The compared trains go into the link (`cmp`), and the
+  matrix downloads as CSV (#181).
 - Web: the journey's date: today by default, any past or future date, and the days the RINF
   data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
   planner has it). The date goes into the request, the link and the journey's title; Plan

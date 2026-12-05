@@ -61,4 +61,6 @@ export const api = {
   /** One value per rule for the whole train, with the vehicles that set it (docs/api.md). */
   combine: (train: Train) => call<CombinedTrain>('POST', '/trains/combine', train as unknown as Record<string, unknown>, { withEnv: false }), // a Train has no env
   journeys: (req: JourneyRequest) => call<JourneyResponse>('POST', '/journeys', req as unknown as Record<string, unknown>),
+  /** Up to five trains on one journey (#160); typed in api/compare.ts. */
+  compare: (req: JourneyRequest) => call<unknown>('POST', '/journeys/compare', req as unknown as Record<string, unknown>),
 };
