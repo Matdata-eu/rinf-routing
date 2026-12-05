@@ -336,6 +336,26 @@ class ConstraintCost(_Model):
     message: str
 
 
+class Change(_Model):
+    """What differs from today along a plan for another date (#294)."""
+
+    kind: Literal["new", "changed", "closed"] = Field(
+        description="new: not valid today in any version; changed: another version is valid today and a rule "
+        "reads another value or gives another result; closed: on today's shortest route, not valid on the date"
+    )
+    element: str = Field(description="The track or section of line on the plan's date (closed: today's)")
+    today_element: str | None = Field(default=None, description="changed: the version valid today")
+    leg: int | None = Field(default=None, description="Index of the plan's leg; none for closed")
+    segment: int | None = Field(default=None, description="Segment.index within the leg; none for closed")
+    key: str | None = Field(default=None, description="changed: the rule's key")
+    value: str | None = Field(default=None, description="changed: the infrastructure value on the date")
+    today_value: str | None = Field(default=None, description="changed: the infrastructure value today")
+    result: str | None = Field(default=None, description="changed: the rule's result on the date")
+    today_result: str | None = Field(default=None, description="changed: the rule's result today")
+    valid_from: str | None = Field(default=None, description="First day the element is valid (inclusive)")
+    valid_until: str | None = Field(default=None, description="closed: last day the element is valid (inclusive)")
+
+
 class Plan(_Model):
     id: str
     rank: int
@@ -352,6 +372,10 @@ class Plan(_Model):
     constraint_cost: ConstraintCost | None = Field(
         default=None,
         description="Set when the request's via or avoid places make this plan worse than the best without them",
+    )
+    changes: list[Change] = Field(
+        default_factory=list,
+        description="For a date other than today: what along the plan is new or changed since today (#294)",
     )
 
 
@@ -375,6 +399,11 @@ class JourneyResponse(_Model):
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
     timings_ms: dict[str, float] = Field(default_factory=dict)
+    closed_today: list[Change] = Field(
+        default_factory=list,
+        description="For a date other than today: elements of today's shortest route that are not valid on the "
+        "date (#294)",
+    )
     trains_not_searched: list[str] = Field(
         default_factory=list,
         description="Ids of the trains past the cap on full searches (RR_MAX_TRAINS_FULL_SEARCH, #260): their "

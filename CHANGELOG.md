@@ -58,6 +58,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Journeys: a plan for a date other than today lists what along it differs from today (#294).
+  `new` covers elements not valid today. `changed` covers a version valid today on which a rule
+  reads another value, with both values. The response's `closed_today` lists the elements of
+  today's shortest route that are gone on the date. Versions are matched by `era:canonicalURI`,
+  so Germany's yearly republication counts as unchanged. FX-15 checks the new section.
 - Limits (#289, docs/operations.md): request bodies over 1 MB answer 413 (16 MB for the driver
   cover), every request field has a bound (8 trains, 10 vias, 50 avoided places, 300 values a
   vehicle, ...; 422), optional per-client rate limiting answers 429 with Retry-After
