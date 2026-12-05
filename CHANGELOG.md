@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Operating languages of the infrastructure managers (#234, ADR 0016): `data/im-languages.ttl`
+  per country (an entry per IM wins), any one language at CEFR B1, cited to Directive (EU)
+  2016/882, read by `rinf_routing.im_languages` for the driver cover (`RR_IM_LANGUAGES_PATH`).
+  Entries are not yet checked against each IM's Network Statement (`rr:checked false`).
 - Findings: a fail set only by traction groups lists the traction change first, one set only by
   load groups transloading, for staged search (#212).
 - Web: when no plan reaches the levels the user accepts, the Plans screen says why
