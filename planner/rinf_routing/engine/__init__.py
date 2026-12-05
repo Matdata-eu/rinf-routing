@@ -46,6 +46,7 @@ class Route:
     geometry: dict | None = None
     meta: dict = field(default_factory=dict)
     labels: dict[str, str] = field(default_factory=dict)  # operational points and IMs: IRI to name
+    uopids: dict[str, str] = field(default_factory=dict)  # operational points: IRI to era:uopid
 
 
 @dataclass
