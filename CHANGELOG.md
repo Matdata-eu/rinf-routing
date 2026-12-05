@@ -22,6 +22,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Findings on speed-dependent records (load capabilities, raised pantographs) name only the
+  records at the train's speed, not the slower ones the check skipped (#383).
 - Fixtureland: an overhead contact line type on every electrified track and the electric
   locomotive, so the contact line type rule (#334) passes and plain journeys reach level A again.
 - Acceptance: the fixture stack runs without the per-client rate limit, which the scenarios and
