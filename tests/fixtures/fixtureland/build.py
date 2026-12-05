@@ -89,6 +89,8 @@ PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "minimumContactWireHeight": 4.8,
     "currentLimitation": True,
     "regenerativeBrake": [RR + "BrakeService"],
+    "raisedPantographs": 1,
+    "pantographSpacing": 40,
 }
 
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that
@@ -217,12 +219,15 @@ def network() -> str:
         t.append(f"era:trackLoadCapability fx:lc-{start}-{end}")
         t.append(f"era:etcs fx:etcs-{start}-{end}")
         t.append(f"era:trainDetectionSystem fx:tds-{start}-{end}")
+        t.append(f"era:trackRaisedPantographsDistanceAndSpeed fx:rp-{start}-{end}")
         out.append(" ;\n    ".join(t) + " .")
         out.append(f"fx:lc-{start}-{end} era:loadCapabilityLineCategory <{LCLC}90> ; "
                    f"era:loadCapabilitySpeed {lit(100)} .")
         out.append(f"fx:etcs-{start}-{end} era:etcsLevelType <{ETCS_L1}> ; "
                    f"era:trainIntegrityOnBoardRequired {lit(False)} .")
         out.append(f"fx:tds-{start}-{end} era:trainDetectionSystemType <{TD}track-circuit> .")
+        out.append(f"fx:rp-{start}-{end} era:raisedPantographsSpeed {lit(160)} ; "
+                   f"era:raisedPantographsNumber {lit(2)} ; era:raisedPantographsDistance {lit(35)} .")
         if p.get("validFrom"):
             out.append(f"fx:validity-{start}-{end} a era:TemporalFeature ; time:hasBeginning "
                        f"[ a time:Instant ; time:inXSDDate {lit(p['validFrom'])}^^xsd:date ] .")
