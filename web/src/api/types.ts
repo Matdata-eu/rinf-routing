@@ -270,6 +270,8 @@ export interface Environment {
   data_version?: string | null;
   /** RINF Describe's base URL for this environment, to link an element's page; none when not configured */
   describe_url?: string | null;
+  /** RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's "Open in Routebook" link; none when not configured, and the link is hidden */
+  routebook_url?: string | null;
 }
 
 export interface EratvInfo {

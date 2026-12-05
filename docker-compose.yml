@@ -76,6 +76,7 @@ services:
       RR_MAX_HEAVY_REQUESTS: ${RR_MAX_HEAVY_REQUESTS:-2}
       RR_DESCRIBE_URL_PROD: ${RR_DESCRIBE_URL_PROD:-}
       RR_DESCRIBE_URL_UAT: ${RR_DESCRIBE_URL_UAT:-}
+      RR_ROUTEBOOK_URL: ${RR_ROUTEBOOK_URL:-}
     ports:
       - "127.0.0.1:${RR_PLANNER_PORT:-8000}:8000"
     depends_on: [tripletrail]

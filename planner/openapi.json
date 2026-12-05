@@ -1283,6 +1283,18 @@
      "label": {
       "title": "Label",
       "type": "string"
+     },
+     "routebook_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's \"Open in Routebook\" link; none when not configured, and the link is hidden",
+      "title": "Routebook Url"
      }
     },
     "required": [
