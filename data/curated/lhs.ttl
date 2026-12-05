@@ -1,0 +1,155 @@
+# Curated LHS broad-gauge line (#225): Linia Hutnicza Szerokotorowa, PKP LHS line 65, 1520 mm.
+#
+# NOT RINF. RINF PROD has no data for the LHS (checked 2026-12-04, #208 and #225). This file adds
+# it from public sources only, so the 0.3.0 grain journey can route its 1520 mm leg on PROD. Delete
+# it when ERA publishes the LHS.
+#
+# Each network build loads it into net-{env} only, never into prod or uat: into the default graph,
+# where the router and the rules read it, and into the named graph
+# http://w3id.org/rinf-routing/graph/curated, where it can be listed and removed
+# (network/curated.py). Every element carries rr:curated true and dct:source (not rr:source,
+# which is an rr:Edge's source vertex in the same graph); the Reporter adds the finding
+# "Not in RINF: curated from public sources" on each curated track.
+#
+# Shape: the section-of-line level of ADR 0009, in RINF form. Four operational points with UOPIDs
+# of their own (with hyphens, which RINF never uses), three sections of line and one running track
+# each. Each point has rr:transferTo, the UOPID of the PKP PLK station of the same place: the
+# build adds a transfer link between them, as for a border link, so a 1435 mm leg can start there.
+#
+# Only what a public source states: route, gauge (1520 mm), not electrified, single track,
+# lengths from the line's kilometre posts (Hrubieszów LHS km 3.123, Zamość Bortatycze LHS km
+# 59.522, Biłgoraj LHS km 107.202, Sławków Południowy LHS km 394.650) and positions. Everything
+# else (speeds, loads, profiles, train protection) is left out: the rules answer unknown.
+#
+# Geometry: no third-party geometry. Each point takes the RINF position of the PKP PLK station it
+# transfers to (rr:transferTo), and each section of line is a straight line between its two points,
+# so the map shows the line schematically; the lengths come from the kilometre posts, not from the
+# geometry. After a change here, bump build.SCHEMA_VERSION so deployed networks rebuild.
+
+@prefix era:  <http://data.europa.eu/949/> .
+@prefix rr:   <http://w3id.org/rinf-routing/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix geo:  <http://www.opengis.net/ont/geosparql#> .
+@prefix country: <http://publications.europa.eu/resource/authority/country/> .
+@prefix lhs:  <http://w3id.org/rinf-routing/curated/lhs/> .
+
+lhs:im a era:Body ;
+    rdfs:label "PKP Linia Hutnicza Szerokotorowa"@pl ;
+    rr:curated true ;
+    dct:source <https://www.lhs.com.pl/> .
+
+
+# ---- operational points ----
+
+lhs:op-hrubieszow a era:OperationalPoint ;
+    era:opName "Hrubieszów LHS" ; rdfs:label "Hrubieszów LHS"@pl ;
+    era:uopid "PL-LHS-HR" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-hrubieszow-geom ;
+    rr:transferTo "PL06610" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:op-hrubieszow-geom geo:asWKT "POINT(23.9157820 50.7912730)"^^geo:wktLiteral .
+
+lhs:op-zamosc-bortatycze a era:OperationalPoint ;
+    era:opName "Zamość Bortatycze LHS" ; rdfs:label "Zamość Bortatycze LHS"@pl ;
+    era:uopid "PL-LHS-ZB" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-zamosc-bortatycze-geom ;
+    rr:transferTo "PL06596" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:op-zamosc-bortatycze-geom geo:asWKT "POINT(23.1844660 50.7409700)"^^geo:wktLiteral .
+
+lhs:op-bilgoraj a era:OperationalPoint ;
+    era:opName "Biłgoraj LHS" ; rdfs:label "Biłgoraj LHS"@pl ;
+    era:uopid "PL-LHS-BG" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-bilgoraj-geom ;
+    rr:transferTo "PL06640" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:op-bilgoraj-geom geo:asWKT "POINT(22.7316960 50.5514560)"^^geo:wktLiteral .
+
+lhs:op-slawkow-poludniowy a era:OperationalPoint ;
+    era:opName "Sławków Południowy LHS" ; rdfs:label "Sławków Południowy LHS"@pl ;
+    era:uopid "PL-LHS-SL" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-slawkow-poludniowy-geom ;
+    rr:transferTo "PL07425" ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:op-slawkow-poludniowy-geom geo:asWKT "POINT(19.3738030 50.2955700)"^^geo:wktLiteral .
+
+
+# ---- sections of line, one running track each (single track) ----
+
+lhs:sol-hrubieszow--zamosc-bortatycze a era:SectionOfLine ;
+    rdfs:label "Hrubieszów LHS - Zamość Bortatycze LHS"@pl ;
+    era:opStart lhs:op-hrubieszow ; era:opEnd lhs:op-zamosc-bortatycze ;
+    era:lengthOfSectionOfLine "56.399"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:hasPart lhs:track-hrubieszow--zamosc-bortatycze ;
+    geo:hasGeometry lhs:sol-hrubieszow--zamosc-bortatycze-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:sol-hrubieszow--zamosc-bortatycze-geom geo:asWKT "LINESTRING(23.9157820 50.7912730, 23.1844660 50.7409700)"^^geo:wktLiteral .
+lhs:track-hrubieszow--zamosc-bortatycze a era:RunningTrack ;
+    rdfs:label "Hrubieszów LHS - Zamość Bortatycze LHS, track 1"@pl ;
+    era:isPartOf lhs:sol-hrubieszow--zamosc-bortatycze ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:contactLineSystem lhs:cls-hrubieszow--zamosc-bortatycze ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:cls-hrubieszow--zamosc-bortatycze a era:ContactLineSystem ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+
+lhs:sol-zamosc-bortatycze--bilgoraj a era:SectionOfLine ;
+    rdfs:label "Zamość Bortatycze LHS - Biłgoraj LHS"@pl ;
+    era:opStart lhs:op-zamosc-bortatycze ; era:opEnd lhs:op-bilgoraj ;
+    era:lengthOfSectionOfLine "47.68"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:hasPart lhs:track-zamosc-bortatycze--bilgoraj ;
+    geo:hasGeometry lhs:sol-zamosc-bortatycze--bilgoraj-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:sol-zamosc-bortatycze--bilgoraj-geom geo:asWKT "LINESTRING(23.1844660 50.7409700, 22.7316960 50.5514560)"^^geo:wktLiteral .
+lhs:track-zamosc-bortatycze--bilgoraj a era:RunningTrack ;
+    rdfs:label "Zamość Bortatycze LHS - Biłgoraj LHS, track 1"@pl ;
+    era:isPartOf lhs:sol-zamosc-bortatycze--bilgoraj ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:contactLineSystem lhs:cls-zamosc-bortatycze--bilgoraj ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:cls-zamosc-bortatycze--bilgoraj a era:ContactLineSystem ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+
+lhs:sol-bilgoraj--slawkow-poludniowy a era:SectionOfLine ;
+    rdfs:label "Biłgoraj LHS - Sławków Południowy LHS"@pl ;
+    era:opStart lhs:op-bilgoraj ; era:opEnd lhs:op-slawkow-poludniowy ;
+    era:lengthOfSectionOfLine "287.448"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:hasPart lhs:track-bilgoraj--slawkow-poludniowy ;
+    geo:hasGeometry lhs:sol-bilgoraj--slawkow-poludniowy-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:sol-bilgoraj--slawkow-poludniowy-geom geo:asWKT "LINESTRING(22.7316960 50.5514560, 19.3738030 50.2955700)"^^geo:wktLiteral .
+lhs:track-bilgoraj--slawkow-poludniowy a era:RunningTrack ;
+    rdfs:label "Biłgoraj LHS - Sławków Południowy LHS, track 1"@pl ;
+    era:isPartOf lhs:sol-bilgoraj--slawkow-poludniowy ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:contactLineSystem lhs:cls-bilgoraj--slawkow-poludniowy ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:cls-bilgoraj--slawkow-poludniowy a era:ContactLineSystem ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
