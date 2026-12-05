@@ -70,7 +70,7 @@ rr:combineBy a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Comb
     rdfs:comment "How the values of the vehicles in scope make the train's. Optional: without it the most demanding vehicle counts, from compat:constraint (the highest value for sh:minInclusive, the lowest for sh:maxInclusive, the values all have for sh:hasValue and sh:in)." .
 rr:vehicleDefault a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
     rdfs:label "vehicle default" ;
-    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), once the train has two such vehicles or one has a value." .
+    rdfs:comment "A vehicle in scope without a value counts as this (one raised pantograph per unit), also when it is the only one (#154)." .
 rr:lengthFrom a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
     rdfs:label "length from" ;
     rdfs:comment "For rr:PantographSpacing: the rr:key of the characteristic holding each vehicle's length." .
