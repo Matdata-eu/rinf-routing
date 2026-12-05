@@ -71,7 +71,9 @@ rinf:
         role: load
   grain-eu-1435:
     groups:
-      - vehicle: {label: "Diesel locomotive 1435", gauge: "1435", energy: none, gauging: "GC", length: 20}
+      # GA fits GB and GC too: with "GC" alone, tracks in POL, SVK, HUN and SVN that publish
+      # G1, G2, GA or GB without GC made every 1435 route level D (Builder 4, #218 pre-flight)
+      - vehicle: {label: "Diesel locomotive 1435", gauge: "1435", energy: none, gauging: ["GA", "GB", "GC"], length: 20}
         count: 1
         role: traction
         cab: true
