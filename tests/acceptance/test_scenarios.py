@@ -78,13 +78,24 @@ def test_scenario(client, req, exp, record_property):
         # The time budget is steady state (PM, 2026-12-05): one untimed warm-up request first.
         # The cold time is recorded as information, never as a failure.
         t0 = time.perf_counter()
-        client.post("/api/journeys", json=body, timeout=WARMUP_TIMEOUT)
+        client.post(endpoint(req), json=body, timeout=WARMUP_TIMEOUT)
         cold = time.perf_counter() - t0
         record_property("cold_seconds", f"{cold:.2f}")
         print(f"cold first request: {cold:.2f} s")
     t0 = time.perf_counter()
     r = client.post(endpoint(req), json=body)
     elapsed = time.perf_counter() - t0
+    if "max_seconds" in exp:
+        # Wall time against the planner's own time and the answer's size, to tell the planner
+        # from the network and nginx (PM, 2026-12-05).
+        record_property("warm_seconds", f"{elapsed:.2f}")
+        record_property("response_kb", f"{len(r.content) / 1024:.0f}")
+        try:
+            total = (r.json().get("timings_ms") or {}).get("total")
+        except ValueError:
+            total = None
+        if total is not None:
+            record_property("planner_seconds", f"{float(total) / 1000:.2f}")
     assert r.status_code == 200, f"{r.status_code}: {r.text[:500]}"
     diagnosis = None
     if "diagnosis" in exp:

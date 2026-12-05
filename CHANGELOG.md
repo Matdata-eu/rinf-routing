@@ -4,11 +4,21 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Added
+- Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
+  and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
+  (`load_test`). See docs/operations.md (#323).
+  The first staging run sets the defaults: at most 2 heavy requests per worker
+  (`RR_MAX_HEAVY_REQUESTS`, was 4), and `docker-compose.yml` limits each client to 30 API
+  requests a minute (`RR_RATE_LIMIT_PER_MIN`; off on staging).
+
 ### Changed
 - The planner's number of uvicorn workers is a setting, `RR_WORKERS` (default 2). Staging runs 4,
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Acceptance: timed scenarios report the planner's own time and the answer's size next to the
+  wall time, and warm up on the same endpoint they time.
 - Staging: "Create the server" waits up to 10 minutes for a cancelled run to free the data
   volume and retries a failed create; "Keep the server for a look" runs only when a server
   was created.

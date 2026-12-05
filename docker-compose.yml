@@ -71,6 +71,9 @@ services:
       RR_NETWORK_WATCH_S: ${RR_NETWORK_WATCH_S:-300}
       # uvicorn workers, each about one core and 0.5 GiB; see docs/operations.md.
       RR_WORKERS: ${RR_WORKERS:-2}
+      # Per worker; see docs/operations.md, Limits. 0 turns the rate limit off.
+      RR_RATE_LIMIT_PER_MIN: ${RR_RATE_LIMIT_PER_MIN:-30}
+      RR_MAX_HEAVY_REQUESTS: ${RR_MAX_HEAVY_REQUESTS:-2}
       RR_DESCRIBE_URL_PROD: ${RR_DESCRIBE_URL_PROD:-}
       RR_DESCRIBE_URL_UAT: ${RR_DESCRIBE_URL_UAT:-}
     ports:

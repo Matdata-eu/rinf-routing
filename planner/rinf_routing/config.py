@@ -56,7 +56,7 @@ class Settings:
     max_upload_body_bytes: int = field(default_factory=lambda: int(_env("RR_MAX_UPLOAD_BODY_BYTES", "6000000")))
     rate_limit_per_min: float = field(default_factory=lambda: float(_env("RR_RATE_LIMIT_PER_MIN", "0")))
     rate_limit_burst: int = field(default_factory=lambda: int(_env("RR_RATE_LIMIT_BURST", "20")))
-    max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "4")))
+    max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "2")))
     heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
 
     def describe_url(self, env: str) -> str | None:
