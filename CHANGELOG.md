@@ -17,6 +17,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: staged plans (#215, ADR 0015). A plan that changes trains shows its legs in the plan
+  card: a bar to scale, then each leg with its train, length, time and level, and each handover
+  between them ("Traction change at Bettembourg (Bettembourg marshalling yard): … takes over").
+  On the map the selected plan's legs get a band in the leg's colour under the level colours,
+  and each handover a marker with its kind's letter (T, L, P). Until the planner computes
+  staged journeys, a request that may hand over gets a staged example plan first.
 - Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
   may use, traction change and transloading, handover at any station, and at most 0 to 4
   handovers. The user's own handover places (name, place, what can happen there) are kept in
