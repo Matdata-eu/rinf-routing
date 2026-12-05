@@ -73,6 +73,12 @@ On 2026-12-04 the network was loaded into `tripletrail serve` 0.3.4 with
 
 Re-checked on 2026-12-04 after Hotel got an explicit "not electrified" contact line.
 
+"Not electrified" has the shape RINF publishes (checked on ERA's rinf-plus repository on
+2026-12-04): the track's `era:contactLineSystem` is a node with `era:contactLineSystemType`
+contact-line-systems/40 and no `era:energySupplySystem` (24,870 such nodes; 108 also carry an
+energy supply system). Every plain track and vehicle also carries a passing value for every
+rule in `rules/rules.ttl`, so a route with nothing wrong reaches level A.
+
 One trap: the compatibility filter reads the track values and the vehicle from the default
 graph or from one `pgr:data_graph`. With the network and the trains in named graphs, the
 filter did nothing (the electric train got the 1520 mm way); with the trains in the default

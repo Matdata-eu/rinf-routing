@@ -402,6 +402,11 @@ class VehicleParam(_Model):
     label: str
     datatype: Literal["concept", "decimal", "integer", "boolean", "string"]
     unit: str | None = Field(default=None, description="Display symbol, e.g. m, t, A")
+    era_factor: float | None = Field(
+        default=None,
+        description="Multiply the ERA property's value (ERATV) by this to get the value in `unit` "
+        "(axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143)",
+    )
     multiple: bool = Field(description="The vehicle may list several values")
     values: list[ParamValue] = Field(default_factory=list, description="For concepts: the code list, English labels")
     comment: str | None = Field(default=None, description="The ERA property's rdfs:comment")

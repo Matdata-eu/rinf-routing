@@ -368,6 +368,8 @@ export interface VehicleParam {
   datatype: "concept" | "decimal" | "integer" | "boolean" | "string";
   /** Display symbol, e.g. m, t, A */
   unit?: string | null;
+  /** Multiply the ERA property's value (ERATV) by this to get the value in `unit` (axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143) */
+  era_factor?: number | null;
   /** The vehicle may list several values */
   multiple: boolean;
   /** For concepts: the code list, English labels */

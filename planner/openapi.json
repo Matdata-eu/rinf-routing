@@ -1860,6 +1860,18 @@
       "title": "Datatype",
       "type": "string"
      },
+     "era_factor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Multiply the ERA property's value (ERATV) by this to get the value in `unit` (axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143)",
+      "title": "Era Factor"
+     },
      "group": {
       "description": "Editor section, e.g. Gauge and dimensions, Energy, Signalling",
       "title": "Group",
