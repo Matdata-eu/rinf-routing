@@ -13,6 +13,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
+  hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
+  compliant, or a specific case where there is a detector, asks for a check. New
+  `rr:checkWhere` and `rr:noCheck`. The network build writes booleans in canonical form
+  (Austria's "0"/"1") (rinf-atlas#214).
 - Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
   needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
   `rr:matches` may now be a boolean (rinf-atlas#213).
@@ -28,6 +33,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Load rules: when no load capability applies at the train's speed but a slower one allows the
   train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
   `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
+
+### Security
+- The web container sends a Content-Security-Policy, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` and, behind TLS, HSTS; it hides its version, limits
+  bodies to 1 MiB (16 MiB for a driver cover) and rate-limits each address on the API and the
+  map API (`RR_NGINX_API_RATE`, `RR_NGINX_TILE_RATE`). Every service has a health check.
+  `deploy/check-hardening.sh` checks a running stack; docs/operations.md covers the public
+  instance and backups (#393).
 
 ## [0.4.0] - 2026-12-05
 
