@@ -17,6 +17,7 @@ from rinf_routing.models import (
     GroupKind,
     Level,
     Mitigation,
+    RuleCategory,
     RuleResult,
     Train,
     Vehicle,
@@ -608,7 +609,7 @@ def test_the_declared_stopping_distance_comes_before_the_estimate():
     short = "<urn:track> era:maximumBrakingDistance 500 ; era:maximumPermittedSpeed 120 ."
     unk = _run("brakingDeceleration", short, fast)
     assert unk.result is RuleResult.UNKNOWN
-    assert "no stopping distance is declared for that speed" in unk.message
+    assert "the stopping distance is not given for that speed" in unk.message
     # on a gradient: an estimate from the deceleration that gives D, a pass only
     grad = '<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "-10.0(+1.0)" .'
     est = _run("brakingDeceleration", grad, {"maxSpeed": 160, "emergencyStoppingDistance": 800})
@@ -621,6 +622,28 @@ def test_the_declared_stopping_distance_comes_before_the_estimate():
     # neither: not checked
     none = _run("brakingDeceleration", track, {"emergencyStoppingDistance": 950})
     assert none.result is RuleResult.NOT_CHECKED
+
+
+def test_an_entered_stopping_distance_comes_first():
+    """#349 (architect): the operator's own stopping distance and the speed it is from replace the
+    declared one, with the same conditions, and only where the train runs at that speed or
+    slower; a fail is operational and names the entered value and who entered it."""
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    track = "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ."
+    train = {"maxSpeed": 160, "emergencyStoppingDistance": 950}
+    bad = _run("brakingDeceleration", track, {**train, "stoppingDistance": 1100, "stoppingDistanceSpeed": 160})
+    assert bad.result is RuleResult.FAIL and bad.category is RuleCategory.OPERATIONAL
+    assert "Entered stopping distance from 160 km/h: 1100 m, over the track's 1000 m." in bad.message
+    assert bad.train_value == "1100 m from 160 km/h" and bad.set_by == ["Loco 1"]
+    ok = _run("brakingDeceleration", track, {**train, "stoppingDistance": 900, "stoppingDistanceSpeed": 200})
+    assert ok.result is RuleResult.PASS and "so less from 160 km/h" in ok.message
+    low = _run("brakingDeceleration", track, {**train, "stoppingDistance": 500, "stoppingDistanceSpeed": 100})
+    assert low.result is RuleResult.UNKNOWN and "runs up to 160 km/h here" in low.message
+    # the declared one counts again without an entered value
+    assert _run("brakingDeceleration", track, train).result is RuleResult.PASS
+    with pytest.raises(TrainValueError, match="needs both"):
+        _run("brakingDeceleration", track, {**train, "stoppingDistance": 900})
 
 
 def test_a_declared_distance_shorter_than_the_response_is_the_trains_fault():

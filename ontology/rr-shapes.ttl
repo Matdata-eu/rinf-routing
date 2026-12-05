@@ -73,7 +73,7 @@ rrsh:group sh:path rr:group ;
 
 rrsh:combineBy sh:path rr:combineBy ;
     sh:maxCount 1 ;
-    sh:in ( rr:Sum rr:Max rr:Min rr:Intersection rr:Union rr:All rr:PantographSpacing rr:BrakedMassPercentage ) ;
+    sh:in ( rr:Sum rr:Max rr:Min rr:Intersection rr:Union rr:All rr:PantographSpacing ) ;
     sh:message "A rule has at most one rr:combineBy from ontology/rr.ttl." .
 
 rrsh:lengthFrom sh:path rr:lengthFrom ;
@@ -84,16 +84,6 @@ rrsh:lengthFrom sh:path rr:lengthFrom ;
         sh:message "A rule combined by rr:PantographSpacing names the length characteristic in rr:lengthFrom." ;
         sh:select """
             SELECT $this WHERE { $this rr:combineBy rr:PantographSpacing . FILTER NOT EXISTS { $this $PATH ?l } }"""
-    ] .
-
-rrsh:brakedMassFrom sh:path rr:brakedMassFrom ;
-    sh:maxCount 1 ;
-    sh:datatype xsd:string ;
-    sh:sparql [
-        sh:prefixes rrsh: ;
-        sh:message "A rule combined by rr:BrakedMassPercentage names the braked mass characteristic in rr:brakedMassFrom." ;
-        sh:select """
-            SELECT $this WHERE { $this rr:combineBy rr:BrakedMassPercentage . FILTER NOT EXISTS { $this $PATH ?l } }"""
     ] .
 
 # Message templates: language-tagged, English required, one per language, and only the known
@@ -117,7 +107,7 @@ rrsh:messageWhenMissing sh:path rr:messageWhenMissing ;
 
 rrsh:Input a sh:NodeShape ;
     sh:targetClass rr:Input ;
-    sh:property rrsh:key, rrsh:scope, rrsh:group, rrsh:combineBy , rrsh:brakedMassFrom ,
+    sh:property rrsh:key, rrsh:scope, rrsh:group, rrsh:combineBy ,
         [ sh:path compat:vehiclePath ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An input has one compat:vehiclePath." ] ;
     sh:not [ sh:class compat:Rule ] ;
     sh:message "An rr:Input has a key, a scope, a group and a vehicle path, and is not a compat:Rule." .

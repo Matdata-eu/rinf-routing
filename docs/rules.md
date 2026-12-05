@@ -394,17 +394,19 @@ vehicles (`rr:combineBy rr:Max`). It counts only when every vehicle declares one
 rr:AllVehicles`). Units in general operation (locomotives, wagons) declare none, so a train with
 one of them keeps the estimate from the deceleration, and its finding says "at a mean
 deceleration of …". Without a deceleration it is not checked. Wagons rarely declare one, so this
-is the usual case for a mixed freight train for now. Combining by braked-weight percentage
-(lambda) is #349. A unit with several load conditions should give its longest distance.
+is the usual case for a mixed freight train: it can enter its own stopping distance (below). A
+unit with several load conditions should give its longest distance.
 
-**Braked mass percentage (#349).** The train's λ is Σ braked mass / Σ mass · 100
-(`rr:combineBy rr:BrakedMassPercentage`). ERATV 4.7.6 gives each vehicle type a braked mass *B*
-(t) and a percentage λv, so its mass is *B* · 100 / λv, for the load condition both are declared
-for. The value is empty when any vehicle lacks either value (an unbraked vehicle too), never a
-partial sum, and an entered train value wins. The brake position (G/P/R) is a train input. No
-rule reads λ yet: the architect wants a verified source (UIC 544-1, EN 16834 or a national
-method) for turning λ into a stopping distance before such an estimate can fail a train. When it
-comes, it is used only where no declared stopping distance applies, and a fail is operational.
+**Entered stopping distance (#349).** The operator can enter the train's stopping distance *D*
+from their own brake calculation, with the speed *S* it is from (the inputs `stoppingDistance`
+and `stoppingDistanceSpeed`, entered for the whole train, `rr:stoppingDistanceFrom` and
+`rr:stoppingSpeedFrom`). It comes before the declared distance and the mean deceleration, with
+the declared distance's conditions (*S* in place of *V*). It is used only where the train runs at
+*S* or slower: where it runs faster the result is unknown. Both values are needed; one alone is a
+422. A fail is operational, as the rule is. The finding shows "*D* m from *S* km/h" as the train's
+value. The web prefills it from the declared distance when every vehicle has one. Routing names
+no standard or formula for the calculation (Mathias: nothing from paid standards in the code), so
+there is no braked-weight percentage and no brake position.
 
 `compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
 the train profile writes nothing for the rule and TripleTrail does not filter on it. A route

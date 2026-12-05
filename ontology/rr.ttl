@@ -84,17 +84,6 @@ rr:Union a rr:Combination ; rdfs:label "most demanding choice" .
 rr:All a rr:Combination ; rdfs:label "yes only when all have it" .
 rr:PantographSpacing a rr:Combination ; rdfs:label "pantograph spacing" ;
     rdfs:comment "The shortest distance between raised pantographs, within a unit or between the centres of units (from rr:lengthFrom)." .
-rr:BrakedMassPercentage a rr:Combination ; rdfs:label "braked mass percentage" ;
-    rdfs:comment "The train's braked mass percentage λ = Σ braked mass / Σ mass · 100 over the vehicles in scope, each counted as often as it occurs. A vehicle's mass is its braked mass (from rr:brakedMassFrom) · 100 / its own percentage, both from ERATV 4.7.6. Empty when a vehicle lacks either value: never a partial sum (architect, #349)." .
-rr:brakedMassFrom a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:string ;
-    rdfs:label "braked mass from" ;
-    rdfs:comment "For rr:BrakedMassPercentage: the rr:key of the characteristic holding each vehicle's braked mass (t)." .
-rr:brakePosition a owl:DatatypeProperty ;
-    rdfs:label "brake position" ;
-    rdfs:comment "The train's brake position (rr:BrakePositionG, rr:BrakePositionP, rr:BrakePositionR), entered for the whole train (rule brakePosition). ERA has no vehicle type property for it." .
-rr:BrakePositionG a owl:NamedIndividual ; rdfs:label "G (goods)" .
-rr:BrakePositionP a owl:NamedIndividual ; rdfs:label "P (passenger)" .
-rr:BrakePositionR a owl:NamedIndividual ; rdfs:label "R (rapid)" .
 
 # ---- mitigations, in the order they are suggested (rr:rank, lowest first) ----
 
@@ -305,6 +294,14 @@ rr:speedFrom a owl:ObjectProperty ; rdfs:label "speed from" ; rdfs:comment "The 
 rr:responseFrom a owl:ObjectProperty ; rdfs:label "response from" ; rdfs:comment "The rr:Input holding the train's equivalent brake response time (s), for rr:brakingDistance." .
 rr:responseDefault a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "response default" ; rdfs:comment "The brake response time (s) rr:brakingDistance uses when the train has no rr:responseFrom value." .
 rr:declaredFrom a owl:ObjectProperty ; rdfs:label "declared from" ; rdfs:comment "The rr:Input holding the train's declared emergency stopping distance D (m) from its rr:speedFrom maximum speed V, for rr:brakingDistance; used in place of the train's own value when it has both. The train runs at v <= V. On a track without gradient, at v = V D decides (pass or fail); at v < V D is an upper bound, so D within the track's distance passes and over it is unknown. On a gradient, the deceleration that gives D after the response time (D = V·t + V²/2a), less g·i/1000, gives an estimate that passes, else unknown. Without V the declared distance is not used (architect, PR 347)." .
+rr:stoppingDistanceFrom a owl:ObjectProperty ; rdfs:label "stopping distance from" ; rdfs:comment "The rr:Input holding the stopping distance D (m) the operator entered for the train from its own brake calculation, for rr:brakingDistance, with rr:stoppingSpeedFrom the speed S (km/h) it is from. It comes before rr:declaredFrom and the train's own value. Used only where the train runs at v <= S on the track, with the conditions of rr:declaredFrom (D and S in place of the declared distance and V); where v > S the result is unknown. Both inputs are needed (architect, #349)." .
+rr:stoppingSpeedFrom a owl:ObjectProperty ; rdfs:label "stopping speed from" ; rdfs:comment "The rr:Input holding the speed (km/h) the entered stopping distance (rr:stoppingDistanceFrom) is from." .
+rr:stoppingDistance a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "stopping distance" ;
+    rdfs:comment "The train's stopping distance (m) from the operator's own brake calculation, entered for the whole train (rule stoppingDistance), with rr:stoppingDistanceSpeed." .
+rr:stoppingDistanceSpeed a owl:DatatypeProperty ; rdfs:range xsd:double ;
+    rdfs:label "stopping distance speed" ;
+    rdfs:comment "The speed (km/h) the entered stopping distance is from (rule stoppingDistanceSpeed)." .
 rr:gradientPath a owl:ObjectProperty ; rdfs:label "gradient path" ; rdfs:comment "A SHACL path from the track to its gradient profile (RINF 1.1.1.1.3.6, literals \"±gradient(±km)\" in mm/m), for rr:brakingDistance." .
 rr:brakeResponseTime a owl:DatatypeProperty ; rdfs:range xsd:double ;
     rdfs:label "brake response time" ;

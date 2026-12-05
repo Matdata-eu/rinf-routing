@@ -205,26 +205,66 @@ def _input(g: Graph, b, prop, values: Mapping, positive: bool = False) -> list[f
     return [n for n in nums if n > 0] if positive else nums
 
 
-def _declared(g: Graph, b, values: Mapping) -> tuple[float, float] | None:
-    """rr:declaredFrom on a braking distance: the train's declared emergency stopping distance
-    (m) and the maximum speed (km/h, rr:speedFrom) it is declared from, when the train has both
-    (rinf-routing#316). The longest distance counts, from the lowest maximum speed."""
+@dataclass(frozen=True)
+class Declared:
+    """A stopping distance (m) from a speed (km/h) for the braking distance: entered by the
+    operator from their own brake calculation (#349) or declared for the vehicle types (#316)."""
+
+    dist: float
+    top: float
+    entered: bool
+    set_by: tuple[str, ...] = ()
+
+    @property
+    def shown(self) -> str:
+        return f"{self.dist:g} m from {self.top:g} km/h"
+
+
+def _declared(g: Graph, b, values: Mapping, key: str | None = None) -> Declared | None:
+    """The stopping distance the braking distance uses before the train's mean deceleration: the
+    one entered for the train (rr:stoppingDistanceFrom, with rr:stoppingSpeedFrom the speed it is
+    from, #349), else the declared emergency stopping distance (rr:declaredFrom) from the train's
+    maximum speed (rr:speedFrom, #316). The longest distance counts, from the lowest speed."""
+    dist = _input(g, b, RR.stoppingDistanceFrom, values, positive=True)
+    speed = _input(g, b, RR.stoppingSpeedFrom, values, positive=True)
+    if dist or speed:
+        if not (dist and speed):
+            raise TrainValueError(
+                f"{key or 'stoppingDistance'}: an entered stopping distance needs both the distance (m) "
+                "and the speed it is from (km/h)"
+            )
+        return Declared(max(dist), min(speed), True, _setters(g, b, RR.stoppingDistanceFrom, values))
     dist = _input(g, b, RR.declaredFrom, values, positive=True)
     top = _input(g, b, RR.speedFrom, values, positive=True)
-    return (max(dist), min(top)) if dist and top else None
+    return Declared(max(dist), min(top), False, _setters(g, b, RR.declaredFrom, values)) if dist and top else None
 
 
-def _declared_outcome(
-    declared, speed: float, steepest: float, response: float, limit: float, edge, terms, key
+def _setters(g: Graph, b, prop, values: Mapping) -> tuple[str, ...]:
+    """Who set the train's value for the rr:Input that ``prop`` on ``b`` names."""
+    source = g.value(b, prop)
+    cv = values.get(str(g.value(source, RR.key))) if source is not None else None
+    return tuple(cv.set_by) if cv is not None else ()
+
+
+def _declared_result(
+    declared: Declared, speed: float, steepest: float, response: float, limit: float, edge, terms, key
 ) -> Outcome:
-    """The braking distance from the declared emergency stopping distance D (rinf-routing#316,
-    architect). ERATV declares one point, from the vehicle type's maximum speed V; the train runs
-    at ``speed`` <= V here. At V on the level D decides. From a lower speed D is an upper bound:
-    a pass is safe, a fail is not proven (unknown). On a gradient D says nothing directly: the
-    deceleration that gives D after the response time (D = V·t + V²/2a), less g·i/1000, gives an
-    estimate that can pass; otherwise unknown."""
-    dist, top = declared
-    said = f"Declared emergency stopping distance from {top:g} km/h: {dist:g} m"
+    """The braking distance from a stopping distance D from a speed V (rinf-routing#316, #349,
+    architect): one point, so the train must run at ``speed`` <= V here, else unknown (an entered
+    distance from a lower speed). At V on the level D decides. From a lower speed D is an upper
+    bound: a pass is safe, a fail is not proven (unknown). On a gradient D says nothing directly:
+    the deceleration that gives D after the response time (D = V·t + V²/2a), less g·i/1000, gives
+    an estimate that can pass; otherwise unknown."""
+    dist, top = declared.dist, declared.top
+    what = "Entered stopping distance" if declared.entered else "Declared emergency stopping distance"
+    said = f"{what} from {top:g} km/h: {dist:g} m"
+    if speed > top:
+        return Outcome(
+            UNKNOWN,
+            edge,
+            note=f"{said}, but the train runs up to {speed:g} km/h here: enter a stopping distance from "
+            "that speed or more.",
+        )
     if not steepest:
         if speed == top:
             if dist <= limit:
@@ -236,12 +276,12 @@ def _declared_outcome(
             UNKNOWN,
             edge,
             note=f"{said}, over the track's {limit:g} m, but the train runs at most {speed:g} km/h here "
-            "and no stopping distance is declared for that speed.",
+            "and the stopping distance is not given for that speed.",
         )
     vt = top / 3.6
     if dist <= vt * response:
         raise TrainValueError(
-            f"{key}: the declared stopping distance ({dist:g} m) is shorter than the "
+            f"{key}: the {what.lower()} ({dist:g} m) is shorter than the "
             f"{vt * response:.0f} m the train runs in its {response:g} s response time"
         )
     dec = vt * vt / (2 * (dist - vt * response)) - 9.81 * steepest / 1000
@@ -251,15 +291,23 @@ def _declared_outcome(
         return Outcome(
             PASS,
             edge,
-            note=f"Estimated braking distance from {speed:g} km/h from the declared emergency stopping "
-            f"distance ({dist:g} m from {top:g} km/h): {need:.0f} m ({terms}): compatible on this estimate.",
+            note=f"Estimated braking distance from {speed:g} km/h from the {what.lower()} "
+            f"({dist:g} m from {top:g} km/h): {need:.0f} m ({terms}): compatible on this estimate.",
         )
     return Outcome(
         UNKNOWN,
         edge,
         note=f"{said} on the level; on this track's {steepest:g} mm/m gradient it may exceed the track's "
-        f"{limit:g} m, and no stopping distance is declared for a gradient.",
+        f"{limit:g} m, and the stopping distance is not given for a gradient.",
     )
+
+
+def _declared_outcome(
+    declared: Declared, speed: float, steepest: float, response: float, limit: float, edge, terms, key
+) -> Outcome:
+    out = _declared_result(declared, speed, steepest, response, limit, edge, terms, key)
+    out.train, out.set_by = declared.shown, declared.set_by
+    return out
 
 
 def _list(v: Any) -> list:
@@ -272,6 +320,9 @@ class Outcome:
     edge: list[Any]  # the track values compared (records: the field values)
     reason: str | None = None  # not applicable because of the track: its rr:missingReason ("No contact line")
     note: str | None = None  # appended to a pass or failure message (the braking estimate)
+    # the train's value the result comes from when not the rule's own (a stopping distance, #349)
+    train: str | None = None
+    set_by: tuple[str, ...] = ()
 
 
 class Evaluator:
@@ -374,6 +425,8 @@ class Evaluator:
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
         category, derogable, note, setters = rule.category, rule.derogable, "", None
+        if out.train is not None:  # decided by a stopping distance, not the rule's own value (#349)
+            train_value, setters = [out.train], list(out.set_by)
         if rule.technical_unless and out.result is FAIL:  # rinf-atlas#156
             prevent = values.get(rule.technical_unless)
             said = _list(prevent.value) if prevent is not None else []
@@ -514,7 +567,7 @@ class Evaluator:
         cv = values.get(key) if key else None
         train = _list(cv.value) if cv is not None else []
         braking = g.value(node, RR.brakingDistance)
-        if braking is not None and _declared(g, braking, values):
+        if braking is not None and _declared(g, braking, values, key):
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if not train:
             return Outcome(NOT_CHECKED, [])
@@ -683,7 +736,7 @@ class Evaluator:
         exceed the track's maximum braking distance. t is the brake response time, a' the
         deceleration less g·i/1000 on the track's steepest gradient i (rinf-atlas#164)."""
         g = self.g
-        declared = _declared(g, b, values)
+        declared = _declared(g, b, values, key)
         decs = [n for n in map(_num, train) if n is not None]
         if not declared and (not decs or min(decs) <= 0):
             raise TrainValueError(f"{key}: the deceleration must be a number above 0")
