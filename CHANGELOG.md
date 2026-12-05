@@ -4,12 +4,32 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Web, checked against a real Fixtureland journey: place search asks the planner
+  (`/api/places`) instead of the example list; places and infrastructure managers that the
+  planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: plan exports on Plan detail: a print view for A4 that saves to PDF from the browser (map,
+  route by level, findings by segment, train, date and dataset versions, always light), a CSV
+  of segments and findings, one row per finding, and the route as GeoJSON with the level per
+  segment. No driver data in any of them. See docs/exports.md.
+- Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
+  rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
+  "How is this checked?" from the rule, validation per field, code lists with a filter, and how
+  many rules can check the vehicle. An empty value is not checked.
+- Web: via and avoid in the journey form: via points in order, moved with buttons, Alt+arrow
+  keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
+  pin. Both go into the request, the link and the journey's title (also in the print view). A
+  plan says what they cost it when the planner sends `constraint_cost` (#156).
+- Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
+  and away from avoided points, sections of line, lines or tracks; a plan worse than the best
+  route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
+  `cut-by-via` when they are what leaves no route.
 - Web: strip along the route under the map on Plan detail: the plan's segments to scale,
   coloured by level with the route outline, places and countries; pointing at or focusing a
   segment marks it on the map and shows its findings, what changes there and what would help
@@ -57,6 +77,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Network: a deploy that changes what the network build writes rebuilds the network at the next
   refresh, also when the RINF data did not change (`SCHEMA_VERSION`, #171).
+- Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
+  Plans card never shows "does not apply" as a plan's reason (#172).
 - Journeys: segments name their operational points and infrastructure manager
   (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
   name the vehicles by label; `set_by` keeps the ids (#153).
