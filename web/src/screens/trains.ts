@@ -8,6 +8,7 @@ import { api, PlannerError, type EratvInfo, type EratvRequest, type EratvType, t
 import { savedVehicles, saveVehicles, type SavedVehicle } from '../state/storage';
 import { h } from '../ui/dom';
 import { trainBuilder } from '../ui/train-builder';
+import { filesBox } from '../ui/files';
 import type { ScreenDef } from './index';
 
 const TYPE_ID = /\d{2}-\d{3}-\d{4}-\d(?:-\d{3}){1,2}/;
@@ -59,7 +60,10 @@ export const trainsScreen: ScreenDef = {
     const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, 'Trains');
     const vehiclesBox = h('section', { class: 'vehicles', 'aria-labelledby': 'vehicles-title' });
     const eratvBox = h('section', { class: 'eratv', 'aria-labelledby': 'eratv-title' });
-    panel.replaceChildren(heading, h('p', { class: 'muted' }, 'Your trains and vehicles, kept in this browser only. Start from an authorised type in ERATV rather than typing every value.'), trainBuilder(), eratvBox, vehiclesBox);
+    let builder = trainBuilder();
+    // After an import the builder and the list read the browser's storage again.
+    const files = filesBox(() => { const b = trainBuilder(); builder.replaceWith(b); builder = b; drawVehicles(); });
+    panel.replaceChildren(heading, h('p', { class: 'muted' }, 'Your trains and vehicles, kept in this browser only. Start from an authorised type in ERATV rather than typing every value.'), builder, eratvBox, vehiclesBox, files);
 
     // ---- saved vehicles ----
     function drawVehicles() {

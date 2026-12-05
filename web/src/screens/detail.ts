@@ -1,13 +1,14 @@
 // Plan detail: why a plan has its outcome level (UI mockups, Plan detail screen). Findings read as
 // sentences, grouped by segment and worst first, with the place, both values and the vehicle that
 // sets the train's value; links to the element in RINF Describe and to the rule. A second tab
-// says which data the plan was computed on. The strip along the route and suggestions come later.
+// says which data the plan was computed on. Under the map, the strip along the route (#133).
 import { lastMeta, PlannerError, type Finding, type JourneyRequest, type JourneyResponse, type Level, type Plan, type Segment } from '../api/client';
 import { showPlans } from '../map/routes';
 import { loadJourney } from '../state/journey';
 import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import { hm, km, NETWORK, titles, uniq } from '../ui/plan-text';
+import { routeStrip } from '../ui/route-strip';
 import type { ScreenDef } from './index';
 import { currentRequest, currentTitle } from './plan';
 
@@ -88,13 +89,14 @@ export const detailScreen: ScreenDef = {
     const body = h('div', { class: 'detail', 'aria-live': 'polite' });
     panel.replaceChildren(back, heading, body);
     let alive = true;
-    const done = () => { alive = false; routes.remove(); legend.remove(); };
+    let strip: HTMLElement | null = null;
+    const done = () => { alive = false; routes.remove(); legend.remove(); strip?.remove(); map.getContainer().classList.remove('has-strip'); };
 
-    const req = currentRequest();
+    const req = currentRequest(store.get());
     const toPlan = h('a', { href: '#screen=plan' }, 'Plan screen');
     toPlan.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plan', plan: '' }); });
     if (!req) {
-      body.replaceChildren(h('p', {}, 'This plan belongs to a journey that is not open in this browser. Ask for it again on the ', toPlan, '.'));
+      body.replaceChildren(h('p', {}, 'This link has no journey, or names a train this browser does not have. Ask for the journey on the ', toPlan, '.'));
       return done;
     }
 
@@ -154,6 +156,38 @@ export const detailScreen: ScreenDef = {
       const data = dataPanel(plan, res, req);
       const tabs = tablist([[`Findings (${nFindings})`, findings], ['Data and coverage', data]]);
       body.replaceChildren(head, tabs);
+
+      // The strip along the route, under the map.
+      const legOf = (s: Segment) => segs.find((x) => x.s === s)?.leg ?? plan.legs[0]?.train ?? '';
+      strip?.remove();
+      strip = routeStrip(plan, {
+        onShow: (s, zoom) => { if (s) routes.highlight(plan, s.from_km, s.to_km, { zoom }); else routes.highlight(null, 0, 0, { zoom: false }); },
+        info: (s, prev) => stripInfo(s, prev, legOf(s), req),
+      });
+      map.getContainer().append(strip);
+      map.getContainer().classList.add('has-strip');
+    }
+
+    /** One segment, for the strip: where, its level, what changes from the segment before, its
+     *  findings, and what would help (from the findings' mitigations, not computed here). */
+    function stripInfo(s: Segment, prev: Segment | null, leg: string, req: JourneyRequest): HTMLElement {
+      const fs = (s.findings ?? []).slice().sort((a, b) => worse(findingLevel(a), findingLevel(b)));
+      const keys = new Set(fs.map((f) => f.key));
+      const before = new Set((prev?.findings ?? []).map((f) => f.key));
+      const starts = fs.filter((f) => !before.has(f.key)).map(ruleLabel);
+      const ends = (prev?.findings ?? []).filter((f) => !keys.has(f.key)).map(ruleLabel);
+      const changes = [starts.length ? `${uniq(starts).join(', ')} from here` : '', ends.length ? `${uniq(ends).join(', ')} no longer` : ''].filter(Boolean);
+      const help = uniq(fs.flatMap((f) => actions(f, s)));
+      return h('div', {},
+        h('div', { class: 'plan-head' }, levelBadge(s.level, { short: true }), h('b', {}, place(s)),
+          h('span', { class: 'muted small' }, [span(s), s.country, s.infrastructure_manager, NETWORK[s.network_level]].filter(Boolean).join(' · '))),
+        prev && changes.length ? h('p', { class: 'small' }, h('b', {}, 'Changes here: '), changes.join('; '), '.') : null,
+        fs.length
+          ? h('ul', { class: 'strip-findings' }, ...fs.map((f) => h('li', {}, levelBadge(findingLevel(f), { short: true }), ' ', h('b', {}, ruleLabel(f)), ': ', f.message,
+            f.set_by?.length ? h('span', { class: 'muted' }, ` (${setBy(f, req, leg)})`) : null)))
+          : h('p', { class: 'small' }, 'Every rule passes here.'),
+        help.length ? h('div', { class: 'small' }, h('b', {}, 'What would help here: '), help.join(' ')) : null,
+      );
     }
 
     function findingCard(f: Finding, s: Segment, leg: string, plan: Plan, req: JourneyRequest): HTMLElement {

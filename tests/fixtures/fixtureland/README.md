@@ -34,7 +34,10 @@ and run it. CI runs `build.py --check`.
 ```
 
 A plain track is 1435 mm, AC 25 kV, gauging GA/GB/GC, maximum train length 750 m. The Uniform
-corner is declared not electrified (contact-line-systems/40); its 1520 mm tracks allow 1050 m.
+corner is declared not electrified as RINF says it: a contact line whose
+`era:contactLineSystemType` is contact-line-systems/40, with no energy supply system. The
+network build turns that into the energy rule's none value (rr:impliedValue, #126). Its 1520 mm
+tracks allow 1050 m.
 Alpha to India is the only track with no contact line data at all: unknown, never "not
 electrified" (ADR 0004).
 

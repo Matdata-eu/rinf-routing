@@ -15,6 +15,24 @@ export interface CombinedValue {
   applicable?: boolean;
 }
 
+/** One rule cutting the network at one or more places. */
+export interface Cut {
+  /** Rule IRI */
+  rule: string;
+  key: string;
+  result: RuleResult;
+  category: RuleCategory;
+  derogable: boolean;
+  /** The rule's sentence for the first cut edge, with both values */
+  message: string;
+  /** Operational points on the origin's side of the cut edges */
+  places: Place[];
+  /** Tracks or sections the rule leaves out */
+  elements?: string[];
+  /** How many cut edges this rule leaves out */
+  edges: number;
+}
+
 export interface DatasetInfo {
   graph: string;
   title?: string | null;
@@ -61,6 +79,26 @@ export interface DatasetUsed {
   label: string;
   published?: string | null;
 }
+
+export interface Diagnosis {
+  kind: DiagnosisKind;
+  /** Search tier diagnosed: the one the options accept (ADR 0004) */
+  tier: number;
+  message: string;
+  /** Key of the rule that leaves out the most cut edges */
+  rule?: string | null;
+  /** Where the origin's network ends: the points of every cut */
+  frontier?: Place[];
+  /** Grouped by rule, most cut edges first */
+  cuts?: Cut[];
+  /** not-connected: the datasets of the origin and of the destination */
+  datasets?: DatasetUsed[];
+  /** With via points: the leg (from 0) that is cut */
+  leg?: number;
+  timings_ms?: Record<string, number>;
+}
+
+export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule";
 
 export interface Environment {
   id: string;
@@ -135,6 +173,8 @@ export interface Finding {
   /** IRIs of the tracks or sections concerned */
   elements?: string[];
   dataset?: string | null;
+  /** On a fail: the train values that would pass, when the rule can say */
+  passes_with?: PassCondition | null;
 }
 
 export type GroupKind = "traction" | "load";
@@ -182,7 +222,10 @@ export interface JourneyRequest {
 
 export interface JourneyResponse {
   request_id: string;
+  /** The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC) */
+  date?: string | null;
   plans: Plan[];
+  /** The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it */
   datasets?: DatasetUsed[];
   /** True when no plan reaches the requested level; call /api/journeys/diagnose */
   diagnosis_available?: boolean;
@@ -229,6 +272,14 @@ export interface ParamValue {
   /** The 'without' choice (no ETCS installed) */
   without?: boolean;
   without_label?: string | null;
+}
+
+/** What a train value must be to pass the track a rule failed on (issue #138). */
+export interface PassCondition {
+  /** one_of: any of values; all_of: every one of values; at_most/below/at_least/above: the number in values (track units); equipped: the equipment the track requires */
+  constraint: "one_of" | "all_of" | "at_most" | "below" | "at_least" | "above" | "equipped";
+  /** IRIs, choice IRIs or a number, as strings */
+  values?: string[];
 }
 
 export interface Place {
@@ -290,11 +341,32 @@ export interface Segment {
   level: Level;
   network_level: NetworkLevel;
   from_place?: string | null;
+  /** The operational point's name (era:opName) */
+  from_place_label?: string | null;
   to_place?: string | null;
+  /** The operational point's name (era:opName) */
+  to_place_label?: string | null;
   country?: string | null;
   infrastructure_manager?: string | null;
+  /** The infrastructure manager's name */
+  infrastructure_manager_label?: string | null;
   elements?: string[];
   findings?: Finding[];
+  /** Best resulting level first */
+  suggestions?: Suggestion[];
+}
+
+/** A change that would raise a segment's level (issue #138, ADR 0004). */
+export interface Suggestion {
+  /** Rule IRI */
+  rule: string;
+  /** The rule's key, also the vehicle parameter's (RuleInfo.vehicle) */
+  key: string;
+  /** vehicle: a vehicle value that passes (passes_with), or one to enter where the train has none; derogation: a derogable technical rule; data: RINF lacks the track's value */
+  kind: "vehicle" | "derogation" | "data";
+  passes_with?: PassCondition | null;
+  /** The segment's level with this finding resolved, the others unchanged */
+  level: Level;
 }
 
 export interface Train {

@@ -37,7 +37,7 @@ class _Param:
     param: VehicleParam
     edge_predicate: str | None
     none_values: list[str]
-    without: str | None
+    without: tuple[str, str] | None  # rr:withoutValue and its rr:withoutLabel (No ETCS installed)
 
 
 def _last(g: Graph, path) -> str | None:
@@ -87,16 +87,20 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
             ),
             _last(g, g.value(own, COMPAT.edgePath)),
             [str(n) for n in g.objects(node, COMPAT.noneValue)],
-            _en(g, node, RR.withoutLabel),
+            (str(w), _en(g, node, RR.withoutLabel) or "None")
+            if (w := g.value(node, RR.withoutValue)) is not None
+            else None,
         )
     return out
 
 
 def _inputs(g: Graph, rule: URIRef, inputs: set[str]) -> list[str]:
     """The rr:Input keys a rule reads: an rr:key on its compat:selectBy or compat:field nodes
-    (maximum speed for the load capabilities, pantograph spacing for raised pantographs)."""
+    (maximum speed for the load capabilities, pantograph spacing for raised pantographs), and the
+    input its rr:brakingDistance takes the speed from (rr:speedFrom: maximum speed)."""
     subs = [*g.objects(rule, COMPAT.field), *g.objects(rule, COMPAT.selectBy)]
     subs += [s for f in list(subs) for s in g.objects(f, COMPAT.selectBy)]
+    subs += [s for b in g.objects(rule, RR.brakingDistance) for s in g.objects(b, RR.speedFrom)]
     keys = [str(k) for s in subs if (k := g.value(s, RR.key)) is not None and str(k) in inputs]
     return list(dict.fromkeys(keys))
 
@@ -126,13 +130,17 @@ class MetaBuilder:
                 if param.datatype == "concept":
                     labels = voc.get("labels", {})
                     concepts = voc.get("schemes", {}).get(p.edge_predicate or "", [])
-                    param.values = [
+                    own = {*p.none_values, *([p.without[0]] if p.without else [])}
+                    param.values = (
+                        [ParamValue(iri=p.without[0], label=p.without[1], without=True, without_label=p.without[1])]
+                        if p.without
+                        else []
+                    )
+                    param.values += [
                         ParamValue(iri=n, label=labels.get(n, n.rsplit("/", 1)[-1]), none=True) for n in p.none_values
                     ]
                     param.values += [
-                        ParamValue(iri=c, label=labels.get(c, c.rsplit("/", 1)[-1]))
-                        for c in concepts
-                        if c not in p.none_values
+                        ParamValue(iri=c, label=labels.get(c, c.rsplit("/", 1)[-1])) for c in concepts if c not in own
                     ]
                 vehicle.append(param)
             out.append(

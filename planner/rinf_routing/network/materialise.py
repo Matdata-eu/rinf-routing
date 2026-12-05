@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from ..tripletrail import TripleTrail
@@ -230,7 +230,21 @@ def subgraph(edges: list[Edge], network: str, rule_data: str = "") -> str:
     return head + "\n".join(edge_turtle(e) for e in edges) + "\n" + network + "\n" + rule_data
 
 
-async def publish(tt: TripleTrail, net_dataset: str, turtle: str, timeout: float | None = None) -> None:
-    """Replace the default graph of ``net_dataset`` with ``turtle`` in one step."""
+async def publish(
+    tt: TripleTrail,
+    net_dataset: str,
+    turtle: str,
+    timeout: float | None = None,
+    fill: Callable[[Callable[[str], Awaitable[None]]], Awaitable[None]] | None = None,
+) -> None:
+    """Replace the default graph of ``net_dataset`` with ``turtle`` in one step. ``fill`` is
+    given a function that adds N-Triples to the same graph before the step (the rule data,
+    streamed so the build never holds it whole, #136)."""
     await tt.put_graph(net_dataset, BUILD_GRAPH, turtle, timeout=timeout)
+    if fill is not None:
+
+        async def add(ntriples: str) -> None:
+            await tt.post_graph(net_dataset, BUILD_GRAPH, ntriples, "application/n-triples", timeout=timeout)
+
+        await fill(add)
     await tt.update(net_dataset, f"MOVE <{BUILD_GRAPH}> TO DEFAULT", timeout=timeout)

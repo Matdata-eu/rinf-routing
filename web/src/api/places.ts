@@ -23,6 +23,11 @@ export function placeByCode(uopid: string): Place | undefined {
   return PLACES.find((p) => p.uopid === uopid);
 }
 
+/** The place an IRI names, when the list has it. */
+export function placeByIri(iri: string): Place | undefined {
+  return PLACES.find((p) => p.iri === iri);
+}
+
 export function placeName(p: Place): string {
   return [p.label, p.country, p.uopid].filter(Boolean).join(' · ');
 }
