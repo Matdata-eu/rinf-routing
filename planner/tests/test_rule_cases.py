@@ -37,6 +37,16 @@ def test_every_case_file_names_a_rule():
     assert files == set(KEYS)
 
 
+def _never_fails(rule) -> bool:
+    options = list(RULES.objects(rule, RR.option))
+    every = {x for o in options for p in (RR.matches, RR.maybe) for x in RULES.objects(o, p)}
+    return bool(options) and all(
+        RULES.value(o, RR.anyTrack) is not None
+        or {x for p in (RR.matches, RR.maybe) for x in RULES.objects(o, p)} >= every
+        for o in options
+    )
+
+
 @pytest.mark.parametrize("key", KEYS)
 def test_four_cases(key):
     doc = yaml.safe_load((ROOT / "rules" / "tests" / f"{key}.yaml").read_text())
@@ -45,6 +55,8 @@ def test_four_cases(key):
     want = RESULTS
     if RULES.value(_rule(key), RR.whenMissing) == RR.NotApplicable:
         want = (RESULTS - {"unknown"}) | {"not_applicable"}
+    if _never_fails(_rule(key)):  # every choice accepts every track value, at worst as maybe (#214)
+        want = want - {"fail"}
     assert {c["expect"] for c in doc["cases"]} >= want
     for c in doc["cases"]:
         track = Graph().parse(data=TRACK_PREFIXES + c["track"], format="turtle")

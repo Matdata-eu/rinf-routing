@@ -57,6 +57,8 @@ class Step:
 
 Chain = tuple[Step, ...]
 
+XSD_BOOLEAN = "http://www.w3.org/2001/XMLSchema#boolean"
+
 
 def rules_path() -> Path:
     """The rules file: the configured RR_RULES_PATH when it exists (the image's /app/rules/rules.ttl), else
@@ -143,7 +145,10 @@ def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
                 if (extra := g.value(b, p)) is not None:
                     out.update(prefix + c for c in _alternatives(g, extra))
         for check in g.objects(rule, RR.checkPath):  # specific checks (rinf-atlas#162)
-            out.update(prefix + c for c in _alternatives(g, check))
+            at = [prefix + c for c in _alternatives(g, check)]
+            out.update(at)
+            for w in g.objects(rule, RR.checkWhere):  # read on what the check path reaches (#214)
+                out.update(c + a for c in at for a in _alternatives(g, g.value(w, RR.path)))
         for imp in g.objects(rule, RR.impliedValue):
             imply([prefix + c for c in _alternatives(g, g.value(imp, RR.path))], imp)
         for sel in g.objects(rule, COMPAT.selectBy):  # the cap is read beside the rule's path
@@ -189,6 +194,14 @@ def queries(
             pattern.insert(0, f"VALUES ?x{len(p)} {{ {' '.join(sorted(only[p]))} }}")
         if skip and p in skip:
             pattern.append(f"FILTER(?x{len(p)} NOT IN ({', '.join(sorted(skip[p]))}))")
+        if not p[-1].inverse:
+            # a boolean in its canonical form: Austria writes "0"^^xsd:boolean and "1", which
+            # TripleTrail's sh:in would not take for false and true (rinf-atlas#214)
+            n = len(p)
+            pattern.append(
+                f"BIND(IF(isLiteral(?x{n}) && DATATYPE(?x{n}) = <{XSD_BOOLEAN}>, IF(?x{n}, true, false), ?x{n}) AS ?v)"
+            )
+            last = f"?x{n - 1} <{p[-1].predicate}> ?v ."
         out.append(f"CONSTRUCT {{ {last} }} WHERE {{ {' '.join(pattern)} }}")
     return out
 
