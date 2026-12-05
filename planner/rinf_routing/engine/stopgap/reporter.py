@@ -27,6 +27,8 @@ the number of pantographs, beside the field that reads the spacing input).
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -37,7 +39,7 @@ from rdflib.collection import Collection
 from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
-from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, RuleResult, Train
+from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, PassCondition, RuleResult, Train
 from ...network import rule_data
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -45,8 +47,30 @@ from ...train import combine
 from ...tripletrail import TripleTrail
 from .. import Route
 
-COMPAT = Namespace("http://w3id.org/tripletrail/compat#")
-RR = Namespace("http://w3id.org/rinf-routing/ns#")
+
+class _Terms:
+    """A namespace whose terms are made once (rdflib's Namespace makes a new one per lookup)."""
+
+    def __init__(self, base: str):
+        self._ns = Namespace(base)
+
+    def __getattr__(self, name: str) -> URIRef:
+        term = self._ns[name]
+        setattr(self, name, term)
+        return term
+
+    def __getitem__(self, name: str) -> URIRef:
+        return self._ns[name]
+
+    def __str__(self) -> str:
+        return str(self._ns)
+
+
+COMPAT = _Terms("http://w3id.org/tripletrail/compat#")
+RR = _Terms("http://w3id.org/rinf-routing/ns#")
+SKOS_PREF = "http://www.w3.org/2004/02/skos/core#prefLabel"
+RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
+log = logging.getLogger(__name__)
 PASS, FAIL, UNKNOWN, NOT_CHECKED = RuleResult.PASS, RuleResult.FAIL, RuleResult.UNKNOWN, RuleResult.NOT_CHECKED
 NOT_APPLICABLE = RuleResult.NOT_APPLICABLE
 _RANK = {RuleResult.PASS: 0, RuleResult.UNKNOWN: 1, RuleResult.FAIL: 2}  # alternatives: the best counts
@@ -64,8 +88,39 @@ class EvaluatorError(ValueError):
     """A rule the evaluator cannot run (a construct beyond compat:, or a malformed value)."""
 
 
+class _RulesGraph(Graph):
+    """The rules graph, read only: its lookups are remembered, since the evaluator asks the same
+    ones for every track of a route (a few thousand on a long route)."""
+
+    def __init__(self, g: Graph):
+        super().__init__(store=g.store, identifier=g.identifier, namespace_manager=g.namespace_manager)
+        self._values: dict = {}
+        self._objects: dict = {}
+        self.paths: dict = {}
+
+    def value(self, subject=None, predicate=RDF.value, object=None, default=None, any=True):  # noqa: A002
+        key = (subject, predicate, object, default, any)
+        if key not in self._values:
+            self._values[key] = super().value(subject, predicate, object, default, any)
+        return self._values[key]
+
+    def objects(self, subject=None, predicate=None, unique=False):
+        key = (subject, predicate, unique)
+        if key not in self._objects:
+            self._objects[key] = tuple(super().objects(subject, predicate, unique))
+        return iter(self._objects[key])
+
+
 def shacl_path(g: Graph, node) -> URIRef | Path:
     """A SHACL path node of ``g`` as an rdflib path."""
+    if isinstance(g, _RulesGraph):
+        if node not in g.paths:
+            g.paths[node] = _shacl_path(g, node)
+        return g.paths[node]
+    return _shacl_path(g, node)
+
+
+def _shacl_path(g: Graph, node) -> URIRef | Path:
     if isinstance(node, URIRef):
         return node
     if (node, RDF.first, None) in g:
@@ -106,8 +161,9 @@ class Evaluator:
     """The rules of a rules graph, run against tracks in a data graph."""
 
     def __init__(self, rules_graph: Graph, rules: Sequence[Rule]):
-        self.g = rules_graph
+        self.g = rules_graph if isinstance(rules_graph, _RulesGraph) else _RulesGraph(rules_graph)
         self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
+        self._labels: Mapping[str, str] = {}
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -115,8 +171,12 @@ class Evaluator:
             if (opts := list(rules_graph.objects(URIRef(r.iri), RR.option)))
         }
 
-    def evaluate(self, data: Graph, element: str, train: CombinedTrain) -> list[Finding]:
-        """Every rule's finding for one track (or section) ``element`` of ``data``."""
+    def evaluate(
+        self, data: Graph, element: str, train: CombinedTrain, labels: Mapping[str, str] | None = None
+    ) -> list[Finding]:
+        """Every rule's finding for one track (or section) ``element`` of ``data``; ``labels``
+        names the concepts in the sentences and values (IRI to English label)."""
+        self._labels = labels or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
         return self._alternatives(
@@ -176,11 +236,45 @@ class Evaluator:
             derogable=rule.derogable,
             mitigation=list(rule.mitigation),
             message=self._message(node, rule, out, train_value, cv),
-            infra_value=_show(out.edge) or None,
-            train_value=_show(train_value) or None,
+            infra_value=_show(out.edge, self._labels) or None,
+            train_value=_show(train_value, self._labels) or None,
             set_by=list(cv.set_by) if cv is not None and out.result is not NOT_CHECKED else [],
             elements=[str(focus)],
+            passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
+
+    def _passes_with(self, node, out: Outcome) -> PassCondition | None:
+        """The train values that would pass the track values a rule failed on (#138); None where
+        the rule cannot say in one condition (records, ranks, braking distance)."""
+        g = self.g
+        if any((node, p, None) in g for p in (COMPAT.field, COMPAT.rank, RR.brakingDistance)):
+            return None
+        if g.value(node, RR.requires) == Literal(True):
+            return PassCondition(constraint="equipped")
+        vals = {str(e) for e in out.edge}
+        if (node, RR.option, None) in g:  # the choices whose matches hold every track value
+            ok = [
+                str(g.value(o, RR.choice))
+                for o in sorted(g.objects(node, RR.option), key=lambda o: int(g.value(o, SH.order) or 0))
+                if g.value(o, RR.anyTrack) == Literal(True) or vals <= {str(x) for x in g.objects(o, RR.matches)}
+            ]
+            return PassCondition(constraint="one_of", values=ok)
+        kind = str(g.value(node, COMPAT.constraint) or "").rsplit("#", 1)[-1]
+        if kind in _ADMITS:
+            nums = [n for n in map(_num, out.edge) if n is not None]
+            if not nums:
+                return None
+            # the track's bound on the train: minInclusive (track >= train) caps the train at the lowest
+            bound = min(nums) if kind in _HIGHEST else max(nums)
+            word = {
+                "minInclusive": "at_most",
+                "minExclusive": "below",
+                "maxInclusive": "at_least",
+                "maxExclusive": "above",
+            }
+            return PassCondition(constraint=word[kind], values=[_show([bound])])
+        values = list(dict.fromkeys(str(e) for e in out.edge))
+        return PassCondition(constraint="one_of" if kind == "hasValue" else "all_of", values=values)
 
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
@@ -194,11 +288,13 @@ class Evaluator:
             text = _en(self.g, node, RR.messageWhenMissing)
             return text or f"RINF has no value for {rule.label.lower()} on this track."
         if out.result is PASS:
-            return (
-                f"{rule.label}: the track ({_show(out.edge) or 'no value'}) accepts the train ({_show(train_value)})."
-            )
+            return f"{rule.label}: the track ({_show(out.edge, self._labels) or 'no value'}) accepts the train ({_show(train_value, self._labels)})."
         text = _en(self.g, node, SH.message) or "{label}: the track has {edge} and the train {vehicle}."
-        fill = {"edge": _show(out.edge) or "no value", "vehicle": _show(train_value), "label": rule.label}
+        fill = {
+            "edge": _show(out.edge, self._labels) or "no value",
+            "vehicle": _show(train_value, self._labels),
+            "label": rule.label,
+        }
         fill["setBy"] = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
         return text.format_map(fill)
 
@@ -409,17 +505,39 @@ def _en(g: Graph, node, p) -> str | None:
     return str(best[0]) if best else None
 
 
-def _show(vals: Iterable[Any]) -> str:
-    """Values for a sentence: an IRI by its last segment, a whole number without .0."""
+def _show(vals: Iterable[Any], labels: Mapping[str, str] | None = None) -> str:
+    """Values for a sentence: an IRI by its label (skos:prefLabel, "1435 mm"), else its last
+    segment; a whole number without .0."""
 
     def one(v: Any) -> str:
         if isinstance(v, str) and ("://" in v or v.startswith("urn:")):
+            if labels and v in labels:
+                return labels[v]
             return v.rstrip("/").rsplit("#", 1)[-1].rsplit("/", 1)[-1]
         if isinstance(v, float) and v.is_integer():
             return str(int(v))
         return str(v)
 
     return ", ".join(dict.fromkeys(one(v) for v in vals))
+
+
+def _signature(data: Graph, focus: URIRef) -> tuple:
+    """What the rules can read of ``focus`` in ``data`` (the triples ``data_query`` copied), with
+    its intermediate nodes (contact line, load capabilities) replaced by what hangs off them,
+    so that two tracks with the same values have the same signature. Features linked to the
+    track by an inverse step (its tunnels) count by what they carry too."""
+
+    def node(n, seen: frozenset) -> tuple:
+        out = []
+        for p, o in data.predicate_objects(n):
+            if isinstance(o, Literal) or o in seen or (o, None, None) not in data:
+                out.append((p, o))
+            else:
+                out.append((p, node(o, seen | {o})))
+        return tuple(sorted(out, key=repr))
+
+    inverse = tuple(sorted(((p, node(s, frozenset({focus, s}))) for s, p in data.subject_predicates(focus)), key=repr))
+    return node(focus, frozenset({focus})), inverse
 
 
 def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) -> str:
@@ -454,6 +572,7 @@ class StopgapReporter:
         self.rules = parse_rules(self.graph)
         self.evaluator = Evaluator(self.graph, self.rules)
         self.chains = rule_data.chains(rules_ttl)
+        self.labels: dict[str, str | None] = {}  # concept IRI to its English label (None: has none)
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
@@ -466,11 +585,48 @@ class StopgapReporter:
         combined = combine(self.rules, train)
         focus = list(dict.fromkeys(t for ts in tracks.values() for t in ts))
         data = Graph()
-        for i in range(0, len(focus), BATCH):  # long routes: a few thousand tracks
-            nt = await self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
+        parts = await asyncio.gather(  # long routes: a few thousand tracks, in batches side by side
+            *(
+                self.tt.construct(net_dataset(env), data_query(focus[i : i + BATCH], self.chains))
+                for i in range(0, len(focus), BATCH)
+            )
+        )
+        for nt in parts:
             data.parse(data=nt, format="nt")
-        found = {t: self.evaluator.evaluate(data, t, combined) for t in focus}
+        labels = await self._labels_of(env, data, combined)
+        found: dict[str, list[Finding]] = {}
+        same: dict[tuple, list[Finding]] = {}  # tracks with the same rule data get the same findings
+        for t in focus:
+            sig = _signature(data, URIRef(t))
+            if sig in same:
+                found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
+            else:
+                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels)
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
+
+    async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
+        """English labels (skos:prefLabel, else rdfs:label) of the concepts the findings show, read
+        from the environment's dataset, where the ERA vocabulary is, and kept between requests. A
+        concept without one, or a failed read, shows by its code."""
+        iris = {str(o) for o in data.objects() if isinstance(o, URIRef)}
+        for v in combined.values:
+            iris |= {x for x in _list(v.value) if isinstance(x, str) and is_iri(x)}
+        todo = sorted(i for i in iris if i not in self.labels and is_iri(i))
+        try:
+            for i in range(0, len(todo), BATCH):
+                chunk = todo[i : i + BATCH]
+                rows = await self.tt.select(
+                    env,
+                    f"""SELECT ?c ?l WHERE {{ VALUES ?c {{ {" ".join(f"<{c}>" for c in chunk)} }}
+  ?c <{SKOS_PREF}>|<{RDFS_LABEL}> ?l FILTER(lang(?l) = "en" || lang(?l) = "") }}""",
+                )
+                got: dict[str, str] = {}
+                for row in rows:
+                    got.setdefault(row["c"], row["l"])
+                self.labels |= {c: got.get(c) for c in chunk}
+        except Exception as e:  # TripleTrail down or no vocabulary: codes instead of labels
+            log.warning("concept labels not read: %s", e)
+        return {k: v for k, v in self.labels.items() if v and k in iris}
 
     async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of
