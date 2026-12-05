@@ -114,6 +114,8 @@ async def test_parameters_carry_datatype_unit_group_and_code_list():
     assert supply.values[0].none and supply.values[0].label == "Not electrified"
     (head,) = infos["pantographHead"].vehicle
     assert head.path == ERA + "vehiclePantographHead"  # the last step of the vehicle path
+    # how several values make one, for the web's nested ERATV values (rr:combineBy or its default)
+    assert (gauge.combine_by, current.combine_by, axle.combine_by) == ("intersection", "sum", "max")
 
 
 async def test_the_without_choice_comes_first_and_once():

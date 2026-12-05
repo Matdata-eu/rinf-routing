@@ -20,6 +20,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- /api/meta: each vehicle parameter carries `combine_by`, how vehicles' values combine (for
+  the web's nested ERATV values).
 - Train inputs for braking: braked mass and braked mass percentage (λ, worked out from every
   vehicle's ERATV 4.7.6 values, never from part of the train) and brake position G/P/R. No rule
   reads λ yet: its conversion to a stopping distance waits for a verified source (#349).
