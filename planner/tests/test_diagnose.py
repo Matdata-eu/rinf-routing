@@ -1,0 +1,113 @@
+"""Diagnosis (issue #63): where and why the network is cut, stopgap until tripletrail#945."""
+
+from rinf_routing.engine.stopgap import diagnoser as dg
+from rinf_routing.journeys import search
+from rinf_routing.models import Finding, JourneyOptions, RuleCategory, RuleResult
+
+OP = "http://example.org/op-"
+
+
+def finding(key: str, result=RuleResult.FAIL, category=RuleCategory.TECHNICAL, derogable=False) -> Finding:
+    return Finding(
+        rule=f"http://example.org/rule#{key}",
+        key=key,
+        result=result,
+        category=category,
+        derogable=derogable,
+        message=f"The {key} does not fit.",
+    )
+
+
+def test_the_accepted_tier_follows_the_options():
+    assert search.accepted_tier(JourneyOptions(accept_missing_data=False)) == 1
+    assert search.accepted_tier(JourneyOptions()) == 2
+    assert search.accepted_tier(JourneyOptions(accept_operational=True)) == 3
+    assert search.accepted_tier(JourneyOptions(accept_exceptional_transport=True)) == 4
+
+
+def test_reach_blocks_filter_only_with_a_vehicle():
+    q = dg.reach([OP + "A#dep", OP + "A"], "urn:net", "urn:rr:profile:1", "urn:rules", True, "f")
+    assert 'pgr:start_vid "http://example.org/op-A#dep" ; pgr:start_vid "http://example.org/op-A"' in q
+    assert "pgr:vehicle <urn:rr:profile:1> ; pgr:rules <urn:rules>" in q and "pgr:node ?f" in q
+    assert "pgr:directed true" in q
+    bare = dg.reach([OP + "B"], "urn:net", None, None, False, "d")
+    assert "pgr:vehicle" not in bare and "pgr:directed false" in bare
+
+
+def test_queries_take_the_dated_network_and_both_directions():
+    q = dg.between_query("{F}", "{D}", "2026-12-05")
+    assert "rr:source ?d ; rr:target ?f ; rr:reverseCost ?rc" in q
+    assert '"2026-12-05"^^<http://www.w3.org/2001/XMLSchema#date>' in q
+    assert "MINUS { {D2} }" in dg.leaving_query("{F}", "{D2}", "2026-12-05")
+
+
+def test_a_finding_blocks_when_the_tier_leaves_its_level_out():
+    unknown, operational = finding("g", RuleResult.UNKNOWN), finding("len", category=RuleCategory.OPERATIONAL)
+    derogable, hard = finding("gp", derogable=True), finding("gauge")
+    fs = [unknown, operational, derogable, hard, finding("x", RuleResult.NOT_CHECKED), finding("y", RuleResult.PASS)]
+    assert dg.blocking(fs, 1) == [unknown, operational, derogable, hard]
+    assert dg.blocking(fs, 2) == [operational, derogable, hard]
+    assert dg.blocking(fs, 3) == [derogable, hard]
+    assert dg.blocking(fs, 4) == [hard]
+
+
+def test_cuts_group_by_rule_with_the_origin_side_points():
+    rows = [
+        {"e": "e1", "f": OP + "U2", "d": OP + "U3", "track": "t1"},
+        {"e": "e2", "f": OP + "U4", "d": OP + "U3", "track": "t2"},
+        {
+            "e": "e3",
+            "f": "http://example.org/ne-9#fwd",
+            "d": "http://example.org/ne-8#fwd",
+            "track": "t3",
+            "ops": OP + "V",
+        },
+        {"e": "e4", "f": OP + "Z", "d": OP + "Q"},  # no track: the edge id is the element, no findings
+    ]
+    gauge, length = finding("gauge"), finding("length", category=RuleCategory.OPERATIONAL)
+    findings = {"t1": {"t1": [gauge, length]}, "t2": {"t2": [gauge]}, "t3": {"t3": [length]}}
+    groups = dg.group_cuts(rows, findings, 2)
+    assert [(g["finding"].key, g["edges"], g["places"], g["elements"]) for g in groups] == [
+        ("gauge", 2, [OP + "U2", OP + "U4"], ["t1", "t2"]),
+        ("length", 2, [OP + "U2", OP + "V"], ["t1", "t3"]),
+    ]
+
+
+def test_endpoint_diagnoses_at_the_accepted_tier(monkeypatch):
+    from fastapi.testclient import TestClient
+    from test_search import FakeSnapper, request
+
+    from rinf_routing import main
+    from rinf_routing.models import Diagnosis, DiagnosisKind
+
+    seen = {}
+
+    class Fake:
+        async def diagnose(self, env, stops, train, tier, date, avoid=None):
+            seen.update(stops=[s.place_iri for s in stops], tier=tier, train=train.id)
+            return Diagnosis(kind=DiagnosisKind.CONNECTED, tier=tier, message="ok")
+
+    monkeypatch.setattr(main, "_diagnoser", lambda: (FakeSnapper(), Fake()))
+    body = request(accept_operational=True).model_dump(mode="json")
+    with TestClient(main.app) as c:
+        r = c.post("/api/journeys/diagnose", json=body)
+    assert r.status_code == 200 and r.json()["kind"] == "connected" and "total" in r.json()["timings_ms"]
+    assert seen == {"stops": [OP + "A", OP + "F"], "tier": 3, "train": "t"}
+
+
+def test_endpoint_a_train_value_a_rule_cannot_take_is_422(monkeypatch):
+    """#149 review: the diagnoser runs the Reporter, so TrainValueError is the request's fault."""
+    from fastapi.testclient import TestClient
+    from test_search import FakeSnapper, request
+
+    from rinf_routing import main
+    from rinf_routing.engine.stopgap.reporter import TrainValueError
+
+    class Fake:
+        async def diagnose(self, env, stops, train, tier, date, avoid=None):
+            raise TrainValueError("a braking deceleration of 0")
+
+    monkeypatch.setattr(main, "_diagnoser", lambda: (FakeSnapper(), Fake()))
+    with TestClient(main.app) as c:
+        r = c.post("/api/journeys/diagnose", json=request().model_dump(mode="json"))
+    assert r.status_code == 422 and "deceleration" in r.json()["detail"]

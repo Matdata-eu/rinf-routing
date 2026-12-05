@@ -20,8 +20,8 @@ import re
 import time
 from collections import defaultdict
 
-from .models import DatasetInfo, DatasetList, DatasetRouting, NetworkLevel
-from .network.queries import HYBRID, RR, network_graph
+from .models import DatasetInfo, DatasetList, DatasetRouting, DatasetUsed, NetworkLevel
+from .network.queries import HYBRID, RR, is_iri, network_graph
 from .network.sync import ATLAS
 from .tripletrail import TripleTrail, TripleTrailError
 
@@ -189,3 +189,28 @@ async def datasets(
     )
     _cache[key] = (time.monotonic(), out)
     return out
+
+
+async def used(tt: TripleTrail, env: str, atlas_dataset: str, places: list[str]) -> list[DatasetUsed]:
+    """The RINF datasets that publish ``places`` (the operational points a plan passes), with their
+    title and ERA's publication date from RINF Atlas's records when there are any (issue #93)."""
+    iris = [p for p in dict.fromkeys(places) if is_iri(p)]
+    if not iris:
+        return []
+    values = " ".join(f"<{p}>" for p in iris)
+    rows = await tt.select(
+        env,
+        f"SELECT DISTINCT ?g WHERE {{ VALUES ?op {{ {values} }} GRAPH ?g {{ ?op a <http://data.europa.eu/949/OperationalPoint> }} }}",
+    )
+    graphs = sorted(g for g in {r["g"] for r in rows} if PROVIDER.match(g))
+    if not graphs:
+        return []
+    records = await _records(tt, atlas_dataset, env)
+    return [
+        DatasetUsed(
+            graph=g,
+            label=records.get(g, {}).get("title") or records.get(g, {}).get("provider") or g.rsplit("/", 1)[-1],
+            published=records.get(g, {}).get("modified"),
+        )
+        for g in graphs
+    ]

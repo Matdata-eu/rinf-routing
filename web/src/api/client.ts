@@ -1,6 +1,6 @@
 // Typed planner client. Types come from src/api/types.ts, generated from the planner's
 // OpenAPI (`npm run gen:api`); never hand-write a type that the planner already defines.
-import type { CombinedTrain, DatasetList, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Train } from './types';
+import type { CombinedTrain, DatasetList, EratvInfo, EratvRequest, EratvType, EratvTypeItem, JourneyRequest, JourneyResponse, Meta, Place, Train } from './types';
 
 export type * from './types';
 
@@ -45,6 +45,8 @@ export const lastMeta = () => meta;
 export const api = {
   // /api/meta lists the environments, so it is the one call made without one.
   meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => (meta = m)),
+  /** Operational points by name or code (GET /api/places), in the current environment. */
+  places: (q: string, limit = 8) => call<Place[]>('GET', `/places?q=${encodeURIComponent(q)}&limit=${limit}`),
   /** The dates on which RINF elements start or end in an environment (#94; shape in ui/date-field.ts). */
   changeDates: (env: string) => call<unknown>('GET', `/datasets/${encodeURIComponent(env)}/change-dates`, undefined, { withEnv: false }),
   /** The environment's datasets with the routing column (docs/api.md). */

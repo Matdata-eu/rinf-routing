@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from ..models import Finding, NetworkLevel, PlaceRef, Train
+from ..models import Diagnosis, Finding, NetworkLevel, PlaceRef, Train
 
 
 @dataclass
@@ -35,6 +35,7 @@ class RouteEdge:
     country: str | None = None
     infrastructure_manager: str | None = None
     line_speed_kmh: float | None = None
+    places: list[str] = field(default_factory=list)  # operational points passed on the edge, in order
 
 
 @dataclass
@@ -44,6 +45,7 @@ class Route:
     tier: int
     geometry: dict | None = None
     meta: dict = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)  # operational points and IMs: IRI to name
 
 
 @dataclass
@@ -60,8 +62,25 @@ class Snapped:
     place_iri: str | None = None
 
 
+@dataclass(frozen=True)
+class Avoid:
+    """What routes keep away from (#155): operational points (no edge passing them) and tracks
+    (no edge over them; a section of line or line given to avoid stands for its tracks)."""
+
+    places: tuple[str, ...] = ()
+    tracks: tuple[str, ...] = ()
+    labels: tuple[str, ...] = ()  # what the request named, for messages
+
+    def __bool__(self) -> bool:
+        return bool(self.places or self.tracks)
+
+
 class Snapper(Protocol):
-    async def snap(self, env: str, ref: PlaceRef) -> Snapped: ...
+    async def snap(self, env: str, ref: PlaceRef, day: str | None = None) -> Snapped: ...
+
+    async def tracks_of(self, env: str, iri: str) -> list[str]:
+        """The tracks of a section of line or line given to avoid, itself included."""
+        ...
 
 
 class Router(Protocol):
@@ -75,6 +94,7 @@ class Router(Protocol):
         tier: int,
         k: int,
         date: str | None,
+        avoid: Avoid = Avoid(),
     ) -> list[Route]: ...
 
 
@@ -83,4 +103,18 @@ class Reporter(Protocol):
         """Every rule's finding per RouteEdge.element, per track: on a micro edge the element's
         own track; on a section-of-line edge every running track of the section, since the route
         does not pick one (ADR 0014)."""
+        ...
+
+
+class Diagnoser(Protocol):
+    async def diagnose(
+        self,
+        env: str,
+        stops: Sequence[Snapped],
+        train: Train,
+        tier: int,
+        date: str | None,
+        avoid: Avoid = Avoid(),
+    ) -> Diagnosis:
+        """Where and why the network is cut between consecutive stops under ``tier``."""
         ...

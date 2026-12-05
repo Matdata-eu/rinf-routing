@@ -1,0 +1,46 @@
+# Raised pantographs: the results of rule raisedPantographs (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values: the number of raised
+# pantographs, with the inputs pantographSpacing (m) and maxSpeed (km/h).
+rule: raisedPantographs
+cases:
+  - expect: pass
+    why: at 140 km/h the 160 km/h row allows two raised pantographs 35 m apart
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r160>, <urn:r230> . <urn:r160> era:raisedPantographsSpeed 160 ; era:raisedPantographsNumber 2 ; era:raisedPantographsDistance 35 . <urn:r230> era:raisedPantographsSpeed 230 ; era:raisedPantographsNumber 1 .
+    train: {"raisedPantographs": 2, "pantographSpacing": 40, "maxSpeed": 140}
+  - expect: fail
+    why: the train has three raised pantographs and no row allows more than two
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r160>, <urn:r230> . <urn:r160> era:raisedPantographsSpeed 160 ; era:raisedPantographsNumber 2 ; era:raisedPantographsDistance 35 . <urn:r230> era:raisedPantographsSpeed 230 ; era:raisedPantographsNumber 1 .
+    train: {"raisedPantographs": 3, "pantographSpacing": 40, "maxSpeed": 140}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r> .
+    train: {"raisedPantographs": 2, "pantographSpacing": 40, "maxSpeed": 140}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r160>, <urn:r230> . <urn:r160> era:raisedPantographsSpeed 160 ; era:raisedPantographsNumber 2 ; era:raisedPantographsDistance 35 . <urn:r230> era:raisedPantographsSpeed 230 ; era:raisedPantographsNumber 1 .
+    train: {}
+  - expect: fail
+    why: two raised pantographs 20 m apart where the track needs 35 m
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r160>, <urn:r230> . <urn:r160> era:raisedPantographsSpeed 160 ; era:raisedPantographsNumber 2 ; era:raisedPantographsDistance 35 . <urn:r230> era:raisedPantographsSpeed 230 ; era:raisedPantographsNumber 1 .
+    train: {"raisedPantographs": 2, "pantographSpacing": 20, "maxSpeed": 140}
+  - expect: fail
+    why: at 200 km/h only the 230 km/h row applies, and it allows one
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r160>, <urn:r230> . <urn:r160> era:raisedPantographsSpeed 160 ; era:raisedPantographsNumber 2 ; era:raisedPantographsDistance 35 . <urn:r230> era:raisedPantographsSpeed 230 ; era:raisedPantographsNumber 1 .
+    train: {"raisedPantographs": 2, "pantographSpacing": 40, "maxSpeed": 200}
+  - expect: pass
+    why: one raised pantograph at 200 km/h
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r160>, <urn:r230> . <urn:r160> era:raisedPantographsSpeed 160 ; era:raisedPantographsNumber 2 ; era:raisedPantographsDistance 35 . <urn:r230> era:raisedPantographsSpeed 230 ; era:raisedPantographsNumber 1 .
+    train: {"raisedPantographs": 1, "maxSpeed": 200}
+  - expect: pass
+    why: without the train's speed every row applies, and one allows it
+    track: |
+      <urn:track> era:trackRaisedPantographsDistanceAndSpeed <urn:r160>, <urn:r230> . <urn:r160> era:raisedPantographsSpeed 160 ; era:raisedPantographsNumber 2 ; era:raisedPantographsDistance 35 . <urn:r230> era:raisedPantographsSpeed 230 ; era:raisedPantographsNumber 1 .
+    train: {"raisedPantographs": 2, "pantographSpacing": 40}
