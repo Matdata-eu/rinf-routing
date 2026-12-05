@@ -2750,6 +2750,18 @@
       "title": "Mitigation",
       "type": "array"
      },
+     "order": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "rr:order: position in the vehicle editor, lowest first",
+      "title": "Order"
+     },
      "scope": {
       "anyOf": [
        {

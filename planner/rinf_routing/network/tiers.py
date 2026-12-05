@@ -109,6 +109,10 @@ def rules(rules_ttl: str, tier: int) -> str | None:
     g = Graph().parse(data=rules_ttl, format="turtle")
     _alternatives(g)
     for rule in _top_rules(g):
+        for sel in list(g.objects(rule, COMPAT.selectBy)):
+            if (sel, RR.capPath, None) in g:  # capped speed: TripleTrail compares all records
+                g.remove((rule, COMPAT.selectBy, sel))
+                _drop(g, sel)
         if not _keeps(g, rule, tier):
             _drop(g, rule)
         elif tier == 1:

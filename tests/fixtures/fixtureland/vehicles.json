@@ -33,7 +33,7 @@
       ],
       "massPerMetre": 5.0,
       "fireCategory": [
-        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+        "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
@@ -93,7 +93,7 @@
       ],
       "massPerMetre": 5.0,
       "fireCategory": [
-        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+        "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
@@ -153,7 +153,7 @@
       ],
       "massPerMetre": 5.0,
       "fireCategory": [
-        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+        "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
@@ -198,7 +198,7 @@
       ],
       "massPerMetre": 5.0,
       "fireCategory": [
-        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+        "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ]
     }
   },
@@ -246,7 +246,7 @@
       ],
       "massPerMetre": 5.0,
       "fireCategory": [
-        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+        "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
@@ -291,7 +291,7 @@
       ],
       "massPerMetre": 5.0,
       "fireCategory": [
-        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+        "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ]
     }
   },
@@ -328,7 +328,7 @@
       ],
       "massPerMetre": 5.0,
       "fireCategory": [
-        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+        "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ]
     }
   }

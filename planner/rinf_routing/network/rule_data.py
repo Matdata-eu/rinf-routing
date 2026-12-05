@@ -144,6 +144,9 @@ def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
                     out.update(prefix + c for c in _alternatives(g, extra))
         for imp in g.objects(rule, RR.impliedValue):
             imply([prefix + c for c in _alternatives(g, g.value(imp, RR.path))], imp)
+        for sel in g.objects(rule, COMPAT.selectBy):  # the cap is read beside the rule's path
+            if (cap := g.value(sel, RR.capPath)) is not None:
+                out.update(prefix + c for c in _alternatives(g, cap))
         for link in g.objects(rule, RR.linked):  # linked features: their type, their implied values
             reach = [prefix + c for c in _alternatives(g, g.value(link, RR.path))]
             out.update(c + (Step(str(RDF.type)),) for c in reach)

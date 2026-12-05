@@ -50,6 +50,26 @@ def test_tier_1_fails_missing_values_on_rules_and_record_fields():
     assert set(tiers.derived_graphs(RULES)) == {tiers.graph(1), tiers.graph(3), tiers.graph(4)}
 
 
+def test_capped_select_by_is_left_out_so_the_filter_stays_permissive():
+    """rinf-atlas#176: a compat:selectBy capped at the track's speed (rr:capPath) is the
+    evaluator's; TripleTrail compares every record instead."""
+    ttl = (
+        RULES
+        + """
+r:capped a compat:Rule ; rr:key "capped" ; compat:edgePath r:lc ; compat:constraint sh:hasValue ;
+    rr:category rr:Technical ; rr:derogable false ;
+    compat:field [ compat:vehiclePath r:axle ; compat:edgePath r:cat ; compat:constraint sh:minInclusive ] ;
+    compat:selectBy [ rr:key "maxSpeed" ; compat:vehiclePath r:v ; compat:edgePath r:speed ;
+        compat:constraint sh:minInclusive ; rr:capPath r:lineSpeed ] .
+"""
+    )
+    for tier in (1, 2, 3, 4):
+        g = Graph().parse(data=tiers.rules(ttl, tier), format="turtle")
+        assert (URIRef(R + "capped"), URIRef(COMPAT + "field"), None) in g, tier
+        assert (URIRef(R + "capped"), URIRef(COMPAT + "selectBy"), None) not in g, tier
+        assert (None, URIRef(COMPAT + "edgePath"), URIRef(R + "speed")) not in g, tier
+
+
 def test_alternatives_get_one_rule_over_their_paths_in_every_tier():
     """#110: ETCS or class B (rr:anyOf) is one hasValue rule over both paths for TripleTrail."""
     ttl = (

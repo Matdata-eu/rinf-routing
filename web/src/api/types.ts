@@ -570,6 +570,8 @@ export interface RuleInfo {
   scope?: string | null;
   mitigation?: Mitigation[];
   help?: string | null;
+  /** rr:order: position in the vehicle editor, lowest first */
+  order?: number | null;
   /** The vehicle values the rule reads; empty: no vehicle input */
   vehicle?: VehicleParam[];
 }

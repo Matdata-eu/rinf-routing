@@ -77,7 +77,7 @@ test('compare trains: pick trains, see the levels and the rules that differ, ope
   expect((again[0] as { trains: { label: string }[] }).trains.map((t) => t.label)).toEqual(['Container train 600 m (example)', 'Short freight', 'Passenger EMU, 6 cars (example)']);
 
   // A cell opens that train's best plan on Plan detail, with that train as the journey's train.
-  await first.getByRole('button', { name: /^Train length for Passenger EMU, 6 cars \(example\): Passes/ }).click();
+  await first.getByRole('button', { name: /Train length for Passenger EMU, 6 cars \(example\): Passes/ }).click();
   await expect(page).toHaveURL(/screen=detail/);
   await expect(page).toHaveURL(new RegExp(`plan=${ANSWER.trains[2].plan.id}`));
   await expect(page).toHaveURL(/trn=Passenger(\+|%20)EMU/);

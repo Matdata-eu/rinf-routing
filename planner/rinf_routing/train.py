@@ -13,7 +13,7 @@ import math
 from collections.abc import Iterable
 from typing import Any
 
-from .models import CombinedTrain, CombinedValue, GroupKind, Train, VehicleRole
+from .models import CombinedTrain, CombinedValue, GroupKind, HandoverKind, Train, VehicleRole
 from .rules import Rule
 
 NO_COMMON = "urn:rinf-routing:no-common-value"  # an empty intersection: matches no track value
@@ -203,3 +203,30 @@ def _ids(train: Train, groups: list[int]) -> list[str]:
         if vid not in seen:
             seen.append(vid)
     return seen
+
+
+def consist(train: Train, kind: GroupKind) -> list[tuple[str, int]]:
+    """The train's groups of one kind, front to back, as (vehicle, count); consecutive groups of
+    the same vehicle count as one (10 + 10 wagons is 20 wagons)."""
+    out: list[tuple[str, int]] = []
+    for g in train.groups:
+        if g.kind is not kind:
+            continue
+        if out and out[-1][0] == g.vehicle:
+            out[-1] = (g.vehicle, out[-1][1] + g.count)
+        else:
+            out.append((g.vehicle, g.count))
+    return out
+
+
+def classify(a: Train, b: Train) -> HandoverKind | None:
+    """The kind of handover from train ``a`` to train ``b`` (ADR 0015, #210): the same load
+    (vehicles, counts and order) behind other traction is a traction change; another load is
+    transloading; trains without load groups (passenger trains) change trains. None when nothing
+    changes: the same load and the same traction."""
+    load_a, load_b = consist(a, GroupKind.LOAD), consist(b, GroupKind.LOAD)
+    if not load_a and not load_b:
+        return HandoverKind.CHANGE_OF_TRAINS if a.id != b.id else None
+    if load_a != load_b:
+        return HandoverKind.TRANSLOADING
+    return HandoverKind.TRACTION_CHANGE if consist(a, GroupKind.TRACTION) != consist(b, GroupKind.TRACTION) else None
