@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
+  a point with the reasons that stop the drivers there, and opens into its stretches; the table
+  shows one cell per run of stretches with the same answer.
 - Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
   answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
   Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
