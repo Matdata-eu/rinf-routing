@@ -9,6 +9,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
+  to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
   instead of a pass or unknown; they stay unknown where the data is missing (#142).

@@ -2,6 +2,7 @@
 // anywhere but in a journey request). The Trains screen writes trains; the Plan screen reads them.
 import EXAMPLE_TRAINS from '../api/fixtures/example-trains.json';
 import type { JourneyRequest, Place, Train, Vehicle } from '../api/types';
+import { migrateTrain, migrateVehicle } from './migrate';
 
 const TRAINS = 'rr.trains';
 const VEHICLES = 'rr.vehicles';
@@ -20,7 +21,7 @@ function read<T>(key: string, fallback: T): T {
 export const exampleTrains = EXAMPLE_TRAINS as Train[];
 
 export function savedTrains(): Train[] {
-  return read<Train[]>(TRAINS, []);
+  return read<Train[]>(TRAINS, []).map(migrateTrain);
 }
 
 /** False when the browser refused to store them (full or blocked). */
@@ -39,7 +40,7 @@ export interface SavedVehicle extends Vehicle {
 }
 
 export function savedVehicles(): SavedVehicle[] {
-  return read<SavedVehicle[]>(VEHICLES, []);
+  return read<SavedVehicle[]>(VEHICLES, []).map(migrateVehicle);
 }
 
 /** False when the browser refused to store them (full or blocked). */
@@ -61,7 +62,7 @@ export interface RecentJourney {
 }
 
 export function recentJourneys(): RecentJourney[] {
-  return read<RecentJourney[]>(RECENT, []);
+  return read<RecentJourney[]>(RECENT, []).map((j) => (j?.request?.trains ? { ...j, request: { ...j.request, trains: j.request.trains.map(migrateTrain) } } : j));
 }
 
 export function addRecentJourney(j: RecentJourney): void {
