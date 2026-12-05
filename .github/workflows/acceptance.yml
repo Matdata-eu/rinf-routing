@@ -26,12 +26,16 @@ env:
 jobs:
   scenario-files:
     name: Scenario files and Fixtureland
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
+      - name: Python environment of this job
+        # A venv in this job's temporary folder (#422): a self-hosted runner keeps the tool cache's
+        # Python between jobs, so packages installed into it would pile up across runs.
+        run: python -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - run: pip install -r tests/acceptance/requirements.txt
       - name: Fixtureland matches build.py
         run: python3 tests/fixtures/fixtureland/build.py --check
@@ -41,11 +45,22 @@ jobs:
   fixture:
     name: Fixture scenarios (compose + Fixtureland)
     needs: scenario-files
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 30
+    # One at a time on the self-hosted runner (#422, docs/operations.md, CI runners); no limit
+    # on GitHub's runners. queue: max keeps every waiting job instead of only the newest.
+    concurrency:
+      group: ${{ vars.RR_RUNNER && 'self-hosted-compose' || format('{0}-{1}', github.run_id, github.job) }}
+      queue: max
     env:
       RR_TRIPLETRAIL_TOKEN: ci-only-token
-      RR_IMAGE: local/rinf-routing
+      # A stack, images and ports of this run's own (#422): a self-hosted runner keeps Docker's
+      # state between jobs and runs RINF Atlas's jobs and services too.
+      COMPOSE_PROJECT_NAME: rr-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+      RR_IMAGE: local/rr-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+      RR_PORT: "18090"
+      RR_PLANNER_PORT: "18000"
+      RR_TRIPLETRAIL_PORT: "17879"
       RR_ENVS: prod
       # Fixtureland's facilities replace the curated list (tests/acceptance/compose.fixture.yml).
       COMPOSE_FILE: docker-compose.yml:tests/acceptance/compose.fixture.yml
@@ -60,6 +75,11 @@ jobs:
         if: steps.stack.outputs.present == 'true'
         with:
           python-version: "3.14"
+      - name: Python environment of this job
+        if: steps.stack.outputs.present == 'true'
+        # A venv in this job's temporary folder (#422): a self-hosted runner keeps the tool cache's
+        # Python between jobs, so packages installed into it would pile up across runs.
+        run: python -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - if: steps.stack.outputs.present == 'true'
         run: pip install -r tests/acceptance/requirements.txt
       # Without the worker: CI must not poll ERA. Fixtureland goes into the prod dataset,
@@ -70,7 +90,7 @@ jobs:
       - name: Load Fixtureland
         if: steps.stack.outputs.present == 'true'
         env:
-          TT: http://localhost:7879/prod
+          TT: http://localhost:17879/prod
           TT_TOKEN: ci-only-token
         run: tests/acceptance/load-fixtureland.sh
       # The planner routes on net-prod, which the build fills from prod (ADR 0013); without the
@@ -78,11 +98,17 @@ jobs:
       - name: Build the routing network
         if: steps.stack.outputs.present == 'true'
         run: docker compose exec -T planner python -m rinf_routing.network build --env prod
+      # Security headers, refused paths and the body limit through nginx (#393); the rate limit
+      # is raised on this stack (compose.fixture.yml), so not checked here.
+      - name: Hardening checks
+        if: steps.stack.outputs.present == 'true'
+        run: deploy/check-hardening.sh http://localhost:18090 --no-rate-limit
       - name: Fixture scenarios
         if: steps.stack.outputs.present == 'true'
         env:
-          RR_URL: http://localhost:8090
+          RR_URL: http://localhost:18090
           RR_DATA: fixture
+          RR_LOG_CMD: docker compose logs --no-color planner   # FX-13: no driver data in the log (#237)
         run: pytest -q -rxX tests/acceptance/test_scenarios.py --junitxml=acceptance-fixture.xml
       - name: Logs on failure
         if: failure() && steps.stack.outputs.present == 'true'
@@ -93,3 +119,6 @@ jobs:
           name: acceptance-fixture
           path: acceptance-fixture.xml
           retention-days: 14
+      - name: Remove the stack, its volumes and images
+        if: always() && steps.stack.outputs.present == 'true'
+        run: docker compose down --volumes --remove-orphans --rmi local; docker image rm -f "$RR_IMAGE-planner:latest" "$RR_IMAGE-web:latest" 2>/dev/null || true

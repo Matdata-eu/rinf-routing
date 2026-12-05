@@ -1,0 +1,24 @@
+id: RINF-08
+title: Driver cover on PROD, Oslo S to Bergen with the diesel train
+milestone: M4
+data: rinf-prod
+# #237 on real data, so 1.0.0 is gated on M4 on PROD as well (FX-13 covers the change between
+# drivers). Inline vehicles get the ids v0, v1, ... (adapter.vehicle), so the drivers name v0.
+# Expectations are calibrated on a staging run, then tightened.
+request:
+  origin: "Oslo S"
+  destination: "Bergen"
+  train: diesel-norway
+  drivers:
+    - {code: D-NOR, name: Nora Example, vehicles: [v0], routes: [["Oslo S", "Bergen"]], languages: ["no"]}
+    - {code: D-OLE, name: Ole Example, vehicles: [v9], routes: [["Oslo S", "Bergen"]], languages: ["no"]}
+expect:
+  best: {network_level: micro, length_km: [450, 500]}
+  cover:
+    - {driver: D-NOR, from: "Oslo S", to: "Bergen"}
+  not_qualified:
+    - {driver: D-OLE, reason: vehicle}
+  privacy:
+    absent_from_server_logs: [D-NOR, D-OLE, Nora Example, Ole Example]
+    absent_from_errors: true
+  max_seconds: 3

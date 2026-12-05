@@ -19,6 +19,8 @@ export class PlannerError extends Error {
     readonly status: number,
     /** Seconds the planner asks to wait before trying again (Retry-After on 429 and 503). */
     readonly retryAfter?: number,
+    /** The planner's machine-readable reason next to `detail` (#411): busy, tripletrail, not_built, rate_limited. */
+    readonly reason?: string,
   ) {
     super(message);
   }
@@ -50,7 +52,10 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: Record<strin
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
     throw new PlannerError('The planner cannot be reached.', 0); // i18n-ok: never shown, screens word it (ui/problem.ts)
   }
-  if (!r.ok) throw new PlannerError(`${method} /api${path}: ${r.status}`, r.status, retryAfterOf(r));
+  if (!r.ok) {
+    const reason = await r.json().then((b: { reason?: unknown }) => (typeof b?.reason === 'string' ? b.reason : undefined), () => undefined);
+    throw new PlannerError(`${method} /api${path}: ${r.status}`, r.status, retryAfterOf(r), reason);
+  }
   try {
     return (await r.json()) as T;
   } catch {

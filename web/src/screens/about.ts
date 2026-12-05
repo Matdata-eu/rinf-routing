@@ -60,7 +60,8 @@ export const aboutScreen: ScreenDef = {
       section('links', 'about.links', h('ul', {},
         h('li', {}, ...rich('about.links.atlas', { link: ext(ATLAS, 'RINF Atlas', true) })), // i18n-ok: the product's name
         h('li', {}, ...rich('about.links.repo', { link: ext(REPO, t('about.links.repoName')) })),
-        h('li', {}, ...rich('about.links.privacy', { link: helpLink('privacy', store, t('help.privacy.title')) }))),
+        h('li', {}, ...rich('about.links.privacy', { link: helpLink('privacy', store, t('help.privacy.title')) })),
+        h('li', {}, ...rich('about.links.a11y', { link: ext(`${REPO}/blob/main/docs/accessibility.md`, t('about.links.a11yName')) }))),
         p('about.licence')),
       section('news', 'about.news', ...whatsNew()),
     );

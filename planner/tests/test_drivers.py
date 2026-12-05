@@ -222,10 +222,16 @@ def test_the_endpoint_never_logs_a_driver(caplog, monkeypatch):
     assert "ANN" not in logged and "ann" not in logged and "BO" not in logged
     # an invalid request answers without echoing driver fields
     bad = body.model_dump(mode="json")
-    bad["drivers"][0]["category"] = "Z"
+    bad["drivers"][0]["category"] = "Zorro-category"
+    bad["drivers"][0]["name"] = "Annemarie " * 30  # over 200 characters
+    bad["drivers"][0]["routes"][0]["valid_until"] = "31/12/2027"
     with TestClient(main.app) as c:
         r = c.post("/api/drivers/cover", json=bad)
     assert r.status_code == 422
+    # #381: where and why, never the value (ADR 0007, 0016)
+    assert all(set(e) <= {"type", "loc", "msg"} for e in r.json()["detail"])
+    assert "Zorro" not in r.text and "Annemarie" not in r.text and "31/12/2027" not in r.text
+    assert {e["loc"][-1] for e in r.json()["detail"]} >= {"category", "name", "valid_until"}
 
 
 def test_drivers_change_at_a_point_inside_a_merged_segment():
@@ -258,3 +264,27 @@ def test_drivers_change_at_a_point_inside_a_merged_segment():
 def test_plan_shape_is_the_journey_plan():
     assert Plan.model_validate(FX13).legs[0].segments[0].network_level is NetworkLevel.MICRO
     assert Plan.model_validate(FX13).level is Level.A
+
+
+def test_the_driver_changes_where_knowledge_ends_not_across_a_border_link():
+    """#237 on PROD: a border link (nothing to know) after the last stretch the first driver
+    knows goes to the next driver, so the change is at the first driver's border point."""
+    from types import SimpleNamespace
+
+    from rinf_routing.models import DriverCoverage, StretchCoverage
+
+    def st(a, b, sections):
+        return SimpleNamespace(model=SimpleNamespace(from_place=a, to_place=b, sections=sections, line_ids=[]))
+
+    strs = [st("A", "B", ["ab"]), st("B", "Bx", []), st("Bx", "C", ["bc"])]  # B and Bx: twin border points
+
+    def cov(name, oks):
+        return DriverCoverage(driver=name, parts=[StretchCoverage(stretch=i, ok=o) for i, o in enumerate(oks)])
+
+    parts, gaps = drivers.greedy_cover(strs, [cov("be", [True, True, False]), cov("lu", [False, True, True])])
+    assert [(p.driver, p.from_place, p.to_place) for p in parts] == [("be", "A", "B"), ("lu", "B", "C")]
+    assert gaps == []
+    # nobody else can take the link: the first driver keeps it, and no gap appears
+    parts, gaps = drivers.greedy_cover(strs, [cov("be", [True, True, False]), cov("lu", [False, False, True])])
+    assert [(p.driver, p.from_place, p.to_place) for p in parts] == [("be", "A", "Bx"), ("lu", "Bx", "C")]
+    assert gaps == []

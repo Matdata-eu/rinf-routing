@@ -235,9 +235,12 @@ class JourneyRequest(_Model):
 class PassCondition(_Model):
     """What a train value must be to pass the track a rule failed on (issue #138)."""
 
-    constraint: Literal["one_of", "all_of", "at_most", "below", "at_least", "above", "equipped"] = Field(
-        description="one_of: any of values; all_of: every one of values; at_most/below/at_least/above: "
-        "the number in values (track units); equipped: the equipment the track requires"
+    constraint: Literal["one_of", "all_of", "at_most", "below", "at_least", "above", "equipped", "speed_at_most"] = (
+        Field(
+            description="one_of: any of values; all_of: every one of values; at_most/below/at_least/above: "
+            "the number in values (track units); equipped: the equipment the track requires; speed_at_most: the "
+            "train passes when it runs at most this speed in km/h (a load capability only at a lower speed)"
+        )
     )
     values: list[str] = Field(default_factory=list, description="IRIs, choice IRIs or a number, as strings")
 
@@ -794,6 +797,11 @@ class Environment(_Model):
     id: str
     label: str
     data_version: str | None = None
+    rebuilding: bool = Field(
+        default=False,
+        description="The routing network is not built yet, or not from the data TripleTrail holds now: a rebuild is "
+        "due or running (#299), so answers may be slow or from the previous data for a while (#411)",
+    )
     describe_url: str | None = Field(
         default=None,
         description="RINF Describe's base URL for this environment, to link an element's page; none when not configured",
@@ -806,7 +814,12 @@ class Environment(_Model):
 
 
 class Meta(_Model):
-    version: str
+    version: str = Field(description="The planner's release version")
+    api_version: str = Field(
+        description="The version of this API's contract (docs/api.md, Stability): stable endpoints change "
+        "only additively within a major version"
+    )
+    demo: bool = Field(default=False, description="A public demo instance on public RINF data (RR_DEMO, #411)")
     environments: list[Environment]
     rules: list[RuleInfo]
     inputs: list[VehicleParam] = Field(
@@ -814,6 +827,13 @@ class Meta(_Model):
         description="Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, "
         "braked mass percentage, brake position, service (#349). A choice lists its rr:option values.",
     )
+
+
+class ErrorBody(_Model):
+    """An error answer. ``reason`` is set on the errors a client should tell apart (docs/api.md, Errors)."""
+
+    detail: str
+    reason: Literal["busy", "tripletrail", "not_built", "rate_limited"] | None = None
 
 
 class Health(_Model):

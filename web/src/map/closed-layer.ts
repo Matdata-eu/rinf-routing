@@ -2,7 +2,7 @@
 // JourneyResponse.closed_today): drawn from the RINF tiles, found by their `iri` property, as a
 // dashed line. Tracks have no line of their own in the tiles; the list names them.
 import type * as maplibregl from 'maplibre-gl';
-import { SOL, whenStyle } from './index';
+import { SOL, whenStyle } from './style';
 
 const LAYER = 'closed-today';
 

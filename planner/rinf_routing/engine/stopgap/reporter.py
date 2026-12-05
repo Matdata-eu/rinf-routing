@@ -84,6 +84,7 @@ class _Terms:
 
 COMPAT = _Terms("http://w3id.org/tripletrail/compat#")
 RR = _Terms("http://w3id.org/rinf-routing/ns#")
+ERA_NOT_APPLICABLE = URIRef(rule_data.NOT_APPLICABLE)
 SKOS_PREF = "http://www.w3.org/2004/02/skos/core#prefLabel"
 RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
 log = logging.getLogger(__name__)
@@ -324,6 +325,9 @@ class Outcome:
     # the train's value the result comes from when not the rule's own (a stopping distance, #349)
     train: str | None = None
     set_by: tuple[str, ...] = ()
+    # records only at a lower speed allow the train: an operational fail, run at this speed (#383)
+    up_to: float | None = None
+    no_check: bool = False  # every picked rr:option says rr:noCheck: rr:checkPath does not concern it
 
 
 class Evaluator:
@@ -360,9 +364,15 @@ class Evaluator:
         self._kinds = kinds or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
-        return self._alternatives(
-            [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules], values
-        )
+        found = [self._finding(r, data, focus, values.get(r.key), values) for r in self.rules]
+        result = {f.key: f.result for f in found}
+        found = [
+            self._finding(r, data, focus, values.get(r.key), values, judged=True)
+            if any(result.get(k) in (PASS, FAIL) for k in r.judged_by)
+            else f
+            for r, f in zip(self.rules, found, strict=True)
+        ]
+        return self._alternatives(found, values)
 
     def _alternatives(self, findings: list[Finding], values: Mapping[str, CombinedValue]) -> list[Finding]:
         """rr:anyOf: per group of alternative rules (ETCS or class B) the best result of those the
@@ -408,11 +418,17 @@ class Evaluator:
                     out[i] = f.model_copy(update={"result": b.result, "message": f"{f.message} Not needed: {note}."})
         return out
 
-    def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
+    def _finding(
+        self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values, judged: bool = False
+    ) -> Finding:
+        """``judged``: a rule named by this rule's rr:notApplicableWhen [ rr:rule ] gave pass or
+        fail on the track, so this one is not applicable there (line category, rinf-atlas#166)."""
         node = URIRef(rule.iri)
         excluded = [
             (k, v) for k, v in rule.not_applicable_when if v in map(str, _list(getattr(values.get(k), "value", None)))
         ]
+        if judged:
+            excluded.append(("", ""))
         if excluded:  # rr:notApplicableWhen: a passenger train and the freight length (rinf-atlas#161)
             out = Outcome(
                 NOT_APPLICABLE, [], _en(self.g, node, RR.notApplicableReason) or "It does not concern the train"
@@ -421,7 +437,7 @@ class Evaluator:
             out = Outcome(NOT_APPLICABLE, [])
         else:
             out = self._rule(node, data, focus, values, rule.key)
-        check = self._check(node, data, focus) if out.result is PASS else []
+        check = self._check(node, data, focus) if out.result is PASS and not out.no_check else []
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
@@ -435,6 +451,8 @@ class Evaluator:
                 category, derogable, setters = RuleCategory.TECHNICAL, False, list(prevent.set_by)
             elif not said:
                 note = " Brake isolation not stated: whether the vehicles can switch the brake off decides between operational and technical."
+        if out.up_to is not None:  # a slower record allows the train: run slower (architect, #383)
+            category = RuleCategory.OPERATIONAL
         if rule.estimate_without and rule.estimate_note and out.result in (PASS, FAIL):
             other = values.get(rule.estimate_without)
             if other is None or not _list(other.value):  # axle load without mass per metre (#166)
@@ -445,7 +463,11 @@ class Evaluator:
             result=UNKNOWN if check else out.result,
             category=category,
             derogable=derogable,
-            mitigation=[Mitigation.SPECIFIC_CHECK] if check else self._mitigation(rule, out, cv),
+            mitigation=[Mitigation.SPECIFIC_CHECK]
+            if check
+            else [Mitigation.REPLAN_TRAIN]
+            if out.up_to is not None
+            else self._mitigation(rule, out, cv),
             message=self._check_message(node, check)
             if check
             else self._message(node, rule, out, train_value, cv) + note,
@@ -467,8 +489,14 @@ class Evaluator:
         g = self.g
         ignore = {_key(_py(v)) for v in g.objects(node, RR.checkIgnore)}
         found = []
+        # rr:checkWhere: only the values (linked detectors) that state rr:value at rr:path
+        where = [(shacl_path(g, g.value(w, RR.path)), g.value(w, RR.value)) for w in g.objects(node, RR.checkWhere)]
         for p in g.objects(node, RR.checkPath):
-            found += [v for v in (_py(t) for t in data.objects(focus, shacl_path(g, p))) if _key(v) not in ignore]
+            for t in data.objects(focus, shacl_path(g, p)):
+                if where and not all(_py(w) in {_py(x) for x in data.objects(t, wp)} for wp, w in where):
+                    continue
+                if _key(_py(t)) not in ignore:
+                    found.append(_py(t))
         return list(dict.fromkeys(found))
 
     def _check_message(self, node, check: list) -> str:
@@ -491,11 +519,13 @@ class Evaluator:
         """The train values that would pass the track values a rule failed on (#138); None where
         the rule cannot say in one condition (records, ranks, braking distance)."""
         g = self.g
+        if out.up_to is not None:
+            return PassCondition(constraint="speed_at_most", values=[_show([out.up_to])])
         if any((node, p, None) in g for p in (COMPAT.field, COMPAT.rank, RR.brakingDistance)):
             return None
         if g.value(node, RR.requires) == Literal(True):
             return PassCondition(constraint="equipped")
-        vals = {str(e) for e in out.edge}
+        vals = {_opt(e) for e in out.edge}
         if (node, RR.option, None) in g:  # the choices whose matches hold every track value
             ok = [
                 str(g.value(o, RR.choice))
@@ -572,6 +602,11 @@ class Evaluator:
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if not train:
             return Outcome(NOT_CHECKED, [])
+        if g.value(node, RR.checkOnly) == Literal(True):
+            # nothing RINF gives can be compared (free text): a track with a value passes, and
+            # rr:checkPath turns a value worth a look into unknown (architect, rinf-atlas#212)
+            edge = self._edge(node, data, focus, path)
+            return Outcome(PASS, edge) if edge else self._missing(node, data, focus, fail_missing)
         # rr:valueAlias: a vehicle value that stands for a track value (axle counters, wheel detector)
         have = {str(v) for v in train}
         train += [s for a, s in rule_data.value_aliases(g, node) if a in have and s not in have]
@@ -627,8 +662,9 @@ class Evaluator:
             picked.append(options[str(v)])
         edge = self._edge(node, data, focus, path)
         anyt = [g.value(o, RR.anyTrack) == Literal(True) for o in picked]
+        free = bool(picked) and all(g.value(o, RR.noCheck) == Literal(True) for o in picked)
         if all(anyt):
-            return Outcome(PASS, edge)
+            return Outcome(PASS, edge, no_check=free)
         every = {str(x) for o in options.values() for p in (RR.matches, RR.maybe) for x in g.objects(o, p)}
         ok: set[str] | None = None
         maybe: set[str] | None = None
@@ -639,7 +675,7 @@ class Evaluator:
             maybe = mm if maybe is None else maybe & mm
         if not edge:
             return self._missing(node, data, focus, fail_missing)
-        vals = {str(e) for e in edge}
+        vals = {_opt(e) for e in edge}
         return Outcome(PASS if vals <= (ok or set()) else UNKNOWN if vals <= (maybe or set()) else FAIL, edge)
 
     def _missing(self, node, data: Graph, focus, fail_missing: bool) -> Outcome:
@@ -651,6 +687,8 @@ class Evaluator:
         g = self.g
         if g.value(node, RR.whenMissing) == RR.NotApplicable:
             return Outcome(NOT_APPLICABLE, [], _en(g, node, RR.missingReason) or "RINF publishes no value here")
+        if self._stated_not_applicable(node, data, focus):
+            return Outcome(NOT_APPLICABLE, [], "RINF states this parameter does not apply here")
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
             # the other rule's track values, its rr:impliedValue too (contact line type /40)
@@ -659,6 +697,31 @@ class Evaluator:
                 reason = _en(g, node, RR.missingReason) or "The system is absent on this track"
                 return Outcome(NOT_APPLICABLE, [], reason)
         return Outcome(FAIL if fail_missing else UNKNOWN, [])
+
+    def _stated_not_applicable(self, node, data: Graph, focus) -> bool:
+        """The track, or the node the rule's path reads its value from (the contact line), states
+        era:notApplicable for the path's last property: RINF's own statement, not missing data
+        (architect, rinf-atlas#212). An rr:impliedValue for that case is read first, in _edge."""
+        path = self.g.value(node, COMPAT.edgePath)
+        if path is None:
+            return False
+        for chain in rule_data._alternatives(self.g, path):
+            if not chain or chain[-1].inverse:
+                continue
+            nodes = [focus]
+            for step in chain[:-1]:
+                nodes = [
+                    o
+                    for n in nodes
+                    for o in (
+                        data.subjects(URIRef(step.predicate), n)
+                        if step.inverse
+                        else data.objects(n, URIRef(step.predicate))
+                    )
+                ]
+            if any((n, ERA_NOT_APPLICABLE, URIRef(chain[-1].predicate)) in data for n in nodes):
+                return True
+        return False
 
     def _linked(self, link, data: Graph, focus) -> list:
         """rr:linked: the features of rr:featureClass linked to the track by rr:path (its tunnels)."""
@@ -787,28 +850,44 @@ class Evaluator:
 
         selects = list(self.g.objects(node, COMPAT.selectBy))
         records = list(data.objects(focus, path))
-        results, shown = [], []
+        results, shown, skipped, slower = [], [], [], []
         for rec in records:
             outs = [self._rule(f, data, rec, values, sub_key(f)) for f in fields]
             checked = [o for o in outs if o.result is not NOT_CHECKED]
             if not checked:
                 return Outcome(NOT_CHECKED, [])
-            shown += [v for o in checked for v in o.edge]
+            edge = [v for o in checked for v in o.edge]
             sel = [
                 self._rule(s, data, rec, self._capped(s, data, focus, values, sub_key(s)), sub_key(s)).result
                 for s in selects
             ]
             if FAIL in sel:
-                continue  # the record does not apply to this train (a lower speed)
+                skipped += edge  # the record does not apply to this train (a lower speed)
+                if max((o.result for o in checked), key=_WORST.index) is PASS:
+                    slower += self._select_values(selects, data, rec)
+                continue
+            shown += edge  # only the records that apply are named in the finding
             results.append(max((o.result for o in checked), key=_WORST.index))
         if not records:
             if not any(_list(getattr(values.get(sub_key(f) or ""), "value", None)) for f in fields):
                 return Outcome(NOT_CHECKED, [])
             return Outcome(FAIL if fail_missing else UNKNOWN, [])
-        if not results:
-            return Outcome(FAIL, shown)  # records, none at the train's speed
+        if not results:  # records, none at the train's speed
+            if slower:  # RINF permits the train up to a lower speed: a speed restriction (#383)
+                up_to = max(slower)
+                return Outcome(FAIL, skipped, note=f"Compatible up to {_show([up_to])} km/h.", up_to=up_to)
+            return Outcome(FAIL, skipped)
         pick = min if kind == "hasValue" else max
         return Outcome(pick(results, key=_WORST.index), shown)
+
+    def _select_values(self, selects, data, rec) -> list[float]:
+        """The numbers a record is selected by (its load capability speed)."""
+        out = []
+        for sub in selects:
+            path = self.g.value(sub, COMPAT.edgePath)
+            if path is not None:
+                out += [n for t in data.objects(rec, shacl_path(self.g, path)) if (n := _num(_py(t))) is not None]
+        return out
 
     def _capped(self, sub, data, focus, values, key):
         """rr:capPath on a compat:selectBy: the train value it selects records by is capped at the
@@ -989,6 +1068,12 @@ class _Cache:
     rep: dict[tuple, str] = field(default_factory=dict)  # signature to the track evaluated for it
     found: dict[tuple, list[Finding]] = field(default_factory=dict)  # (signature, train) to findings
     findings: int = 0  # in found
+
+
+def _opt(v) -> str:
+    """A track value as an rr:option's matches name it: a boolean as its literal, true or false
+    (severe weather, rinf-atlas#213), anything else as its string."""
+    return str(v).lower() if isinstance(v, bool) else str(v)
 
 
 def _per_track(cache: _Cache) -> int:

@@ -73,7 +73,12 @@ ROUTING_DATASET = "routing"
 # 20: #316 declared emergency stopping distance (rr:declaredFrom) in the rules graph;
 # 21: #349 braked mass inputs and rr:BrakedMassPercentage in the rules graph
 # 22: #349 redesign: entered stopping distance inputs replace the braked mass ones
-SCHEMA_VERSION = 22
+# 23: rinf-atlas#166 rr:notApplicableWhen [ rr:rule ] on axle load in the rules graph
+# 24: rinf-atlas#213 snow, ice and hail rule (era:hasSevereWeatherConditions rule data)
+# 25: rinf-atlas#214 hot axle box rule data, booleans copied in canonical form
+# 26: rinf-atlas#212 standstill current rule data (era:maxCurrentStandstillPantograph)
+# 27: #218 curated LHS border point (km 0 at the Bug, 1520 mm only, no transfer)
+SCHEMA_VERSION = 27
 
 
 @dataclass
@@ -135,6 +140,12 @@ SELECT ?n WHERE {{ ?n a rr:DatedNetwork ; rr:validFrom ?f . OPTIONAL {{ ?n rr:va
   FILTER(?f <= {d} && (!BOUND(?u) || ?u >= {d})) }}""",
     )
     return rows[0]["n"] if rows else None
+
+
+async def any_network(tt: TripleTrail, env: str) -> bool:
+    """Whether the environment has any routing network built (of any validity window)."""
+    rows = await tt.select(net_dataset(env), f"PREFIX rr: <{RR}>\nSELECT ?n WHERE {{ ?n a rr:DatedNetwork }} LIMIT 1")
+    return bool(rows)
 
 
 def report_turtle(report: BuildReport) -> str:

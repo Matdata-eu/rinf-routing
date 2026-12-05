@@ -8,6 +8,91 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
   and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
   journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.
+- API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
+  `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
+  `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
+  network build is now 503 `not_built` instead of a 404 for the place.
+- CI can run on a self-hosted runner (#422): repository variables `RR_RUNNER`, `RR_RUNNER_STAGING`
+  and `RR_RUNNER_LIGHT` choose the runner (unset: `ubuntu-latest`); jobs clean up their compose
+  stacks, images and packages, and heavy jobs queue one at a time. docs/operations.md, CI runners.
+- API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
+  marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
+  the stability promise and deprecation rules, and CI fails on a breaking change to a stable
+  endpoint without a major version bump (#404).
+- Acceptance: driver cover in the scenario runner (FX-13, M4): the drivers go to
+  /api/drivers/cover for the best plan; checks for the cover, unqualified drivers and privacy (no
+  driver data in errors or in the planner log, `RR_LOG_CMD`) (#237). RINF-08 does the same on
+  PROD (Oslo S to Bergen), with the staging planner log.
+
+### Fixed
+- Driver cover: where the driver changes, a border link or a run inside a station just before
+  the change goes to the next driver, so the change is at the border point of the first driver's
+  network (Gouvy-Frontière, not Troisvierges across the border) (#237).
+- A journey on a later date through a country RINF republishes under new IRIs (Germany 2027)
+  found no route when a place was picked today: the planner now takes the point's version valid
+  on the journey date (#403).
+- Planner problems read in plain words with what to do: a network still loading after an RINF
+  update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
+  example journeys find their places in the planner by code, so they work on real data (#411).
+- The example trains carry ERA concept values (gauge, power supply, gauging) and the planner's
+  `trainLength` key: before, their plain values ("1435", "AC 15kV-16.7Hz") matched nothing in
+  real RINF data. New example: a diesel multiple unit, which the worked example uses; the
+  electric EMU stays as "why a route can fail" (#411).
+- Staged journeys: two trains whose vehicles share client ids ("v0", "v1") but differ were
+  taken as the same train, so no handover was planned. Vehicles now compare by ERATV type or
+  id together with their values (#403).
+- Place search finds the curated points RINF lacks, such as "Hrubieszów LHS" (#225), which
+  were only in the routing network (#403).
+- Network view: a section's findings can be opened without a mouse. "Sections in view" lists the
+  sections on the map, lowest level first, and opens the same findings (#397).
+- Findings on speed-dependent records (load capabilities, raised pantographs) name only the
+  records at the train's speed, not the slower ones the check skipped (#383).
+- A 422 no longer echoes the invalid values (`input`, `ctx`): only where and why, so no
+  driver data comes back in an error (ADR 0007, 0016; #381).
+
+### Added
+- A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
+  example diesel train and shows the result, and the electric one shows why a route can fail (#411).
+- Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on
+  1520 mm only, so a grain journey can start where only broad gauge runs (#218).
+- Every rule is not applicable where the track or its contact line states `era:notApplicable`
+  for the property the rule reads; the network build copies those statements (ADR 0004).
+- Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
+  is not a placeholder asks for a specific check; the rule never fails (rinf-atlas#212).
+- Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
+  (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
+  (rinf-atlas#212).
+- Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
+  hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
+  compliant, or a specific case where there is a detector, asks for a check. New
+  `rr:checkWhere` and `rr:noCheck`. The network build writes booleans in canonical form
+  (Austria's "0"/"1") (rinf-atlas#214).
+- Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
+  needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
+  `rr:matches` may now be a boolean (rinf-atlas#213).
+- Axle load is not applicable on a track where the line category rule gives pass or fail
+  ("The train's line category is checked instead"); where the line category is unknown, axle
+  load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
+  (rinf-atlas#166).
+
+### Changed
+- Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
+  again after a network build, so the first user after a restart gets steady-state times. Bounded
+  by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+- The web app shows its panel before the map library has loaded: the first page loads 60 kB
+  of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
+  1.1 s instead of 2.7 s. The map follows when it is ready (#400).
+- Load rules: when no load capability applies at the train's speed but a slower one allows the
+  train, the fail is Operational (level C), "Compatible up to X km/h", with `passes_with`
+  `speed_at_most` (#383). A train detection system `.../train-detection/N` counts as no value.
+
+### Security
+- The web container sends a Content-Security-Policy, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` and, behind TLS, HSTS; it hides its version, limits
+  bodies to 1 MiB (16 MiB for a driver cover) and rate-limits each address on the API and the
+  map API (`RR_NGINX_API_RATE`, `RR_NGINX_TILE_RATE`). Every service has a health check.
+  `deploy/check-hardening.sh` checks a running stack; docs/operations.md covers the public
+  instance and backups (#393).
 
 ## [0.4.0] - 2026-12-05
 
@@ -18,6 +103,14 @@ and M4 (driver analysis, #237) pass on the Fixtureland test network but are not 
 real data; that is part of 1.0.0.
 
 ### Added
+- Performance: the budget in CI now also limits what a first-time visitor downloads per screen
+  (680 kB; 618 to 630 kB today). The fonts of the first screen are preloaded, and nginx serves
+  `index.html` with `no-cache` so a new release is picked up at once (#396).
+- Accessibility: a screen opened from inside the side panel (Find routes, a plan, Back) now puts
+  keyboard focus on its title instead of losing it. Every screen, staged plans and the print sheet
+  are checked with axe in both themes, and every Tab stop for a focus ring and a name.
+  docs/accessibility.md says what was checked, the known limits and how to report a problem; About
+  links to it (#395).
 - Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
   plan's via points, in a new tab. Only the route and the environment go along. Shown when
   `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of

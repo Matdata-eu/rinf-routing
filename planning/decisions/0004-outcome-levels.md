@@ -29,6 +29,9 @@ transport may be possible; not compatible.
   freight train length, rinf-atlas#161). A rule is also `not_applicable` when the train's
   value for an input names the rule's `rr:notApplicableWhen` value (a passenger train and the
   freight train length).
+- A track (or its contact line) that states `era:notApplicable` for the property a rule reads
+  makes the rule `not_applicable` there: RINF's own statement, not missing data. An
+  `rr:impliedValue` for that case wins (architect, rinf-atlas#212).
 - Each rule is classified `technical` or `operational`, and technical rules `derogable` or not.
 - Levels, first that applies wins: **E** non-derogable technical fail; **D** derogable technical
   fail; **C** operational fail; **B** unknown or not checked; **A** all pass.

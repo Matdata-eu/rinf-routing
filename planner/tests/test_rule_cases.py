@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from rdflib import Graph, Namespace
+from rdflib import Graph, Literal, Namespace
 from rdflib.namespace import RDF, SH
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +37,16 @@ def test_every_case_file_names_a_rule():
     assert files == set(KEYS)
 
 
+def _never_fails(rule) -> bool:
+    options = list(RULES.objects(rule, RR.option))
+    every = {x for o in options for p in (RR.matches, RR.maybe) for x in RULES.objects(o, p)}
+    return bool(options) and all(
+        RULES.value(o, RR.anyTrack) is not None
+        or {x for p in (RR.matches, RR.maybe) for x in RULES.objects(o, p)} >= every
+        for o in options
+    )
+
+
 @pytest.mark.parametrize("key", KEYS)
 def test_four_cases(key):
     doc = yaml.safe_load((ROOT / "rules" / "tests" / f"{key}.yaml").read_text())
@@ -45,6 +55,8 @@ def test_four_cases(key):
     want = RESULTS
     if RULES.value(_rule(key), RR.whenMissing) == RR.NotApplicable:
         want = (RESULTS - {"unknown"}) | {"not_applicable"}
+    if RULES.value(_rule(key), RR.checkOnly) is not None or _never_fails(_rule(key)):  # never fails (#212, #214)
+        want = want - {"fail"}
     assert {c["expect"] for c in doc["cases"]} >= want
     for c in doc["cases"]:
         track = Graph().parse(data=TRACK_PREFIXES + c["track"], format="turtle")
@@ -74,8 +86,14 @@ def test_messages_render_with_both_values(key):
     values = {"edge": "EDGE", "vehicle": "TRAIN", "setBy": "Wagon 12", "element": "track 1"}
     msg = next(m for m in RULES.objects(rule, SH.message) if m.language == "en")
     text = str(msg).format_map(values)
+    yes_no = (
+        all(isinstance(m, Literal) for o in RULES.objects(rule, RR.option) for m in RULES.objects(o, RR.matches))
+        and (rule, RR.option, None) in RULES
+    )
     if (rule, RR.requires, None) in RULES:  # equipment: yes or no, the sentence says which
         assert "Wagon 12" in text
+    elif yes_no:  # a yes/no track value (severe weather, #213): the sentence says which
+        assert "TRAIN" in text and "Wagon 12" in text
     elif (rule, RR.brakingDistance, None) in RULES:
         # the train's side is a deceleration or a declared distance: the estimate's note names it (#316)
         assert "EDGE" in text

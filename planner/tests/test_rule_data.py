@@ -62,12 +62,33 @@ ex:two a compat:Rule ; rr:key "twoFields" ; compat:edgePath ex:rec ;
 def test_a_sequence_gives_one_query_per_step():
     qs = rule_data.queries([(Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem"))], (ERA + "Track",))
     track = f"VALUES ?kind {{ <{ERA}Track> }} ?x0 a ?kind ."
+    canon = "BIND(IF(isLiteral(?x{n}) && DATATYPE(?x{n}) = <http://www.w3.org/2001/XMLSchema#boolean>, IF(?x{n}, true, false), ?x{n}) AS ?v)"
     assert qs == [
-        f"CONSTRUCT {{ ?x0 <{ERA}contactLineSystem> ?x1 . }} WHERE {{ {track} ?x0 <{ERA}contactLineSystem> ?x1 . }}",
-        f"CONSTRUCT {{ ?x1 <{ERA}energySupplySystem> ?x2 . }} WHERE {{ {track} "
-        f"?x0 <{ERA}contactLineSystem> ?x1 . ?x1 <{ERA}energySupplySystem> ?x2 . }}",
+        f"CONSTRUCT {{ ?x0 <{ERA}contactLineSystem> ?v . }} WHERE {{ {track} ?x0 <{ERA}contactLineSystem> ?x1 . "
+        + canon.format(n=1)
+        + " }",
+        f"CONSTRUCT {{ ?x1 <{ERA}energySupplySystem> ?v . }} WHERE {{ {track} "
+        f"?x0 <{ERA}contactLineSystem> ?x1 . ?x1 <{ERA}energySupplySystem> ?x2 . " + canon.format(n=2) + " }",
     ]
     assert all(f"<{ERA}RunningTrack>" in q for q in rule_data.queries([(Step(ERA + "wheelSetGauge"),)]))
+
+
+def test_the_copy_writes_booleans_in_their_canonical_form():
+    """rinf-atlas#214: Austria writes "0"^^xsd:boolean and "1"; the copy writes false and true, so
+    TripleTrail's sh:in compares them with the profile's values."""
+    from rdflib import Graph, Literal, URIRef
+    from rdflib.namespace import XSD
+
+    data = Graph().parse(
+        data=f"""<urn:t> a <{ERA}RunningTrack> ; <{ERA}hasHotAxleBoxDetector> "1"^^<{XSD}boolean> .
+<urn:u> a <{ERA}RunningTrack> ; <{ERA}hasHotAxleBoxDetector> "0"^^<{XSD}boolean> .
+<urn:w> a <{ERA}RunningTrack> ; <{ERA}hasHotAxleBoxDetector> 7 .""",
+        format="turtle",
+    )
+    (q,) = rule_data.queries([(Step(ERA + "hasHotAxleBoxDetector"),)])
+    got = {(s, o) for s, _, o in data.query(q).graph}
+    p = {(URIRef("urn:t"), Literal(True)), (URIRef("urn:u"), Literal(False)), (URIRef("urn:w"), Literal(7))}
+    assert {(s, str(o), o.datatype) for s, o in got} == {(s, str(o), o.datatype) for s, o in p}
 
 
 def test_alternative_inverse_and_sub_rule_paths():
@@ -83,7 +104,7 @@ ex:loadSpeed a compat:Rule ; compat:vehiclePath ex:speed ; compat:edgePath ex:sp
 """
     )
     ex = "http://example.org/"
-    assert rule_data.chains(ttl) == [
+    assert [c for c in rule_data.chains(ttl) if c[-1].predicate != rule_data.NOT_APPLICABLE] == [
         (Step(ex + "loadCapability"),),
         (Step(ex + "loadCapability"), Step(ex + "category")),
         (Step(ex + "loadCapability"), Step(ex + "speed")),
@@ -104,6 +125,8 @@ ex:r a compat:Rule ; compat:edgePath ( ex:a ex:b ) ; compat:vehiclePath ex:b ; c
     assert set(rule_data.chains(ttl)) == {
         (Step("http://example.org/a"), Step("http://example.org/b")),
         (Step("http://example.org/na"),),
+        # RINF's own not applicable for ex:b, on the node that has it (rinf-atlas#212)
+        (Step("http://example.org/a"), Step(rule_data.NOT_APPLICABLE)),
     }
 
 
@@ -405,10 +428,17 @@ def test_an_implied_value_path_is_copied_only_where_it_names_what_the_rules_look
     # look for two of them here (#136).
     only = rule_data.implied_only(IMPLIED)
     na = (Step("http://example.org/na"),)
-    assert only == {na: frozenset({"<http://example.org/required>", "<http://example.org/gauge>"})}
+    stated = {c: v for c, v in only.items() if c[-1].predicate == rule_data.NOT_APPLICABLE}
+    assert {c: v for c, v in only.items() if c not in stated} == {
+        na: frozenset({"<http://example.org/required>", "<http://example.org/gauge>"})
+    }
     q = next(q for q in rule_data.queries(rule_data.chains(IMPLIED), only=only) if "/na>" in q)
     assert "VALUES ?x1 { <http://example.org/gauge> <http://example.org/required> }" in q
-    plain = [q for q in rule_data.queries(rule_data.chains(IMPLIED), only=only) if "/gauge>" in q and "/na>" not in q]
+    plain = [
+        q
+        for q in rule_data.queries(rule_data.chains(IMPLIED), only=only)
+        if "/gauge>" in q and "/na>" not in q and "notApplicable" not in q
+    ]
     assert plain and all("VALUES ?x1" not in q for q in plain)
 
 
@@ -416,7 +446,23 @@ def test_a_path_that_a_rule_reads_in_full_is_not_restricted():
     ttl = (
         IMPLIED + "\nex:t a compat:Rule ; compat:edgePath ex:na ; compat:vehiclePath ex:na ; compat:constraint sh:in ."
     )
-    assert rule_data.implied_only(ttl) == {}
+    assert na_free(rule_data.implied_only(ttl)) == {}
+
+
+def na_free(only: dict) -> dict:
+    """Without the chains to RINF's own era:notApplicable (rinf-atlas#212)."""
+    return {c: v for c, v in only.items() if c[-1].predicate != rule_data.NOT_APPLICABLE}
+
+
+def test_rinfs_own_not_applicable_is_copied_for_each_rules_property():
+    """rinf-atlas#212 (architect): the copy keeps era:notApplicable statements that name the last
+    property of a rule's path, on the node that would carry the value."""
+    ttl = (
+        HEAD
+        + "\nex:r a compat:Rule ; compat:edgePath ( ex:line ex:current ) ; compat:vehiclePath ex:c ; compat:constraint sh:minInclusive ."
+    )
+    chain = (Step("http://example.org/line"), Step(rule_data.NOT_APPLICABLE))
+    assert rule_data.implied_only(ttl) == {chain: frozenset({"<http://example.org/current>"})}
 
 
 def test_the_shipped_rules_copy_only_the_not_applicable_values_they_look_for():

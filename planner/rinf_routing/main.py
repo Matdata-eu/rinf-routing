@@ -5,14 +5,18 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
-from . import __version__, datasets, drivers, eratv, limits, ops
+from . import __version__, api, datasets, drivers, eratv, limits, ops, warmup
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
@@ -31,6 +35,7 @@ from .models import (
     DatasetList,
     Diagnosis,
     Environment,
+    ErrorBody,
     Facility,
     Health,
     JourneyRequest,
@@ -45,12 +50,14 @@ from .models import (
     Ready,
     Train,
 )
-from .network import facilities, places, rule_data, sync, validity, view
+from .network import build, facilities, places, rule_data, sync, validity, view
 from .network.build import SCHEMA_VERSION
 from .network.queries import HYBRID, RR, net_dataset, network_graph
 from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail, TripleTrailError
+
+log = logging.getLogger("rinf_routing")
 
 
 @asynccontextmanager
@@ -75,11 +82,16 @@ async def lifespan(app: FastAPI):
                 routing_dataset=settings.app_dataset,
             )
         )
+    # Warm up before taking requests (#394): uvicorn only hands a worker connections once this
+    # startup has returned, so a cold worker stays out of rotation.
+    app.state.warm = await _warm_up()
+    rewarm = asyncio.create_task(_rewarm()) if settings.network_watch_s > 0 else None
     yield
-    if watcher:
-        watcher.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await watcher
+    for task in (watcher, rewarm):
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
     if lock:
         lock.close()
     await app.state.tt.aclose()
@@ -92,7 +104,29 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     docs_url="/api/docs",
 )
+
+
+def _openapi() -> dict:
+    """The OpenAPI document, versioned and marked by the API contract (#404, api.py)."""
+    if app.openapi_schema is None:
+        app.openapi_schema = api.mark(FastAPI.openapi(app))
+    return app.openapi_schema
+
+
+app.openapi = _openapi
 app.include_router(eratv.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """A 422 says where and why a value is wrong, never the value: FastAPI's default copies each
+    invalid value into ``input`` (and some into ``ctx``), and a driver's name or competence must
+    never come back in an error (ADR 0007, 0016; #381). Applies to every route: a request body
+    is the user's, and errors can end up in logs."""
+    detail = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(detail)})
+
+
 # Outermost last: the access log and metrics also see what the limits refuse (#289).
 app.add_middleware(limits.BodyLimit)
 app.add_middleware(limits.RateLimit)
@@ -101,6 +135,35 @@ app.middleware("http")(ops.access_middleware)
 
 # The endpoints that route or evaluate: a few at a time per worker (RR_MAX_HEAVY_REQUESTS, #289).
 HEAVY = Depends(limits.heavy)
+# The 503s, each with a machine-readable reason (docs/api.md "Errors", #411).
+UNAVAILABLE = {503: {"model": ErrorBody, "description": "reason busy, tripletrail or not_built; with Retry-After"}}
+NOT_BUILT_RETRY_S = 60
+
+
+@app.exception_handler(limits.ApiError)
+async def _api_error(request: Request, exc: limits.ApiError) -> JSONResponse:
+    return JSONResponse({"detail": exc.detail, "reason": exc.reason}, exc.status_code, headers=exc.headers)
+
+
+def _tripletrail_down() -> limits.ApiError:
+    return limits.ApiError(503, "TripleTrail is unreachable", "tripletrail", headers={"Retry-After": "10"})
+
+
+async def _unless_not_built(env: str) -> None:
+    """A place that does not snap, or a date before the first network, may only mean that the
+    environment has no routing network yet (a new stack before its first build, #299): then a
+    503 with reason not_built, not a 404 or 422 that blames the request."""
+    try:
+        built = await build.any_network(app.state.tt, env)
+    except (TripleTrailError, httpx.HTTPError):
+        return
+    if not built:
+        raise limits.ApiError(
+            503,
+            f"the routing network of {env} is not built yet",
+            "not_built",
+            headers={"Retry-After": str(NOT_BUILT_RETRY_S)},
+        )
 
 
 @app.get("/healthz", tags=["operations"])
@@ -199,6 +262,25 @@ def _meta_builder() -> MetaBuilder:
     return app.state.meta
 
 
+REBUILDING_TTL_S = 30
+
+
+async def _rebuilding() -> dict[str, bool]:
+    """Per environment, whether its network is not built or not up to date (/readyz?fresh=true),
+    read at most every REBUILDING_TTL_S per worker: it costs a data version query each (#411).
+    Unknown (TripleTrail down) counts as not rebuilding."""
+    now = time.monotonic()
+    cached = getattr(app.state, "rebuilding", None)
+    if cached and now - cached[0] < REBUILDING_TTL_S:
+        return cached[1]
+    try:
+        out = {n.env: not (n.built and n.up_to_date) for n in await _networks(fresh=True)}
+    except (TripleTrailError, httpx.HTTPError):
+        out = {}
+    app.state.rebuilding = (now, out)
+    return out
+
+
 @app.get("/api/meta", response_model=Meta)
 async def meta(request: Request, response: Response) -> Meta | Response:
     """Environments and rules, with the vehicle parameters each rule reads (docs/api.md).
@@ -207,10 +289,19 @@ async def meta(request: Request, response: Response) -> Meta | Response:
     builder = _meta_builder()
     if s.environments:
         await builder.load_vocabulary(app.state.tt, s.environments[0])
+    rebuilding = await _rebuilding()
     out = Meta(
         version=__version__,
+        api_version=api.API_VERSION,
+        demo=s.demo,
         environments=[
-            Environment(id=e, label=e.upper(), describe_url=s.describe_url(e), routebook_url=s.routebook_url(e))
+            Environment(
+                id=e,
+                label=e.upper(),
+                rebuilding=rebuilding.get(e, False),
+                describe_url=s.describe_url(e),
+                routebook_url=s.routebook_url(e),
+            )
             for e in s.environments
         ],
         rules=builder.rule_infos(),
@@ -271,7 +362,44 @@ def _engine() -> tuple[NetworkSnapper, TripleTrailRouter, StopgapReporter]:
     return s.engine
 
 
-@app.post("/api/journeys", response_model=JourneyResponse, dependencies=[HEAVY])
+async def _warm_up() -> dict[str, str | None]:
+    """Plan the warm-up journeys (#394) on every environment whose network is built. Returns the
+    build time of each environment warmed, so that ``_rewarm`` sees the next build."""
+    s = app.state.settings
+    entries = warmup.read(s.warmup_path)
+    if not entries or s.warmup_timeout_s <= 0:
+        return {}
+    try:
+        built = {n.env: n.built_at for n in await _networks() if n.built}
+    except (TripleTrailError, httpx.HTTPError) as e:
+        log.warning("warm-up skipped: %s", e)
+        return {}
+
+    async def find(env: str, name: str) -> list[Place]:
+        return await places.search(app.state.tt, env, name, 10)
+
+    async def journey(req: JourneyRequest) -> object:
+        return await search.search(req, *_engine(), staging=_staging(), changes=search.Changes(app.state.tt))
+
+    await warmup.run(entries, built, find, journey, s.warmup_timeout_s)
+    return built
+
+
+async def _rewarm() -> None:
+    """Warm up again after a network build (#394): the build changes the network that
+    TripleTrail pages in and drops the Reporter cache (#365). Every worker checks for itself,
+    every RR_NETWORK_WATCH_S."""
+    while True:
+        await asyncio.sleep(app.state.settings.network_watch_s)
+        try:
+            built = {n.env: n.built_at for n in await _networks() if n.built}
+        except (TripleTrailError, httpx.HTTPError):
+            continue
+        if any(at != app.state.warm.get(env) for env, at in built.items()):
+            app.state.warm = await _warm_up()
+
+
+@app.post("/api/journeys", response_model=JourneyResponse, dependencies=[HEAVY], responses=UNAVAILABLE)
 async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
@@ -289,29 +417,33 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
             f.dataset = graphs.get(f.elements[0]) if f.elements else None
         return resp
     except places.NotSnappable as e:
+        await _unless_not_built(req.env)
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:
+        await _unless_not_built(req.env)
         raise HTTPException(status_code=422, detail=str(e)) from e
     except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
-        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+        raise _tripletrail_down() from e
 
 
-@app.post("/api/journeys/compare", response_model=CompareResponse, dependencies=[HEAVY])
+@app.post("/api/journeys/compare", response_model=CompareResponse, dependencies=[HEAVY], responses=UNAVAILABLE)
 async def journeys_compare(req: CompareRequest) -> CompareResponse:
     """One journey for up to five trains: each train's best plan and level, and the rules whose
     result differs between them (docs/api.md, #160)."""
     try:
         return await compare.compare(req, *_engine())
     except places.NotSnappable as e:
+        await _unless_not_built(req.env)
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:
+        await _unless_not_built(req.env)
         raise HTTPException(status_code=422, detail=str(e)) from e
     except (TrainError, TrainValueError) as e:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
-        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+        raise _tripletrail_down() from e
 
 
 def _staging() -> search.Staging:
@@ -341,20 +473,22 @@ def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:
     return snapper, StopgapDiagnoser(app.state.tt, router, reporter)
 
 
-@app.post("/api/journeys/diagnose", response_model=Diagnosis, dependencies=[HEAVY])
+@app.post("/api/journeys/diagnose", response_model=Diagnosis, dependencies=[HEAVY], responses=UNAVAILABLE)
 async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
     """Where and why the network is cut for the main train, at the search tier the options
     accept (docs/api.md). Stopgap until tripletrail#945."""
     try:
         return await search.diagnose(req, *_diagnoser(), app.state.tt)
     except places.NotSnappable as e:
+        await _unless_not_built(req.env)
         raise HTTPException(status_code=404, detail=str(e)) from e
     except DateOutOfRange as e:
+        await _unless_not_built(req.env)
         raise HTTPException(status_code=422, detail=str(e)) from e
     except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
-        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+        raise _tripletrail_down() from e
 
 
 @app.post("/api/network/levels", response_model=NetworkLevels, dependencies=[HEAVY])
@@ -374,7 +508,7 @@ async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
     except (TrainError, TrainValueError) as e:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
-        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+        raise _tripletrail_down() from e
     except TripleTrailError as e:  # a query or the SHACL validation failed upstream
         raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
@@ -392,7 +526,7 @@ async def network_edge(req: NetworkEdgeRequest) -> NetworkEdge:
     except (TrainError, TrainValueError) as e:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
-        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+        raise _tripletrail_down() from e
     except TripleTrailError as e:
         raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
@@ -451,7 +585,7 @@ async def list_facilities(env: str = "prod") -> list[Facility]:
     try:
         return [Facility.model_validate(f) for f in await facilities.listed(app.state.tt, env)]
     except httpx.TransportError as e:
-        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+        raise _tripletrail_down() from e
     except TripleTrailError as e:
         raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 

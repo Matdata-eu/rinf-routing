@@ -50,7 +50,7 @@ env:
 
 jobs:
   staging:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER_STAGING && fromJSON(vars.RR_RUNNER_STAGING) || 'ubuntu-latest' }}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v7
@@ -63,16 +63,24 @@ jobs:
       - name: hcloud CLI
         if: steps.token.outputs.present == 'true'
         run: |
+          # Into this job's temporary folder, not the runner's system: a self-hosted runner keeps
+          # its disk between jobs (#422). So do the SSH key and known hosts below.
+          mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL https://github.com/hetznercloud/cli/releases/latest/download/hcloud-linux-amd64.tar.gz \
-            | sudo tar -xz -C /usr/local/bin hcloud
-          hcloud version
+            | tar -xz -C "$RUNNER_TEMP/bin" hcloud
+          # Every ssh of this job (also tests/load/run.sh's) reads this job's own known hosts.
+          printf '#!/bin/sh\nexec /usr/bin/ssh -o UserKnownHostsFile="%s" "$@"\n' "$RUNNER_TEMP/known_hosts" > "$RUNNER_TEMP/bin/ssh"
+          chmod +x "$RUNNER_TEMP/bin/ssh"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "RR_SSH_KEY=$RUNNER_TEMP/staging-key" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/bin/hcloud" version
 
       - name: Create the server
         if: steps.token.outputs.present == 'true'
         id: server
         run: |
-          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/staging
-          hcloud ssh-key create --name "$RR_SERVER" --public-key-from-file ~/.ssh/staging.pub
+          ssh-keygen -q -t ed25519 -N '' -f "$RR_SSH_KEY"
+          hcloud ssh-key create --name "$RR_SERVER" --public-key-from-file "$RR_SSH_KEY.pub"
           hcloud volume describe "$RR_VOLUME" >/dev/null 2>&1 \
             || hcloud volume create --name "$RR_VOLUME" --size "$RR_VOLUME_GB" --location "$RR_LOCATION" --format ext4
           # Runs are serialized (concurrency group staging), so a staging server that exists now
@@ -115,13 +123,13 @@ jobs:
           ip=$(hcloud server ip "$RR_SERVER")
           echo "ip=$ip" >> "$GITHUB_OUTPUT"
           for i in $(seq 60); do
-            ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i ~/.ssh/staging root@$ip true 2>/dev/null && break
+            ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i "$RR_SSH_KEY" root@$ip true 2>/dev/null && break
             sleep 5
           done
 
       - name: Start the stack
         if: steps.token.outputs.present == 'true'
-        run: ssh -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} 'bash -s' < deploy/staging/provision.sh "$GITHUB_SHA"
+        run: ssh -i "$RR_SSH_KEY" root@${{ steps.server.outputs.ip }} 'bash -s' < deploy/staging/provision.sh "$GITHUB_SHA"
 
       - name: Wait for the ERA sync
         if: steps.token.outputs.present == 'true'
@@ -131,7 +139,7 @@ jobs:
         run: |
           [[ "$SYNC_TIMEOUT" =~ ^[0-9]+$ ]] || { echo "sync_timeout must be a number" >&2; exit 1; }
           [[ "$RR_DATASETS" =~ ^[a-z\ -]+$ ]] || { echo "datasets: lowercase names and spaces only" >&2; exit 1; }
-          ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
+          ssh -o ServerAliveInterval=60 -i "$RR_SSH_KEY" root@${{ steps.server.outputs.ip }} \
             "bash /opt/rinf-routing/deploy/staging/wait-for-sync.sh $SYNC_TIMEOUT 15 '$RR_DATASETS'"
 
       # The planner rebuilds a network after a deploy that changed the build code (SCHEMA_VERSION)
@@ -142,15 +150,35 @@ jobs:
         env:
           RR_DATASETS: ${{ inputs.datasets || 'prod' }}
         run: |
-          ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
+          ssh -o ServerAliveInterval=60 -i "$RR_SSH_KEY" root@${{ steps.server.outputs.ip }} \
             "bash /opt/rinf-routing/deploy/staging/wait-for-network.sh 60 '$RR_DATASETS'"
+
+      # Each planner worker warms itself up before it takes requests (#394). Restart the planner,
+      # time how long it takes to be ready, then time the first journeys on new connections (one
+      # per worker and more), measured inside the planner container, so without the SSH tunnel.
+      - name: First requests after a restart
+        if: steps.token.outputs.present == 'true'
+        env:
+          RR_FIRST_REQUEST_BUDGET_S: ${{ vars.RR_FIRST_REQUEST_BUDGET_S || '10' }}
+        run: |
+          set -o pipefail
+          [[ "$RR_FIRST_REQUEST_BUDGET_S" =~ ^[0-9.]+$ ]] || { echo "budget must be a number" >&2; exit 1; }
+          ssh -o ServerAliveInterval=60 -i "$RR_SSH_KEY" root@${{ steps.server.outputs.ip }} "set -e
+            cd /opt/rinf-routing
+            compose='docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml'
+            t0=\$(date +%s); \$compose restart planner >/dev/null; \$compose up -d --wait --wait-timeout 600 planner >/dev/null
+            echo \"Planner ready \$(( \$(date +%s) - t0 )) s after the restart.\"; echo
+            workers=\$(\$compose exec -T planner printenv RR_WORKERS)
+            \$compose exec -T planner python -m rinf_routing.warmup --repeat \$(( workers + 2 )) --budget $RR_FIRST_REQUEST_BUDGET_S
+          " | tee first-requests.md
+          { echo "### First requests after a restart (#394)"; cat first-requests.md; } >> "$GITHUB_STEP_SUMMARY"
 
       # Only the planner may raise TripleTrail's timeout (up to 1800 s); nginx refuses a public
       # `timeout` argument on the map API (#342).
       - name: Public timeout is refused
         if: steps.token.outputs.present == 'true'
         run: |
-          ssh -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} 'set -e
+          ssh -i "$RR_SSH_KEY" root@${{ steps.server.outputs.ip }} 'set -e
             for q in "timeout=1800" "f=json&timeout=1800" "time%6Fut=1800"; do
               code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?$q")
               echo "?$q -> $code"; [ "$code" = 400 ]
@@ -158,23 +186,36 @@ jobs:
             code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?f=json")
             echo "?f=json -> $code"; [ "$code" = 200 ]'
 
+      # The public face of the stack (#393): headers, refused paths, body limit. The staging
+      # overlay raises nginx's rate limit for the scenarios, so it is not checked here.
+      - name: Hardening checks
+        if: steps.token.outputs.present == 'true'
+        run: ssh -i "$RR_SSH_KEY" root@${{ steps.server.outputs.ip }} 'bash -s' < deploy/check-hardening.sh http://127.0.0.1:8090 --no-rate-limit
+
       - uses: actions/setup-python@v7
         if: steps.token.outputs.present == 'true'
         with:
           python-version: "3.14"
+      - name: Python environment of this job
+        if: steps.token.outputs.present == 'true'
+        # A venv in this job's temporary folder (#422): a self-hosted runner keeps the tool cache's
+        # Python between jobs, so packages installed into it would pile up across runs.
+        run: python -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Real-data scenarios
         if: steps.token.outputs.present == 'true'
         env:
-          RR_URL: http://127.0.0.1:8090
+          RR_URL: http://127.0.0.1:18090   # the tunnel below; 8090 may be taken on a self-hosted runner
           RR_WARMUPS: "6"   # at least the planner's 4 workers, each with its own cache (#365)
           RR_MILESTONE: ${{ inputs.milestone || vars.RR_MILESTONE }}   # milestones not listed are expected failures (docs/qa)
           RR_DATASETS: ${{ inputs.datasets || 'prod' }}
         run: |
           pip install -r tests/acceptance/requirements.txt
-          ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8090:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          ssh -f -N -o ExitOnForwardFailure=yes -i "$RR_SSH_KEY" -L 18090:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
           # the time budget gates on the time measured on the server, not through this tunnel (#371)
-          export RR_SERVER_TIME_CMD="ssh -o BatchMode=yes -i $HOME/.ssh/staging root@${{ steps.server.outputs.ip }}"
+          export RR_SERVER_TIME_CMD="ssh -o BatchMode=yes -i $RR_SSH_KEY root@${{ steps.server.outputs.ip }}"
+          # driver privacy (#237): no driver data in the planner's log
+          export RR_LOG_CMD="$RR_SERVER_TIME_CMD 'cd /opt/rinf-routing && docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color planner'"
           status=0
           for env in $RR_DATASETS; do
             data=rinf-$env
@@ -192,8 +233,8 @@ jobs:
           LOAD_OUT: load-results
         run: |
           pip install -r tests/load/requirements.txt
-          ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8091:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
-          SSH_KEY=$HOME/.ssh/staging tests/load/run.sh http://127.0.0.1:8091 root@${{ steps.server.outputs.ip }}
+          ssh -f -N -o ExitOnForwardFailure=yes -i "$RR_SSH_KEY" -L 18091:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          SSH_KEY=$RR_SSH_KEY tests/load/run.sh http://127.0.0.1:18091 root@${{ steps.server.outputs.ip }}
           cat load-results/report.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
@@ -215,7 +256,7 @@ jobs:
       - name: Server logs after a failure
         if: failure() && steps.token.outputs.present == 'true' && steps.server.outputs.ip != ''
         run: |
-          ssh -o ConnectTimeout=20 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} '
+          ssh -o ConnectTimeout=20 -i "$RR_SSH_KEY" root@${{ steps.server.outputs.ip }} '
             cd /opt/rinf-routing
             echo "== docker stats"; docker stats --no-stream
             echo "== free"; free -m
@@ -246,14 +287,15 @@ jobs:
   sweep:
     if: always()
     needs: staging
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER_STAGING && fromJSON(vars.RR_RUNNER_STAGING) || 'ubuntu-latest' }}
     env:
       HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
     steps:
       - if: env.HCLOUD_TOKEN != ''
         run: |
           curl -fsSL https://github.com/hetznercloud/cli/releases/latest/download/hcloud-linux-amd64.tar.gz \
-            | sudo tar -xz -C /usr/local/bin hcloud
+            | tar -xz -C "$RUNNER_TEMP" hcloud
+          hcloud() { "$RUNNER_TEMP/hcloud" "$@"; }
           cutoff=$(date -u -d '8 hours ago' +%s)
           hcloud server list -l app=rinf-routing,role=staging -o noheader -o columns=name,created | \
             while read -r name created; do
