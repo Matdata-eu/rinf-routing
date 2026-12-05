@@ -4,6 +4,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Web, checked against a real Fixtureland journey: place search asks the planner
+  (`/api/places`) instead of the example list; places and infrastructure managers that the
+  planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
