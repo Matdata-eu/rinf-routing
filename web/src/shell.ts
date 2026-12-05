@@ -133,7 +133,9 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
   dlg.addEventListener('close', () => { if (MODAL.includes(store.get().screen)) store.set({ screen: under ?? 'plan' }); });
   // The screens title themselves #screen-title; in the dialog that id belongs to the panel's screen.
-  new MutationObserver(() => { const x = dlgBody.querySelector('#screen-title'); if (x) x.id = 'dialog-title'; }).observe(dlgBody, { childList: true, subtree: true });
+  // Renamed right after a render, and again when a screen that loads later fills in its content.
+  const retitle = () => { const x = dlgBody.querySelector('#screen-title'); if (x) x.id = 'dialog-title'; };
+  new MutationObserver(retitle).observe(dlgBody, { childList: true, subtree: true });
 
   // The skip link moves focus without touching the address: the hash holds the link state.
   const skip = h('a', { class: 'skip', href: '#panel' }, t('app.skip'));
@@ -171,7 +173,8 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
       openDialog(screen);
       return;
     }
-    const back = dlg.open && screen === under;
+    // Decided from what the dialog showed: when Escape closed it, it is no longer open by now.
+    const back = dlgScreen !== null && screen === under;
     closeDialog();
     // Back from a dialog to the screen underneath: it is still there, as it was.
     if (!back) renderPanel(screen);
@@ -207,6 +210,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     if (dlgScreen !== screen) {
       if (typeof dlgCleanup === 'function') dlgCleanup();
       dlgCleanup = SCREEN_DEFS.find((s) => s.id === screen)!.render(dlgBody, { store, map: map! });
+      retitle();
       dlgScreen = screen;
       dlgBody.scrollTop = 0;
     }

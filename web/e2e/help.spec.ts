@@ -20,6 +20,9 @@ test('the "?" at the top opens help about the screen in view', async ({ page }) 
   await mockPlanner(page);
   await page.goto('/#screen=drivers');
   await expect(page.getByRole('heading', { name: 'Drivers', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'New driver' }).click();
+  const code = page.getByRole('textbox', { name: 'Code' });
+  await code.fill('xyz-typed');
   await page.getByRole('button', { name: /^Help: / }).click();
   await expect(page).toHaveURL(/screen=help/);
   await expect(page).toHaveURL(/topic=drivers/);
@@ -31,6 +34,12 @@ test('the "?" at the top opens help about the screen in view', async ({ page }) 
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/screen=drivers/);
   await expect(page.getByRole('heading', { name: 'Drivers', exact: true })).toBeVisible();
+  await expect(code).toHaveValue('xyz-typed');
+  // The same after × and About.
+  await page.locator('header.top').getByRole('button', { name: 'About' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(code).toHaveValue('xyz-typed');
 });
 
 test('the first-run guide shows once, steps through, and comes back from help', async ({ page }) => {
