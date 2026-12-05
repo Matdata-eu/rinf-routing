@@ -80,7 +80,7 @@ test('trains: with lookups turned off, the XML export is uploaded instead', asyn
   await page.getByRole('button', { name: 'Look up' }).click();
   await expect(page.getByRole('alert')).toContainText('Upload the type’s XML export instead.');
   await expect(page.getByRole('link', { name: 'Open 12-091-0001-4-001 in ERATV' })).toBeVisible();
-  await page.locator('input[type=file]').setInputFiles({ name: 'type.xml', mimeType: 'application/xml', buffer: Buffer.from('<x/>') });
+  await page.locator('input[type=file][accept^=".xml"]').setInputFiles({ name: 'type.xml', mimeType: 'application/xml', buffer: Buffer.from('<x/>') });
   await expect(page.getByRole('article', { name: 'ERATV type 12-091-0001-4-001' })).toBeVisible();
   expect(seen).toContain('POST /api/eratv/upload?filename=type.xml');
 });
