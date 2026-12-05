@@ -4,6 +4,7 @@
 import { migrateTrain, migrateVehicle } from './migrate';
 import type { Train, Vehicle, VehicleGroup } from '../api/types';
 import { savedTrains, saveTrains, savedVehicles, saveVehicles, type SavedVehicle } from './storage';
+import { t } from '../i18n';
 
 export const JSON_FORMAT = 'rinf-routing-trains';
 const ATLAS_FORMAT = 'rinf-atlas-vehicle-profiles';
@@ -12,7 +13,7 @@ const ERA = 'http://data.europa.eu/949/';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
-const URN = 'urn:rinf-routing:vehicle:';
+const URN = 'urn:rinf-routing:vehicle:'; // i18n-ok: an IRI
 
 /** What Turtle needs of a vehicle parameter (RuleInfo.vehicle[], #90). */
 export interface ParamPath {
@@ -91,11 +92,11 @@ function fromJson(text: string): Imported {
     const trains = d.map(cleanTrain).filter((t): t is Train => !!t);
     return trains.length ? { vehicles: [], trains, skipped } : { vehicles: d.map(cleanVehicle).filter((v): v is SavedVehicle => !!v), trains: [], skipped };
   }
-  if (!isObj(d)) throw new Error('the file holds no vehicles or trains');
+  if (!isObj(d)) throw new Error(t('file.empty'));
   if (d.format === ATLAS_FORMAT) {
     // RINF Atlas: its vehicle profiles; its trains use another composition and are left out.
     const n = Array.isArray(d.trains) ? d.trains.length : 0;
-    if (n) skipped.push(`${n} RINF Atlas train${n === 1 ? '' : 's'} (export the vehicles, then build the train here)`);
+    if (n) skipped.push(t('file.atlasTrains', { n }));
     return { vehicles: (Array.isArray(d.profiles) ? d.profiles : []).map(cleanVehicle).filter((v): v is SavedVehicle => !!v), trains: [], skipped };
   }
   if (Array.isArray(d.groups)) return { vehicles: [], trains: [cleanTrain(d)].filter((t): t is Train => !!t), skipped };
@@ -132,11 +133,11 @@ export function toTurtle(vehicles: SavedVehicle[], params: ParamPath[]): { text:
     '# Vehicles exported from RINF Routing. Profiles for a route check: not authorised',
     '# vehicle types (see ERATV for those).',
     `# Exported ${new Date().toISOString()}`,
-    ...PREFIXES.map(([p, ns]) => `PREFIX ${p}: <${ns}>`), '',
+    ...PREFIXES.map(([p, ns]) => `PREFIX ${p}: <${ns}>`), '', // i18n-ok: Turtle
   ];
   for (const v of vehicles) {
-    const lines = ['a era:VehicleType', `rdfs:label ${ttlString(v.label)}`];
-    if (v.note) lines.push(`rdfs:comment ${ttlString(v.note)}`);
+    const lines = ['a era:VehicleType', `rdfs:label ${ttlString(v.label)}`]; // i18n-ok: Turtle
+    if (v.note) lines.push(`rdfs:comment ${ttlString(v.note)}`); // i18n-ok: Turtle
     for (const [key, val] of Object.entries(v.values ?? {})) {
       const p = byKey.get(key);
       if (!p) { skipped.add(key); continue; }
@@ -161,7 +162,7 @@ export function parseTurtle(text: string): Triple[] {
   while (pos < text.length) {
     tokRe.lastIndex = pos;
     const m = tokRe.exec(text);
-    if (!m) throw new Error(`Turtle syntax error near “${text.slice(pos, pos + 30)}”`);
+    if (!m) throw new Error(t('file.ttlSyntax', { near: text.slice(pos, pos + 30) }));
     pos = tokRe.lastIndex;
     if (m[1] !== undefined) toks.push({ k: 'iri', v: m[1] });
     else if (m[2] !== undefined) toks.push({ k: 'str', v: m[2] });
@@ -179,37 +180,37 @@ export function parseTurtle(text: string): Triple[] {
   let i = 0;
   let bn = 0;
   const peek = () => toks[i];
-  const next = () => { const t = toks[i++]; if (!t) throw new Error('unexpected end of Turtle'); return t; };
-  const expect = (k: string) => { const t = next(); if (t.k !== k) throw new Error(`expected “${k}” in Turtle, got “${t.v}”`); };
+  const next = () => { const tok = toks[i++]; if (!tok) throw new Error(t('file.ttlEnd')); return tok; };
+  const expect = (k: string) => { const tok = next(); if (tok.k !== k) throw new Error(t('file.ttlExpected', { want: k, got: tok.v })); };
   const unescape = (s: string) => s.replace(/\\(u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/g, (_, e: string) =>
     e.length > 1 ? String.fromCodePoint(parseInt(e.slice(1), 16)) : ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' } as Record<string, string>)[e] ?? e);
   const pname = (v: string): string => {
     const k = v.indexOf(':');
     const ns = prefixes[v.slice(0, k)];
-    if (ns === undefined) throw new Error(`unknown prefix “${v.slice(0, k)}:” in Turtle`);
+    if (ns === undefined) throw new Error(t('file.ttlPrefix', { prefix: v.slice(0, k) }));
     return ns + v.slice(k + 1).replace(/\\(.)/g, '$1');
   };
-  const iriOf = (t: { k: string; v: string }): string => {
-    if (t.k === 'iri') return t.v;
-    if (t.k === 'pname') return pname(t.v);
-    throw new Error(`expected an IRI in Turtle, got “${t.v}”`);
+  const iriOf = (tok: { k: string; v: string }): string => {
+    if (tok.k === 'iri') return tok.v;
+    if (tok.k === 'pname') return pname(tok.v);
+    throw new Error(t('file.ttlIri', { got: tok.v }));
   };
   const object = (): Term => {
-    const t = next();
-    if (t.k === 'iri' || t.k === 'pname') return { t: 'iri', v: iriOf(t) };
-    if (t.k === 'bnode') return { t: 'bnode', v: t.v };
-    if (t.k === '[') return blankList();
-    if (t.k === 'num') return { t: 'lit', v: t.v, dt: `${XSD}${/[eE]/.test(t.v) ? 'double' : t.v.includes('.') ? 'decimal' : 'integer'}` };
-    if (t.k === 'word' && (t.v === 'true' || t.v === 'false')) return { t: 'lit', v: t.v, dt: `${XSD}boolean` };
-    if (t.k === 'str') {
-      const q = t.v.startsWith('"""') || t.v.startsWith("'''") ? 3 : 1;
-      const v = unescape(t.v.slice(q, -q));
+    const tok = next();
+    if (tok.k === 'iri' || tok.k === 'pname') return { t: 'iri', v: iriOf(tok) };
+    if (tok.k === 'bnode') return { t: 'bnode', v: tok.v };
+    if (tok.k === '[') return blankList();
+    if (tok.k === 'num') return { t: 'lit', v: tok.v, dt: `${XSD}${/[eE]/.test(tok.v) ? 'double' : tok.v.includes('.') ? 'decimal' : 'integer'}` };
+    if (tok.k === 'word' && (tok.v === 'true' || tok.v === 'false')) return { t: 'lit', v: tok.v, dt: `${XSD}boolean` };
+    if (tok.k === 'str') {
+      const q = tok.v.startsWith('"""') || tok.v.startsWith("'''") ? 3 : 1;
+      const v = unescape(tok.v.slice(q, -q));
       if (peek()?.k === 'lang') return { t: 'lit', v, lang: next().v };
       if (peek()?.k === '^^') { next(); return { t: 'lit', v, dt: iriOf(next()) }; }
       return { t: 'lit', v };
     }
-    if (t.k === '(') throw new Error('Turtle collections are not supported');
-    throw new Error(`unexpected “${t.v}” in Turtle`);
+    if (tok.k === '(') throw new Error(t('file.ttlCollections'));
+    throw new Error(t('file.ttlUnexpected', { got: tok.v }));
   };
   const predicateObjects = (subj: Term) => {
     for (;;) {
@@ -233,23 +234,23 @@ export function parseTurtle(text: string): Triple[] {
     return b;
   }
   while (i < toks.length) {
-    const t = next();
-    if (t.k === 'kw' || (t.k === 'word' && /^(prefix|base)$/i.test(t.v))) {
-      const kind = t.v.toUpperCase();
+    const tok = next();
+    if (tok.k === 'kw' || (tok.k === 'word' && /^(prefix|base)$/i.test(tok.v))) {
+      const kind = tok.v.toUpperCase();
       if (kind === 'PREFIX') {
         const p = next();
-        if (p.k !== 'pname' || !p.v.endsWith(':')) throw new Error('bad PREFIX in Turtle');
+        if (p.k !== 'pname' || !p.v.endsWith(':')) throw new Error(t('file.ttlBadPrefix'));
         prefixes[p.v.slice(0, -1)] = iriOf(next());
       } else next();
-      if (t.k === 'kw') expect('.');
+      if (tok.k === 'kw') expect('.');
       continue;
     }
     let subj: Term;
-    if (t.k === '[') {
+    if (tok.k === '[') {
       subj = blankList();
       if (peek()?.k === '.') { next(); continue; }
-    } else if (t.k === 'bnode') subj = { t: 'bnode', v: t.v };
-    else subj = { t: 'iri', v: iriOf(t) };
+    } else if (tok.k === 'bnode') subj = { t: 'bnode', v: tok.v };
+    else subj = { t: 'iri', v: iriOf(tok) };
     predicateObjects(subj);
     expect('.');
   }
@@ -263,7 +264,7 @@ function fromTurtle(text: string, params: ParamPath[]): Imported {
   for (const tr of triples) bySubject.set(key(tr[0]), [...(bySubject.get(key(tr[0])) ?? []), tr]);
   const objs = (s: Term, p: string) => (bySubject.get(key(s)) ?? []).filter((tr) => tr[1].v === p).map((tr) => tr[2]);
   const subjects = triples.filter((tr) => tr[1].v === RDF_TYPE && tr[2].v === `${ERA}VehicleType`).map((tr) => tr[0]);
-  if (!subjects.length) throw new Error('no era:VehicleType found in the Turtle file');
+  if (!subjects.length) throw new Error(t('file.noType'));
   const vehicles = subjects.map((s): SavedVehicle => {
     // A property on the type, or one blank node down (era:configDependentParameter [ ... ]).
     const nodes = [s, ...(bySubject.get(key(s)) ?? []).map((tr) => tr[2]).filter((o) => o.t === 'bnode')];
@@ -282,16 +283,16 @@ function fromTurtle(text: string, params: ParamPath[]): Imported {
     const lit = (p: string) => objs(s, p).find((o) => o.t === 'lit')?.v;
     const id = s.t === 'iri' && s.v.startsWith(URN) ? decodeURIComponent(s.v.slice(URN.length)) : newId('v');
     const note = lit(`${RDFS}comment`);
-    return { id, label: (lit(`${RDFS}label`) ?? (s.t === 'iri' ? s.v : 'Imported vehicle type')).slice(0, 200), ...(note ? { note } : {}), values };
+    return { id, label: (lit(`${RDFS}label`) ?? (s.t === 'iri' ? s.v : t('file.importedType'))).slice(0, 200), ...(note ? { note } : {}), values };
   });
   return { vehicles, trains: [], skipped: [] };
 }
 
 /** Reads a file: JSON from this app (or RINF Atlas's vehicles), or Turtle with era:VehicleType. */
 export function parseFile(text: string, params: ParamPath[]): Imported {
-  const t = text.trim();
-  const out = t.startsWith('{') || t.startsWith('[') ? fromJson(t) : fromTurtle(t, params);
-  if (!out.vehicles.length && !out.trains.length) throw new Error('the file holds no vehicles or trains');
+  const body = text.trim();
+  const out = body.startsWith('{') || body.startsWith('[') ? fromJson(body) : fromTurtle(body, params);
+  if (!out.vehicles.length && !out.trains.length) throw new Error(t('file.empty'));
   return { ...out, vehicles: out.vehicles.map(migrateVehicle), trains: out.trains.map(migrateTrain) };
 }
 
