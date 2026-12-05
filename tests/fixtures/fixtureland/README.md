@@ -34,7 +34,10 @@ and run it. CI runs `build.py --check`.
 ```
 
 A plain track is 1435 mm, AC 25 kV, gauging GA/GB/GC, maximum train length 750 m. The Uniform
-corner is declared not electrified (contact-line-systems/40); its 1520 mm tracks allow 1050 m.
+corner is declared not electrified as RINF says it: a contact line whose
+`era:contactLineSystemType` is contact-line-systems/40, with no energy supply system. The
+network build turns that into the energy rule's none value (rr:impliedValue, #126). Its 1520 mm
+tracks allow 1050 m.
 Alpha to India is the only track with no contact line data at all: unknown, never "not
 electrified" (ADR 0004).
 
@@ -72,6 +75,12 @@ On 2026-12-04 the network was loaded into `tripletrail serve` 0.3.4 with
   not electrified (E) is the planner's job and is what FX-07 and FX-14 check.
 
 Re-checked on 2026-12-04 after Hotel got an explicit "not electrified" contact line.
+
+"Not electrified" has the shape RINF publishes (checked on ERA's rinf-plus repository on
+2026-12-04): the track's `era:contactLineSystem` is a node with `era:contactLineSystemType`
+contact-line-systems/40 and no `era:energySupplySystem` (24,870 such nodes; 108 also carry an
+energy supply system). Every plain track and vehicle also carries a passing value for every
+rule in `rules/rules.ttl`, so a route with nothing wrong reaches level A.
 
 One trap: the compatibility filter reads the track values and the vehicle from the default
 graph or from one `pgr:data_graph`. With the network and the trains in named graphs, the
