@@ -436,6 +436,19 @@ class DatasetInfo(_Model):
     routing: DatasetRouting
 
 
+class ChangeDate(_Model):
+    date: str = Field(description="YYYY-MM-DD: the first day the change applies")
+    starts: int = Field(description="RINF entities (tracks, points, elements, ...) valid from that day")
+    ends: int = Field(description="RINF entities no longer valid from that day (their last day was the day before)")
+
+
+class ChangeDates(_Model):
+    env: str
+    from_date: str = Field(alias="from", description="First date covered (default today, UTC)")
+    until: str = Field(description="Last date covered")
+    dates: list[ChangeDate]
+
+
 class DatasetList(_Model):
     env: str
     network_built_at: str | None = None

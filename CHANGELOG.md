@@ -14,6 +14,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
+  network changes, with how many RINF entities start and end that day, for the date picker.
 - Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
   and away from avoided points, sections of line, lines or tracks; a plan worse than the best
   route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or

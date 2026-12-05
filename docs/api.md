@@ -242,3 +242,22 @@ topology. `network_built_at` and `network_data_version` say which build the colu
 `web/src/api/fixtures/datasets-prod.json` is a PROD response from 2026-12-04, trimmed to six
 rows.
 
+## GET /api/datasets/{env}/change-dates?from=&until=
+
+Response: `ChangeDates`, the dates on which `env`'s network changes, for a date picker to mark
+(#94). A change is a RINF entity (track, operational point, element, section of line, ...)
+becoming valid that day (`starts`) or no longer being valid (`ends`: its validity ended the day
+before, as RINF's end dates are inclusive). `from` defaults to today (UTC) and `until` to
+2032-12-31; both are `YYYY-MM-DD` (422 otherwise), and an unknown `env` is 404.
+
+```json
+{"env": "prod", "from": "2026-12-05", "until": "2032-12-31",
+ "dates": [{"date": "2026-12-07", "starts": 0, "ends": 15},
+           {"date": "2027-01-01", "starts": 130337, "ends": 157622}, ...]}
+```
+
+The dates come from the last network build, which keeps them from its first routing date on. A
+network built before builds kept them is read from RINF's validities once per data version
+(about 10 s on PROD). PROD on 2026-12-05 had 33 such dates up to 2032, the example's two among
+them.
+

@@ -1,6 +1,24 @@
 // Generated from the planner's pydantic models (planner/rinf_routing/models.py).
 // Do not edit: run `npm run gen:api` in web/ (ADR 0008).
 
+export interface ChangeDate {
+  /** YYYY-MM-DD: the first day the change applies */
+  date: string;
+  /** RINF entities (tracks, points, elements, ...) valid from that day */
+  starts: number;
+  /** RINF entities no longer valid from that day (their last day was the day before) */
+  ends: number;
+}
+
+export interface ChangeDates {
+  env: string;
+  /** First date covered (default today, UTC) */
+  from: string;
+  /** Last date covered */
+  until: string;
+  dates: ChangeDate[];
+}
+
 export interface CombinedTrain {
   train: string;
   values: CombinedValue[];

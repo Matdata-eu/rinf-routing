@@ -19,6 +19,7 @@ from .engine.tt_router import DateOutOfRange, TripleTrailRouter
 from .journeys import search
 from .meta import MetaBuilder, etag
 from .models import (
+    ChangeDates,
     CombinedTrain,
     DatasetList,
     Diagnosis,
@@ -114,6 +115,21 @@ async def list_datasets(env: str = Query(description="Environment: prod or uat")
     if env not in s.environments:
         raise HTTPException(status_code=404, detail=f"Unknown environment {env!r}")
     return await datasets.datasets(app.state.tt, env, s.atlas_dataset, s.app_dataset)
+
+
+@app.get("/api/datasets/{env}/change-dates", response_model=ChangeDates, response_model_by_alias=True)
+async def change_dates(
+    env: str,
+    from_date: str | None = Query(None, alias="from", description="YYYY-MM-DD, default today (UTC)"),
+    until: str = Query(validity.CHANGE_DATES_UNTIL, description="YYYY-MM-DD, last date covered"),
+) -> ChangeDates:
+    """The dates on which the network changes (an element, point or track becomes or stops being
+    valid), each with how many entities start and end: a date picker marks them (docs/api.md, #94)."""
+    s = app.state.settings
+    if env not in s.environments:
+        raise HTTPException(status_code=404, detail=f"Unknown environment {env!r}")
+    frm, last = _day(from_date) or validity.today(), _day(until)
+    return await datasets.change_dates(app.state.tt, env, s.app_dataset, frm, last)
 
 
 @app.post("/api/trains/combine", response_model=CombinedTrain)

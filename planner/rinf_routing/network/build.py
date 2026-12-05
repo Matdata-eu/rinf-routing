@@ -169,6 +169,8 @@ async def build(
         "rows_left_out": before - len(rows),
         "windows": len(windows),
         "from": horizon.start,
+        # The dates the network changes on, with what starts and ends (GET .../change-dates, #94).
+        "changes": validity.change_dates(periods.values(), horizon.start),
     }
     gates = gate.evaluate(rows, candidates)
     report.gate = {g: r.as_dict() for g, r in gates.items()}
