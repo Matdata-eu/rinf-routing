@@ -23,6 +23,8 @@ class Settings:
         default_factory=lambda: _env("RR_ERATV_LOOKUP", "1").strip().lower() not in ("0", "false", "no", "off")
     )
     rules_path: str = field(default_factory=lambda: _env("RR_RULES_PATH", "/app/rules/rules.ttl"))
+    # Curated facilities (ADR 0015, #205), matched by UOPID at each network build.
+    facilities_path: str = field(default_factory=lambda: _env("RR_FACILITIES_PATH", "/app/data/facilities.ttl"))
     # Operating languages of the IMs (ADR 0016, #234), for the driver cover.
     im_languages_path: str = field(default_factory=lambda: _env("RR_IM_LANGUAGES_PATH", "/app/data/im-languages.ttl"))
     # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.

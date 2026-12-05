@@ -284,9 +284,25 @@ rr:Leg a owl:Class .
 rr:Handover a owl:Class .
 rr:Segment a owl:Class .
 rr:Finding a owl:Class ; rdfs:subClassOf sh:ValidationResult .
-rr:Facility a owl:Class .
 rr:Driver a owl:Class .
 
+# ---- facilities (ADR 0015, #205): where a staged journey may hand over ----
+
+rr:Facility a owl:Class ; rdfs:label "Facility" ;
+    rdfs:comment "A place where a handover can happen: a transloading terminal, a yard for traction changes, a gauge-changing installation. Curated in data/facilities.ttl from public sources and matched by UOPID at each network build into the graph http://w3id.org/rinf-routing/graph/facilities of net-{env}." .
+rr:HandoverKind a owl:Class ; rdfs:label "Handover kind" ;
+    rdfs:comment "What a facility allows a staged journey to do (rr:kind)." .
+rr:Transloading a rr:HandoverKind .
+rr:TractionChange a rr:HandoverKind .
+rr:GaugeChange a rr:HandoverKind ; rdfs:label "gauge change" ;
+    rdfs:comment "Change the wheelsets or bogies, or run variable-gauge wheelsets through a gauge changer." .
+rr:kind a owl:ObjectProperty ; rdfs:domain rr:Facility ; rdfs:range rr:HandoverKind .
+rr:uopid a owl:DatatypeProperty ; rdfs:domain rr:Facility ; rdfs:range xsd:string ;
+    rdfs:comment "The primary location code (era:uopid) of the operational point the facility is at: the link to RINF." .
+rr:atOperationalPoint a owl:ObjectProperty ; rdfs:domain rr:Facility ; rdfs:range <http://data.europa.eu/949/OperationalPoint> ;
+    rdfs:comment "An operational point of the environment with the facility's UOPID, written by the build (each version of the point)." .
+rr:handlesGauge a owl:ObjectProperty ; rdfs:domain rr:Facility ;
+    rdfs:comment "A track gauge the facility serves (era:nominal-track-gauges concept)." .
 # ---- operating languages of infrastructure managers (ADR 0016, #234) ----
 
 rr:OperatingLanguages a owl:Class ; rdfs:label "Operating languages" ;
