@@ -222,7 +222,10 @@ export interface JourneyRequest {
 
 export interface JourneyResponse {
   request_id: string;
+  /** The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC) */
+  date?: string | null;
   plans: Plan[];
+  /** The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it */
   datasets?: DatasetUsed[];
   /** True when no plan reaches the requested level; call /api/journeys/diagnose */
   diagnosis_available?: boolean;

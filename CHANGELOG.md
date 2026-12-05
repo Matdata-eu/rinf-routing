@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- API: a journey's plans state the date they were computed for and the RINF datasets they pass,
+  with their publication dates; `/api/places` and `/api/places/nearest` take `date` and return
+  only the points valid that day (#93).
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).

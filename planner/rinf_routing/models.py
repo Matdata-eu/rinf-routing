@@ -287,8 +287,14 @@ class DatasetUsed(_Model):
 
 class JourneyResponse(_Model):
     request_id: str
+    date: str | None = Field(
+        default=None, description="The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC)"
+    )
     plans: list[Plan]
-    datasets: list[DatasetUsed] = Field(default_factory=list)
+    datasets: list[DatasetUsed] = Field(
+        default_factory=list,
+        description="The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
+    )
     diagnosis_available: bool = Field(
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )

@@ -14,12 +14,13 @@ class NetworkSnapper:
     def __init__(self, tt: TripleTrail) -> None:
         self._tt = tt
 
-    async def snap(self, env: str, ref: PlaceRef) -> Snapped:
-        """Raises places.NotSnappable when the place is not on the network."""
+    async def snap(self, env: str, ref: PlaceRef, day: str | None = None) -> Snapped:
+        """Raises places.NotSnappable when the place is not on the network. A map position snaps
+        to a point valid on ``day`` (default today, issue #93)."""
         if ref.iri:
             s = await places.snap_point(self._tt, env, ref.iri)
         elif ref.lon is not None and ref.lat is not None:
-            s = await places.snap_position(self._tt, env, ref.lon, ref.lat)
+            s = await places.snap_position(self._tt, env, ref.lon, ref.lat, day)
         else:
             raise places.NotSnappable("a place needs an IRI or a position")
         return Snapped(

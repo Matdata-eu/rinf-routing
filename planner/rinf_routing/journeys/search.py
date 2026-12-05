@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from ..engine import Diagnoser, Reporter, Route, Router, Snapped, Snapper
 from ..models import Diagnosis, JourneyOptions, JourneyRequest, JourneyResponse, Leg, Level, Plan
+from ..network import validity
 from ..network.tiers import TIERS
 from . import report
 
@@ -147,7 +148,7 @@ async def search(
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     snapped: list[Snapped] = await asyncio.gather(
-        *(snapper.snap(req.env, ref) for ref in [req.origin, req.destination, *req.via])
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, req.destination, *req.via])
     )
     origin, destination, via = snapped[0], snapped[1], snapped[2:]
     timings["snap"] = _ms(t0)
@@ -173,6 +174,7 @@ async def search(
     timings["total"] = _ms(t0)
     return JourneyResponse(
         request_id=str(uuid.uuid4()),
+        date=req.date or validity.today(),
         plans=plans,
         diagnosis_available=not any(_ORDER.index(p.level) <= accepted for p in plans),
         timings_ms=timings,
@@ -189,7 +191,7 @@ async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) 
     Raises places.NotSnappable when a place is not on the routing network."""
     t0 = time.perf_counter()
     stops: list[Snapped] = await asyncio.gather(
-        *(snapper.snap(req.env, ref) for ref in [req.origin, *req.via, req.destination])
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, *req.via, req.destination])
     )
     snap = _ms(t0)
     d = await diagnoser.diagnose(req.env, stops, req.trains[0], accepted_tier(req.options), req.date)

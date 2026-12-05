@@ -22,7 +22,9 @@ describes behaviour. ADR 0008 governs changes.
 
 ## GET /api/places
 
-`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10). Answers
+`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
+default today: only points valid that day, as the journey on that date sees them; 422 when it is
+not a date). Answers
 `Place[]`, best first: an exact UOPID first, then names that start with `q`, then TripleTrail's
 full-text ranking (`tt:search` over `era:opName` and `era:uopid`, the last word as a prefix, so it
 works as you type). Every operational point of the environment is searchable, also one that is not
@@ -30,8 +32,9 @@ on the routing network; `POST /api/journeys` answers 404 for such a place.
 
 ## GET /api/places/nearest
 
-`lon`, `lat` (WGS84), `env`. Answers the `Place` a map click resolves to: of the ten nearest
-operational points, the nearest one on the routing network. 404 when none of them is.
+`lon`, `lat` (WGS84), `env`, `date` (as above). Answers the `Place` a map click resolves to: of
+the ten nearest operational points valid on the date, the nearest one on the routing network. 404
+when none of them is. A journey snaps its positions the same way, on its own `date`.
 
 ## Snapping
 
@@ -103,7 +106,11 @@ today): only elements valid on that date are routed over (ADR 0011).
 Response: `JourneyResponse` with 1 to `max_plans` plans, best first. The unconstrained shortest
 route is always included (`is_shortest: true`), even at level E. Each plan's level is the worst
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
-reaches the level the options accept.
+reaches the level the options accept. `date` is the day the plans were computed for (the
+request's, else today in UTC). `datasets` lists the RINF datasets that publish the operational
+points the plans pass, with their title and `published` (ERA's modification date) where RINF
+Atlas records them; without worker records the label is the graph's code and `published` is
+empty.
 
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
