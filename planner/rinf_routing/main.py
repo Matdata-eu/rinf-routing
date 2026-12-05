@@ -23,9 +23,12 @@ from .models import (
     CombinedTrain,
     CompareRequest,
     CompareResponse,
+    CoverRequest,
+    CoverResponse,
     DatasetList,
     Diagnosis,
     Environment,
+    Facility,
     Health,
     JourneyRequest,
     JourneyResponse,
@@ -254,3 +257,16 @@ async def nearest_place(
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     return snap.place
+
+
+@app.get("/api/facilities", response_model=list[Facility])
+async def list_facilities(env: str = "prod") -> list[Facility]:
+    """Curated facilities matched to the environment's operational points (ADR 0015). Not built yet."""
+    _env(env)
+    raise HTTPException(status_code=501, detail="Facilities are not available yet (ADR 0015)")
+
+
+@app.post("/api/drivers/cover", response_model=CoverResponse)
+async def drivers_cover(req: CoverRequest) -> CoverResponse:
+    """Which drivers can take which part of a plan (ADR 0016). Never log or store the body. Not built yet."""
+    raise HTTPException(status_code=501, detail="Driver cover is not available yet (ADR 0016)")

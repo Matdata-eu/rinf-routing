@@ -11,6 +11,8 @@ import { trainBuilder } from '../ui/train-builder';
 import { filesBox } from '../ui/files';
 import { checkable, vehicleEditor } from '../ui/vehicle-editor';
 import { lastMeta, whenMeta } from '../api/client';
+import { eratvValues } from '../state/eratv-values';
+import type { ParamPath } from '../state/transfer';
 import type { ScreenDef } from './index';
 
 const TYPE_ID = /\d{2}-\d{3}-\d{4}-\d(?:-\d{3}){1,2}/;
@@ -156,14 +158,31 @@ export const trainsScreen: ScreenDef = {
       const cfgs = s.configurations ?? [];
       const labels = cfgs.length > 1 ? cfgs.filter((_, i) => picked.has(i)).map((c) => `${name} · ${c}`) : [name];
       const date = (type.fetchedAt ?? '').slice(0, 10);
-      const made: SavedVehicle[] = labels.map((label) => ({
-        id: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        label, eratv: type.typeId, values: {},
-        note: `ERATV ${type.typeId}${date ? `, loaded ${date}` : ''}: ${type.url}`,
-      }));
+      // Each configuration's values from the type's Turtle, for the values the rules read (#132).
+      const params = (lastMeta()?.rules ?? []).flatMap((r) => r.vehicle ?? []) as ParamPath[];
+      const chosen = cfgs.length > 1 ? cfgs.filter((_, i) => picked.has(i)) : [cfgs[0] ?? null];
+      let unread = false;
+      const made: SavedVehicle[] = labels.map((label, i) => {
+        let values: SavedVehicle['values'] = {};
+        try {
+          if (type.ttl && params.length) values = eratvValues(type.ttl, params, chosen[i]);
+        } catch {
+          unread = true;
+        }
+        const keys = Object.keys(values ?? {});
+        return {
+          id: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+          label, eratv: type.typeId, values,
+          note: `ERATV ${type.typeId}${chosen[i] ? `, configuration ${chosen[i]}` : ''}${date ? `, loaded ${date}` : ''}: ${type.url}`,
+          ...(keys.length ? { fromEratv: keys } : {}),
+        };
+      });
       const ok = saveVehicles([...savedVehicles(), ...made]);
       loaded = null;
-      status = ok ? { text: `Added ${made.length === 1 ? made[0].label : `${made.length} vehicles`}.` } : { text: 'This browser refused to store the vehicle (storage full or blocked).', error: true };
+      const filled = made.reduce((n, v) => n + (v.fromEratv?.length ?? 0), 0);
+      const what = made.length === 1 ? made[0].label : `${made.length} vehicles`;
+      status = !ok ? { text: 'This browser refused to store the vehicle (storage full or blocked).', error: true }
+        : { text: `Added ${what}. ${unread ? 'The ERATV data could not be read, so no values were filled in.' : filled ? `${filled} value${filled === 1 ? '' : 's'} filled in from ERATV: check them, and complete the rest.` : 'ERATV gave none of the values the rules read: fill them in.'}` };
       drawEratv();
       drawVehicles();
     }
