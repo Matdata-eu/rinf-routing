@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: via and avoid in the journey form: via points in order, moved with buttons, Alt+arrow
+  keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
+  pin. Both go into the request, the link and the journey's title (also in the print view). A
+  plan says what they cost it when the planner sends `constraint_cost` (#156).
 - Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
   and away from avoided points, sections of line, lines or tracks; a plan worse than the best
   route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
