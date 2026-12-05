@@ -152,6 +152,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 50,
       "title": "Avoid",
       "type": "array"
      },
@@ -186,6 +187,7 @@
       "items": {
        "$ref": "#/components/schemas/Facility"
       },
+      "maxItems": 100,
       "title": "Facilities",
       "type": "array"
      },
@@ -209,6 +211,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 10,
       "title": "Via",
       "type": "array"
      }
@@ -403,6 +406,7 @@
       "items": {
        "$ref": "#/components/schemas/Driver"
       },
+      "maxItems": 200,
       "title": "Drivers",
       "type": "array"
      },
@@ -422,6 +426,7 @@
       "items": {
        "$ref": "#/components/schemas/Train"
       },
+      "maxItems": 8,
       "minItems": 1,
       "title": "Trains",
       "type": "array"
@@ -909,10 +914,12 @@
       "type": "string"
      },
      "code": {
+      "maxLength": 200,
       "title": "Code",
       "type": "string"
      },
      "id": {
+      "maxLength": 200,
       "title": "Id",
       "type": "string"
      },
@@ -920,12 +927,14 @@
       "items": {
        "$ref": "#/components/schemas/LanguageSkill"
       },
+      "maxItems": 20,
       "title": "Languages",
       "type": "array"
      },
      "name": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -937,6 +946,7 @@
      "pool": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -949,6 +959,7 @@
       "items": {
        "$ref": "#/components/schemas/RouteKnowledge"
       },
+      "maxItems": 2000,
       "title": "Routes",
       "type": "array"
      },
@@ -956,6 +967,7 @@
       "items": {
        "$ref": "#/components/schemas/SystemCompetence"
       },
+      "maxItems": 50,
       "title": "Systems",
       "type": "array"
      },
@@ -963,6 +975,7 @@
       "items": {
        "$ref": "#/components/schemas/VehicleCompetence"
       },
+      "maxItems": 200,
       "title": "Vehicles",
       "type": "array"
      }
@@ -1406,14 +1419,17 @@
      "gauges": {
       "description": "Track gauge concept IRIs it serves",
       "items": {
+       "maxLength": 2000,
        "type": "string"
       },
+      "maxItems": 20,
       "title": "Gauges",
       "type": "array"
      },
      "iri": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -1427,11 +1443,13 @@
       "items": {
        "$ref": "#/components/schemas/FacilityKind"
       },
+      "maxItems": 3,
       "minItems": 1,
       "title": "Kinds",
       "type": "array"
      },
      "label": {
+      "maxLength": 200,
       "title": "Label",
       "type": "string"
      },
@@ -1458,6 +1476,7 @@
      "uopid": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -1774,6 +1793,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 50,
       "title": "Avoid",
       "type": "array"
      },
@@ -1808,6 +1828,7 @@
       "items": {
        "$ref": "#/components/schemas/Facility"
       },
+      "maxItems": 100,
       "title": "Facilities",
       "type": "array"
      },
@@ -1831,6 +1852,7 @@
       "items": {
        "$ref": "#/components/schemas/PlaceRef"
       },
+      "maxItems": 10,
       "title": "Via",
       "type": "array"
      }
@@ -1911,6 +1933,7 @@
     "properties": {
      "lang": {
       "description": "ISO 639-1",
+      "maxLength": 200,
       "title": "Lang",
       "type": "string"
      },
@@ -2203,6 +2226,7 @@
      },
      "id": {
       "description": "The edge's id: EdgeFeature.id from POST /api/network/levels",
+      "maxLength": 500,
       "minLength": 1,
       "title": "Id",
       "type": "string"
@@ -2557,6 +2581,7 @@
      "iri": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -2568,6 +2593,8 @@
      "lat": {
       "anyOf": [
        {
+        "maximum": 90.0,
+        "minimum": -90.0,
         "type": "number"
        },
        {
@@ -2579,6 +2606,8 @@
      "lon": {
       "anyOf": [
        {
+        "maximum": 180.0,
+        "minimum": -180.0,
         "type": "number"
        },
        {
@@ -2733,6 +2762,7 @@
      "country": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -2745,6 +2775,7 @@
      "from_op": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -2766,6 +2797,7 @@
      "line_id": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -2778,6 +2810,7 @@
      "section": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -2790,6 +2823,7 @@
      "to_op": {
       "anyOf": [
        {
+        "maxLength": 2000,
         "type": "string"
        },
        {
@@ -3218,6 +3252,7 @@
     "properties": {
      "system": {
       "description": "Train protection or signalling system IRI (an option of the rule's values)",
+      "maxLength": 2000,
       "title": "System",
       "type": "string"
      },
@@ -3248,14 +3283,17 @@
       "items": {
        "$ref": "#/components/schemas/VehicleGroup"
       },
+      "maxItems": 100,
       "title": "Groups",
       "type": "array"
      },
      "id": {
+      "maxLength": 200,
       "title": "Id",
       "type": "string"
      },
      "label": {
+      "maxLength": 200,
       "title": "Label",
       "type": "string"
      },
@@ -3263,6 +3301,7 @@
       "additionalProperties": {
        "anyOf": [
         {
+         "maxLength": 2000,
          "type": "string"
         },
         {
@@ -3277,6 +3316,10 @@
        ]
       },
       "description": "Train-level values (e.g. maximum speed planned)",
+      "maxProperties": 300,
+      "propertyNames": {
+       "maxLength": 200
+      },
       "title": "Values",
       "type": "object"
      },
@@ -3284,6 +3327,7 @@
       "items": {
        "$ref": "#/components/schemas/Vehicle"
       },
+      "maxItems": 50,
       "title": "Vehicles",
       "type": "array"
      }
@@ -3344,6 +3388,7 @@
      "eratv": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3355,10 +3400,12 @@
      },
      "id": {
       "description": "Client id, stable within a request",
+      "maxLength": 200,
       "title": "Id",
       "type": "string"
      },
      "label": {
+      "maxLength": 200,
       "title": "Label",
       "type": "string"
      },
@@ -3366,6 +3413,7 @@
       "additionalProperties": {
        "anyOf": [
         {
+         "maxLength": 2000,
          "type": "string"
         },
         {
@@ -3379,17 +3427,24 @@
         },
         {
          "items": {
+          "maxLength": 2000,
           "type": "string"
          },
+         "maxItems": 100,
          "type": "array"
         },
         {
          "items": {
           "type": "number"
          },
+         "maxItems": 100,
          "type": "array"
         }
        ]
+      },
+      "maxProperties": 300,
+      "propertyNames": {
+       "maxLength": 200
       },
       "title": "Values",
       "type": "object"
@@ -3408,6 +3463,7 @@
      "eratv": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3420,6 +3476,7 @@
      "series": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3444,6 +3501,7 @@
      "vehicle": {
       "anyOf": [
        {
+        "maxLength": 200,
         "type": "string"
        },
        {
@@ -3462,6 +3520,7 @@
     "properties": {
      "count": {
       "default": 1,
+      "maximum": 200.0,
       "minimum": 1.0,
       "title": "Count",
       "type": "integer"
@@ -3474,11 +3533,13 @@
       "items": {
        "$ref": "#/components/schemas/VehicleRole"
       },
+      "maxItems": 10,
       "title": "Roles",
       "type": "array"
      },
      "vehicle": {
       "description": "Vehicle.id",
+      "maxLength": 200,
       "title": "Vehicle",
       "type": "string"
      }
@@ -3824,6 +3885,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 100,
        "title": "Q",
        "type": "string"
       }
