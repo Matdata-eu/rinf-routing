@@ -94,3 +94,26 @@ test('ERA units: Turtle export writes the ERA unit (kg) and import reads it back
   expect(out.text).toContain('era:staticAxleLoadNormalPayload "22500"^^xsd:decimal');
   expect(out.back).toEqual({ axleLoad: 22.5 });
 });
+
+test('the declared stopping distance comes from the braking profiles, the longest of them (#348)', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async (mod) => {
+    const { eratvValues } = await import(mod);
+    const ERA = 'http://data.europa.eu/949/';
+    const ttl = `PREFIX era: <${ERA}>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+<${ERA}vehicleTypes/x> a era:VehicleType ;
+  era:emergencyBrakeProfile [ era:profileStoppingDistance 980 ; era:profileDeceleration 1.1 ] ,
+    [ era:profileStoppingDistance 1040 ; era:profileDeceleration 1.0 ] ;
+  era:configDependentParameter [ era:hasVehicleTypeConfiguration [ rdfs:label "A" ] ; era:maxSpeed 160 ] ,
+    [ era:hasVehicleTypeConfiguration [ rdfs:label "B" ] ; era:emergencyBrakeProfile [ era:profileStoppingDistance 1500 ] ] .`;
+    const wagon = `PREFIX era: <${ERA}>
+<${ERA}vehicleTypes/y> a era:VehicleType ; era:maxSpeed 100 .`;
+    const params = [{ key: 'emergencyStoppingDistance', path: `${ERA}profileStoppingDistance`, datatype: 'decimal', multiple: false }];
+    return { a: eratvValues(ttl, params, 'A'), b: eratvValues(ttl, params, 'B'), none: eratvValues(wagon, params, null) };
+  }, '/src/state/eratv-values.ts');
+  // the longest of the type's profiles; configuration B's own profile counts for B only
+  expect(out.a).toEqual({ emergencyStoppingDistance: 1040 });
+  expect(out.b).toEqual({ emergencyStoppingDistance: 1500 });
+  expect(out.none).toEqual({});
+});

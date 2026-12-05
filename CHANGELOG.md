@@ -17,6 +17,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- Web: a vehicle added from ERATV gets its declared emergency stopping distance (ERATV 4.7.5),
+  the longest of its type's braking profiles, so the braking check can use it (#348).
 - Web: an About page (what the app is, who makes it, data sources and the loaded data versions,
   links, a licence placeholder) with What's new from CHANGELOG.md, and a dot on About after an
   update. A disclaimer to acknowledge on the first visit says the plans do not replace an RU's
