@@ -4,9 +4,17 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
+  train current and regenerative brake are not applicable with the reason "No contact line",
+  instead of a pass or unknown; they stay unknown where the data is missing (#142).
+
 ### Added
 - `GET /api/meta`: the braking distance rule lists the maximum speed as a vehicle parameter too,
   since it takes the train's own maximum speed when lower than the line speed (#124).
+- API: a journey's plans state the date they were computed for and the RINF datasets they pass,
+  with their publication dates; `/api/places` and `/api/places/nearest` take `date` and return
+  only the points valid that day (#93).
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).
@@ -37,6 +45,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Journeys: segments name their operational points and infrastructure manager
+  (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
+  name the vehicles by label; `set_by` keeps the ids (#153).
+- Rules: a train with one raised pantograph and no count is checked as raising one
+  (`rr:vehicleDefault`), instead of not checked, so an electric train can reach level A (#154).
 - Network: the PROD network build no longer runs out of memory. It copied every parameter each
   track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
   rule data at once; it now copies only those and streams the rest to TripleTrail (#136).

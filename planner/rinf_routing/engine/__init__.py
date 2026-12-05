@@ -45,6 +45,7 @@ class Route:
     tier: int
     geometry: dict | None = None
     meta: dict = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)  # operational points and IMs: IRI to name
 
 
 @dataclass
@@ -62,7 +63,7 @@ class Snapped:
 
 
 class Snapper(Protocol):
-    async def snap(self, env: str, ref: PlaceRef) -> Snapped: ...
+    async def snap(self, env: str, ref: PlaceRef, day: str | None = None) -> Snapped: ...
 
 
 class Router(Protocol):
