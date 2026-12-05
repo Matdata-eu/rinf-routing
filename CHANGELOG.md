@@ -18,6 +18,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   per country (an entry per IM wins), any one language at CEFR B1, cited to Directive (EU)
   2016/882, read by `rinf_routing.im_languages` for the driver cover (`RR_IM_LANGUAGES_PATH`).
   Entries are not yet checked against each IM's Network Statement (`rr:checked false`).
+- Operating languages checked against the Network Statements of AT, BE, DE, DK, IT, LT, NL and SE
+  (#242): `rr:checked true`, the statement as `dct:source`, its section as
+  `dct:bibliographicCitation`, and border or regional exceptions in `rdfs:comment`.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by
   load groups transloading, for staged search (#212).
 - Web: when no plan reaches the levels the user accepts, the Plans screen says why
