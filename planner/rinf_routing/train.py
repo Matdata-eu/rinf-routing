@@ -9,6 +9,7 @@ friends), groups name a vehicle of the train instead of carrying its values, the
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Iterable
 from typing import Any
@@ -219,17 +220,29 @@ def _ids(train: Train, groups: list[int]) -> list[str]:
     return seen
 
 
+def vehicle_identity(train: Train, vehicle_id: str) -> str:
+    """What makes two trains' vehicles the same vehicle: its ERATV type, else its client id,
+    with its values. Client ids are stable within one train only: two trains may both call
+    different vehicles "v1" (#403), so the id alone does not say they are the same."""
+    v = next((x for x in train.vehicles if x.id == vehicle_id), None)
+    if v is None:
+        return vehicle_id
+    values = json.dumps(v.model_dump(mode="json")["values"], sort_keys=True)
+    return f"{v.eratv or v.id}|{values}"
+
+
 def consist(train: Train, kind: GroupKind) -> list[tuple[str, int]]:
-    """The train's groups of one kind, front to back, as (vehicle, count); consecutive groups of
-    the same vehicle count as one (10 + 10 wagons is 20 wagons)."""
+    """The train's groups of one kind, front to back, as (vehicle identity, count); consecutive
+    groups of the same vehicle count as one (10 + 10 wagons is 20 wagons)."""
     out: list[tuple[str, int]] = []
     for g in train.groups:
         if g.kind is not kind:
             continue
-        if out and out[-1][0] == g.vehicle:
-            out[-1] = (g.vehicle, out[-1][1] + g.count)
+        who = vehicle_identity(train, g.vehicle)
+        if out and out[-1][0] == who:
+            out[-1] = (who, out[-1][1] + g.count)
         else:
-            out.append((g.vehicle, g.count))
+            out.append((who, g.count))
     return out
 
 

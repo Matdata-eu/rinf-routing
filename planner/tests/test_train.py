@@ -331,3 +331,26 @@ def test_the_gauging_rule_nests_g1_ga_gb_gc():
     )
     (v,) = [c for c in combine([rule], train).values]
     assert v.value == [era + "30"]
+
+
+def test_handover_kinds_compare_vehicles_not_client_ids():
+    """#403: client ids are only stable within one train; two trains built apart may both call
+    their locomotive "v0" and their wagons "v1" although the vehicles differ."""
+    from rinf_routing.models import HandoverKind
+    from rinf_routing.train import classify
+
+    def grain(id: str, gauge: str) -> Train:
+        return Train.model_validate(
+            {
+                "id": id,
+                "label": id,
+                "vehicles": [
+                    {"id": "v0", "label": "loco", "values": {"wheelSetGauge": [gauge]}},
+                    {"id": "v1", "label": "hopper", "values": {"wheelSetGauge": [gauge]}},
+                ],
+                "groups": [{"vehicle": "v0", "kind": "traction"}, {"vehicle": "v1", "kind": "load", "count": 32}],
+            }
+        )
+
+    assert classify(grain("ua", "1520"), grain("eu", "1435")) is HandoverKind.TRANSLOADING
+    assert classify(grain("ua", "1520"), grain("ua-again", "1520")) is None

@@ -147,3 +147,24 @@ async def test_a_crafted_iri_is_refused_before_any_query(iri):
     with pytest.raises(places.NotSnappable):
         await NetworkSnapper(tt).snap("test", PlaceRef(iri=iri))
     assert await places.details(tt, "test", iri) is None
+
+
+async def test_search_finds_curated_points_of_the_network():
+    """#403: curated points (the LHS, #225) live in net-{env} only, not in the RINF graphs."""
+    lhs = "http://w3id.org/rinf-routing/curated/lhs/op-hrubieszow"
+
+    def h(request):
+        q = dict(httpx.QueryParams(request.content.decode()))["query"]
+        ds = request.url.path.split("/")[1]
+        rows = []
+        if ds == "net-test" and "graph/curated" in q:
+            rows = [b(op=lhs, label="Hrubieszów LHS", uopid="PL-LHS-HR", wkt="POINT (23.9 50.8)")]
+        elif "tt:search" in q and "rubiesz" in q:
+            rows = [b(op=EX + "H", label="Hrubieszów Towarowy", uopid="PL06610", wkt="POINT (23.9 50.8)", best="1")]
+        return httpx.Response(200, json={"results": {"bindings": rows}})
+
+    t = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(h)))
+    assert [p.label for p in await places.search(t, "test", "hrubieszów")] == ["Hrubieszów Towarowy", "Hrubieszów LHS"]
+    assert [p.uopid for p in await places.search(t, "test", "pl-lhs")] == ["PL-LHS-HR"]
+    assert await places.search(t, "test", "zamość") == []
+    assert (await places.details(t, "test", lhs)).label == "Hrubieszów LHS"

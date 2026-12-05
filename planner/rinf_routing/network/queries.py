@@ -62,6 +62,8 @@ def network_graph(env: str) -> str:
 
 # The named graph of net-{env} a build is written to before it is moved to the default graph.
 BUILD_GRAPH = "urn:rr:build"
+# Curated data RINF lacks (#225), in net-{env} next to the default graph (network/curated.py).
+CURATED_GRAPH = "http://w3id.org/rinf-routing/graph/curated"
 
 PREFIXES = f"""PREFIX era: <http://data.europa.eu/949/>
 PREFIX nav: <http://data.europa.eu/949/concepts/navigabilities/>
