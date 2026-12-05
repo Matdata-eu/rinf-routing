@@ -23,4 +23,10 @@ test('a finding that needs a specific check says so, not "data missing"', async 
   await expect(data).toContainText('Specific checks the infrastructure managers ask for');
   await expect(data).toContainText(/Braking deceleration: 89 km\./i);
   await expect(data.locator('li', { hasText: /braking/i }).filter({ hasText: 'not checked' })).toHaveCount(0);
+
+  // The print sheet's segment badge says the same.
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.getByRole('button', { name: 'Print' }).click();
+  const seg = page.locator('.print-sheet .ps-seg').filter({ hasText: 'Specific check needed' });
+  await expect(seg.locator('h3 .lv-badge')).toHaveText(/B · Check needed/);
 });
