@@ -44,6 +44,7 @@ from ..engine import (
 from ..models import (
     ConstraintCost,
     Diagnosis,
+    DiagnosisKind,
     Handover,
     JourneyOptions,
     JourneyRequest,
@@ -55,7 +56,7 @@ from ..models import (
     Plan,
     Train,
 )
-from ..network import places, validity
+from ..network import facilities, places, validity
 from ..network.tiers import TIERS
 from ..tripletrail import TripleTrail, TripleTrailError
 from . import differs, report
@@ -537,9 +538,18 @@ def accepted_tier(options: JourneyOptions) -> int:
     return _ORDER.index(accepted_level(options)) + 1
 
 
-async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) -> Diagnosis:
+# Rules whose break a handover can bridge only at a curated facility of one of these kinds
+# (ADR 0015): a gauge break needs transloading or a gauge change. A traction change can happen
+# at any station, so a power or signalling break needs no facility.
+FACILITY_FOR = {"wheelSetGauge": ("transloading", "gauge_change")}
+
+
+async def diagnose(
+    req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser, tt: TripleTrail | None = None
+) -> Diagnosis:
     """Where and why the network is cut for the main train, at the tier the options accept.
-    Raises places.NotSnappable when a place is not on the routing network."""
+    Raises places.NotSnappable when a place is not on the routing network. With ``tt``, a cut a
+    handover could bridge also says whether a facility is there for it (#307)."""
     t0 = time.perf_counter()
     stops: list[Snapped] = await asyncio.gather(
         *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, *req.via, req.destination])
@@ -547,5 +557,32 @@ async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) 
     avoid = await resolve_avoid(snapper, req.env, req.avoid, req.date)
     snap = _ms(t0)
     d = await diagnoser.diagnose(req.env, stops, req.trains[0], accepted_tier(req.options), req.date, avoid)
+    if tt is not None:
+        await _missing_facility(tt, req, d)
     d.timings_ms = {"snap": snap, **d.timings_ms, "total": _ms(t0)}
     return d
+
+
+async def _missing_facility(tt: TripleTrail, req: JourneyRequest, d: Diagnosis) -> None:
+    """A staged request (alternatives, transloading allowed) cut by a gauge break: say when no
+    curated facility for the handover is at the cut's places (ADR 0015, #307)."""
+    kinds = FACILITY_FOR.get(d.rule or "")
+    o = req.options
+    if (
+        d.kind is not DiagnosisKind.CUT_BY_RULE
+        or not kinds
+        or len(req.trains) < 2
+        or not o.allow_transloading
+        or o.max_handovers < 1
+        or not d.frontier
+    ):
+        return
+    listed = await facilities.listed(tt, req.env)
+    at = {f["place"]["iri"] for f in listed if f.get("place") and set(f["kinds"]) & set(kinds)}
+    missing = [p for p in d.frontier if p.iri not in at]
+    if len(missing) == len(d.frontier):
+        names = " or ".join(p.label for p in missing[:3])
+        d.message = (
+            f"{d.message.rstrip()} No transloading or gauge change facility is listed at {names}, "
+            "so the trains cannot hand over there."
+        )

@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Diagnosis: a staged request (alternatives, transloading allowed) cut by a gauge break says
+  when no transloading or gauge change facility is listed at the break (#307, ADR 0015).
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
