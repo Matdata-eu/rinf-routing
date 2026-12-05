@@ -47,8 +47,8 @@ export function levelIcon(l: Level, size = 15): SVGSVGElement {
 }
 
 /** The level chip: icon, letter and words, never colour alone. */
-export function levelBadge(l: Level, { short = false } = {}): HTMLElement {
-  const el = h('span', { class: `lv-badge lv-${l}`, title: LEVELS[l].label }, t('level.badge', { level: l, label: short ? LEVEL_TEXT[l].short : LEVELS[l].label }));
+export function levelBadge(l: Level, { short = false, label }: { short?: boolean; label?: string } = {}): HTMLElement {
+  const el = h('span', { class: `lv-badge lv-${l}`, title: label ?? LEVELS[l].label }, t('level.badge', { level: l, label: label ?? (short ? LEVEL_TEXT[l].short : LEVELS[l].label) }));
   el.prepend(levelIcon(l));
   return el;
 }
