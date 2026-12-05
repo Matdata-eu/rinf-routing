@@ -28,6 +28,8 @@ RR_TRIPLETRAIL_TOKEN=$(openssl rand -hex 32)
 RR_ENVS=prod,uat
 RR_ONLY_GRAPHS=
 RR_IMAGE=local/rinf-routing
+# Every scenario and load-test request comes from the one runner through the tunnel: no rate limit.
+RR_RATE_LIMIT_PER_MIN=0
 ENV
 chmod 600 .env
 
