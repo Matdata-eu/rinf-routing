@@ -5,15 +5,18 @@ data: rinf-prod
 # #382: M2 on PROD, so 1.0.0 is gated on every milestone on real data. Expectations are first
 # calibrated on a staging run, then tightened (as RINF-01 and RINF-02 were).
 cases:
-  # Explain and mitigate: 739 m is longer than most freight lines allow, so the best plan fails
-  # on train length, says where, and suggests the longest train that passes (FX-16 on PROD).
-  - request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: freight-multisystem-740}
+  # Explain and mitigate: 819 m is longer than RINF allows anywhere (the corridor takes 740 m:
+  # a 739 m train passed on the first staging run), so the best plan fails on train length,
+  # says where and suggests the longest train that passes (FX-16 on PROD). The GC wagons also
+  # fail the gauging profile on the way, which suggests a derogation (FX-17 on PROD).
+  - request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: freight-multisystem-820}
     expect:
       best: {level_in: [C, D, E], network_level: sol, length_km: [950, 1300]}
       findings:
         - {rule: trainLength, result: fail, passes_with: {constraint: at_most}}
       segment_suggestions:
         - {rule: trainLength, kind: vehicle}
+        - {rule: gaugingProfile, kind: derogation}
       every_failure_has_suggestion: true
       every_finding_has: [message, rule, element, dataset]
       max_seconds: 5
@@ -27,9 +30,10 @@ cases:
       max_seconds: 4
   # Future date: Germany publishes a second full version valid from 2027-01-01 (ADR 0011), so
   # a journey through Germany in February 2027 reads it and lists what changed since today.
-  - request: {origin: "Antwerpen-Noord", destination: "Milano Smistamento", train: freight-multisystem-600, date: "2027-02-01"}
+  # (Antwerp to Milan runs through LUX and FRA, not DEU: no changes there on the first run.)
+  - request: {origin: "Köln Hbf", destination: "Basel SBB RB", train: freight-multisystem-600, date: "2027-02-01"}
     expect:
       date: "2027-02-01"
-      best: {level_in: [A, B, C, D], length_km: [950, 1300]}
+      best: {countries_include: [DEU]}
       changes_min: 1
       max_seconds: 5
