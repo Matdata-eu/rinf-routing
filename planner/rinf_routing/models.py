@@ -175,6 +175,16 @@ class JourneyRequest(_Model):
 # --- Plans ------------------------------------------------------------------------------
 
 
+class PassCondition(_Model):
+    """What a train value must be to pass the track a rule failed on (issue #138)."""
+
+    constraint: Literal["one_of", "all_of", "at_most", "below", "at_least", "above", "equipped"] = Field(
+        description="one_of: any of values; all_of: every one of values; at_most/below/at_least/above: "
+        "the number in values (track units); equipped: the equipment the track requires"
+    )
+    values: list[str] = Field(default_factory=list, description="IRIs, choice IRIs or a number, as strings")
+
+
 class Finding(_Model):
     """One rule's result on one segment. Also expressible as a sh:ValidationResult."""
 
@@ -190,6 +200,22 @@ class Finding(_Model):
     set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the train value")
     elements: list[str] = Field(default_factory=list, description="IRIs of the tracks or sections concerned")
     dataset: str | None = None
+    passes_with: PassCondition | None = Field(
+        default=None, description="On a fail: the train values that would pass, when the rule can say"
+    )
+
+
+class Suggestion(_Model):
+    """A change that would raise a segment's level (issue #138, ADR 0004)."""
+
+    rule: str = Field(description="Rule IRI")
+    key: str = Field(description="The rule's key, also the vehicle parameter's (RuleInfo.vehicle)")
+    kind: Literal["vehicle", "derogation", "data"] = Field(
+        description="vehicle: a vehicle value that passes (passes_with), or one to enter where the train has "
+        "none; derogation: a derogable technical rule; data: RINF lacks the track's value"
+    )
+    passes_with: PassCondition | None = None
+    level: Level = Field(description="The segment's level with this finding resolved, the others unchanged")
 
 
 class Segment(_Model):
@@ -201,11 +227,15 @@ class Segment(_Model):
     level: Level
     network_level: NetworkLevel
     from_place: str | None = None
+    from_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     to_place: str | None = None
+    to_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     country: str | None = None
     infrastructure_manager: str | None = None
+    infrastructure_manager_label: str | None = Field(default=None, description="The infrastructure manager's name")
     elements: list[str] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
+    suggestions: list[Suggestion] = Field(default_factory=list, description="Best resulting level first")
 
 
 class Leg(_Model):
@@ -260,11 +290,56 @@ class DatasetUsed(_Model):
 
 class JourneyResponse(_Model):
     request_id: str
+    date: str | None = Field(
+        default=None, description="The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC)"
+    )
     plans: list[Plan]
-    datasets: list[DatasetUsed] = Field(default_factory=list)
+    datasets: list[DatasetUsed] = Field(
+        default_factory=list,
+        description="The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
+    )
     diagnosis_available: bool = Field(
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+# --- Diagnosis (POST /api/journeys/diagnose, ADR 0014; stopgap until tripletrail#945) ------
+
+
+class DiagnosisKind(StrEnum):
+    CONNECTED = "connected"  # a route reaches the accepted level: nothing to explain
+    NOT_CONNECTED = "not-connected"  # no track joins the two places at all, whatever the train
+    CUT_BY_RULE = "cut-by-rule"  # the network joins them, but rules leave out the joining edges
+
+
+class Cut(_Model):
+    """One rule cutting the network at one or more places."""
+
+    rule: str = Field(description="Rule IRI")
+    key: str
+    result: RuleResult
+    category: RuleCategory
+    derogable: bool
+    message: str = Field(description="The rule's sentence for the first cut edge, with both values")
+    places: list[Place] = Field(description="Operational points on the origin's side of the cut edges")
+    elements: list[str] = Field(default_factory=list, description="Tracks or sections the rule leaves out")
+    edges: int = Field(description="How many cut edges this rule leaves out")
+
+
+class Diagnosis(_Model):
+    kind: DiagnosisKind
+    tier: int = Field(ge=1, le=5, description="Search tier diagnosed: the one the options accept (ADR 0004)")
+    message: str
+    rule: str | None = Field(default=None, description="Key of the rule that leaves out the most cut edges")
+    frontier: list[Place] = Field(
+        default_factory=list, description="Where the origin's network ends: the points of every cut"
+    )
+    cuts: list[Cut] = Field(default_factory=list, description="Grouped by rule, most cut edges first")
+    datasets: list[DatasetUsed] = Field(
+        default_factory=list, description="not-connected: the datasets of the origin and of the destination"
+    )
+    leg: int = Field(default=0, description="With via points: the leg (from 0) that is cut")
     timings_ms: dict[str, float] = Field(default_factory=dict)
 
 
@@ -375,6 +450,11 @@ class VehicleParam(_Model):
     label: str
     datatype: Literal["concept", "decimal", "integer", "boolean", "string"]
     unit: str | None = Field(default=None, description="Display symbol, e.g. m, t, A")
+    era_factor: float | None = Field(
+        default=None,
+        description="Multiply the ERA property's value (ERATV) by this to get the value in `unit` "
+        "(axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143)",
+    )
     multiple: bool = Field(description="The vehicle may list several values")
     values: list[ParamValue] = Field(default_factory=list, description="For concepts: the code list, English labels")
     comment: str | None = Field(default=None, description="The ERA property's rdfs:comment")

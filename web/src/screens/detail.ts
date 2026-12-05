@@ -89,11 +89,11 @@ export const detailScreen: ScreenDef = {
     let strip: HTMLElement | null = null;
     const done = () => { alive = false; routes.remove(); legend.remove(); strip?.remove(); map.getContainer().classList.remove('has-strip'); };
 
-    const req = currentRequest();
+    const req = currentRequest(store.get());
     const toPlan = h('a', { href: '#screen=plan' }, 'Plan screen');
     toPlan.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'plan', plan: '' }); });
     if (!req) {
-      body.replaceChildren(h('p', {}, 'This plan belongs to a journey that is not open in this browser. Ask for it again on the ', toPlan, '.'));
+      body.replaceChildren(h('p', {}, 'This link has no journey, or names a train this browser does not have. Ask for the journey on the ', toPlan, '.'));
       return done;
     }
 

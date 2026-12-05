@@ -29,7 +29,8 @@ concurrency:
 env:
   HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
   RR_LOCATION: ${{ vars.RR_STAGING_LOCATION || 'fsn1' }}
-  RR_SERVER_TYPE: ${{ vars.RR_STAGING_SERVER_TYPE || 'cpx41' }}
+  # Tried in order: Hetzner retires plans per location (cpx41 is gone in fsn1).
+  RR_SERVER_TYPES: ${{ vars.RR_STAGING_SERVER_TYPES || 'cpx42 cx43 ccx23 cx42' }}
   RR_VOLUME: rinf-routing-staging-data
   RR_VOLUME_GB: ${{ vars.RR_STAGING_VOLUME_GB || '200' }}
   RR_SERVER: rinf-routing-staging-${{ github.run_id }}
@@ -61,9 +62,17 @@ jobs:
           hcloud ssh-key create --name "$RR_SERVER" --public-key-from-file ~/.ssh/staging.pub
           hcloud volume describe "$RR_VOLUME" >/dev/null 2>&1 \
             || hcloud volume create --name "$RR_VOLUME" --size "$RR_VOLUME_GB" --location "$RR_LOCATION" --format ext4
-          hcloud server create --name "$RR_SERVER" --type "$RR_SERVER_TYPE" --image ubuntu-24.04 \
-            --location "$RR_LOCATION" --ssh-key "$RR_SERVER" --label app=rinf-routing --label role=staging \
-            --volume "$RR_VOLUME" --automount
+          created=""
+          for type in $RR_SERVER_TYPES; do
+            if hcloud server create --name "$RR_SERVER" --type "$type" --image ubuntu-24.04 \
+                 --location "$RR_LOCATION" --ssh-key "$RR_SERVER" --label app=rinf-routing --label role=staging \
+                 --volume "$RR_VOLUME" --automount; then
+              created=$type; break
+            fi
+            echo "::warning::server type $type not available in $RR_LOCATION"
+          done
+          [ -n "$created" ] || { echo "::error::none of $RR_SERVER_TYPES is available in $RR_LOCATION"; exit 1; }
+          echo "::notice::staging server type $created in $RR_LOCATION"
           ip=$(hcloud server ip "$RR_SERVER")
           echo "ip=$ip" >> "$GITHUB_OUTPUT"
           for i in $(seq 60); do
