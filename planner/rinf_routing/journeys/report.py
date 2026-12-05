@@ -8,6 +8,8 @@ the web app shows. Levels come from ``levels.py`` only.
 - A segment is a run of consecutive edges with the same network level, country, infrastructure
   manager and non-pass findings ``(rule, result, infra_value)``; it holds only those findings
   (fail, unknown, not checked). Every result with both values is for /api/journeys/explain.
+- Each segment suggests, per finding, the change that would resolve it and the level it would
+  then reach (#138).
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from collections.abc import Iterable, Mapping
 
 from ..engine import Route, RouteEdge
 from ..levels import best_of, level_of, worst_of
-from ..models import Finding, Leg, Level, LevelCount, NetworkLevel, RuleResult, Segment
+from ..models import Finding, Leg, Level, LevelCount, NetworkLevel, RuleCategory, RuleResult, Segment, Suggestion
 
 SECTION_SUFFIX = " (at least one track of this section)"
 
@@ -79,9 +81,29 @@ def segments(route: Route, findings: Findings) -> list[Segment]:
     return out
 
 
+def suggestions(segment: Segment) -> list[Suggestion]:
+    """Per non-pass finding of a segment the change that would resolve it, and the segment's level
+    then (#138): a vehicle value that passes, or one to enter where the train has none; a
+    derogation for a derogable technical rule (ADR 0004); RINF data where the track lacks it.
+    Best resulting level first."""
+    out = []
+    for i, f in enumerate(segment.findings):
+        if f.result is RuleResult.UNKNOWN:
+            kind = "data"
+        elif f.result is RuleResult.FAIL and f.category is RuleCategory.TECHNICAL and f.derogable:
+            kind = "derogation"
+        else:
+            kind = "vehicle"
+        level = level_of(g for j, g in enumerate(segment.findings) if j != i)
+        out.append(Suggestion(rule=f.rule, key=f.key, kind=kind, passes_with=f.passes_with, level=level))
+    return sorted(out, key=lambda s: list(Level).index(s.level))
+
+
 def leg(route: Route, findings: Findings, train_id: str) -> Leg:
     """One leg for one train: its segments and their worst level."""
     segs = segments(route, findings)
+    for s in segs:
+        s.suggestions = suggestions(s)
     return Leg(
         train=train_id,
         level=worst_of(s.level for s in segs),

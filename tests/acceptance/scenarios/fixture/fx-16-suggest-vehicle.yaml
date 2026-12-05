@@ -1,0 +1,12 @@
+id: FX-16
+title: Train too long, the report suggests a train of at most 400 m, which reaches level A
+milestone: M2
+# Same journey as FX-04. segment.suggestions and finding.passes_with (#138, #141).
+request: {origin: FXA, destination: FXD, train: e-freight-600}
+expect:
+  best: {level: C, route: [FXA, FXB, FXD]}
+  findings:
+    - {rule: trainLength, result: fail, at: [FXB, FXD], passes_with: {constraint: at_most, values: [400]}}
+  segment_suggestions:
+    - {rule: trainLength, kind: vehicle, at: [FXB, FXD], level: A, passes_with: {constraint: at_most, values: [400]}}
+  max_seconds: 2
