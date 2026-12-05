@@ -16,7 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import __version__, datasets, drivers, eratv, limits, ops, warmup
+from . import __version__, api, datasets, drivers, eratv, limits, ops, warmup
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
@@ -104,6 +104,16 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     docs_url="/api/docs",
 )
+
+
+def _openapi() -> dict:
+    """The OpenAPI document, versioned and marked by the API contract (#404, api.py)."""
+    if app.openapi_schema is None:
+        app.openapi_schema = api.mark(FastAPI.openapi(app))
+    return app.openapi_schema
+
+
+app.openapi = _openapi
 app.include_router(eratv.router)
 
 
@@ -233,6 +243,7 @@ async def meta(request: Request, response: Response) -> Meta | Response:
         await builder.load_vocabulary(app.state.tt, s.environments[0])
     out = Meta(
         version=__version__,
+        api_version=api.API_VERSION,
         environments=[
             Environment(id=e, label=e.upper(), describe_url=s.describe_url(e), routebook_url=s.routebook_url(e))
             for e in s.environments

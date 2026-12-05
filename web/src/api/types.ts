@@ -484,7 +484,10 @@ export interface Limits {
 }
 
 export interface Meta {
+  /** The planner's release version */
   version: string;
+  /** The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version */
+  api_version: string;
   /** What this instance offers (#361) */
   limits?: Limits | null;
   environments: Environment[];
