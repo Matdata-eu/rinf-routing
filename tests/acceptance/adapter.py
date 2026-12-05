@@ -72,6 +72,8 @@ class Answer:
     plans: list[Plan]
     diagnosis: dict | None
     raw: dict
+    cover: dict | None = None  # /api/drivers/cover for the best plan (ADR 0016)
+    privacy: dict = field(default_factory=dict)  # {"errors": [response texts], "logs": text or None}
     other: dict = field(default_factory=dict)  # answers to variants of the request, by check name
 
 
@@ -154,6 +156,44 @@ def train(train_id: str, trains: dict, data: str) -> dict:
         # Whole-train values the user enters (ERA has no vehicle type property for them).
         "values": dict(trains[train_id].get("values", {})),
     }
+
+
+def drivers(entries: list[dict], resolve=None) -> list[dict]:
+    """Scenario drivers in the planner's Driver shape (ADR 0016). Short form:
+    ``{code, name?, category?, vehicles: [vehicle ids], routes: [[from, to], ...],
+    systems: [train protection IRIs], languages: [lang or "lang:level"]}``; a route is known
+    between two places of the leg."""
+
+    def iri(value: str) -> str:
+        return fx_iri(value) if value.startswith("FX") else (resolve(value) if resolve else value)
+
+    out = []
+    for d in entries:
+        out.append(
+            {
+                "id": d["code"],
+                "code": d["code"],
+                **({"name": d["name"]} if d.get("name") else {}),
+                "category": d.get("category", "B"),
+                "vehicles": [{"vehicle": v} for v in d.get("vehicles", [])],
+                "routes": [{"kind": "between", "from_op": iri(a), "to_op": iri(b)} for a, b in d.get("routes", [])],
+                "systems": [{"system": x} for x in d.get("systems", [])],
+                "languages": [
+                    {"lang": x.split(":")[0], "level": x.split(":")[1] if ":" in x else "native"}
+                    for x in d.get("languages", [])
+                ],
+            }
+        )
+    return out
+
+
+def cover_request(body: dict, plan: dict, driver_list: list[dict]) -> dict:
+    """The /api/drivers/cover body for one plan of a journey request."""
+    out = {"plan": plan, "trains": body["trains"], "drivers": driver_list}
+    for k in ("env", "date"):
+        if body.get(k):
+            out[k] = body[k]
+    return out
 
 
 def endpoint(req: dict) -> str:

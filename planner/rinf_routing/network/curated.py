@@ -30,11 +30,11 @@ from ..config import get_settings
 from . import links, rule_data
 from .facilities import normal
 from .materialise import Edge
+from .queries import CURATED_GRAPH  # noqa: F401 - kept here for its callers
 from .rule_data import RR
 
 log = logging.getLogger(__name__)
 
-CURATED_GRAPH = "http://w3id.org/rinf-routing/graph/curated"
 _REPO_CURATED = Path(__file__).resolve().parents[3] / "data" / "curated"
 ERA = "http://data.europa.eu/949/"
 GEO = "http://www.opengis.net/ont/geosparql#"

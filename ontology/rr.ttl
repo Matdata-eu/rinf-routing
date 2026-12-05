@@ -312,6 +312,15 @@ rr:brakeResponseTime a owl:DatatypeProperty ; rdfs:range xsd:double ;
 rr:checkPath a owl:ObjectProperty ; rdfs:domain compat:Rule ;
     rdfs:label "check path" ;
     rdfs:comment "A SHACL path from the track to values that ask for a specific check (gauging check locations, a train detection system's specific check, structure check locations, more braking requirements). Where the track has a value there that is not an rr:checkIgnore, a pass becomes unknown (level B) with the mitigation rr:SpecificCheck and the message rr:checkMessage; a failure stays a failure. Read by the planner's evaluator only, so TripleTrail lets the track pass. Replaces rr:caveatPath, which only the braking distance had (architect, rinf-atlas#162)." .
+rr:checkWhere a owl:ObjectProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "check where" ;
+    rdfs:comment "A node [ rr:path p ; rr:value v ]: only the values at the rule's rr:checkPath that state v at p ask for a check (a linked hot axle box detector that is not TSI compliant), and the check names them (architect, rinf-atlas#214)." .
+rr:noCheck a owl:DatatypeProperty ; rdfs:domain rr:Option ; rdfs:range xsd:boolean ;
+    rdfs:label "no check" ;
+    rdfs:comment "true: a train whose every choice is such an option is not concerned by the rule's rr:checkPath (on-board axle bearing monitoring and trackside detectors, rinf-atlas#214)." .
+rr:checkOnly a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
+    rdfs:label "check only" ;
+    rdfs:comment "true: RINF gives the track's value as text that cannot be compared (the permitted contact force). A train with a value passes where the track has one, is unknown where it has none, and rr:checkPath turns a value that is not an rr:checkIgnore into a specific check. The rule never fails, and the train profile writes nothing for it (architect, rinf-atlas#212)." .
 rr:checkIgnore a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
     rdfs:label "check ignore" ;
     rdfs:comment "A value at an rr:checkPath that asks for nothing (false, a NotApplicable concept)." .

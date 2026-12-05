@@ -145,6 +145,26 @@ jobs:
           ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
             "bash /opt/rinf-routing/deploy/staging/wait-for-network.sh 60 '$RR_DATASETS'"
 
+      # Each planner worker warms itself up before it takes requests (#394). Restart the planner,
+      # time how long it takes to be ready, then time the first journeys on new connections (one
+      # per worker and more), measured inside the planner container, so without the SSH tunnel.
+      - name: First requests after a restart
+        if: steps.token.outputs.present == 'true'
+        env:
+          RR_FIRST_REQUEST_BUDGET_S: ${{ vars.RR_FIRST_REQUEST_BUDGET_S || '10' }}
+        run: |
+          set -o pipefail
+          [[ "$RR_FIRST_REQUEST_BUDGET_S" =~ ^[0-9.]+$ ]] || { echo "budget must be a number" >&2; exit 1; }
+          ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} "set -e
+            cd /opt/rinf-routing
+            compose='docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml'
+            t0=\$(date +%s); \$compose restart planner >/dev/null; \$compose up -d --wait --wait-timeout 600 planner >/dev/null
+            echo \"Planner ready \$(( \$(date +%s) - t0 )) s after the restart.\"; echo
+            workers=\$(\$compose exec -T planner printenv RR_WORKERS)
+            \$compose exec -T planner python -m rinf_routing.warmup --repeat \$(( workers + 2 )) --budget $RR_FIRST_REQUEST_BUDGET_S
+          " | tee first-requests.md
+          { echo "### First requests after a restart (#394)"; cat first-requests.md; } >> "$GITHUB_STEP_SUMMARY"
+
       # Only the planner may raise TripleTrail's timeout (up to 1800 s); nginx refuses a public
       # `timeout` argument on the map API (#342).
       - name: Public timeout is refused
@@ -181,6 +201,8 @@ jobs:
           ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8090:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
           # the time budget gates on the time measured on the server, not through this tunnel (#371)
           export RR_SERVER_TIME_CMD="ssh -o BatchMode=yes -i $HOME/.ssh/staging root@${{ steps.server.outputs.ip }}"
+          # driver privacy (#237): no driver data in the planner's log
+          export RR_LOG_CMD="$RR_SERVER_TIME_CMD 'cd /opt/rinf-routing && docker compose -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml logs --no-color planner'"
           status=0
           for env in $RR_DATASETS; do
             data=rinf-$env

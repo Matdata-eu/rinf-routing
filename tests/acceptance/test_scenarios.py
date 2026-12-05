@@ -16,9 +16,10 @@ import re
 import shlex
 import subprocess
 import time
+import warnings
 
 import pytest
-from adapter import FX, Answer, endpoint, from_response, to_request
+from adapter import FX, Answer, cover_request, drivers, endpoint, from_response, short, to_request
 from loader import load_scenarios, load_trains
 
 URL = os.environ.get("RR_URL", "").rstrip("/")
@@ -85,10 +86,16 @@ def client():
         yield c
 
 
+# Names of real places resolved so far, so checks can compare the planner's IRIs with names
+RESOLVED: dict[str, str] = {}
+
+
 def resolver(client):
     """Real places are named in the scenarios; /api/places turns a name into an IRI."""
 
     def resolve(name: str) -> str:
+        if name in RESOLVED:
+            return RESOLVED[name]
         r = client.get("/api/places", params={"q": name, "env": "uat" if DATA == "rinf-uat" else "prod"})
         if r.status_code == 404:
             pytest.skip("/api/places is not there yet: real places cannot be resolved")
@@ -96,7 +103,8 @@ def resolver(client):
         hits = r.json()
         assert hits, f"no place called {name!r}"
         exact = [h for h in hits if h.get("label", "").casefold() == name.casefold()]
-        return (exact or hits)[0]["iri"]
+        RESOLVED[name] = (exact or hits)[0]["iri"]
+        return RESOLVED[name]
 
     return resolve
 
@@ -151,7 +159,47 @@ def test_scenario(client, req, exp, record_property):
             assert d.status_code == 200, f"diagnose: {d.status_code}: {d.text[:500]}"
             alt_diag = d.json()
         ans.other["without_transloading"] = from_response(a.json(), alt_diag)
+    if req.get("drivers"):
+        driver_cover(client, req, body, ans, exp, resolver(client))
     check(ans, exp, elapsed if on_server is None else on_server)
+
+
+# A command that prints the planner's log (docker compose logs planner in CI), for the privacy check
+LOG_CMD = os.environ.get("RR_LOG_CMD", "").strip()
+
+
+def driver_cover(client, req: dict, body: dict, ans: Answer, exp: dict, resolve=None) -> None:
+    """ADR 0016: the drivers go with one analysis of the best plan, then the privacy probes."""
+    assert ans.raw.get("plans"), "no plan to cover"
+    team = drivers(req["drivers"], resolve)
+    c = client.post("/api/drivers/cover", json=cover_request(body, ans.raw["plans"][0], team))
+    assert c.status_code == 200, f"cover: {c.status_code}: {c.text[:500]}"
+    ans.cover = c.json()
+    if "privacy" not in exp:
+        return
+    # Requests the planner must refuse, each carrying the drivers' personal data in a bad field:
+    # the refusal may say which field is wrong, but never echo the value (#237).
+    texts = []
+    for bad in privacy_probes(team):
+        e = client.post("/api/drivers/cover", json=cover_request(body, ans.raw["plans"][0], bad))
+        assert e.status_code >= 400, f"a bad driver record was accepted: {e.status_code}"
+        texts.append(e.text)
+    ans.privacy["errors"] = texts
+    if LOG_CMD:
+        out = subprocess.run(shlex.split(LOG_CMD), capture_output=True, text=True, timeout=120)
+        ans.privacy["logs"] = out.stdout + out.stderr
+
+
+def privacy_probes(team: list[dict]) -> list[list[dict]]:
+    """Copies of the drivers, each with one invalid field that holds personal data."""
+    probes = []
+    long_name = [{**d, "name": f"{d.get('name') or d['code']} " + "x" * 300} for d in team]
+    probes.append(long_name)
+    bad_date = [{**d, "vehicles": [{**v, "valid_until": f"31/12/2027 {d['code']}"} for v in d["vehicles"]]} for d in team]
+    probes.append(bad_date)
+    bad_category = [{**d, "category": f"Z {d['code']}"} for d in team]
+    probes.append(bad_category)
+    return probes
 
 
 # ---- expectations -------------------------------------------------------------------------
@@ -384,6 +432,52 @@ def _without_transloading(ans, want, elapsed):
     other = ans.other.get("without_transloading")
     assert other is not None, "the variant without transloading was not asked"
     check(other, want, elapsed)
+def _cover(ans, want, _):
+    """ADR 0016: the cover names these drivers for these stretches ({driver, from, to})."""
+    assert ans.cover is not None, "no driver cover was asked for"
+    got = [
+        (p["driver"], short(p["from_place"]), short(p["to_place"]))
+        for leg in ans.cover.get("legs", [])
+        for p in leg.get("cover", [])
+    ]
+    for w in want:
+        # a real place is named in the scenario and comes back as an IRI
+        wanted = (w["driver"], RESOLVED.get(w["from"], w["from"]), RESOLVED.get(w["to"], w["to"]))
+        assert (w["driver"], w["from"], w["to"]) in got or wanted in got, f"cover {got} lacks {w}"
+
+
+def _not_qualified(ans, want, _):
+    """A driver who can take no stretch of the plan, for a reason matching the pattern."""
+    assert ans.cover is not None, "no driver cover was asked for"
+    for w in want:
+        parts = [
+            p
+            for leg in ans.cover.get("legs", [])
+            for c in leg.get("coverage", [])
+            if c["driver"] == w["driver"]
+            for p in c.get("parts", [])
+        ]
+        assert parts, f"{w['driver']} is not in the coverage"
+        assert not any(p["ok"] for p in parts), f"{w['driver']} can take a stretch: {parts}"
+        reasons = sorted({r for p in parts for r in p.get("reasons", [])})
+        assert any(re.search(w["reason"], r) for r in reasons), f"{w['driver']}: reasons {reasons} !~ {w['reason']!r}"
+
+
+def _privacy(ans, want, _):
+    """ADR 0007/0016, #237: no driver's code or name in an error the planner returns, nor in its log
+    (the log needs RR_LOG_CMD; without it that half is reported as not checked)."""
+    secrets = want.get("absent_from_server_logs", [])
+    if want.get("absent_from_errors"):
+        for text in ans.privacy.get("errors", []):
+            leaked = [x for x in secrets + ["31/12/2027"] if x in text]
+            assert not leaked, f"an error echoes driver data {leaked}: {text[:300]}"
+    if secrets:
+        logs = ans.privacy.get("logs")
+        if logs is None:
+            warnings.warn("RR_LOG_CMD not set: the planner log was not checked for driver data", stacklevel=1)
+        else:
+            leaked = [x for x in secrets if x in logs]
+            assert not leaked, f"the planner log names drivers {leaked}"
 
 
 CHECKS = {
@@ -408,4 +502,7 @@ CHECKS = {
     "first_leg_km": _first_leg_km,
     "handover_among_plans": _handover_among_plans,
     "without_transloading": _without_transloading,
+    "cover": _cover,
+    "not_qualified": _not_qualified,
+    "privacy": _privacy,
 }

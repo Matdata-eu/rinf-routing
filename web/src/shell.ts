@@ -120,6 +120,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
 
   let cleanup: void | (() => void);
   let showing = 0;
+  let shown = false;
   function showScreen() {
     const { screen, train, trn } = store.get();
     // A train in the link is read (decompressed) once, before a screen needs it.
@@ -143,7 +144,6 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     shown = true;
     if (moveFocus) document.getElementById('screen-title')?.focus();
   }
-  let shown = false;
 
   let envs: Environment[] = [];
   let buttons: HTMLButtonElement[] = [];

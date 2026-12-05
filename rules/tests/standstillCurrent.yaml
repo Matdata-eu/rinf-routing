@@ -1,0 +1,35 @@
+# Maximum current at standstill per pantograph (rinf-atlas#212): ERATV 4.10.4 against RINF 1.1.1.2.2.3.
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: standstillCurrent
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:maxCurrentStandstillPantograph 200 .
+    train: {"standstillCurrent": 150}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:maxCurrentStandstillPantograph 80 .
+    train: {"standstillCurrent": 150}
+  - expect: unknown
+    why: the contact line has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> .
+    train: {"standstillCurrent": 150}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:maxCurrentStandstillPantograph 200 .
+    train: {}
+  - expect: not_applicable
+    why: a bi-mode train on a track stated as not electrified (no contact line)
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"standstillCurrent": 150, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+  - expect: not_applicable
+    why: the contact line states that the parameter does not apply (RINF's own statement, not missing data)
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:notApplicable era:maxCurrentStandstillPantograph .
+    train: {"standstillCurrent": 150}

@@ -3,18 +3,116 @@
     "id": "example-container",
     "label": "Container train 600 m (example)",
     "vehicles": [
-      { "id": "loco", "label": "Electric locomotive, 4 axles", "values": { "wheelSetGauge": 1435, "energySupplySystem": ["AC 25kV-50Hz", "AC 15kV-16.7Hz", "DC 3kV"], "maxSpeed": 160, "length": 19.6 } },
-      { "id": "wagon", "label": "Container wagon Sgns 60'", "values": { "wheelSetGauge": 1435, "maxSpeed": 100, "length": 19.7 } }
+      {
+        "id": "loco",
+        "label": "Electric locomotive, 4 axles",
+        "values": {
+          "wheelSetGauge": [
+            "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+          ],
+          "energySupplySystem": [
+            "http://data.europa.eu/949/concepts/energy-supply-systems/AC10",
+            "http://data.europa.eu/949/concepts/energy-supply-systems/AC20",
+            "http://data.europa.eu/949/concepts/energy-supply-systems/DC30"
+          ],
+          "maxSpeed": 160,
+          "trainLength": 19.6
+        }
+      },
+      {
+        "id": "wagon",
+        "label": "Container wagon Sgns 60'",
+        "values": {
+          "wheelSetGauge": [
+            "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+          ],
+          "maxSpeed": 100,
+          "trainLength": 19.7
+        }
+      }
     ],
     "groups": [
-      { "vehicle": "loco", "count": 1, "kind": "traction", "roles": ["leading_cab", "pantograph_raised"] },
-      { "vehicle": "wagon", "count": 30, "kind": "load" }
+      {
+        "vehicle": "loco",
+        "count": 1,
+        "kind": "traction",
+        "roles": [
+          "leading_cab",
+          "pantograph_raised"
+        ]
+      },
+      {
+        "vehicle": "wagon",
+        "count": 30,
+        "kind": "load"
+      }
     ]
   },
   {
     "id": "example-emu",
     "label": "Passenger EMU, 6 cars (example)",
-    "vehicles": [{ "id": "emu", "label": "Six-car EMU", "values": { "wheelSetGauge": 1435, "energySupplySystem": ["AC 15kV-16.7Hz"], "maxSpeed": 200, "length": 105 } }],
-    "groups": [{ "vehicle": "emu", "count": 1, "kind": "traction", "roles": ["leading_cab", "pantograph_raised"] }]
+    "vehicles": [
+      {
+        "id": "emu",
+        "label": "Six-car EMU",
+        "values": {
+          "wheelSetGauge": [
+            "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+          ],
+          "energySupplySystem": [
+            "http://data.europa.eu/949/concepts/energy-supply-systems/AC20"
+          ],
+          "maxSpeed": 200,
+          "trainLength": 105,
+          "gaugingProfile": [
+            "http://data.europa.eu/949/concepts/gaugings/30"
+          ]
+        }
+      }
+    ],
+    "groups": [
+      {
+        "vehicle": "emu",
+        "count": 1,
+        "kind": "traction",
+        "roles": [
+          "leading_cab",
+          "pantograph_raised"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "example-dmu",
+    "label": "Diesel multiple unit, 3 cars (example)",
+    "vehicles": [
+      {
+        "id": "dmu",
+        "label": "Three-car diesel multiple unit",
+        "values": {
+          "wheelSetGauge": [
+            "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+          ],
+          "energySupplySystem": [
+            "http://data.europa.eu/949/concepts/contact-line-systems/40"
+          ],
+          "gaugingProfile": [
+            "http://data.europa.eu/949/concepts/gaugings/30"
+          ],
+          "maxSpeed": 160,
+          "trainLength": 60
+        }
+      }
+    ],
+    "groups": [
+      {
+        "vehicle": "dmu",
+        "count": 1,
+        "kind": "traction",
+        "roles": [
+          "leading_cab"
+        ]
+      }
+    ]
   }
 ]

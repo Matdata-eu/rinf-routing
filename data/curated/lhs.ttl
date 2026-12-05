@@ -11,18 +11,23 @@
 # which is an rr:Edge's source vertex in the same graph); the Reporter adds the finding
 # "Not in RINF: curated from public sources" on each curated track.
 #
-# Shape: the section-of-line level of ADR 0009, in RINF form. Four operational points with UOPIDs
-# of their own (with hyphens, which RINF never uses), three sections of line and one running track
-# each. Each point has rr:transferTo, the UOPID of the PKP PLK station of the same place: the
+# Shape: the section-of-line level of ADR 0009, in RINF form. Five operational points with UOPIDs
+# of their own (with hyphens, which RINF never uses), four sections of line and one running track
+# each. Each station has rr:transferTo, the UOPID of the PKP PLK station of the same place: the
 # build adds a transfer link between them, as for a border link, so a 1435 mm leg can start there.
+# The fifth point is the line's km 0 at the Ukrainian border, the railway bridge on the Bug
+# (Hrubieszów - Izov crossing). It has no transfer: only 1520 mm runs there, so a journey that
+# starts at the border must hand over to reach a 1435 mm train (#218, #403).
 #
 # Only what a public source states: route, gauge (1520 mm), not electrified, single track,
-# lengths from the line's kilometre posts (Hrubieszów LHS km 3.123, Zamość Bortatycze LHS km
+# lengths from the line's kilometre posts (border bridge on the Bug km 0.000, Hrubieszów LHS km 3.123, Zamość Bortatycze LHS km
 # 59.522, Biłgoraj LHS km 107.202, Sławków Południowy LHS km 394.650) and positions. Everything
 # else (speeds, loads, profiles, train protection) is left out: the rules answer unknown.
 #
-# Geometry: no third-party geometry. Each point takes the RINF position of the PKP PLK station it
-# transfers to (rr:transferTo), and each section of line is a straight line between its two points,
+# Geometry: no third-party geometry. Each station takes the RINF position of the PKP PLK station it
+# transfers to (rr:transferTo). The border point, which has none, takes the Wikipedia position of
+# Gródek, the village by the bridge (no public source gives the bridge's own). Each section of
+# line is a straight line between its two points,
 # so the map shows the line schematically; the lengths come from the kilometre posts, not from the
 # geometry. After a change here, bump build.SCHEMA_VERSION so deployed networks rebuild.
 
@@ -41,6 +46,17 @@ lhs:im a era:Body ;
 
 
 # ---- operational points ----
+
+lhs:op-most-na-bugu a era:OperationalPoint ;
+    era:opName "Most na Bugu LHS" ; rdfs:label "Most na Bugu LHS"@pl ;
+    rdfs:comment "Polish-Ukrainian border on the Bug (Hrubieszów - Izov), km 0.000 of line 65"@en ;
+    era:uopid "PL-LHS-BUG" ;
+    era:inCountry country:POL ;
+    geo:hasGeometry lhs:op-most-na-bugu-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> ,
+        <https://pl.wikipedia.org/wiki/Gr%C3%B3dek_(powiat_hrubieszowski)> .
+lhs:op-most-na-bugu-geom geo:asWKT "POINT(23.9488890 50.8002780)"^^geo:wktLiteral .
 
 lhs:op-hrubieszow a era:OperationalPoint ;
     era:opName "Hrubieszów LHS" ; rdfs:label "Hrubieszów LHS"@pl ;
@@ -84,6 +100,29 @@ lhs:op-slawkow-poludniowy-geom geo:asWKT "POINT(19.3738030 50.2955700)"^^geo:wkt
 
 
 # ---- sections of line, one running track each (single track) ----
+
+lhs:sol-most-na-bugu--hrubieszow a era:SectionOfLine ;
+    rdfs:label "Most na Bugu LHS - Hrubieszów LHS"@pl ;
+    era:opStart lhs:op-most-na-bugu ; era:opEnd lhs:op-hrubieszow ;
+    era:lengthOfSectionOfLine "3.123"^^<http://www.w3.org/2001/XMLSchema#double> ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:hasPart lhs:track-most-na-bugu--hrubieszow ;
+    geo:hasGeometry lhs:sol-most-na-bugu--hrubieszow-geom ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:sol-most-na-bugu--hrubieszow-geom geo:asWKT "LINESTRING(23.9488890 50.8002780, 23.9157820 50.7912730)"^^geo:wktLiteral .
+lhs:track-most-na-bugu--hrubieszow a era:RunningTrack ;
+    rdfs:label "Most na Bugu LHS - Hrubieszów LHS, track 1"@pl ;
+    era:isPartOf lhs:sol-most-na-bugu--hrubieszow ;
+    era:inCountry country:POL ; era:infrastructureManager lhs:im ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:contactLineSystem lhs:cls-most-na-bugu--hrubieszow ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
+lhs:cls-most-na-bugu--hrubieszow a era:ContactLineSystem ;
+    era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> ;
+    rr:curated true ;
+    dct:source <https://pl.wikipedia.org/wiki/Linia_kolejowa_nr_65> .
 
 lhs:sol-hrubieszow--zamosc-bortatycze a era:SectionOfLine ;
     rdfs:label "Hrubieszów LHS - Zamość Bortatycze LHS"@pl ;
