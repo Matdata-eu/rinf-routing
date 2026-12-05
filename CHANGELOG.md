@@ -16,6 +16,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
   example train and shows the result (#411).
+- A demo instance (`RR_DEMO`) says so in a dismissible notice: public RINF data, no accounts,
+  data stays in the browser, with a link to About. While new RINF data is loaded into an
+  environment's network, a line under the top bar says answers may be slow or from the previous
+  data, and goes once the network is rebuilt (#411).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
