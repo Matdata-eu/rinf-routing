@@ -112,6 +112,19 @@ jobs:
           ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
             "bash /opt/rinf-routing/deploy/staging/wait-for-network.sh 60 '$RR_DATASETS'"
 
+      # Only the planner may raise TripleTrail's timeout (up to 1800 s); nginx refuses a public
+      # `timeout` argument on the map API (#342).
+      - name: Public timeout is refused
+        if: steps.token.outputs.present == 'true'
+        run: |
+          ssh -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} 'set -e
+            for q in "timeout=1800" "f=json&timeout=1800" "time%6Fut=1800"; do
+              code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?$q")
+              echo "?$q -> $code"; [ "$code" = 400 ]
+            done
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?f=json")
+            echo "?f=json -> $code"; [ "$code" = 200 ]'
+
       - uses: actions/setup-python@v7
         if: steps.token.outputs.present == 'true'
         with:
