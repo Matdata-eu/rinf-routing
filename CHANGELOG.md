@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web on phones: the page no longer jumps while it loads (layout shift 0.18 to 0.44 down to
+  under 0.02): the side panel has a fixed height, and the top bar keeps room for the environment
+  switch and data version (#279). The UAT notice no longer repeats the data version.
+- Web: Compare, Network, Trains, Drivers and Plan detail load when first shown, and nginx caches
+  the hashed assets for a year (#279).
 - Network: Switzerland is linked to France, Germany and Italy. A border point that the other
   side did not type as one now links to the nearest operational point of another graph within
   300 m (`border-op`); Switzerland types none of its points at those borders as border points,
@@ -44,6 +49,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: a performance budget checked in CI (#279; docs/performance.md): bundle sizes and mobile
+  Lighthouse (score, LCP, TBT, CLS) on Plan, Plans, Plan detail and Network against
+  `web/perf/budget.json`.
 - Curated LHS (#225): RINF PROD does not publish the LHS broad-gauge line (1520 mm,
   Hrubieszów to Sławków), so `data/curated/lhs.ttl` adds its three sections of line from public
   sources (kilometre posts, gauge, not electrified; drawn as straight lines between the points),

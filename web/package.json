@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "gen:api": "cd ../planner && python -m rinf_routing.openapi > openapi.json && python -m rinf_routing.tsgen > ../web/src/api/types.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "perf": "node perf/lighthouse.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^6.19.0"
@@ -20,6 +21,7 @@
     "@playwright/test": "^1.65.1",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.7",
+    "lighthouse": "^13.7.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.8"
   }

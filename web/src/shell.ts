@@ -66,6 +66,13 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   envVersion.addEventListener('click', () => openDatasets(envs.find((e) => e.id === store.get().env)));
   const envBox = h('div', { class: 'env' }, envGroup, envVersion);
   const uatNotice = h('div', { class: 'uat-notice', role: 'status', hidden: true });
+  // A link to a test environment says so from the first paint, not when /api/meta answers, so the
+  // page does not jump down then (#279). The data version is in the top bar.
+  const linked = store.get().env;
+  if (linked && linked !== 'prod') {
+    uatNotice.hidden = false;
+    uatNotice.replaceChildren(...rich('app.testEnv', { env: linked.toUpperCase() }));
+  }
 
   const banner = h('div', { id: 'banner', role: 'alert', hidden: true });
   // "?": help about the screen in view (#257).
@@ -135,7 +142,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const test = e && e.id !== 'prod';
     uatNotice.hidden = !test;
     if (test) {
-      uatNotice.replaceChildren(...rich('app.testEnv', { env: e.label, version: envVersion.textContent ?? '' }));
+      uatNotice.replaceChildren(...rich('app.testEnv', { env: e.label }));
     }
   }
 
