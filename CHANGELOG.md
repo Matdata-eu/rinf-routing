@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- A border link or connector in a plan no longer gets the rules' findings as if it were a track
+  (all unknown, level B): its edge id can look like an IRI (`urn:rr:link:prod:5#0`).
 - A plan no longer fails when TripleTrail cannot list the datasets it passes: the list is empty.
 - Web, checked against a real Fixtureland journey: place search asks the planner
   (`/api/places`) instead of the example list; places and infrastructure managers that the

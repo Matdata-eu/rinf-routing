@@ -718,8 +718,12 @@ class StopgapReporter:
 
     async def report(self, env: str, route: Route, train: Train) -> dict[str, dict[str, list[Finding]]]:
         elements = list(dict.fromkeys(e.element for e in route.edges))
-        # an edge without a track (a connector, a border link) names its edge id: no IRI, no findings
-        named = [e for e in elements if is_iri(e)]
+        # an edge without a track (a connector, a border link) names its edge id, which can look
+        # like an IRI (urn:rr:link:prod:5#0): no findings
+        linked = {
+            e.element for e in route.edges if e.network_level in (NetworkLevel.BORDER_LINK, NetworkLevel.CONNECTOR)
+        }
+        named = [e for e in elements if is_iri(e) and e not in linked]
         if not named:
             return {e: {} for e in elements}
         sol = [e.element for e in route.edges if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)]

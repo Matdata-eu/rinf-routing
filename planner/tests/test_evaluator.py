@@ -168,6 +168,7 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
     edges = [RouteEdge(f"e{i}", f"urn:t{i}", 0, 1, NetworkLevel.MICRO) for i in (1, 2, 1)]
     edges.append(RouteEdge("x", "<http://ex.org/op/A>#dep", 1, 1, NetworkLevel.CONNECTOR))  # an edge id, no track
     edges.append(RouteEdge("y", "border 7", 1, 1, NetworkLevel.BORDER_LINK))
+    edges.append(RouteEdge("z", "urn:rr:link:prod:5#0", 1, 1, NetworkLevel.BORDER_LINK))  # an IRI-like edge id
     train = Train(
         id="t",
         label="t",
@@ -181,13 +182,13 @@ async def test_reporter_reads_the_route_elements_and_evaluates_them():
         groups=[{"vehicle": "v"}],
     )
     out = await reporter.report("prod", Route(edges, 2.0, 0), train)
-    assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7"]
+    assert list(out) == ["urn:t1", "urn:t2", "<http://ex.org/op/A>#dep", "border 7", "urn:rr:link:prod:5#0"]
     data_q = [a for a in asked if a == "/net-prod/query"]
     # one query per chain, one for the curated tracks (#225), then labels
     assert len(data_q) == len(reporter.chains) + 1 and asked[-1] == "/prod/query"
     assert all(f.key != "notInRinf" for per in out.values() for fs in per.values() for f in fs)
-    assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {}
-    out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7")
+    assert out["<http://ex.org/op/A>#dep"] == {} and out["border 7"] == {} and out["urn:rr:link:prod:5#0"] == {}
+    out.pop("<http://ex.org/op/A>#dep"), out.pop("border 7"), out.pop("urn:rr:link:prod:5#0")
     assert all(list(per) == [e] for e, per in out.items())  # micro: the element's own track
     by = {e: {f.key: f.result.value for f in per[e]} for e, per in out.items()}
     assert by["urn:t1"]["wheelSetGauge"] == "pass" and by["urn:t2"]["wheelSetGauge"] == "fail"
