@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Fixtureland: passing values for the curve radius, temperature range, ETCS system compatibility,
+  GSM-R voice and data, class B radio and automatic dropping device rules, so a plain track and a
+  complete train reach level A again. New versioned track Quebec - Romeo with scenarios FX-22 and
+  FX-23 for `changed` on a future date (#298).
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with

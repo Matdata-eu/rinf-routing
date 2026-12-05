@@ -288,10 +288,22 @@ def _matrix(ans, want, _):
 
 def _changes(ans, want, _):
     """#294: the best plan lists these differences from today ({kind, element}, the element as a
-    Fixtureland local name such as sol-C-X)."""
-    got = {(c["kind"], c["element"]) for c in (ans.raw.get("plans") or [{}])[0].get("changes", [])}
+    Fixtureland local name such as sol-C-X). A changed entry may also name today_element (local
+    name), key, result and today_result, and value and today_value (numbers compare as numbers)."""
+    changes = (ans.raw.get("plans") or [{}])[0].get("changes", [])
+    got = sorted((c["kind"], c["element"]) for c in changes)
     for w in want:
-        assert (w["kind"], FX + w["element"]) in got, f"no {w} among the changes {sorted(got)}"
+        hits = [c for c in changes if c["kind"] == w["kind"] and c["element"] == FX + w["element"]]
+        assert hits, f"no {w} among the changes {got}"
+        if "today_element" in w:
+            hits = [c for c in hits if c.get("today_element") == FX + w["today_element"]]
+        for k in ("key", "result", "today_result"):
+            if k in w:
+                hits = [c for c in hits if c.get(k) == w[k]]
+        for k in ("value", "today_value"):
+            if k in w:
+                hits = [c for c in hits if _same_value(c.get(k), w[k])]
+        assert hits, f"no change matches {w}; got {[c for c in changes if c['element'] == FX + w['element']]}"
 
 
 CHECKS = {

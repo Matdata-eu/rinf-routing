@@ -46,6 +46,11 @@ ETCS_L1 = ERA + "concepts/etcs-levels/20"
 TBL1 = ERA + "concepts/protection-legacy-systems/rinf/TBL1"
 PANTO_1600 = ERA + "concepts/pantograph-heads/rinf/1600"
 TD = ERA + "concepts/train-detection/"
+TEMP = ERA + "concepts/temperature-ranges/"
+ESC_20 = ERA + "concepts/etcs-system-compatibilities/20"
+VOICE_20 = ERA + "concepts/radio-system-compatibilities-voice/20"
+DATA_20 = ERA + "concepts/radio-system-compatibilities-data/20"
+RADIO_30 = ERA + "concepts/legacy-radio-systems/30"
 RR = "http://w3id.org/rinf-routing/ns#"
 TRACK_FULL = {  # on every track: (property, value) pairs
     "minimumWheelDiameter": 330,
@@ -59,6 +64,12 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "safeConsistLengthInformationNecessary": f"<{ERA}concepts/safe-consist-length/00>",
     "maximumPermittedSpeed": 100,  # km/h; at 0.8 m/s² a train needs 482 m to stop
     "maximumBrakingDistance": 1200,
+    "minimumHorizontalRadius": 300,
+    "temperatureRange": f"<{TEMP}20>",
+    "voiceRadioCompatible": f"<{VOICE_20}>",
+    "dataRadioCompatible": f"<{DATA_20}>",
+    "legacyRadioSystem": f"<{RADIO_30}>",
+    "automaticDroppingDeviceRequired": True,
 }
 CONTACT_LINE_FULL = {  # on every contact line with an energy supply
     "maxTrainCurrent": 1000,
@@ -78,12 +89,18 @@ ALL_VEHICLES_FULL = {  # rr:scope AllVehicles, TailVehicle and WholeTrain: every
     "magneticBrake": [RR + "BrakeNotFitted"],
     "massPerMetre": 5.0,
     "fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"],
+    "minimumHorizontalRadius": 150,
+    "temperatureRange": [TEMP + "40"],  # TRX covers T2 on the tracks
 }
 CAB_FULL = {  # rr:scope LeadingCab: the locomotives
     "etcsLevel": [ETCS_L1],
     "protectionLegacySystem": [TBL1],
     "trainIntegrity": True,
     "safeConsistLength": [RR + "SafeConsistLengthSil4"],
+    "etcsSystemCompatibility": [ESC_20],
+    "voiceRadioCompatible": [VOICE_20],
+    "dataRadioCompatible": [DATA_20],
+    "legacyRadioSystem": [RADIO_30],
 }
 PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "pantographHead": [PANTO_1600],
@@ -94,6 +111,7 @@ PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "regenerativeBrake": [RR + "BrakeService"],
     "raisedPantographs": 1,
     "pantographSpacing": 40,
+    "automaticDroppingDevice": True,
 }
 
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that
@@ -119,6 +137,8 @@ OPS = {
     "N": ("November", 2.00, 57.30),   # 1520 mm origin
     "O": ("Oscar", 2.30, 57.30),      # 1520 meets 1435, no facility at all
     "P": ("Papa", 2.60, 57.30),       # 1435 mm destination
+    "Q": ("Quebec", 2.00, 57.60),     # versioned track (#298): its 2099 version is shorter
+    "R": ("Romeo", 2.30, 57.60),
 }
 
 GOOD = {
@@ -152,6 +172,13 @@ SOLS = [
     ("K", "L", 20, {**GOOD, "energy": DC3}, "staged: 3 kV DC beyond it, so a traction change at Kilo"),
     ("N", "O", 20, DIESEL_1520, "staged: 1520 mm up to Oscar"),
     ("O", "P", 20, DIESEL_1435, "staged: 1435 mm beyond, but Oscar has no facility"),
+    # Two versions of one section and track, as RINF republishes them (Germany 2026/2027):
+    # separate IRIs sharing era:canonicalURI. From 2099 the track allows 400 m, not 750 m (#298).
+    ("Q", "R", 10, {**GOOD, "validUntil": "2098-12-31", "canonical": True},
+     "versioned: today's version, 750 m, valid until 2098-12-31"),
+    ("Q", "R", 10, {**GOOD, "maxLength": 400, "validFrom": "2099-01-01", "canonical": True,
+                    "version": "2099"},
+     "versioned: the 2099 version of the same track, 400 m"),
 ]
 
 # Facilities where a journey may hand over (plan: rr:Facility, linked by primary location code).
@@ -210,7 +237,9 @@ def network() -> str:
         )
     out.append("")
     for start, end, km, p, why in SOLS:
-        sol, trk = f"fx:sol-{start}-{end}", f"fx:track-{start}-{end}"
+        tag = f"{start}-{end}" + (f"-{p['version']}" if p.get("version") else "")
+        sol, trk = f"fx:sol-{tag}", f"fx:track-{tag}"
+        dated = p.get("validFrom") or p.get("validUntil")
         s_name, e_name = OPS[start][0], OPS[end][0]
         out.append(f"# {s_name} - {e_name}: {why}")
         out.append(
@@ -218,7 +247,8 @@ def network() -> str:
             f"    era:opStart fx:op-{start} ; era:opEnd fx:op-{end} ;\n"
             f"    era:lengthOfSectionOfLine {lit(km)} ; era:inCountry country:XXX ;\n"
             f"    era:infrastructureManager fx:im ; era:hasPart {trk}"
-            + (f" ;\n    era:validity fx:validity-{start}-{end} ." if p.get("validFrom") else " .")
+            + (f" ;\n    era:canonicalURI fx:canonical-sol-{start}-{end}" if p.get("canonical") else "")
+            + (f" ;\n    era:validity fx:validity-{tag} ." if dated else " .")
         )
         t = [f"{trk} a era:RunningTrack ; rdfs:label {lit(f'{start}-{end} track 1')}@en",
              f"era:isPartOf {sol}"]
@@ -227,40 +257,44 @@ def network() -> str:
         for g in p.get("gauging") or []:
             t.append(f"era:gaugingProfile <{GAUGING[g]}>")
         if p.get("energy"):
-            t.append(f"era:contactLineSystem fx:cls-{start}-{end}")
+            t.append(f"era:contactLineSystem fx:cls-{tag}")
         if p.get("maxLength") is not None:
             t.append(f"era:maxPermittedTrainLength {lit(p['maxLength'])}")
         for prop in p.get("notYetAvailable", []):
             t.append(f"era:notYetAvailable era:{prop}")
-        if p.get("validFrom"):
-            t.append(f"era:validity fx:validity-{start}-{end}")
+        if dated:
+            t.append(f"era:validity fx:validity-{tag}")
+        if p.get("canonical"):
+            t.append(f"era:canonicalURI fx:canonical-track-{start}-{end}")
         for prop, val in TRACK_FULL.items():
             t.append(f"era:{prop} {val if isinstance(val, str) else lit(val)}")
-        t.append(f"era:trackLoadCapability fx:lc-{start}-{end}")
-        t.append(f"era:etcs fx:etcs-{start}-{end}")
-        t.append(f"era:trainDetectionSystem fx:tds-{start}-{end}")
-        t.append(f"era:trackRaisedPantographsDistanceAndSpeed fx:rp-{start}-{end}")
+        t.append(f"era:trackLoadCapability fx:lc-{tag}")
+        t.append(f"era:etcs fx:etcs-{tag}")
+        t.append(f"era:trainDetectionSystem fx:tds-{tag}")
+        t.append(f"era:trackRaisedPantographsDistanceAndSpeed fx:rp-{tag}")
         out.append(" ;\n    ".join(t) + " .")
-        out.append(f"fx:lc-{start}-{end} era:loadCapabilityLineCategory <{LCLC}90> ; "
+        out.append(f"fx:lc-{tag} era:loadCapabilityLineCategory <{LCLC}90> ; "
                    f"era:loadCapabilitySpeed {lit(100)} .")
-        out.append(f"fx:etcs-{start}-{end} era:etcsLevelType <{ETCS_L1}> ; "
-                   f"era:trainIntegrityOnBoardRequired {lit(False)} .")
-        out.append(f"fx:tds-{start}-{end} era:trainDetectionSystemType <{TD}track-circuit> .")
-        out.append(f"fx:rp-{start}-{end} era:raisedPantographsSpeed {lit(160)} ; "
+        out.append(f"fx:etcs-{tag} era:etcsLevelType <{ETCS_L1}> ; "
+                   f"era:trainIntegrityOnBoardRequired {lit(False)} ; "
+                   f"era:etcsSystemCompatibility <{ESC_20}> .")
+        out.append(f"fx:tds-{tag} era:trainDetectionSystemType <{TD}track-circuit> .")
+        out.append(f"fx:rp-{tag} era:raisedPantographsSpeed {lit(160)} ; "
                    f"era:raisedPantographsNumber {lit(2)} ; era:raisedPantographsDistance {lit(35)} .")
-        if p.get("validFrom"):
-            out.append(f"fx:validity-{start}-{end} a era:TemporalFeature ; time:hasBeginning "
-                       f"[ a time:Instant ; time:inXSDDate {lit(p['validFrom'])}^^xsd:date ] .")
+        if dated:
+            ends = [f"time:{k} [ a time:Instant ; time:inXSDDate {lit(p[v])}^^xsd:date ]"
+                    for k, v in (("hasBeginning", "validFrom"), ("hasEnd", "validUntil")) if p.get(v)]
+            out.append(f"fx:validity-{tag} a era:TemporalFeature ; " + " ; ".join(ends) + " .")
         if p.get("energy") == NOT_ELECTRIFIED:
             # As RINF publishes it (rinf-plus, 2026-12-04: 24,870 such nodes): a contact line
             # node typed "not electrified", with no energy supply system.
-            out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
+            out.append(f"fx:cls-{tag} a era:ContactLineSystem ; "
                        f"era:contactLineSystemType <{NOT_ELECTRIFIED[0]}> .")
         elif p.get("energy"):
             extra = "".join(
                 f" ;\n    era:{k} {v if isinstance(v, str) else lit(v)}" for k, v in CONTACT_LINE_FULL.items()
             )
-            out.append(f"fx:cls-{start}-{end} a era:ContactLineSystem ; "
+            out.append(f"fx:cls-{tag} a era:ContactLineSystem ; "
                        f"era:energySupplySystem <{p['energy'][0]}>{extra} .")
         out.append("")
     out.append('fx:im rdfs:label "Fixtureland Infrastructure"@en .')
