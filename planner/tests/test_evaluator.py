@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,21 @@ CASES = [
     for doc in [yaml.safe_load(p.read_text())]
     for i, c in enumerate(doc["cases"])
 ]
+
+
+# ERA's energy-supply-systems scheme, which both RINF tracks and ERATV vehicle types use (#125)
+ENERGY = "http://data.europa.eu/949/concepts/energy-supply-systems/"
+ENERGY_CONCEPTS = {"AC10", "AC20", "DC30", "DC40", "DC60", "DC70", "DC80", "DC90", "notFitted"}
+
+
+def test_cases_use_real_energy_supply_systems():
+    """The cases name the systems as RINF and ERATV publish them, so they say what real data does."""
+    used = {
+        m
+        for p in (ROOT / "rules" / "tests").glob("*.yaml")
+        for m in re.findall(re.escape(ENERGY) + r"([^>\s\"']+)", p.read_text())
+    }
+    assert used and used <= ENERGY_CONCEPTS, used - ENERGY_CONCEPTS
 
 
 def _train(values: dict) -> CombinedTrain:
@@ -61,7 +77,7 @@ def test_a_train_with_the_none_value_is_not_concerned_by_the_rule():
     """ADR 0004: own traction (contact-line-systems/40) makes the power supply rule not applicable,
     whatever the track says; an electric-only train fails a track stated as not electrified."""
     none = "http://data.europa.eu/949/concepts/contact-line-systems/40"
-    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC25kV50Hz"]}
+    bimode = {"energySupplySystem": [none, "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
     na = RuleResult.NOT_APPLICABLE
     assert _run("energySupplySystem", "<urn:track> era:trackId 'x' .", bimode).result is na
     wired = "<urn:track> era:contactLineSystem [ era:energySupplySystem <urn:ac> ] ."
