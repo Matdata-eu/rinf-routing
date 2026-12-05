@@ -15,7 +15,7 @@ export function cutLevel(c: Cut): Level {
   return 'B';
 }
 
-const MITIGATIONS = ['other_route', 'traction_change', 'transloading', 'exceptional_transport', 'replan_train', 'complete_data', 'specific_check'] as const;
+const MITIGATIONS = ['other_route', 'special_permission', 'traction_change', 'transloading', 'exceptional_transport', 'replan_train', 'complete_data', 'specific_check'] as const;
 const helpFor = (m: string) => ((MITIGATIONS as readonly string[]).includes(m) ? t(`mitigation.${m as (typeof MITIGATIONS)[number]}`) : '');
 
 const ruleLabel = (c: Cut) => lastMeta()?.rules.find((r) => r.key === c.key || r.iri === c.rule)?.label ?? c.key;

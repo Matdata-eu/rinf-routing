@@ -301,7 +301,14 @@ class Evaluator:
 
     def _finding(self, rule: Rule, data: Graph, focus: URIRef, cv: CombinedValue | None, values) -> Finding:
         node = URIRef(rule.iri)
-        if cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
+        excluded = [
+            (k, v) for k, v in rule.not_applicable_when if v in map(str, _list(getattr(values.get(k), "value", None)))
+        ]
+        if excluded:  # rr:notApplicableWhen: a passenger train and the freight length (rinf-atlas#161)
+            out = Outcome(
+                NOT_APPLICABLE, [], _en(self.g, node, RR.notApplicableReason) or "It does not concern the train"
+            )
+        elif cv is not None and not cv.applicable:  # the rule's scope selects no vehicle of the train
             out = Outcome(NOT_APPLICABLE, [])
         else:
             out = self._rule(node, data, focus, values, rule.key)
@@ -332,7 +339,7 @@ class Evaluator:
             set_by=setters
             if setters is not None
             else list(cv.set_by)
-            if cv is not None and out.result is not NOT_CHECKED
+            if cv is not None and out.result is not NOT_CHECKED and not excluded
             else [],
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
@@ -519,8 +526,11 @@ class Evaluator:
         """A track without a value: with rr:noneFrom, a track that states the system is absent (the
         other rule's noneValue, "not electrified") makes the rule not applicable, for the reason
         rr:missingReason ("No contact line"; architect, #142). A track that says nothing there
-        stays unknown, as missing data does."""
+        stays unknown, as missing data does, unless the rule says rr:whenMissing rr:NotApplicable:
+        RINF requires its value on part of the network only (freight train length, rinf-atlas#161)."""
         g = self.g
+        if g.value(node, RR.whenMissing) == RR.NotApplicable:
+            return Outcome(NOT_APPLICABLE, [], _en(g, node, RR.missingReason) or "RINF publishes no value here")
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
             # the other rule's track values, its rr:impliedValue too (contact line type /40)

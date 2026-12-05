@@ -1,0 +1,35 @@
+# Contact strip material: the results of rule contactStripMaterial (docs/qa/README.md, "Rule
+# tests", rinf-atlas#162). Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are
+# declared by the loader); train values use the units and keys of the planner's Vehicle.values.
+rule: contactStripMaterial
+cases:
+  - expect: pass
+    why: the contact line permits plain carbon and carbon with additive material, the train has plain carbon
+    track: |
+      <urn:track> era:contactStripMaterial <http://data.europa.eu/949/concepts/contact-strip-materials/20>, <http://data.europa.eu/949/concepts/contact-strip-materials/60> .
+    train: {"contactStripMaterial": ["http://data.europa.eu/949/concepts/contact-strip-materials/20"]}
+  - expect: fail
+    why: the contact line permits plain carbon only and the train has copper strips
+    track: |
+      <urn:track> era:contactStripMaterial <http://data.europa.eu/949/concepts/contact-strip-materials/20> .
+    train: {"contactStripMaterial": ["http://data.europa.eu/949/concepts/contact-strip-materials/10"]}
+  - expect: pass
+    why: ERATV's "carbon with additive material" is RINF's code 60
+    track: |
+      <urn:track> era:contactStripMaterial <http://data.europa.eu/949/concepts/contact-strip-materials/60> .
+    train: {"contactStripMaterial": ["http://data.europa.eu/949/concepts/contact-strip-materials/eratv/carbon-with-additive-material"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"contactStripMaterial": ["http://data.europa.eu/949/concepts/contact-strip-materials/20"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:contactStripMaterial <http://data.europa.eu/949/concepts/contact-strip-materials/20> .
+    train: {}
+  - expect: not_applicable
+    why: a track stated as not electrified (No contact line)
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"contactStripMaterial": ["http://data.europa.eu/949/concepts/contact-strip-materials/20"], "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}

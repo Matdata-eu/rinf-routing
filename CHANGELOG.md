@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the train length rule is what RINF's value is, the freight train length without special
+  permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
+  concerned, a track without the value publishes no limit (not applicable, not unknown), and a
+  longer freight train needs a special permission (new mitigation `special_permission`, level C).
+  Network schema 14.
 - Rules: the braking distance adds the distance run during the brake response time (new input
   `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
   gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
@@ -82,6 +87,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (`/api/places`) instead of the example list; places and infrastructure managers that the
   planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
+- Rules: safe consist length on the vehicle uses ERA's safe-consist-length codes on
+  `era:safeConsistLengthInformationNecessary`, as ERATV 4.13.1.10 states them, instead of
+  `rr:SafeConsistLength*` choices, so an ERATV import fills it. Trains stored in the browser, links
+  and files are migrated (network `SCHEMA_VERSION` 15, #308).
 - Web: trains and vehicles kept in this browser, shared in a link or imported from a file move
   to the new fire category values (ERA's rolling-stock-fire concepts, PR 193) when read.
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
@@ -101,6 +110,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Web: a plan for another date lists what differs from today along it (new elements, and values
   that change with today's and the date's value and result), each with Show on the map, and the
   sections of today's shortest route that are gone on that date, dashed red on the map (#297).
+- Rules: contact strip material (TSI OPE Appendix D1, rinf-atlas#162). The contact line must permit
+  a material every vehicle with a raised pantograph may be fitted with (RINF 1.1.1.2.3.4, ERATV
+  4.10.10); clear ERATV free-text materials are aliased to RINF's codes. Technical, not
+  derogable; not applicable without a contact line. Network schema 15.
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).

@@ -61,6 +61,7 @@ function actions(f: Finding, s: Segment): string[] {
   if (f.result === 'unknown' && !f.mitigation?.includes('specific_check')) return [t('act.publish', { im })];
   const text: Record<string, string> = {
     other_route: t('act.other_route'),
+    special_permission: t('act.special_permission', { im }),
     traction_change: t('act.traction_change'),
     transloading: t('act.transloading'),
     exceptional_transport: t('act.exceptional_transport', { im }),
