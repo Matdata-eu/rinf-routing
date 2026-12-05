@@ -18,6 +18,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
   pin. Both go into the request, the link and the journey's title (also in the print view). A
   plan says what they cost it when the planner sends `constraint_cost` (#156).
+- Diagnose gives geometry for a map (#173): each cut's line (`Cut.geometry`) and, for
+  `cut-by-rule` and `not-connected`, the outline of what the origin reaches and of what is
+  joined to the destination (`origin_area`, `destination_area`).
 - Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
   and away from avoided points, sections of line, lines or tracks; a plan worse than the best
   route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or

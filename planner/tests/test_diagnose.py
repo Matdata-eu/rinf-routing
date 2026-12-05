@@ -1,6 +1,7 @@
 """Diagnosis (issue #63): where and why the network is cut, stopgap until tripletrail#945."""
 
 from rinf_routing.engine.stopgap import diagnoser as dg
+from rinf_routing.engine.tt_router import geometry
 from rinf_routing.journeys import search
 from rinf_routing.models import Finding, JourneyOptions, RuleCategory, RuleResult
 
@@ -53,8 +54,8 @@ def test_a_finding_blocks_when_the_tier_leaves_its_level_out():
 
 def test_cuts_group_by_rule_with_the_origin_side_points():
     rows = [
-        {"e": "e1", "f": OP + "U2", "d": OP + "U3", "track": "t1"},
-        {"e": "e2", "f": OP + "U4", "d": OP + "U3", "track": "t2"},
+        {"e": "e1", "f": OP + "U2", "d": OP + "U3", "track": "t1", "geom": "LINESTRING(1 1, 2 2)"},
+        {"e": "e2", "f": OP + "U4", "d": OP + "U3", "track": "t2", "geom": "LINESTRING(5 5, 6 6)"},
         {
             "e": "e3",
             "f": "http://example.org/ne-9#fwd",
@@ -71,6 +72,20 @@ def test_cuts_group_by_rule_with_the_origin_side_points():
         ("gauge", 2, [OP + "U2", OP + "U4"], ["t1", "t2"]),
         ("length", 2, [OP + "U2", OP + "V"], ["t1", "t3"]),
     ]
+    assert geometry(groups[0]["geoms"]) == {
+        "type": "MultiLineString",
+        "coordinates": [[[1, 1], [2, 2]], [[5, 5], [6, 6]]],
+    }
+    assert geometry(groups[1]["geoms"]) == {"type": "LineString", "coordinates": [[1, 1], [2, 2]]}  # e3 has no line
+
+
+def test_an_area_is_the_hull_of_the_reach_tree():
+    """#173: the reach block names each vertex's tree edge, joined to its line by rr:edgeId."""
+    part = dg.reach([OP + "A"], "urn:net", None, None, True, "n", edge="x")
+    assert "pgr:node ?n ; pgr:edge ?x ." in part
+    q = dg.area_query(part)
+    assert "geof:aggConcaveHull(?g)" in q and "st:ST_SimplifyPreserveTopology" in q
+    assert "?e rr:edgeId ?x ; rr:geom ?g" in q and "PREFIX pgr:" in q
 
 
 def test_endpoint_diagnoses_at_the_accepted_tier(monkeypatch):

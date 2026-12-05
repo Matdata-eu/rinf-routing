@@ -14,6 +14,10 @@ For each leg, under the search tier the request's options accept:
    leaves each edge out; the cuts are grouped by rule, with the operational points on the
    origin's side.
 
+For a map (#173), each cut carries the line of its edges, and ``cut-by-rule`` and
+``not-connected`` carry the outline of each part: the concave hull of the edges of its
+shortest-path tree (``pgr:edge``), run next to the Reporter.
+
 With via points each leg is diagnosed in turn; when a leg is cut but the journey without the via
 points is not, the kind is ``cut-by-via``. Avoided places and tracks (#155) are left out of every
 search and reach; when avoiding them is what leaves no route, the kind is ``cut-by-avoid``.
@@ -45,7 +49,7 @@ from ...network import build, places, tiers, validity
 from ...network.queries import PGR, RR, net_dataset
 from ...tripletrail import TripleTrail
 from .. import Avoid, Reporter, Route, RouteEdge, Snapped
-from ..tt_router import DateOutOfRange, TripleTrailRouter, avoid_constraint, edge_places
+from ..tt_router import DateOutOfRange, TripleTrailRouter, avoid_constraint, edge_places, geometry
 
 TIMEOUT_S = 60.0
 FAR = "1e15"  # a driving distance past every route: the whole reachable part
@@ -59,15 +63,17 @@ def reach(
     directed: bool,
     var: str,
     constraint: str | None = None,
+    edge: str | None = None,
 ) -> str:
-    """The SERVICE block binding ``?{var}`` to every vertex reached from ``vertices``."""
+    """The SERVICE block binding ``?{var}`` to every vertex reached from ``vertices`` and, with
+    ``edge``, ``?{edge}`` to the edge of the shortest-path tree that reaches it."""
     starts = " ; ".join(f"pgr:start_vid {json.dumps(v)}" for v in vertices)
     filt = f'pgr:vehicle <{vehicle}> ; pgr:rules <{rules}> ; pgr:focus "c_track" ; ' if vehicle and rules else ""
     if constraint:
         filt += f"pgr:constraint {json.dumps(constraint)} ; "
     return f"""SERVICE <http://w3id.org/tripletrail/pgr> {{
     [] pgr:function pgr:pgr_drivingDistance ; pgr:network <{network}> ; pgr:directed {str(directed).lower()} ;
-       {starts} ; pgr:distance {FAR} ; {filt}pgr:node ?{var} . }}"""
+       {starts} ; pgr:distance {FAR} ; {filt}pgr:node ?{var}{f" ; pgr:edge ?{edge}" if edge else ""} . }}"""
 
 
 def _valid(day: str) -> str:
@@ -79,8 +85,26 @@ def _valid(day: str) -> str:
 
 
 _COLUMNS = """?e ?f ?d (SAMPLE(?lv) AS ?level) (SAMPLE(STR(?tr)) AS ?track)
-       (GROUP_CONCAT(DISTINCT STR(?op); separator=" ") AS ?ops)"""
-_EDGE = """?e rr:level ?lv . OPTIONAL { ?e rr:track ?tr } OPTIONAL { ?e rr:op ?op }"""
+       (GROUP_CONCAT(DISTINCT STR(?op); separator=" ") AS ?ops) (SAMPLE(STR(?g)) AS ?geom)"""
+_EDGE = """?e rr:level ?lv . OPTIONAL { ?e rr:track ?tr } OPTIONAL { ?e rr:op ?op } OPTIONAL { ?e rr:geom ?g }"""
+
+GEOF = "http://www.opengis.net/def/function/geosparql/"
+ST = "http://w3id.org/tripletrail/st#"
+SIMPLIFY_DEG = 0.01  # about 1 km: enough for a map of the reached part, and keeps the polygon small
+
+
+def area_query(part: str) -> str:
+    """The outline of a reached part: the concave hull of the edges of its shortest-path tree
+    (``part`` is a reach block binding ``?x`` to the edges), simplified to about 1 km."""
+    return f"""PREFIX pgr: <{PGR}>
+PREFIX rr: <{RR}>
+PREFIX geof: <{GEOF}>
+PREFIX st: <{ST}>
+SELECT (geof:asGeoJSON(st:ST_SimplifyPreserveTopology(geof:aggConcaveHull(?g), {SIMPLIFY_DEG})) AS ?area)
+       (COUNT(?x) AS ?edges) WHERE {{
+  {part}
+  ?e rr:edgeId ?x ; rr:geom ?g .
+}}"""
 
 
 def between_query(origin: str, destination: str, day: str) -> str:
@@ -124,20 +148,26 @@ def side_place(row: dict) -> str | None:
 
 
 def group_cuts(rows: list[dict], findings: dict[str, dict[str, list[Finding]]], tier: int) -> list[dict]:
-    """Per rule: its first blocking finding, the origin-side points, elements and edge count."""
+    """Per rule: its first blocking finding, the origin-side points, elements, edge count and the
+    cut edges' lines."""
     by: dict[str, dict] = {}
     for r in rows:
         element = r.get("track") or r["e"]
         per_track = findings.get(element, {})
         fs = per_track.get(element) or next(iter(per_track.values()), [])
         for f in blocking(fs, tier):
-            g = by.setdefault(f.rule, {"finding": f, "places": [], "elements": [], "edges": 0})
+            g = by.setdefault(f.rule, {"finding": f, "places": [], "elements": [], "edges": 0, "geoms": []})
             g["edges"] += 1
+            g["geoms"].append(r.get("geom"))
             if (p := side_place(r)) and p not in g["places"]:
                 g["places"].append(p)
             if element not in g["elements"]:
                 g["elements"].append(element)
     return sorted(by.values(), key=lambda g: (-g["edges"], g["finding"].key))
+
+
+async def _nothing() -> dict:
+    return {}
 
 
 def _list(labels: list[str]) -> str:
@@ -177,7 +207,7 @@ class StopgapDiagnoser:
                 if avoid and await route(a, b, 5, Avoid()):
                     d = self._avoided(a, b, tier, avoid, "for any train")
                 else:
-                    d = await self._not_connected(env, a, b, tier, day)
+                    d = await self._not_connected(env, a, b, tier, day, network, avoid_constraint(avoid))
             else:
                 d = await self._cut(env, a, b, train, tier, day, network, avoid_constraint(avoid))
             d.leg = leg
@@ -215,8 +245,36 @@ class StopgapDiagnoser:
         rows = await self._tt.select(env, f"SELECT DISTINCT ?g WHERE {{ GRAPH ?g {{ <{op}> ?p ?o }} }}")
         return sorted(r["g"] for r in rows)
 
-    async def _not_connected(self, env: str, a: Snapped, b: Snapped, tier: int, day: str) -> Diagnosis:
-        ga, gb = await asyncio.gather(self._graphs(env, a.place_iri), self._graphs(env, b.place_iri))
+    async def _area(self, env: str, part: str) -> dict | None:
+        """GeoJSON outline of a reached part, or None when it holds no edge with a line."""
+        rows = await self._tt.select(net_dataset(env), area_query(part), timeout=TIMEOUT_S)
+        area = rows[0].get("area") if rows and int(rows[0].get("edges") or 0) else None
+        return json.loads(area) if area else None
+
+    async def _areas(
+        self,
+        env: str,
+        a: Snapped,
+        b: Snapped,
+        network: str,
+        vehicle: str | None = None,
+        rules: str | None = None,
+        constraint: str | None = None,
+    ) -> tuple[dict | None, dict | None]:
+        """The outlines of what the origin reaches and of what is joined to the destination."""
+        origin = reach(a.depart, network, vehicle, rules, True, "n", constraint, edge="x")
+        dest = reach(b.arrive, network, vehicle, rules, False, "n", constraint, edge="x")
+        oa, da = await asyncio.gather(self._area(env, origin), self._area(env, dest))
+        return oa, da
+
+    async def _not_connected(
+        self, env: str, a: Snapped, b: Snapped, tier: int, day: str, network: str, constraint: str | None
+    ) -> Diagnosis:
+        t0 = time.perf_counter()
+        (ga, gb), (oa, da) = await asyncio.gather(
+            asyncio.gather(self._graphs(env, a.place_iri), self._graphs(env, b.place_iri)),
+            self._areas(env, a, b, network, constraint=constraint),
+        )
         used = list(dict.fromkeys(ga + gb))
         if ga and ga == gb:
             named = f" Both are published in {_list(ga)}, which has no track between them that day."
@@ -230,6 +288,9 @@ class StopgapDiagnoser:
             message=f"{a.label} and {b.label} are not connected on {day}: no track joins them, "
             f"whatever the train.{named}",
             datasets=[DatasetUsed(graph=g, label=g.rsplit("/", 1)[-1]) for g in used],
+            origin_area=oa,
+            destination_area=da,
+            timings_ms={"areas": round((time.perf_counter() - t0) * 1000, 1)},
         )
 
     async def _cut(
@@ -271,7 +332,10 @@ class StopgapDiagnoser:
             length_km=0.0,
             tier=tier,
         )
-        findings = await self._reporter.report(env, route, train) if rows else {}
+        findings, (oa, da) = await asyncio.gather(
+            self._reporter.report(env, route, train) if rows else _nothing(),
+            self._areas(env, a, b, network, vehicle, rules, constraint),
+        )
         groups = group_cuts(rows, findings, tier)
         iris = list(dict.fromkeys(p for g in groups for p in g["places"]))
         found = await asyncio.gather(*(places.details(self._tt, env, p) for p in iris))
@@ -289,6 +353,7 @@ class StopgapDiagnoser:
                 places=[by_iri[p] for p in g["places"]],
                 elements=g["elements"],
                 edges=g["edges"],
+                geometry=geometry(g["geoms"]),
             )
             for g in groups
         ]
@@ -309,5 +374,7 @@ class StopgapDiagnoser:
             rule=cuts[0].key if cuts else None,
             frontier=list(by_iri.values()),
             cuts=cuts,
+            origin_area=oa,
+            destination_area=da,
             timings_ms=timings,
         )
