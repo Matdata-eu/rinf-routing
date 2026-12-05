@@ -30,8 +30,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import Sequence
+
+import httpx
 
 from ...levels import level_of, tier_admits
 from ...models import (
@@ -47,11 +50,14 @@ from ...models import (
 )
 from ...network import build, places, tiers, validity
 from ...network.queries import PGR, RR, net_dataset
-from ...tripletrail import TripleTrail
+from ...tripletrail import TripleTrail, TripleTrailError
 from .. import Avoid, Reporter, Route, RouteEdge, Snapped
 from ..tt_router import DateOutOfRange, TripleTrailRouter, avoid_constraint, edge_places, geometry
 
+log = logging.getLogger(__name__)
+
 TIMEOUT_S = 60.0
+AREA_TIMEOUT_S = 15.0  # an outline is a nice-to-have: never hold the diagnosis for it
 FAR = "1e15"  # a driving distance past every route: the whole reachable part
 
 
@@ -245,11 +251,16 @@ class StopgapDiagnoser:
         rows = await self._tt.select(env, f"SELECT DISTINCT ?g WHERE {{ GRAPH ?g {{ <{op}> ?p ?o }} }}")
         return sorted(r["g"] for r in rows)
 
-    async def _area(self, env: str, part: str) -> dict | None:
-        """GeoJSON outline of a reached part, or None when it holds no edge with a line."""
-        rows = await self._tt.select(net_dataset(env), area_query(part), timeout=TIMEOUT_S)
+    async def _area(self, env: str, part: str) -> tuple[dict | None, bool]:
+        """GeoJSON outline of a reached part (None when it holds no edge with a line), and whether
+        it failed: an error or a timeout leaves the outline out, not the diagnosis."""
+        try:
+            rows = await self._tt.select(net_dataset(env), area_query(part), timeout=AREA_TIMEOUT_S)
+        except (TripleTrailError, httpx.TimeoutException) as e:
+            log.warning("diagnosis area left out: %s", e)
+            return None, True
         area = rows[0].get("area") if rows and int(rows[0].get("edges") or 0) else None
-        return json.loads(area) if area else None
+        return (json.loads(area) if area else None), False
 
     async def _areas(
         self,
@@ -260,18 +271,22 @@ class StopgapDiagnoser:
         vehicle: str | None = None,
         rules: str | None = None,
         constraint: str | None = None,
-    ) -> tuple[dict | None, dict | None]:
-        """The outlines of what the origin reaches and of what is joined to the destination."""
+    ) -> tuple[dict | None, dict | None, dict[str, float]]:
+        """The outlines of what the origin reaches and of what is joined to the destination, and
+        their timings (``areas``, and ``areas_failed``: how many were left out)."""
+        t0 = time.perf_counter()
         origin = reach(a.depart, network, vehicle, rules, True, "n", constraint, edge="x")
         dest = reach(b.arrive, network, vehicle, rules, False, "n", constraint, edge="x")
-        oa, da = await asyncio.gather(self._area(env, origin), self._area(env, dest))
-        return oa, da
+        (oa, of), (da, df) = await asyncio.gather(self._area(env, origin), self._area(env, dest))
+        timings = {"areas": round((time.perf_counter() - t0) * 1000, 1)}
+        if of or df:
+            timings["areas_failed"] = float(of + df)
+        return oa, da, timings
 
     async def _not_connected(
         self, env: str, a: Snapped, b: Snapped, tier: int, day: str, network: str, constraint: str | None
     ) -> Diagnosis:
-        t0 = time.perf_counter()
-        (ga, gb), (oa, da) = await asyncio.gather(
+        (ga, gb), (oa, da, timings) = await asyncio.gather(
             asyncio.gather(self._graphs(env, a.place_iri), self._graphs(env, b.place_iri)),
             self._areas(env, a, b, network, constraint=constraint),
         )
@@ -290,7 +305,7 @@ class StopgapDiagnoser:
             datasets=[DatasetUsed(graph=g, label=g.rsplit("/", 1)[-1]) for g in used],
             origin_area=oa,
             destination_area=da,
-            timings_ms={"areas": round((time.perf_counter() - t0) * 1000, 1)},
+            timings_ms=timings,
         )
 
     async def _cut(
@@ -332,7 +347,7 @@ class StopgapDiagnoser:
             length_km=0.0,
             tier=tier,
         )
-        findings, (oa, da) = await asyncio.gather(
+        findings, (oa, da, area_timings) = await asyncio.gather(
             self._reporter.report(env, route, train) if rows else _nothing(),
             self._areas(env, a, b, network, vehicle, rules, constraint),
         )
@@ -341,6 +356,7 @@ class StopgapDiagnoser:
         found = await asyncio.gather(*(places.details(self._tt, env, p) for p in iris))
         by_iri = {p: d or Place(iri=p, label=p) for p, d in zip(iris, found, strict=True)}
         timings["report"] = round((time.perf_counter() - t1) * 1000, 1)
+        timings.update(area_timings)
 
         cuts = [
             Cut(

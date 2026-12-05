@@ -126,3 +126,51 @@ def test_endpoint_a_train_value_a_rule_cannot_take_is_422(monkeypatch):
     with TestClient(main.app) as c:
         r = c.post("/api/journeys/diagnose", json=request().model_dump(mode="json"))
     assert r.status_code == 422 and "deceleration" in r.json()["detail"]
+
+
+async def test_a_failing_area_query_leaves_the_outline_out_not_the_cuts(monkeypatch):
+    """#219 review: the outlines are a nice-to-have; an error or a timeout must not lose the cuts."""
+    import httpx
+    from test_search import FakeReporter, FakeSnapper, request
+
+    from rinf_routing.models import DiagnosisKind, PlaceRef
+    from rinf_routing.network import build, places
+    from rinf_routing.tripletrail import TripleTrailError
+
+    class FakeTT:
+        def __init__(self, error):
+            self.error, self.areas = error, 0
+
+        async def select(self, ds, q, timeout=None):
+            if "aggConcaveHull" in q:
+                self.areas += 1
+                assert timeout == dg.AREA_TIMEOUT_S
+                raise self.error
+            return [
+                {"e": "e1", "f": OP + "B", "d": OP + "F", "track": OP + "track-B-F", "geom": "LINESTRING(1 1, 2 2)"}
+            ]
+
+    class Router:
+        async def routes(self, env, a, b, via, train, tier, k, date, avoid=None):
+            return ["a route"] if tier == 5 else []
+
+        async def vehicle(self, env, train, tier):
+            return "urn:rr:profile:1"
+
+    async def network_for(tt, env, day):
+        return "urn:net"
+
+    async def details(tt, env, op):
+        return None
+
+    monkeypatch.setattr(build, "network_for", network_for)
+    monkeypatch.setattr(places, "details", details)
+    snapper, req = FakeSnapper(), request()
+    stops = [await snapper.snap("prod", PlaceRef(iri=OP + x)) for x in ("A", "F")]
+    for error in (TripleTrailError("500: hull failed", 500), httpx.ReadTimeout("slow")):
+        tt = FakeTT(error)
+        d = await dg.StopgapDiagnoser(tt, Router(), FakeReporter()).diagnose("prod", stops, req.trains[0], 2, None)
+        assert d.kind is DiagnosisKind.CUT_BY_RULE and d.cuts[0].key == "wheelSetGauge"
+        assert d.cuts[0].geometry == {"type": "LineString", "coordinates": [[1, 1], [2, 2]]}
+        assert d.origin_area is None and d.destination_area is None
+        assert tt.areas == 2 and d.timings_ms["areas_failed"] == 2

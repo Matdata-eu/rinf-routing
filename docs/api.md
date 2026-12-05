@@ -208,7 +208,8 @@ LineString or MultiLineString). `cut-by-rule` and `not-connected` also give `ori
 to the destination, under the tier's rules (`cut-by-rule`) or for any train (`not-connected`).
 Each is the concave hull of the edges reaching every vertex of that part, simplified to about
 1 km (0.01°), usually a Polygon; null when the part holds no edge (the train can use no track at
-that place).
+that place). The outlines are left out (null, `timings_ms.areas_failed` counts them) when
+their query fails or takes more than 15 s; the rest of the diagnosis still comes.
 
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the
