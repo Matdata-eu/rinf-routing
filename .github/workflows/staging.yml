@@ -101,6 +101,17 @@ jobs:
           ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
             "bash /opt/rinf-routing/deploy/staging/wait-for-sync.sh $SYNC_TIMEOUT 15 '$RR_DATASETS'"
 
+      # The planner rebuilds a network after a deploy that changed the build code (SCHEMA_VERSION)
+      # or a sync that changed the data; scenarios run before that see the old network on a busy
+      # TripleTrail (#299).
+      - name: Wait for the routing networks
+        if: steps.token.outputs.present == 'true'
+        env:
+          RR_DATASETS: ${{ inputs.datasets || 'prod' }}
+        run: |
+          ssh -o ServerAliveInterval=60 -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} \
+            "bash /opt/rinf-routing/deploy/staging/wait-for-network.sh 60 '$RR_DATASETS'"
+
       - uses: actions/setup-python@v7
         if: steps.token.outputs.present == 'true'
         with:

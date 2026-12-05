@@ -57,8 +57,8 @@ from ..models import (
 )
 from ..network import places, validity
 from ..network.tiers import TIERS
-from ..tripletrail import TripleTrailError
-from . import report
+from ..tripletrail import TripleTrail, TripleTrailError
+from . import differs, report
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +75,13 @@ class Staging:
 
     search: StagedSearch
     places: HandoverPlaces
+
+
+@dataclass
+class Changes:
+    """What a dated search needs to list what differs from today (#294)."""
+
+    tt: TripleTrail
 
 
 @dataclass
@@ -447,6 +454,7 @@ async def search(
     k: int = DEFAULT_K,
     staging: Staging | None = None,
     max_full: int | None = None,
+    changes: Changes | None = None,
 ) -> JourneyResponse:
     """Raises places.NotSnappable when a place is not on the routing network. The first
     ``max_full`` trains (RR_MAX_TRAINS_FULL_SEARCH) each get their own tiered search; the others
@@ -470,8 +478,25 @@ async def search(
     ]
     if staging is not None and staging_wanted(req):
         work.append(_staged_soft(req, snapped, avoid, router, reporter, staging, timings))
-    found = await asyncio.gather(*work)
+    today = validity.today()
+    dated = changes is not None and req.date is not None and req.date != today
+    today_route = (
+        asyncio.ensure_future(
+            router.routes(req.env, snapped[0], snapped[1], snapped[2:], req.trains[0], 5, 1, today, avoid)
+        )
+        if dated
+        else None
+    )
+    try:
+        found = await asyncio.gather(*work)
+    except BaseException:
+        if today_route is not None:
+            today_route.cancel()
+        raise
     plans = found[0] if len(found) == 1 else rank([p for ps in found for p in ps], req.options.max_plans)
+    closed = []
+    if dated and today_route is not None:
+        closed = await _changes_soft(req, plans, reporter, changes, today_route, today, timings)
     for t, tm in zip(full, others, strict=True):
         if "total" not in tm and tm:
             timings[f"train_{t.id}"] = round(sum(v for key, v in tm.items() if key in ("route", "report")), 1)
@@ -483,7 +508,28 @@ async def search(
         diagnosis_available=_below(plans, req.options),
         timings_ms=timings,
         trains_not_searched=[t.id for t in checked],
+        closed_today=closed,
     )
+
+
+async def _changes_soft(req, plans, reporter, changes: Changes, today_route, today: str, timings) -> list:
+    """differs.annotate; a TripleTrail failure leaves the plans without their changes."""
+    t1 = time.perf_counter()
+    try:
+        try:
+            routes = await today_route
+        except (TripleTrailError, httpx.HTTPError, LookupError):  # LookupError: no network for today
+            routes = []
+        trains = {t.id: t for t in req.trains}
+        return await differs.annotate(
+            changes.tt, reporter, req.env, plans, trains, req.date, today, routes[0] if routes else None
+        )
+    except (TripleTrailError, httpx.HTTPError) as e:
+        log.warning("changes from today left out: %s", e)
+        timings["changes_failed"] = 1
+        return []
+    finally:
+        timings["changes"] = _ms(t1)
 
 
 def accepted_tier(options: JourneyOptions) -> int:

@@ -22,6 +22,12 @@ describes behaviour. ADR 0008 governs changes.
 | `/api/eratv/...` | done | RINF Atlas's ERATV lookups, unchanged |
 | `POST /api/exports` | planned (phase 2) | PDF, CSV, GeoJSON, Turtle |
 
+**Limits on every endpoint** (#289, docs/operations.md): 413 for a body over the size limit, 422
+for a field past its bound, 429 with `Retry-After` when rate limiting is on and the client is over
+it, and 503 with `Retry-After` when the heavy endpoints (journeys, compare, diagnose, network levels
+and edge, driver cover) are all busy for longer than the wait. Liveness, readiness and metrics
+(`/healthz`, `/readyz`, `/metrics`) are described in docs/operations.md.
+
 ## GET /api/places
 
 `q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
@@ -113,6 +119,21 @@ request's, else today in UTC). `datasets` lists the RINF datasets that publish t
 points the plans pass, with their title and `published` (ERA's modification date) where RINF
 Atlas records them; without worker records the label is the graph's code and `published` is
 empty.
+
+**What differs from today** (#294). For a `date` other than today, each plan's `changes` lists
+what along it differs from today's network, by leg and segment:
+- `new`: an element (track or section of line) that is not valid today in any version, with
+  `valid_from`.
+- `changed`: another version of the element, sharing its `era:canonicalURI`, is valid today
+  (`today_element`), and a rule reads another value or gives another result on the two
+  versions. The change has the rule `key`, `value` and `today_value`, and `result` and
+  `today_result`. A new version with the same values (Germany's yearly republication) is not
+  listed.
+
+`closed_today` lists the elements of today's shortest route (tier 5, the main train) that are not
+valid on the date in any version, with `valid_until`. The plans cannot show them because they
+avoid them. Both lists are empty for today. If TripleTrail fails while they are read, they stay
+empty and `timings_ms` has `changes_failed`. `timings_ms.changes` is their time.
 
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.

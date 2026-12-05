@@ -5,6 +5,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
+  steady state and the cold time is reported as information.
+- Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
+  the deployed code from the synced data (`GET /readyz?fresh=true`, new `up_to_date`). Run
+  47510394132 tested while net-prod was still the schema 7 build: Oslo S to Bergen took 54 s or
+  timed out and Antwerp to Milan missed the Swiss border links (#299, #269).
+- Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
+  them and takes the first match (or says there is none) instead of doing nothing.
 - Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
   SimpleMemory graph instead of rdflib's parser. Antwerp to Milan on PROD: about 3.6 s to 2.7 s (#285).
 - Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
@@ -59,6 +67,24 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
+- Journeys: a plan for a date other than today lists what along it differs from today (#294).
+  `new` covers elements not valid today. `changed` covers a version valid today on which a rule
+  reads another value, with both values. The response's `closed_today` lists the elements of
+  today's shortest route that are gone on the date. Versions are matched by `era:canonicalURI`,
+  so Germany's yearly republication counts as unchanged. FX-15 checks the new section.
+- Limits (#289, docs/operations.md): request bodies over 1 MB answer 413 (16 MB for the driver
+  cover), every request field has a bound (8 trains, 10 vias, 50 avoided places, 300 values a
+  vehicle, ...; 422), optional per-client rate limiting answers 429 with Retry-After
+  (`RR_RATE_LIMIT_PER_MIN`, off by default), at most 4 heavy requests run at once per worker
+  (503 after 10 s waiting), and TripleTrail calls have a connect timeout and a connection cap.
+  The Reporter's label cache is bounded. docs/operations.md has a threat model.
+- Operations (#288, docs/operations.md): `/healthz` (liveness), `/readyz` (TripleTrail and each
+  environment's network, with its versions; 503 when not ready) and Prometheus `/metrics`
+  (requests and latency per route, search stages including the Reporter, TripleTrail request
+  time, network build time and age), summed over both uvicorn workers. Logs are JSON lines with a
+  request id (`X-Request-ID`, `RR_LOG_FORMAT`, `RR_LOG_LEVEL`); access lines name the route
+  template, never the path, query or body, and a test checks that no train or vehicle field is
+  logged or used as a metric label.
 - Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
   search; further trains are reported along the main train's candidate routes, and the response
   names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422

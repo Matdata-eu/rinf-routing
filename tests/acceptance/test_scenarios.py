@@ -15,7 +15,7 @@ import re
 import time
 
 import pytest
-from adapter import Answer, from_response, to_request
+from adapter import FX, Answer, from_response, to_request
 from loader import load_scenarios, load_trains
 
 URL = os.environ.get("RR_URL", "").rstrip("/")
@@ -40,6 +40,10 @@ for s in SCENARIOS:
         if s.get("milestone") not in REACHED:
             marks.append(pytest.mark.xfail(reason=f"milestone {s.get('milestone')} not reached", strict=False))
         PARAMS.append(pytest.param(req, exp, id=f"{cid} {s['title']}", marks=marks))
+
+
+# A cold planner (first train after TripleTrail starts) may take far longer than the budget.
+WARMUP_TIMEOUT = float(os.environ.get("RR_WARMUP_TIMEOUT", "300"))
 
 
 @pytest.fixture(scope="session")
@@ -68,8 +72,16 @@ def resolver(client):
 
 
 @pytest.mark.parametrize("req,exp", PARAMS)
-def test_scenario(client, req, exp):
+def test_scenario(client, req, exp, record_property):
     body = to_request(req, load_trains()[DATA if DATA == "fixture" else "rinf"], DATA, resolver(client))
+    if "max_seconds" in exp:
+        # The time budget is steady state (PM, 2026-12-05): one untimed warm-up request first.
+        # The cold time is recorded as information, never as a failure.
+        t0 = time.perf_counter()
+        client.post("/api/journeys", json=body, timeout=WARMUP_TIMEOUT)
+        cold = time.perf_counter() - t0
+        record_property("cold_seconds", f"{cold:.2f}")
+        print(f"cold first request: {cold:.2f} s")
     t0 = time.perf_counter()
     r = client.post("/api/journeys", json=body)
     elapsed = time.perf_counter() - t0
@@ -274,6 +286,14 @@ def _matrix(ans, want, _):
         assert got.get(train_id) == level, f"{train_id}: {got.get(train_id)}, expected {level}"
 
 
+def _changes(ans, want, _):
+    """#294: the best plan lists these differences from today ({kind, element}, the element as a
+    Fixtureland local name such as sol-C-X)."""
+    got = {(c["kind"], c["element"]) for c in (ans.raw.get("plans") or [{}])[0].get("changes", [])}
+    for w in want:
+        assert (w["kind"], FX + w["element"]) in got, f"no {w} among the changes {sorted(got)}"
+
+
 CHECKS = {
     "best": lambda ans, w, _: check_plan(best(ans), w),
     "findings": lambda ans, w, _: check_findings(best(ans), w),
@@ -292,4 +312,5 @@ CHECKS = {
     "findings_rules_not_failed": _rules_not_failed,
     "failed_rules_only": _failed_rules_only,
     "matrix": _matrix,
+    "changes": _changes,
 }
