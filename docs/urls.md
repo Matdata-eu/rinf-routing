@@ -10,13 +10,14 @@ newer version survives a round trip through an older one.
 
 | Key | Values | Default | Meaning |
 |---|---|---|---|
-| `screen` | `plan`, `plans`, `detail`, `network`, `trains`, `drivers` | `plan` | The screen shown in the side panel. An unknown value opens `plan`. `detail` is the Plan detail of the plan in `plan`. |
+| `screen` | `plan`, `plans`, `detail`, `compare`, `network`, `trains`, `drivers` | `plan` | The screen shown in the side panel. An unknown value opens `plan`. `detail` is the Plan detail of the plan in `plan`; `compare` compares the trains in `cmp` on the journey. |
 | `env` | an environment id from `GET /api/meta` (`prod`, `uat`) | the first one listed | The RINF data every planner request is made against (ADR 0011). An id the planner does not list falls back to the default, and the address is corrected. |
 | `plan` | a plan id from the journey answer | empty | The plan the detail screen shows, of the journey in the link. |
 | `from`, `to` | a [place](#places) | empty | Where the journey starts and ends. Both are needed for a journey. |
 | `via` | places, `,` separated, in order | none | Points the route passes. |
 | `avoid` | places, `,` separated | none | Points the route keeps away from. |
 | `date` | `YYYY-MM-DD` | today | The day the journey runs, past or future (ADR 0011). |
+| `cmp` | compressed trains | none | The trains compared on the journey (#181): up to five, as for `train` but a list, version byte 2, at most 12000 characters. |
 | `acc` | levels, `,` separated (`B,C,D`); `-` for none | `B,C` | Plans shown besides level A: B missing data, C operational, D exceptional transport. |
 | `trn` | text | empty | The train's name. |
 | `train` | [the train](#the-train), compressed | none | The train: vehicles, groups and train-level values. |

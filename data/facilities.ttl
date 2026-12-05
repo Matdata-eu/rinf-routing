@@ -1,0 +1,72 @@
+# Curated facilities for staged journeys (ADR 0015, #205), from public sources only.
+#
+# Each facility names the UOPID (era:uopid) of the RINF operational point it is at. Each network
+# build matches it per environment and writes rr:atOperationalPoint into the graph
+# http://w3id.org/rinf-routing/graph/facilities of net-{env}. A UOPID that matches nothing is a
+# build warning. After a change here, bump build.SCHEMA_VERSION so deployed networks rebuild.
+#
+# The LHS terminals (Biłgoraj LHS, Sławków LHS) are not in RINF (checked on PROD 2026-12-05,
+# #208 and #225). They are matched to the PKP PLK station of the same place until the LHS is
+# published or curated.
+
+@prefix rr:   <http://w3id.org/rinf-routing/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix fac:  <http://w3id.org/rinf-routing/facility/> .
+@prefix gauge: <http://data.europa.eu/949/concepts/nominal-track-gauges/> .
+
+# ---- 1520 mm / 1435 mm transloading on the LHS (Poland) ----
+
+fac:zamosc-bortatycze a rr:Facility ;
+    rdfs:label "Zamość Bortatycze LHS"@en ;
+    rdfs:comment "LHS station with a SUW 2000 gauge changer, a locomotive depot and transloading between 1520 mm and 1435 mm."@en ;
+    rr:uopid "PL06596" ;
+    rr:kind rr:Transloading, rr:GaugeChange, rr:TractionChange ;
+    rr:handlesGauge gauge:30, gauge:40 ;
+    dct:source <https://en.wikipedia.org/wiki/Linia_Hutnicza_Szerokotorowa> .
+
+fac:bilgoraj-lhs a rr:Facility ;
+    rdfs:label "Biłgoraj LHS"@en ;
+    rdfs:comment "LHS transloading station at Biłgoraj. Matched to the PKP PLK station Biłgoraj: the LHS station is not in RINF."@en ;
+    rr:uopid "PL06640" ;
+    rr:kind rr:Transloading ;
+    rr:handlesGauge gauge:30, gauge:40 ;
+    dct:source <https://en.wikipedia.org/wiki/Linia_Hutnicza_Szerokotorowa> .
+
+fac:slawkow-euroterminal a rr:Facility ;
+    rdfs:label "Euroterminal Sławków (Sławków LHS)"@en ;
+    rdfs:comment "Terminal at the western end of the LHS where 1520 mm meets 1435 mm. Matched to the PKP PLK station Sławków: Sławków LHS / Sławków Południowy is not in RINF."@en ;
+    rr:uopid "PL07425" ;
+    rr:kind rr:Transloading, rr:TractionChange ;
+    rr:handlesGauge gauge:30, gauge:40 ;
+    dct:source <https://euterminal.pl/en/terminal-infrastructure/>, <https://en.wikipedia.org/wiki/Linia_Hutnicza_Szerokotorowa> .
+
+# ---- Adriatic ports (1435 mm) ----
+
+fac:koper-port a rr:Facility ;
+    rdfs:label "Port of Koper"@en ;
+    rr:uopid "SI44351" ;
+    rr:kind rr:Transloading ;
+    rr:handlesGauge gauge:30 ;
+    dct:source <https://www.luka-kp.si/> .
+
+fac:rijeka-brajdica a rr:Facility ;
+    rdfs:label "Port of Rijeka, Brajdica"@en ;
+    rr:uopid "HR75562" ;
+    rr:kind rr:Transloading ;
+    rr:handlesGauge gauge:30 ;
+    dct:source <https://www.portauthority.hr/>, <https://lukarijeka.hr/> .
+
+fac:bakar-port a rr:Facility ;
+    rdfs:label "Port of Rijeka, Bakar bulk terminal"@en ;
+    rr:uopid "HR75601" ;
+    rr:kind rr:Transloading ;
+    rr:handlesGauge gauge:30 ;
+    dct:source <https://www.portauthority.hr/> .
+
+fac:trieste-port a rr:Facility ;
+    rdfs:label "Port of Trieste, Campo Marzio"@en ;
+    rr:uopid "IT03471" ;
+    rr:kind rr:Transloading ;
+    rr:handlesGauge gauge:30 ;
+    dct:source <https://www.porto.trieste.it/> .

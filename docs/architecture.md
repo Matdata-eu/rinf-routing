@@ -143,8 +143,23 @@ build's `SCHEMA_VERSION` (`network/build.py`, `rr:schemaVersion`): a network bui
 another one is rebuilt by the next refresh, so a deploy that changes what the build writes
 reaches a running server without new data (#171). **Bump `SCHEMA_VERSION` in every PR that
 changes what the build materialises** (edges and their attributes, the rule data, derived facts,
-the networks). Errors
+the networks, `data/facilities.ttl`). Errors
 reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
+
+**Facilities (ADR 0015, #205).** The build reads the curated facilities from `RR_FACILITIES_PATH`
+(the image's `/app/data/facilities.ttl`, else the checkout's `data/facilities.ttl`), finds the
+operational points of the environment with each facility's `rr:uopid`, and writes the
+facilities with `rr:atOperationalPoint` (every version of the point) into the graph
+`http://w3id.org/rinf-routing/graph/facilities` of `net-{env}` (`network/facilities.py`). A
+missing or broken file and an unmatched UOPID are warnings in the log and in the build report
+(`facilities.unmatched`), never a failed build. The acceptance stack points the variable at
+Fixtureland's own file.
+**IM operating languages (ADR 0016, #234).** `data/im-languages.ttl` (`RR_IM_LANGUAGES_PATH`)
+lists per country, or per IM where one differs, the languages a driver needs for safety
+communication: any one of them at CEFR B1 unless the entry says otherwise (Directive
+2007/59/EC Annex VI as amended by (EU) 2016/882). `rinf_routing.im_languages.required(im,
+country)` reads it for the driver cover. Each entry carries `rr:checked`, false until it was
+checked against the IM's Network Statement.
 
 **Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
 `pgr:rules <http://w3id.org/rinf-routing/graph/rules>` and `pgr:focus "c_track"`. The profile is
