@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: the Reporter reads and evaluates each track once for all the plans of a search, reads
+  the curated graph alone, and parses repeated rule data once. Antwerp to Milan on PROD: report
+  6.8 s to about 3.2 s. Finding datasets are read in batches, side by side with the datasets used,
+  and fail soft (#275).
 - Web: the CSV and GeoJSON exports keep stable codes and English column names whatever the
   language of the screens (network `micro`/`sol`/`border`/`connector`, `yes`/`no`); the compare
   CSV's first rows are `best_plan_level` and `best_plan_length_km` (#278; docs/exports.md).
