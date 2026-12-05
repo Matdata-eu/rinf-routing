@@ -90,3 +90,29 @@ test('plan exports: the print view holds the plan, the train and the data, in li
   await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
   await expect(sheet).toHaveCount(1);
 });
+
+test('plan exports: the files hold the same codes and values whatever the language (#278)', async ({ browser }) => {
+  const files = async (lang: string | null) => {
+    const page = await browser.newPage();
+    if (lang) await page.addInitScript((l) => localStorage.setItem('rr.lang', l), lang);
+    await mockPlanner(page);
+    await page.goto('/#screen=plans&env=uat&from=op:BE00ANR&to=op:IT00MIS&acc=B,C&trn=Container+train+600+m+(example)');
+    await page.locator('.plan-card a.more').nth(1).click();
+    const buttons = page.locator('.exports button');
+    const get = async (i: number) => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), buttons.nth(i).click()]);
+      return readFile((await dl.path())!, 'utf8');
+    };
+    const out = { csv: await get(1), geo: JSON.parse(await get(2)).features };
+    await page.close();
+    return out;
+  };
+  const english = await files(null);
+  const pseudo = await files('en-XA');
+  expect(pseudo.csv).not.toContain('⟦');
+  expect(pseudo.csv).toBe(english.csv);
+  expect(pseudo.geo).toEqual(english.geo);
+  // Codes, not words: the network level, yes/no, and an empty message on a pass row.
+  expect(english.csv).toMatch(/,(micro|sol|border|connector),[A-E],/);
+  expect(english.csv).toMatch(/,(yes|no),/);
+});
