@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the magnetic, eddy current and regenerative brake rules take whether the vehicles can
+  switch the brake off (new inputs `...BrakePrevention`, ERATV 4.7.4.x.2). A fitted vehicle that
+  cannot makes a failure technical (level E); one that can keeps it operational (C); without the
+  value the finding says brake isolation is not stated (rinf-atlas#156). Network schema 12.
 - Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
   longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
   require them (rinf-atlas#158). Network schema 9.

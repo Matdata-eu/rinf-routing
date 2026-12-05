@@ -228,6 +228,10 @@ rr:valueAlias a owl:ObjectProperty ; rdfs:domain compat:Rule ;
 rr:sameAs a owl:ObjectProperty ; rdfs:label "same as" ;
     rdfs:comment "In an rr:valueAlias: the track value the vehicle value stands for." .
 
+rr:technicalUnless a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range rr:Input ;
+    rdfs:label "technical unless" ;
+    rdfs:comment "A boolean rr:Input (rinf-atlas#156): a failure of the rule is rr:Technical and not derogable unless the train's value for the input is true; with no value the rule keeps its rr:category and its finding says the value is not stated. Only the vehicles fitted with what the rule is about count for the input (a value of the rule other than its rr:anyTrack choices); the train cannot prevent it when one of them says false, and that vehicle sets the finding. Read by the planner's evaluator; TripleTrail's tier filters keep the rule's declared category." .
+
 rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
     rdfs:label "missing reason" ;
     rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line): the finding is not applicable, with this reason (architect, #142). Ported from RINF Atlas (atlas:missingReason)." .
