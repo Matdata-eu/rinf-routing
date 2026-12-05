@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web follows the instance limits in `/api/meta` (#361): handovers and compared trains stop at
+  the limit, and driver analysis, printing and downloads leave the app when they are off. Each
+  says in one line that the full version has it. Without `limits` everything is offered.
 - Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
   a point with the reasons that stop the drivers there, and opens into its stretches; the table
   shows one cell per run of stretches with the same answer.

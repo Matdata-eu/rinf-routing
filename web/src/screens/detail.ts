@@ -14,6 +14,7 @@ import { isNoMap } from '../map/no-map';
 import { checkedOnlyNote, findingLevel, needsCheck, hm, km, NETWORK, placeOf, segFacts, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
 import { driverCoverPanel } from '../ui/driver-cover';
+import { driversOn, exportsOn, noteDrivers, noteExports } from '../state/limits';
 import { printSheet } from '../ui/print-sheet';
 import { download, exportName, planCsv, planGeoJson } from '../state/plan-export';
 import { routebookLink } from '../state/routebook-link';
@@ -205,6 +206,7 @@ export const detailScreen: ScreenDef = {
         data: env?.data_version ? t('detail.dataVersion', { env: env.label, version: env.data_version }) : t('detail.data', { env: env?.label ?? store.get().env.toUpperCase() }),
         ruleLabel, setBy: (f, leg) => setBy(f, req, leg), actions,
       });
+      if (!exportsOn()) makeSheet = null; // a demo prints no report sheet either
       const printBtn = h('button', { type: 'button', class: 'btn small' }, t('detail.print'));
       printBtn.addEventListener('click', async () => {
         printBtn.disabled = true;
@@ -225,10 +227,12 @@ export const detailScreen: ScreenDef = {
       // The same route in RINF Routebook (rinf-routebook#55): only the route and the environment travel.
       const rbHref = routebookLink(env?.routebook_url, store.get().env, plan);
       const rbLink = rbHref ? h('a', { class: 'btn small routebook-link', href: rbHref, target: '_blank', rel: 'noopener', title: t('detail.routebookTitle') }, t('detail.routebook')) : null;
-      head.append(h('div', { class: 'row exports', role: 'group', 'aria-label': t('detail.exports') }, printBtn, csvBtn, geoBtn, rbLink));
+      head.append(exportsOn()
+        ? h('div', { class: 'row exports', role: 'group', 'aria-label': t('detail.exports') }, printBtn, csvBtn, geoBtn, rbLink)
+        : h('div', {}, rbLink ? h('div', { class: 'row exports' }, rbLink) : null, noteExports()));
 
       const data = dataPanel(plan, res, req);
-      const drivers = driverCoverPanel(plan, req, { onDriversScreen: () => store.set({ screen: 'drivers' }) });
+      const drivers = driversOn() ? driverCoverPanel(plan, req, { onDriversScreen: () => store.set({ screen: 'drivers' }) }) : h('div', { class: 'cover' }, noteDrivers());
       const tabs = tablist([[t('detail.tabFindings', { n: nFindings }), findings], [t('detail.tabData'), data], [t('detail.tabDrivers'), drivers]]);
       body.replaceChildren(head, tabs);
 

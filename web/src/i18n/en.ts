@@ -810,6 +810,11 @@ export const en = {
   'net.checkingShort': 'Checking the network',
 
   // Compare trains (src/screens/compare.ts)
+  'limit.handovers': '{n, plural, =0 {This demo plans without handovers.} one {This demo plans with at most one handover.} other {This demo plans with at most # handovers.}} The full version allows more.',
+  'limit.compare': 'This demo compares at most {n} trains. The full version compares more.',
+  'limit.compareOff': 'Comparing trains is in the full version, not in this demo.',
+  'limit.drivers': 'Driver analysis is in the full version, not in this demo.',
+  'limit.exports': 'Printing and downloads are in the full version, not in this demo.',
   'cmp.back': '← Plans',
   'cmp.title': 'Compare trains',
   'cmp.planScreen': 'Plan screen',

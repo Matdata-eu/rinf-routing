@@ -171,6 +171,11 @@ something is missing.
 | Driver analysis (`RR_DRIVERS`) | on | 403 when 0, before the body is read |
 | Downloads in the web app (`RR_EXPORTS`) | on | The web app hides them when 0. The planner has no export endpoint. |
 
+The web app keeps to them (`web/src/state/limits.ts`): the handover picker and the compare screen
+stop at the limit, and driver analysis, printing and the CSV and GeoJSON downloads are left out.
+Each place says in one line that the full version has it. Exporting your own trains and drivers
+stays, since that is your data, not a result.
+
 ## Reporter cache
 
 The Reporter keeps, per environment and until the network is rebuilt, the rule data of the tracks
