@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: current limitation is not applicable to a train with own traction on a track without
+  a contact line, like the other contact line rules, and a maximum train current of 0 A counts
+  as no value (rinf-atlas#159). Network schema 11.
 - Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
   minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
   `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`
