@@ -1,6 +1,153 @@
 {
  "components": {
   "schemas": {
+   "Change": {
+    "additionalProperties": false,
+    "description": "What differs from today along a plan for another date (#294).",
+    "properties": {
+     "element": {
+      "description": "The track or section of line on the plan's date (closed: today's)",
+      "title": "Element",
+      "type": "string"
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the rule's key",
+      "title": "Key"
+     },
+     "kind": {
+      "description": "new: not valid today in any version; changed: another version is valid today and a rule reads another value or gives another result; closed: on today's shortest route, not valid on the date",
+      "enum": [
+       "new",
+       "changed",
+       "closed"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "leg": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Index of the plan's leg; none for closed",
+      "title": "Leg"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the rule's result on the date",
+      "title": "Result"
+     },
+     "segment": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Segment.index within the leg; none for closed",
+      "title": "Segment"
+     },
+     "today_element": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the version valid today",
+      "title": "Today Element"
+     },
+     "today_result": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the rule's result today",
+      "title": "Today Result"
+     },
+     "today_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the infrastructure value today",
+      "title": "Today Value"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "First day the element is valid (inclusive)",
+      "title": "Valid From"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "closed: last day the element is valid (inclusive)",
+      "title": "Valid Until"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "changed: the infrastructure value on the date",
+      "title": "Value"
+     }
+    },
+    "required": [
+     "kind",
+     "element"
+    ],
+    "title": "Change",
+    "type": "object"
+   },
    "ChangeDate": {
     "additionalProperties": false,
     "properties": {
@@ -1846,6 +1993,14 @@
    "JourneyResponse": {
     "additionalProperties": false,
     "properties": {
+     "closed_today": {
+      "description": "For a date other than today: elements of today's shortest route that are not valid on the date (#294)",
+      "items": {
+       "$ref": "#/components/schemas/Change"
+      },
+      "title": "Closed Today",
+      "type": "array"
+     },
      "datasets": {
       "description": "The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
       "items": {
@@ -2523,6 +2678,14 @@
    "Plan": {
     "additionalProperties": false,
     "properties": {
+     "changes": {
+      "description": "For a date other than today: what along the plan is new or changed since today (#294)",
+      "items": {
+       "$ref": "#/components/schemas/Change"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
      "constraint_cost": {
       "anyOf": [
        {

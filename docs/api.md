@@ -114,6 +114,21 @@ points the plans pass, with their title and `published` (ERA's modification date
 Atlas records them; without worker records the label is the graph's code and `published` is
 empty.
 
+**What differs from today** (#294). For a `date` other than today, each plan's `changes` lists
+what along it differs from today's network, by leg and segment:
+- `new`: an element (track or section of line) that is not valid today in any version, with
+  `valid_from`.
+- `changed`: another version of the element, sharing its `era:canonicalURI`, is valid today
+  (`today_element`), and a rule reads another value or gives another result on the two
+  versions. The change has the rule `key`, `value` and `today_value`, and `result` and
+  `today_result`. A new version with the same values (Germany's yearly republication) is not
+  listed.
+
+`closed_today` lists the elements of today's shortest route (tier 5, the main train) that are not
+valid on the date in any version, with `valid_until`. The plans cannot show them because they
+avoid them. Both lists are empty for today. If TripleTrail fails while they are read, they stay
+empty and `timings_ms` has `changes_failed`. `timings_ms.changes` is their time.
+
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
 

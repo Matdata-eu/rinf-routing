@@ -168,7 +168,7 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
     try:
-        resp = await search.search(req, *_engine(), staging=_staging())
+        resp = await search.search(req, *_engine(), staging=_staging(), changes=search.Changes(app.state.tt))
         stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
         found = [f for plan in resp.plans for leg in plan.legs for seg in leg.segments for f in seg.findings]
         tt = app.state.tt

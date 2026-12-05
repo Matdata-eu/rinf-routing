@@ -56,6 +56,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Journeys: a plan for a date other than today lists what along it differs from today (#294).
+  `new` covers elements not valid today. `changed` covers a version valid today on which a rule
+  reads another value, with both values. The response's `closed_today` lists the elements of
+  today's shortest route that are gone on the date. Versions are matched by `era:canonicalURI`,
+  so Germany's yearly republication counts as unchanged. FX-15 checks the new section.
 - Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
   search; further trains are reported along the main train's candidate routes, and the response
   names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422

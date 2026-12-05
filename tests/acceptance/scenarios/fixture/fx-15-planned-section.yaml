@@ -8,3 +8,7 @@ expect:
   best: {level: B, route: [FXA, FXB, FXC, FXX], length_km: 30}   # B: Bravo-Charlie has no gauging profile
   findings:
     - {rule: gaugingProfile, result: unknown, at: [FXB, FXC]}
+  # #294: the plan for 2099 says the section is new since today
+  changes:
+    - {kind: new, element: sol-C-X}
+    - {kind: new, element: track-C-X}
