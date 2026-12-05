@@ -167,6 +167,7 @@ jobs:
         if: steps.token.outputs.present == 'true'
         env:
           RR_URL: http://127.0.0.1:8090
+          RR_WARMUPS: "6"   # at least the planner's 4 workers, each with its own cache (#365)
           RR_MILESTONE: ${{ inputs.milestone || vars.RR_MILESTONE }}   # milestones not listed are expected failures (docs/qa)
           RR_DATASETS: ${{ inputs.datasets || 'prod' }}
         run: |
