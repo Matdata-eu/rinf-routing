@@ -4,6 +4,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- The rules, the rr: vocabulary, its shapes, the rule cases and the authoring guide now live in
+  the public repository Matdata-eu/rinf-routing-rules (CC BY 4.0). This repository vendors a
+  tagged version (`scripts/sync-rules.sh`, pinned in `rules/PIN`), and CI fails when the copy
+  differs from the pin (#440).
+
 ### Added
 - Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
   a point with the reasons that stop the drivers there, and opens into its stretches; the table
