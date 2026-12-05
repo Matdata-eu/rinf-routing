@@ -64,6 +64,46 @@ test('network: a section shows why it has its level', async ({ page }) => {
   await expect(box).toBeHidden();
 });
 
+test('network: sections in view open their findings from the keyboard (#397)', async ({ page }) => {
+  const asked = await setup(page);
+  await expect(page.getByText('6 sections in view for')).toBeVisible();
+  const list = page.getByRole('list', { name: 'Sections in view' });
+  // One entry per track, lowest level first; the section without a track has nothing to check.
+  await expect(list.getByRole('button')).toHaveText([/E · .*Track alpha-bravo/, /C · .*Track echo-foxtrot/, /B · .*Track delta-echo/, /A · .*Track (bravo-charlie|charlie-delta)/, /A · .*Track (bravo-charlie|charlie-delta)/]);
+  const first = list.getByRole('button', { name: /alpha-bravo/ });
+  await first.focus();
+  await page.keyboard.press('Enter');
+  const box = page.locator('.net-edge');
+  const title = box.getByRole('heading', { name: 'Track alpha-bravo' });
+  await expect(title).toBeFocused();
+  await expect(box.getByText('The track gauge is 1668 mm; the train needs 1435 mm.')).toBeVisible();
+  await expect(first).toHaveAttribute('aria-current', 'true');
+  expect(asked.find((a) => a.path === '/api/network/edge')!.body).toMatchObject({ id: 'urn:fx:track/alpha-bravo' });
+  // Closing the findings brings focus back to the entry that opened them.
+  await page.keyboard.press('Tab');
+  await expect(box.getByRole('button', { name: 'Close section details' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(box).toBeHidden();
+  await expect(first).toBeFocused();
+  await expect(first).not.toHaveAttribute('aria-current');
+  // The level filter applies to the list too.
+  await page.getByLabel(/^E · Not compatible/).uncheck();
+  await expect(list.getByRole('button', { name: /alpha-bravo/ })).toHaveCount(0);
+  await expect(list.getByRole('button')).toHaveCount(4);
+});
+
+test('network: a long list of sections shows ten, then more on request', async ({ page }) => {
+  const base = LEVELS.features[0];
+  const many = { ...LEVELS, features: Array.from({ length: 25 }, (_, i) => ({ ...base, id: `urn:fx:track/t${i}`, properties: { ...base.properties, track: `urn:fx:track/t${i}` } })) };
+  await setup(page, { status: 200, json: many });
+  const list = page.getByRole('list', { name: 'Sections in view' });
+  await expect(list.getByRole('button')).toHaveCount(10);
+  await page.getByRole('button', { name: 'Show 15 more' }).click();
+  await expect(list.getByRole('button')).toHaveCount(25);
+  await expect(list.getByRole('button').nth(10)).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Show \d+ more$/ })).toBeHidden();
+});
+
 test('network: two clicks on the map plan a journey between them', async ({ page }) => {
   await setup(page);
   await expect(page.getByText('6 sections in view for')).toBeVisible();
