@@ -24,6 +24,8 @@ export interface ParamPath {
   /** Multiply the ERA property's value by this for the value in the rule's unit (axle load: kg to
    *  t, 0.001); none when the units are the same (VehicleParam.era_factor, #143). */
   era_factor?: number | null;
+  /** How vehicles combine (VehicleParam.combine_by): also which of a value's nested ERATV values counts. */
+  combine_by?: string;
 }
 
 const tidy = (n: number, p: ParamPath) => (p.datatype === 'integer' ? Math.round(n) : Math.round(n * 1e9) / 1e9);

@@ -50,15 +50,17 @@ export function eratvValues(ttl: string, params: ParamPath[], configuration: str
     let found = override.get(p.path) ?? objs(vt, p.path);
     if (!found.length) found = mine.flatMap((s) => objs(s.cps, p.path));
     // A value one node further (the meta gives a path's last step): the declared stopping
-    // distance sits on the type's braking profiles, one per load condition (#348); a number
-    // found there takes the longest, as the rule combines vehicles (rr:Max).
-    let nested = false;
+    // distance sits on the type's braking profiles, one per load condition (#348). Which of them
+    // counts follows the param's combine_by: min the smallest; intersection what every node
+    // states; all true only if every node says so; max, and the ways vehicles add up (sum,
+    // ratio, spacing, which say nothing about one vehicle's own values), the largest.
+    let nested: Term[][] | null = null;
     if (!found.length) {
       // (not into the parameter sets of other configurations)
       const via = (s: Term) => (index.get(key(s)) ?? []).flatMap((tr) =>
-        tr[2].t === 'lit' || tr[1].v === `${ERA}configDependentParameter` ? [] : objs(tr[2], p.path));
-      found = [vt, ...mine.map((s) => s.cps)].flatMap(via);
-      nested = found.length > 0;
+        tr[2].t === 'lit' || tr[1].v === `${ERA}configDependentParameter` ? [] : [objs(tr[2], p.path)]).filter((x) => x.length);
+      nested = [vt, ...mine.map((s) => s.cps)].flatMap(via);
+      found = nested.flat();
     }
     if (!found.length) continue;
     const one = (o: Term): string | number | boolean | null => {
@@ -66,9 +68,20 @@ export function eratvValues(ttl: string, params: ParamPath[], configuration: str
       if (p.datatype === 'decimal' || p.datatype === 'integer') { const n = Number(o.v); return Number.isFinite(n) ? fromEra(n, p) : null; }
       return o.v;
     };
-    const list = [...new Set(found.map(one).filter((x) => x !== null))];
+    const valuesOf = (ts: Term[]) => [...new Set(ts.map(one).filter((x) => x !== null))];
+    let list = valuesOf(found);
+    if (nested?.length && p.combine_by === 'intersection') {
+      const per = nested.map((ts) => new Set(valuesOf(ts)));
+      list = list.filter((x) => per.every((set) => set.has(x)));
+    }
     if (!list.length) continue;
-    if (nested && !p.multiple && list.every((x) => typeof x === 'number')) { values[p.key] = Math.max(...(list as number[])); continue; }
+    if (nested?.length && !p.multiple) {
+      if (list.every((x) => typeof x === 'number')) {
+        values[p.key] = p.combine_by === 'min' ? Math.min(...(list as number[])) : Math.max(...(list as number[]));
+        continue;
+      }
+      if (list.every((x) => typeof x === 'boolean') && p.combine_by === 'all') { values[p.key] = list.every(Boolean); continue; }
+    }
     values[p.key] = (p.multiple ? list : list[0]) as Values[string];
   }
   return values;

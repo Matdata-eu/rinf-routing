@@ -117,3 +117,24 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
   expect(out.b).toEqual({ emergencyStoppingDistance: 1500 });
   expect(out.none).toEqual({});
 });
+
+test('a nested value follows the param’s combine_by', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async (mod) => {
+    const { eratvValues } = await import(mod);
+    const ERA = 'http://data.europa.eu/949/';
+    const ttl = `PREFIX era: <${ERA}>
+<${ERA}vehicleTypes/x> a era:VehicleType ;
+  era:profile [ era:distance 980 ; era:current 300 ; era:fits <${ERA}a>, <${ERA}b> ; era:ok true ] ,
+    [ era:distance 1040 ; era:current 500 ; era:fits <${ERA}b> ; era:ok false ] .`;
+    const p = (key: string, combine_by: string, datatype = 'decimal', multiple = false) =>
+      ({ key, path: `${ERA}${key}`, datatype, multiple, combine_by });
+    return {
+      all: eratvValues(ttl, [p('distance', 'max'), p('current', 'sum'), p('fits', 'intersection', 'concept', true), p('ok', 'all', 'boolean')], null),
+      min: eratvValues(ttl, [p('distance', 'min')], null),
+    };
+  }, '/src/state/eratv-values.ts');
+  // sum says how vehicles add up, not one vehicle's own values: the largest
+  expect(out.all).toEqual({ distance: 1040, current: 500, fits: ['http://data.europa.eu/949/b'], ok: false });
+  expect(out.min).toEqual({ distance: 980 });
+});
