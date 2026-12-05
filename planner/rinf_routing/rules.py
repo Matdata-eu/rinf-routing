@@ -75,6 +75,9 @@ class Rule:
     input_kind: str = "number"  # an rr:Input with rr:option carries choices (terms)
     # rr:notApplicableWhen: (input key, value) pairs that make the rule not concern the train
     not_applicable_when: tuple[tuple[str, str], ...] = ()
+    # rr:notApplicableWhen [ rr:rule ... ]: keys of rules that, where they give pass or fail on a
+    # track, make this rule not applicable there (line category instead of axle load, rinf-atlas#166)
+    judged_by: tuple[str, ...] = ()
     boolean_input: bool = False  # an rr:Input with rr:datatype xsd:boolean
     # rr:technicalUnless: the key of a boolean input; when the train says false, a failure of this
     # rule is technical, not its declared category (a brake it cannot switch off, rinf-atlas#156)
@@ -222,7 +225,16 @@ def parse_rules(g: Graph) -> list[Rule]:
                 input_kind="terms" if s in inputs and (s, RR.option, None) in g else "number",
                 not_applicable_when=tuple(
                     sorted(
-                        (str(g.value(n, RR.key)), str(g.value(n, RR.value))) for n in g.objects(s, RR.notApplicableWhen)
+                        (str(g.value(n, RR.key)), str(g.value(n, RR.value)))
+                        for n in g.objects(s, RR.notApplicableWhen)
+                        if g.value(n, RR.rule) is None
+                    )
+                ),
+                judged_by=tuple(
+                    sorted(
+                        str(g.value(r, RR.key))
+                        for n in g.objects(s, RR.notApplicableWhen)
+                        if (r := g.value(n, RR.rule)) is not None
                     )
                 ),
                 boolean_input=s in inputs and _one(g, s, RR.datatype) == XSD.boolean,

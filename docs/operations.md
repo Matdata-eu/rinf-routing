@@ -203,6 +203,71 @@ Budget per server class, for one user with a warm TripleTrail, measured from out
 The first request after TripleTrail starts is not in the budget: the acceptance scenarios send
 an untimed warm-up first.
 
+## Public instance (#393)
+
+What faces the internet is the web container's nginx on `RR_PORT`. Everything else listens on
+127.0.0.1 (TripleTrail on `RR_TRIPLETRAIL_PORT`, the planner on `RR_PLANNER_PORT`) or not at all
+(the worker), so reach those from the host only, or through an SSH tunnel. nginx passes `/api/`
+to the planner and TripleTrail's read-only map API (`/tt/{prod,uat}/{tiles,ogc,describe}` and
+its UI files); every other `/tt/` path is 404.
+
+**Headers.** Every answer of the app carries a Content-Security-Policy, `X-Content-Type-Options`,
+`Referrer-Policy`, `Permissions-Policy` and `X-Robots-Tag` (`web/security-headers.conf`). The
+policy allows this origin, the OpenStreetMap and OpenRailwayMap raster tiles, MapLibre's blob
+worker and the one inline script of `index.html` by its hash; `frame-ancestors 'none'` keeps the
+app out of other sites' frames. If that script changes, update its hash in the policy
+(`planner/tests/test_web_security.py` fails until then). TripleTrail's describe pages get the same
+headers without the policy, plus `X-Frame-Options: DENY` (`web/security-headers-tt.conf`).
+`Strict-Transport-Security` (one year) is sent only over TLS: when nginx itself serves HTTPS, or
+when a TLS proxy in front sets `X-Forwarded-Proto: https`. The nginx version is not shown.
+
+**nginx limits.** Bodies over 1 MiB get 413 before they reach the planner. Per client address,
+`/api/` takes `RR_NGINX_API_RATE` requests a second (default 5, burst 20) and the map API
+`RR_NGINX_TILE_RATE` (default 50, burst 200, since a map pan asks for dozens of tiles); more get
+429. This comes on top of the planner's own limit per worker (above). The fixture and staging
+stacks raise both rates, since all their tests come from one address. Behind another proxy, set
+nginx's `real_ip` module first, or every visitor shares that proxy's address.
+
+**Checking a running stack.** `deploy/check-hardening.sh [URL] [--no-rate-limit]` checks the
+headers, the refused paths and methods, the public `timeout` argument, the body limit and (unless
+told not to) the API rate limit. The acceptance and staging workflows run it.
+
+**Health and restarts.** Every service restarts unless stopped. TripleTrail's health check is
+`tripletrail health` (`/$/ready`), the planner's `/healthz`, the web container's a request for
+`/`, and the worker's whether it reaches TripleTrail. The planner and the worker start once
+TripleTrail is healthy. `docker compose ps` shows the health of each.
+
+## Backup and restore
+
+The data lives in two volumes: `tripletrail` (every dataset: the ERA graphs, the routing
+networks, the app's own state in `routing`) and `worker` (the worker's download cache). All of it
+can be rebuilt: the worker reloads the ERA graphs (hours for PROD and UAT), and the planner then
+rebuilds each network (10 to 15 minutes for PROD). A backup saves that time and keeps the network
+versions in `routing`; the worker volume needs none.
+
+Back up with TripleTrail stopped, so the store's files are consistent:
+
+```sh
+docker compose stop planner worker tripletrail
+docker run --rm -v rinf-routing_tripletrail:/data:ro -v "$PWD":/backup alpine \
+  tar czf /backup/tripletrail-$(date +%F).tgz -C /data .
+docker compose start tripletrail worker planner
+```
+
+Restore into a stopped stack (this replaces the volume's contents):
+
+```sh
+docker compose stop planner worker tripletrail
+docker run --rm -v rinf-routing_tripletrail:/data -v "$PWD":/backup alpine \
+  sh -c 'rm -rf /data/* && tar xzf /backup/tripletrail-2026-12-05.tgz -C /data'
+docker compose up -d
+```
+
+The volume name is `<project>_tripletrail`; the project is `rinf-routing` unless `COMPOSE_PROJECT_NAME`
+says otherwise (`docker volume ls`). A store from an older TripleTrail can be brought up to the
+running version with `tripletrail store`, and the planner rebuilds a network whose
+`SCHEMA_VERSION` is older than its own after it starts.
+
 ## Threat model
 
 What the planner exposes and how it is protected. Reviewed for #289.
@@ -216,6 +281,8 @@ What the planner exposes and how it is protected. Reviewed for #289.
 | Personal data leaks (drivers, trains) | Drivers stay in the browser and are sent for one analysis. Logs and metrics carry no request fields (see Logs; tested). |
 | TripleTrail's update token leaks | It is only sent as a bearer header from the planner, never logged or returned. TripleTrail is not published by nginx except its tiles, OGC and describe paths. |
 | Operational endpoints are reached from outside | `/healthz`, `/readyz` and `/metrics` are outside `/api/`, and nginx serves only `/api/`. |
+| The app is framed, or a script injected into it runs | Content-Security-Policy with `frame-ancestors 'none'`, only this origin's scripts plus the hashed inline one, and `X-Content-Type-Options: nosniff` (#393). |
+| One address floods the API or the map API | nginx's rate limits per address (`RR_NGINX_API_RATE`, `RR_NGINX_TILE_RATE`), before the planner's own (#393). |
 | An uploaded ERATV file is trusted | Uploads are marked `source: upload` and never answer a lookup (eratv.py). |
 | Memory grows with what clients send | The Reporter's label cache is capped (50,000 concepts). |
 

@@ -73,8 +73,11 @@ ROUTING_DATASET = "routing"
 # 20: #316 declared emergency stopping distance (rr:declaredFrom) in the rules graph;
 # 21: #349 braked mass inputs and rr:BrakedMassPercentage in the rules graph
 # 22: #349 redesign: entered stopping distance inputs replace the braked mass ones
-# 23: rinf-atlas#212 standstill current rule data (era:maxCurrentStandstillPantograph)
-SCHEMA_VERSION = 23
+# 23: rinf-atlas#166 rr:notApplicableWhen [ rr:rule ] on axle load in the rules graph
+# 24: rinf-atlas#213 snow, ice and hail rule (era:hasSevereWeatherConditions rule data)
+# 25: rinf-atlas#214 hot axle box rule data, booleans copied in canonical form
+# 26: rinf-atlas#212 standstill current rule data (era:maxCurrentStandstillPantograph)
+SCHEMA_VERSION = 26
 
 
 @dataclass

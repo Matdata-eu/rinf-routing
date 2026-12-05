@@ -15,7 +15,9 @@ above the numbers measured when it was set.
   - MapLibre's worker.
 - **Lighthouse** (mobile: Moto G Power, slow 4G, 4× CPU slowdown, simulated throttling) on
   Plan, Plans, Plan detail and the Network view. It records the performance score, Largest
-  Contentful Paint, Total Blocking Time and Cumulative Layout Shift. Each screen runs up to three
+  Contentful Paint, Total Blocking Time, Cumulative Layout Shift, and the **first load**: everything a
+  first-time visitor downloads for that screen, compressed (Lighthouse's total byte weight; base map
+  tiles are left out, #396). Each screen runs up to three
   times (`PERF_RUNS`) and the best value of each metric counts: a busy runner only adds time,
   so the best run is the steadiest measure (#329; with the median, Plan detail once scored 50 and
   failed unrelated PRs). A screen stops after the first run that is within budget.
@@ -41,8 +43,10 @@ the budget was set:
 | Plan detail | 58 | 5.5 s | 908 ms | 0.045 |
 | Network | 80 | 2.6 s | 532 ms | 0.027 |
 
-The budget allows score ≥ 45, LCP ≤ 7 s, TBT ≤ 2000 ms and CLS ≤ 0.1 (Google's "good"
-threshold). TBT gets the most room, about twice the worst screen: simulated throttling scales
+The budget allows score ≥ 45, LCP ≤ 7 s, TBT ≤ 2000 ms, CLS ≤ 0.1 (Google's "good"
+threshold) and a first load of at most 680 kB. The first load measured 618 kB on Plan, Plans and
+Network and 630 kB on Plan detail (December 2026, locally): about 350 kB of JavaScript (of which
+MapLibre is about 300 kB), MapLibre's worker 148 kB, two fonts 126 kB and the CSS 18 kB. TBT gets the most room, about twice the worst screen: simulated throttling scales
 what the host measured, so a slower runner reads higher (a local run at benchmark index 1650 had
 Plans at 1817 ms). LCP depends on which element Lighthouse picks: on Plan and Plans in CI it is the
 panel text, on Plan detail the map. Locally (Chrome 158) the LCP is 5.2 to 5.5 s on every screen.
@@ -75,7 +79,10 @@ the bytes. Lower it when an improvement lands, so the gain is kept.
 - On a phone, nothing jumps while the page loads. The side panel has a fixed height above the
   map. The PROD/UAT switch and the data version have their room before `/api/meta` answers. A
   link to UAT shows its notice from the first paint.
-- nginx caches the hashed files in `/assets/` for a year.
+- nginx caches the hashed files in `/assets/` for a year (`immutable`), and serves `index.html`
+  with `no-cache`, so a browser revalidates it on each visit and picks up a new release at once.
+- The two fonts the first screen draws with (IBM Plex Sans Regular and SemiBold) are preloaded
+  (`plugins/preload-fonts.ts`), so text does not first paint in the fallback font and shift.
 
 ## Known costs
 

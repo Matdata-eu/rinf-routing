@@ -62,12 +62,33 @@ ex:two a compat:Rule ; rr:key "twoFields" ; compat:edgePath ex:rec ;
 def test_a_sequence_gives_one_query_per_step():
     qs = rule_data.queries([(Step(ERA + "contactLineSystem"), Step(ERA + "energySupplySystem"))], (ERA + "Track",))
     track = f"VALUES ?kind {{ <{ERA}Track> }} ?x0 a ?kind ."
+    canon = "BIND(IF(isLiteral(?x{n}) && DATATYPE(?x{n}) = <http://www.w3.org/2001/XMLSchema#boolean>, IF(?x{n}, true, false), ?x{n}) AS ?v)"
     assert qs == [
-        f"CONSTRUCT {{ ?x0 <{ERA}contactLineSystem> ?x1 . }} WHERE {{ {track} ?x0 <{ERA}contactLineSystem> ?x1 . }}",
-        f"CONSTRUCT {{ ?x1 <{ERA}energySupplySystem> ?x2 . }} WHERE {{ {track} "
-        f"?x0 <{ERA}contactLineSystem> ?x1 . ?x1 <{ERA}energySupplySystem> ?x2 . }}",
+        f"CONSTRUCT {{ ?x0 <{ERA}contactLineSystem> ?v . }} WHERE {{ {track} ?x0 <{ERA}contactLineSystem> ?x1 . "
+        + canon.format(n=1)
+        + " }",
+        f"CONSTRUCT {{ ?x1 <{ERA}energySupplySystem> ?v . }} WHERE {{ {track} "
+        f"?x0 <{ERA}contactLineSystem> ?x1 . ?x1 <{ERA}energySupplySystem> ?x2 . " + canon.format(n=2) + " }",
     ]
     assert all(f"<{ERA}RunningTrack>" in q for q in rule_data.queries([(Step(ERA + "wheelSetGauge"),)]))
+
+
+def test_the_copy_writes_booleans_in_their_canonical_form():
+    """rinf-atlas#214: Austria writes "0"^^xsd:boolean and "1"; the copy writes false and true, so
+    TripleTrail's sh:in compares them with the profile's values."""
+    from rdflib import Graph, Literal, URIRef
+    from rdflib.namespace import XSD
+
+    data = Graph().parse(
+        data=f"""<urn:t> a <{ERA}RunningTrack> ; <{ERA}hasHotAxleBoxDetector> "1"^^<{XSD}boolean> .
+<urn:u> a <{ERA}RunningTrack> ; <{ERA}hasHotAxleBoxDetector> "0"^^<{XSD}boolean> .
+<urn:w> a <{ERA}RunningTrack> ; <{ERA}hasHotAxleBoxDetector> 7 .""",
+        format="turtle",
+    )
+    (q,) = rule_data.queries([(Step(ERA + "hasHotAxleBoxDetector"),)])
+    got = {(s, o) for s, _, o in data.query(q).graph}
+    p = {(URIRef("urn:t"), Literal(True)), (URIRef("urn:u"), Literal(False)), (URIRef("urn:w"), Literal(7))}
+    assert {(s, str(o), o.datatype) for s, o in got} == {(s, str(o), o.datatype) for s, o in p}
 
 
 def test_alternative_inverse_and_sub_rule_paths():

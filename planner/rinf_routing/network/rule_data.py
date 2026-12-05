@@ -22,7 +22,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from rdflib import RDF, Graph, Literal, Namespace, URIRef
+from rdflib import RDF, XSD, Graph, Literal, Namespace, URIRef
 from rdflib.collection import Collection
 
 from ..config import get_settings
@@ -57,6 +57,7 @@ class Step:
 
 Chain = tuple[Step, ...]
 
+XSD_BOOLEAN = "http://www.w3.org/2001/XMLSchema#boolean"
 # era:notApplicable: a RINF feature names the parameters that do not apply to it
 NOT_APPLICABLE = "http://data.europa.eu/949/notApplicable"
 
@@ -149,7 +150,10 @@ def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
                 if (extra := g.value(b, p)) is not None:
                     out.update(prefix + c for c in _alternatives(g, extra))
         for check in g.objects(rule, RR.checkPath):  # specific checks (rinf-atlas#162)
-            out.update(prefix + c for c in _alternatives(g, check))
+            at = [prefix + c for c in _alternatives(g, check)]
+            out.update(at)
+            for w in g.objects(rule, RR.checkWhere):  # read on what the check path reaches (#214)
+                out.update(c + a for c in at for a in _alternatives(g, g.value(w, RR.path)))
         for imp in g.objects(rule, RR.impliedValue):
             imply([prefix + c for c in _alternatives(g, g.value(imp, RR.path))], imp)
         for sel in g.objects(rule, COMPAT.selectBy):  # the cap is read beside the rule's path
@@ -195,6 +199,14 @@ def queries(
             pattern.insert(0, f"VALUES ?x{len(p)} {{ {' '.join(sorted(only[p]))} }}")
         if skip and p in skip:
             pattern.append(f"FILTER(?x{len(p)} NOT IN ({', '.join(sorted(skip[p]))}))")
+        if not p[-1].inverse:
+            # a boolean in its canonical form: Austria writes "0"^^xsd:boolean and "1", which
+            # TripleTrail's sh:in would not take for false and true (rinf-atlas#214)
+            n = len(p)
+            pattern.append(
+                f"BIND(IF(isLiteral(?x{n}) && DATATYPE(?x{n}) = <{XSD_BOOLEAN}>, IF(?x{n}, true, false), ?x{n}) AS ?v)"
+            )
+            last = f"?x{n - 1} <{p[-1].predicate}> ?v ."
         out.append(f"CONSTRUCT {{ {last} }} WHERE {{ {' '.join(pattern)} }}")
     return out
 
@@ -251,7 +263,7 @@ class VehiclePath:
     requires: bool = False
     # rr:option: the train's value is a list of rr:choice IRIs, each accepting the track values
     # rr:matches and rr:maybe, or every value of the rule's options with rr:anyTrack true (None).
-    options: tuple[tuple[str, frozenset[str] | None], ...] = ()
+    options: tuple[tuple[str, frozenset[str | bool] | None], ...] = ()
     # compat:noneValue: a train whose values include one makes the rule not applicable (#103), so
     # the profile writes nothing for it and TripleTrail does not check it.
     none_values: frozenset[str] = frozenset()
@@ -265,6 +277,9 @@ class VehiclePath:
     # rr:notApplicableWhen: (input key, value) pairs; a train whose value for the key includes the
     # value is not concerned (a passenger train and the freight length), so nothing is written.
     not_applicable_when: tuple[tuple[str, str], ...] = ()
+    # rr:notApplicableWhen [ rr:rule ... ]: keys of other rules; a train with a value for one of them
+    # gets nothing for this rule, and the Reporter decides per track (line category, rinf-atlas#166)
+    judged_by: tuple[str, ...] = ()
     # rr:valueAlias: a vehicle value that stands for a track value (ERATV's axle counters is RINF's
     # wheel detector), so the profile writes the track value too.
     aliases: tuple[tuple[str, str], ...] = ()
@@ -280,7 +295,7 @@ class VehiclePath:
             return values
         return values + sorted(self.without_matches - {str(v) for v in values})
 
-    def option_values(self, choices: list) -> list[str]:
+    def option_values(self, choices: list) -> list[str | bool]:
         """The track values every picked choice accepts: the intersection of their sets, none
         when every choice accepts any track (the rule is then not checked). An unknown choice
         is a ValueError."""
@@ -293,14 +308,20 @@ class VehiclePath:
             sets.append(known[c])
         if all(m is None for m in sets):
             return []
-        return sorted(frozenset.intersection(*(every if m is None else m for m in sets)))
+        return sorted(frozenset.intersection(*(every if m is None else m for m in sets)), key=str)
 
 
-def _options(g: Graph, rule) -> tuple[tuple[str, frozenset[str] | None], ...]:
+def _options(g: Graph, rule) -> tuple[tuple[str, frozenset[str | bool] | None], ...]:
     out = []
     for o in g.objects(rule, RR.option):
         any_track = g.value(o, RR.anyTrack)
-        accepted = frozenset(str(x) for p in (RR.matches, RR.maybe) for x in g.objects(o, p))
+        # a boolean track value (severe weather, rinf-atlas#213) stays a boolean, so the profile
+        # writes it as xsd:boolean
+        accepted = frozenset(
+            x.toPython() if isinstance(x, Literal) and x.datatype == XSD.boolean else str(x)
+            for p in (RR.matches, RR.maybe)
+            for x in g.objects(o, p)
+        )
         out.append((str(g.value(o, RR.choice)), None if any_track is not None and any_track.toPython() else accepted))
     return tuple(sorted(out, key=lambda x: x[0]))
 
@@ -362,6 +383,7 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
                 any_of=str(a) if (a := g.value(rule, RR.anyOf)) is not None else None,
                 aliases=value_aliases(g, rule),
                 not_applicable_when=not_applicable_when(g, rule),
+                judged_by=judged_by(g, rule),
             )
     return out
 
@@ -370,10 +392,26 @@ def not_applicable_when(g: Graph, rule) -> tuple[tuple[str, str], ...]:
     """A rule's rr:notApplicableWhen pairs: (the input's rr:key, the value that excludes the train)."""
     out = []
     for n in g.objects(rule, RR.notApplicableWhen):
+        if g.value(n, RR.rule) is not None:
+            continue  # judged_by
         k, v = g.value(n, RR.key), g.value(n, RR.value)
         if k is None or v is None:
             raise UnsupportedPath(f"{rule}: rr:notApplicableWhen needs rr:key and rr:value")
         out.append((str(k), str(v)))
+    return tuple(sorted(out))
+
+
+def judged_by(g: Graph, rule) -> tuple[str, ...]:
+    """The rr:key of each rule named by rr:notApplicableWhen [ rr:rule ... ]."""
+    out = []
+    for n in g.objects(rule, RR.notApplicableWhen):
+        other = g.value(n, RR.rule)
+        if other is None:
+            continue
+        key = g.value(other, RR.key)
+        if key is None:
+            raise UnsupportedPath(f"{rule}: rr:notApplicableWhen names {other}, which has no rr:key")
+        out.append(str(key))
     return tuple(sorted(out))
 
 
