@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: the braking distance adds the distance run during the brake response time (new input
+  `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
+  gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
+  a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
 - Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
   minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
   `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`
