@@ -63,6 +63,9 @@ class Reporter:
     def __init__(self):
         self.calls = []
 
+    async def sections(self, env, elements):
+        return {}
+
     async def report(self, env, r, t):
         self.calls.append(t.id)
         out = {}

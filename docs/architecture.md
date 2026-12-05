@@ -146,6 +146,13 @@ changes what the build materialises** (edges and their attributes, the rule data
 the networks). Errors
 reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
 
+**IM operating languages (ADR 0016, #234).** `data/im-languages.ttl` (`RR_IM_LANGUAGES_PATH`)
+lists per country, or per IM where one differs, the languages a driver needs for safety
+communication: any one of them at CEFR B1 unless the entry says otherwise (Directive
+2007/59/EC Annex VI as amended by (EU) 2016/882). `rinf_routing.im_languages.required(im,
+country)` reads it for the driver cover. Each entry carries `rr:checked`, false until it was
+checked against the IM's Network Statement.
+
 **Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
 `pgr:rules <http://w3id.org/rinf-routing/graph/rules>` and `pgr:focus "c_track"`. The profile is
 written by `engine/stopgap/profiles.py` (until tripletrail#942): an `rr:TrainProfile` holding only

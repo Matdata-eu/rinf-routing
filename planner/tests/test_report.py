@@ -124,3 +124,46 @@ def test_a_rule_that_does_not_apply_is_no_finding_of_the_segment():
         (["t:1", "t:2"], Level.A, []),
         (["t:3"], Level.B, ["current"]),
     ]
+
+
+class _GraphTT:
+    """A TripleTrail stand-in that answers SELECT from an rdflib graph."""
+
+    def __init__(self, ttl: str):
+        from rdflib import Graph
+
+        self.g = Graph().parse(data=ttl, format="turtle")
+        self.queries = []
+
+    async def select(self, dataset, query, timeout=None):
+        self.queries.append(dataset)
+        return [{str(k): str(v) for k, v in row.asdict().items()} for row in self.g.query(query)]
+
+
+async def test_sections_of_tracks_and_sections_with_their_national_lines():
+    """#211: hasPart (every country) or isPartOf (some), a section of line as its own element,
+    a station track without section, the line number from era:nationalLine/era:lineId."""
+    from pathlib import Path
+
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+
+    ttl = """PREFIX era: <http://data.europa.eu/949/>
+PREFIX x: <http://x/>
+x:sol1 a era:SectionOfLine ; era:hasPart x:t1 ; era:nationalLine x:l1 .
+x:t2 era:isPartOf x:sol2 .
+x:sol2 a era:SectionOfLine ; era:nationalLine x:l2 .
+x:sol3 a era:SectionOfLine .
+x:op era:hasPart x:station .
+x:l1 era:lineId "6343" . x:l2 era:lineId "035000-1" .
+"""
+    tt = _GraphTT(ttl)
+    rules = (Path(__file__).resolve().parents[2] / "rules" / "rules.ttl").read_text()
+    reporter = StopgapReporter(tt, rules)
+    x = "http://x/"
+    got = await reporter.sections("prod", [x + "t1", x + "t2", x + "sol3", x + "station", "urn:rr:link:prod:1"])
+    assert got == {
+        x + "t1": ([x + "sol1"], ["6343"]),
+        x + "t2": ([x + "sol2"], ["035000-1"]),
+        x + "sol3": ([x + "sol3"], []),
+    }
+    assert tt.queries == ["prod"]
