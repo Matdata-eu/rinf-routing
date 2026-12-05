@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
+  SimpleMemory graph instead of rdflib's parser. Antwerp to Milan on PROD: about 3.6 s to 2.7 s (#285).
 - Journeys: the Reporter reads and evaluates each track once for all the plans of a search, reads
   the curated graph alone, and parses repeated rule data once. Antwerp to Milan on PROD: report
   6.8 s to about 3.2 s. Finding datasets are read in batches, side by side with the datasets used,
