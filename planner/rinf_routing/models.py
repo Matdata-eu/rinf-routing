@@ -814,7 +814,11 @@ class Environment(_Model):
 
 
 class Meta(_Model):
-    version: str
+    version: str = Field(description="The planner's release version")
+    api_version: str = Field(
+        description="The version of this API's contract (docs/api.md, Stability): stable endpoints change "
+        "only additively within a major version"
+    )
     demo: bool = Field(default=False, description="A public demo instance on public RINF data (RR_DEMO, #411)")
     environments: list[Environment]
     rules: list[RuleInfo]
