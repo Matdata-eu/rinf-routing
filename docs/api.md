@@ -78,6 +78,10 @@ class, scope, mitigations, help text and `vehicle`, the values the rule reads fr
   after the rule's own parameter (#124): the maximum speed under the load capability rules, the
   pantograph spacing under raised pantographs. An input is no rule of its own, so the same
   parameter can come under several rules: the editor shows one field per `key`.
+- `inputs`: the `rr:Input`s that no rule lists under `vehicle` (#349), as `VehicleParam`s in
+  `rr:order`, each with its `scope` and `order`: braked mass, braked mass percentage, brake
+  position, service and brake response time today. A choice (`rr:option`) lists its options in
+  `values`, in `sh:order`.
 
 The rules are read once; the code lists, labels and comments come from TripleTrail (the first
 environment's dataset) on the first request that reaches it. Until then the parameters come

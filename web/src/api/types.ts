@@ -469,6 +469,8 @@ export interface Meta {
   version: string;
   environments: Environment[];
   rules: RuleInfo[];
+  /** Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values. */
+  inputs?: VehicleParam[];
 }
 
 export type Mitigation = "other_route" | "special_permission" | "traction_change" | "transloading" | "exceptional_transport" | "replan_train" | "complete_data" | "specific_check";
@@ -767,6 +769,10 @@ export interface VehicleParam {
   comment?: string | null;
   /** Editor section, e.g. Gauge and dimensions, Energy, Signalling */
   group: string;
+  /** Meta.inputs only: the vehicles whose values make the train's (rr:scope) */
+  scope?: string | null;
+  /** Meta.inputs only: rr:order, lowest first */
+  order?: number | null;
 }
 
 export type VehicleRole = "leading_cab" | "pantograph_raised";

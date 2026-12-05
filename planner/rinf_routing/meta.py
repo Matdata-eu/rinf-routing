@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from rdflib import Graph, Literal, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import RDF, RDFS, XSD
+from rdflib.namespace import RDF, RDFS, SH, XSD
 
 from .models import Meta, ParamValue, RuleInfo, VehicleParam
 from .network.queries import is_iri
@@ -116,7 +116,30 @@ class MetaBuilder:
         self.inputs = {
             r.key: _inputs(self.graph, URIRef(r.iri), {i.key for i in every if i.is_input}) for r in self.rules
         }
+        read = {k for ks in self.inputs.values() for k in ks}
+        self.free_inputs = [r for r in every if r.is_input and r.key not in read]
         self.vocabulary: dict[str, dict] | None = None
+
+    def input_infos(self) -> list[VehicleParam]:
+        """The rr:Inputs no rule lists among its vehicle values (#349): every value the vehicle
+        and train editors can still offer, a choice with its rr:option values."""
+        g, out = self.graph, []
+        for r in self.free_inputs:
+            p = self.params.get(r.key)
+            if p is None:
+                continue
+            param = p.param.model_copy(deep=True)
+            node = URIRef(r.iri)
+            opts = sorted(g.objects(node, RR.option), key=lambda o: int(g.value(o, SH.order) or 0))
+            param.values = [
+                ParamValue(iri=str(c), label=_en(g, o, RDFS.label) or str(c).rsplit("#", 1)[-1])
+                for o in opts
+                if (c := g.value(o, RR.choice)) is not None
+            ]
+            param.scope = r.scope
+            param.order = int(o) if (o := g.value(node, RR.order)) is not None else None
+            out.append(param)
+        return sorted(out, key=lambda i: i.order if i.order is not None else 10**6)
 
     def rule_infos(self) -> list[RuleInfo]:
         voc = self.vocabulary or {}

@@ -2273,6 +2273,14 @@
       "title": "Environments",
       "type": "array"
      },
+     "inputs": {
+      "description": "Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values.",
+      "items": {
+       "$ref": "#/components/schemas/VehicleParam"
+      },
+      "title": "Inputs",
+      "type": "array"
+     },
      "rules": {
       "items": {
        "$ref": "#/components/schemas/RuleInfo"
@@ -3808,10 +3816,34 @@
       "title": "Multiple",
       "type": "boolean"
      },
+     "order": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Meta.inputs only: rr:order, lowest first",
+      "title": "Order"
+     },
      "path": {
       "description": "The ERA vehicle property the value comes from (last step of compat:vehiclePath)",
       "title": "Path",
       "type": "string"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Meta.inputs only: the vehicles whose values make the train's (rr:scope)",
+      "title": "Scope"
      },
      "unit": {
       "anyOf": [
