@@ -4,6 +4,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- The rules, the rr: vocabulary, its shapes, the rule cases and the authoring guide now live in
+  the public repository Matdata-eu/rinf-routing-rules (CC BY 4.0). This repository vendors a
+  tagged version (`scripts/sync-rules.sh`, pinned in `rules/PIN`), and CI fails when the copy
+  differs from the pin (#440).
+
 ### Added
 - Web in German, French and Dutch (#448): the language picker in the top bar (in Help on a phone)
   and the browser's language choose it. A first machine draft that waits for a native railway

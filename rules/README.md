@@ -1,6 +1,6 @@
 # Rules
 
-`rules.ttl` is the only place compatibility rules are defined ([ADR 0005](../planning/decisions/0005-rules-as-data.md)).
+`rules.ttl` is the only place compatibility rules are defined (RINF Routing's ADR 0005).
 A new or changed rule needs no code and no reindex.
 
 Each rule is a `compat:Rule` (TripleTrail's vocabulary) with these RINF Routing annotations
@@ -23,5 +23,5 @@ Messages need an English version and one literal per language; placeholders are 
 `{vehicle}`, `{setBy}` and `{element}`.
 
 [`ontology/rr-shapes.ttl`](../ontology/rr-shapes.ttl) states these requirements as SHACL, and
-`planner/tests/test_vocabulary.py` validates this file against it. The full authoring guide,
+`tests/test_vocabulary.py` validates this file against it. The full authoring guide,
 with the outcome levels and the proposed classification, is [docs/rules.md](../docs/rules.md).
