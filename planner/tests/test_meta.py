@@ -28,6 +28,9 @@ era:wheelSetGauge era:inSkosConceptScheme <urn:gauges> ; rdfs:comment "Nominal t
 <{ERA}concepts/nominal-track-gauges/99> skos:inScheme <urn:gauges> ; owl:deprecated true .
 era:contactLineSystem era:inSkosConceptScheme <urn:none> .
 <{ERA}concepts/contact-line-systems/40> skos:prefLabel "Not electrified"@en .
+era:etcsLevelType era:inSkosConceptScheme <urn:etcs> .
+<{ERA}concepts/etcs-levels/10> skos:inScheme <urn:etcs> ; skos:prefLabel "N"@en .
+<{ERA}concepts/etcs-levels/30> skos:inScheme <urn:etcs> ; skos:prefLabel "2"@en .
 """
 
 
@@ -104,6 +107,18 @@ async def test_parameters_carry_datatype_unit_group_and_code_list():
     assert supply.values[0].none and supply.values[0].label == "Not electrified"
     (head,) = infos["pantographHead"].vehicle
     assert head.path == ERA + "vehiclePantographHead"  # the last step of the vehicle path
+
+
+async def test_the_without_choice_comes_first_and_once():
+    """#110: "No ETCS installed" is the rule's rr:withoutValue (level N), not a level of its own."""
+    _, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))
+    (etcs,) = infos["etcsLevel"].vehicle
+    assert [(v.iri.rsplit("/", 1)[-1], v.label, v.without) for v in etcs.values] == [
+        ("10", "No ETCS installed", True),
+        ("30", "2", False),
+    ]
+    _, bare = await _infos(None)
+    assert [v.label for v in bare["etcsLevel"].vehicle[0].values] == ["No ETCS installed"]
 
 
 async def test_without_tripletrail_the_parameters_come_without_code_lists():

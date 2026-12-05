@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rules: a "No ETCS installed" choice for the ETCS level (`rr:withoutValue`, ported from RINF
+  Atlas): the vehicle runs where the track has level N, 0 or NTC. A track that declares ETCS
+  not applicable counts as level N (#110).
 - Report: suggestions per segment, the change that would resolve each finding (a vehicle value
   that passes, a derogation, or RINF data) and the level the segment would then reach; a failed
   finding says which train values would pass (`passes_with`) (#138).
