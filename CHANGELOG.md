@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: plan exports on Plan detail: a print view for A4 that saves to PDF from the browser (map,
+  route by level, findings by segment, train, date and dataset versions, always light), a CSV
+  of segments and findings, one row per finding, and the route as GeoJSON with the level per
+  segment. No driver data in any of them. See docs/exports.md.
 - Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
   rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
   "How is this checked?" from the rule, validation per field, code lists with a filter, and how
