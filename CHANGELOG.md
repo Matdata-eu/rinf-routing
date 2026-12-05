@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
+  (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
+  (rinf-atlas#212).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).
