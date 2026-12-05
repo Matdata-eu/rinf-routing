@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: the train editor has a brake response time (s) for the whole train, used by the braking
+  distance estimate; empty means the planner's 2 s (#315).
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and
   `/api/meta` names the pair (`estimate_without`, `estimate_note`) so the vehicle editor can warn
   (EN 15528, rinf-atlas#166).
