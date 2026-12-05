@@ -476,6 +476,19 @@
       "title": "Elements",
       "type": "array"
      },
+     "geometry": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "GeoJSON LineString or MultiLineString of the cut edges (rr:geom)",
+      "title": "Geometry"
+     },
      "key": {
       "title": "Key",
       "type": "string"
@@ -790,6 +803,19 @@
       "title": "Datasets",
       "type": "array"
      },
+     "destination_area": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The same outline for the network joined to the destination",
+      "title": "Destination Area"
+     },
      "frontier": {
       "description": "Where the origin's network ends: the points of every cut",
       "items": {
@@ -810,6 +836,19 @@
      "message": {
       "title": "Message",
       "type": "string"
+     },
+     "origin_area": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "cut-by-rule and not-connected: GeoJSON outline (concave hull on a 5 km grid, usually a Polygon) of the network the origin reaches under the tier's rules (any train when not connected)",
+      "title": "Origin Area"
      },
      "rule": {
       "anyOf": [

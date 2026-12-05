@@ -16,6 +16,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
+- Findings: a fail set only by traction groups lists the traction change first, one set only by
+  load groups transloading, for staged search (#212).
 - Web: when no plan reaches the levels the user accepts, the Plans screen says why
   (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
   rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
@@ -45,6 +47,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
   pin. Both go into the request, the link and the journey's title (also in the print view). A
   plan says what they cost it when the planner sends `constraint_cost` (#156).
+- Diagnose gives geometry for a map (#173): each cut's line (`Cut.geometry`) and, for
+  `cut-by-rule` and `not-connected`, the outline of what the origin reaches and of what is
+  joined to the destination (`origin_area`, `destination_area`).
 - Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
   and away from avoided points, sections of line, lines or tracks; a plan worse than the best
   route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or

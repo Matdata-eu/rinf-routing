@@ -1,0 +1,19 @@
+id: FX-20
+title: The gauge changes where no facility is, so no staged plan, and the diagnosis says why
+milestone: M3
+# Oscar is where 1520 mm meets 1435 mm, but transloading needs a facility (ADR 0015, #217).
+request:
+  origin: FXN
+  destination: FXP
+  train: grain-1520
+  alternatives: [grain-1435]
+  options: {allowTransloading: true, maxHandovers: 1}
+expect:
+  max_handovers_in_any_plan: 0
+  best: {level: E, handovers: []}   # only the shortest reference, with its gauge blocker
+  diagnosis:
+    kind: cut-by-rule
+    rule: wheelSetGauge
+    frontier: [FXO]
+    message: "(?i)facility"         # says that a handover would need a facility there
+  max_seconds: 5
