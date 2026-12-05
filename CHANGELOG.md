@@ -28,6 +28,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network: the PROD network build no longer runs out of memory. It copied every parameter each
+  track declares not applicable (6.5 M triples) where the rules look for a few, and held all the
+  rule data at once; it now copies only those and streams the rest to TripleTrail (#136).
 - Findings name a concept by its English label ("1435 mm", "GC") instead of its code ("40"),
   read from the environment's ERA vocabulary and kept between requests (#120).
 - Routing: an electric-only train is no longer routed over track RINF states as not electrified
