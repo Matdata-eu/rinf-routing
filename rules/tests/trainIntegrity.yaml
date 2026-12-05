@@ -14,9 +14,9 @@ cases:
       <urn:track> era:etcs [ era:trainIntegrityOnBoardRequired true ] .
     train: {"trainIntegrity": false}
   - expect: unknown
-    why: the track has no value and the train does not have it
+    why: the track's ETCS level 2 has no value and the train does not have it
     track: |
-      <urn:track> era:etcs [ era:etcsLevelType <urn:l1> ] .
+      <urn:track> era:etcs [ era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> ] .
     train: {"trainIntegrity": false}
   - expect: not_checked
     why: the train has no value
@@ -33,3 +33,18 @@ cases:
     track: |
       <urn:track> era:etcs [ era:etcsLevelType <urn:l1> ] .
     train: {"trainIntegrity": true}
+  - expect: pass
+    why: ETCS level 1 cannot require it (rinf-atlas#158)
+    track: |
+      <urn:track> era:etcs [ era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ] .
+    train: {"trainIntegrity": false}
+  - expect: pass
+    why: a track that declares ETCS not applicable does not require it
+    track: |
+      <urn:track> era:notApplicable era:etcs .
+    train: {"trainIntegrity": false}
+  - expect: unknown
+    why: a track that says nothing about ETCS
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"trainIntegrity": false}

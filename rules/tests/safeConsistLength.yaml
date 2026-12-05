@@ -29,3 +29,13 @@ cases:
     track: |
       <urn:track> era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> .
     train: {"safeConsistLength": ["http://w3id.org/rinf-routing/ns#SafeConsistLengthNone"]}
+  - expect: pass
+    why: ETCS level NTC cannot need it (rinf-atlas#158)
+    track: |
+      <urn:track> era:etcs [ era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/60> ] .
+    train: {"safeConsistLength": ["http://w3id.org/rinf-routing/ns#SafeConsistLengthNone"]}
+  - expect: unknown
+    why: ETCS level 2 without a value may need it
+    track: |
+      <urn:track> era:etcs [ era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> ] .
+    train: {"safeConsistLength": ["http://w3id.org/rinf-routing/ns#SafeConsistLengthNone"]}
