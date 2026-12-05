@@ -319,3 +319,12 @@ rr:trackMissing a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:comment "
 
 rr:TrainProfile a owl:Class ;
     rdfs:comment "A train's combined technical values, only those the rules read, in the default graph of net-{env}; named urn:rr:profile:<sha256 of the values> and reused by every request for the same values (ADR 0013, part 2). No label, ids or vehicle names." .
+
+# ---- driver cover (ADR 0016, #233): rules/im-languages.ttl ----
+
+rr:OperatingLanguage a owl:Class ; rdfs:label "operating language" ;
+    rdfs:comment "The language a driver needs on an infrastructure manager's lines (rr:infrastructureManager) or, as a default, in a country (rr:countryCode), at rr:languageLevel (B1 when absent). Read by the driver cover." .
+rr:language a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguage ; rdfs:label "language" ; rdfs:comment "ISO 639-1 code." .
+rr:languageLevel a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguage ; rdfs:label "language level" ; rdfs:comment "CEFR level A1 to C2, or native." .
+rr:countryCode a owl:DatatypeProperty ; rdfs:domain rr:OperatingLanguage ; rdfs:label "country code" ; rdfs:comment "The alpha-3 code that RINF's country IRIs end with." .
+rr:infrastructureManager a owl:ObjectProperty ; rdfs:domain rr:OperatingLanguage ; rdfs:label "infrastructure manager" ; rdfs:comment "The infrastructure manager's RINF IRI, as Segment.infrastructure_manager." .

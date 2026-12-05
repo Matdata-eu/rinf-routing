@@ -1,0 +1,33 @@
+# Operating language a driver needs, per infrastructure manager or else per country (ADR 0016,
+# issue #233). Directive 2007/59/EC asks for the language the infrastructure manager names in its
+# network statement, at level B1 unless the entry says otherwise (rr:languageLevel). Country entries are
+# defaults for countries with one operating language; an entry for an infrastructure manager
+# (rr:infrastructureManager, its RINF IRI) wins over its country. Belgium, Switzerland and
+# Luxembourg have none here: their language depends on the line, so add their IMs per line
+# area when a source says so. The country is the alpha-3 code RINF's country IRIs end with.
+PREFIX rr: <http://w3id.org/rinf-routing/ns#>
+
+[] a rr:OperatingLanguage ; rr:countryCode "AUT" ; rr:language "de" .
+[] a rr:OperatingLanguage ; rr:countryCode "BGR" ; rr:language "bg" .
+[] a rr:OperatingLanguage ; rr:countryCode "CZE" ; rr:language "cs" .
+[] a rr:OperatingLanguage ; rr:countryCode "DEU" ; rr:language "de" .
+[] a rr:OperatingLanguage ; rr:countryCode "DNK" ; rr:language "da" .
+[] a rr:OperatingLanguage ; rr:countryCode "ESP" ; rr:language "es" .
+[] a rr:OperatingLanguage ; rr:countryCode "EST" ; rr:language "et" .
+[] a rr:OperatingLanguage ; rr:countryCode "FIN" ; rr:language "fi" .
+[] a rr:OperatingLanguage ; rr:countryCode "FRA" ; rr:language "fr" .
+[] a rr:OperatingLanguage ; rr:countryCode "GRC" ; rr:language "el" .
+[] a rr:OperatingLanguage ; rr:countryCode "HRV" ; rr:language "hr" .
+[] a rr:OperatingLanguage ; rr:countryCode "HUN" ; rr:language "hu" .
+[] a rr:OperatingLanguage ; rr:countryCode "IRL" ; rr:language "en" .
+[] a rr:OperatingLanguage ; rr:countryCode "ITA" ; rr:language "it" .
+[] a rr:OperatingLanguage ; rr:countryCode "LTU" ; rr:language "lt" .
+[] a rr:OperatingLanguage ; rr:countryCode "LVA" ; rr:language "lv" .
+[] a rr:OperatingLanguage ; rr:countryCode "NLD" ; rr:language "nl" .
+[] a rr:OperatingLanguage ; rr:countryCode "NOR" ; rr:language "no" .
+[] a rr:OperatingLanguage ; rr:countryCode "POL" ; rr:language "pl" .
+[] a rr:OperatingLanguage ; rr:countryCode "PRT" ; rr:language "pt" .
+[] a rr:OperatingLanguage ; rr:countryCode "ROU" ; rr:language "ro" .
+[] a rr:OperatingLanguage ; rr:countryCode "SVK" ; rr:language "sk" .
+[] a rr:OperatingLanguage ; rr:countryCode "SVN" ; rr:language "sl" .
+[] a rr:OperatingLanguage ; rr:countryCode "SWE" ; rr:language "sv" .

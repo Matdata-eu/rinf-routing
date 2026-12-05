@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 
-from . import __version__, datasets, eratv
+from . import __version__, datasets, drivers, eratv
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
@@ -268,5 +268,14 @@ async def list_facilities(env: str = "prod") -> list[Facility]:
 
 @app.post("/api/drivers/cover", response_model=CoverResponse)
 async def drivers_cover(req: CoverRequest) -> CoverResponse:
-    """Which drivers can take which part of a plan (ADR 0016). Never log or store the body. Not built yet."""
-    raise HTTPException(status_code=501, detail="Driver cover is not available yet (ADR 0016)")
+    """Which drivers can take which part of a plan (ADR 0016, #233). Driver records are personal
+    data: the body is never logged, stored or cached, and no error names a driver."""
+    _env(req.env)
+    return drivers.cover(req, _languages())
+
+
+def _languages() -> drivers.Languages:
+    s = app.state
+    if getattr(s, "languages", None) is None:
+        s.languages = drivers.load_languages(Path(s.settings.rules_path).parent / "im-languages.ttl")
+    return s.languages

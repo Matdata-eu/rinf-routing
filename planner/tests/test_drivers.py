@@ -1,0 +1,219 @@
+"""Driver cover (ADR 0016, issue #233): stretches, reasons, the greedy cover, privacy."""
+
+from __future__ import annotations
+
+import logging
+from datetime import date
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from rinf_routing import drivers
+from rinf_routing.models import CoverRequest, Level, NetworkLevel, Plan
+
+ROOT = Path(__file__).resolve().parents[2]
+OP = "http://x/op-"
+SOL = "http://x/sol-"
+IM = "http://x/im"
+E25 = "http://data.europa.eu/949/concepts/etcs-levels/20"
+TODAY = date(2026, 12, 5)
+LANGS = drivers.Languages({IM: ("en", "B1")}, {"DEU": ("de", "B1")})
+
+
+def segment(i: int, a: str, b: str, km0: float, km1: float, line: str, **kw) -> dict:
+    return {
+        "index": i,
+        "from_km": km0,
+        "to_km": km1,
+        "level": "A",
+        "network_level": "micro",
+        "from_place": OP + a,
+        "to_place": OP + b,
+        "country": kw.get("country", "XXX"),
+        "infrastructure_manager": kw.get("im", IM),
+        "sections": [SOL + a + b],
+        "line_ids": [line],
+    }
+
+
+def plan(*segs: dict, places: list[str]) -> dict:
+    return {
+        "id": "p",
+        "rank": 1,
+        "level": "A",
+        "is_shortest": False,
+        "tier": 2,
+        "length_km": segs[-1]["to_km"],
+        "legs": [
+            {"train": "t", "level": "A", "length_km": segs[-1]["to_km"], "segments": list(segs), "places": places}
+        ],
+    }
+
+
+TRAIN = {
+    "id": "t",
+    "label": "Freight",
+    "vehicles": [
+        {"id": "loco-e25", "label": "Electric locomotive 25 kV", "values": {"etcsLevel": [E25]}},
+        {"id": "wagon", "label": "Wagon"},
+    ],
+    "groups": [
+        {"vehicle": "loco-e25", "kind": "traction", "roles": ["leading_cab"]},
+        {"vehicle": "wagon", "count": 10},
+    ],
+}
+
+
+def driver(id: str, **kw) -> dict:
+    return {
+        "id": id,
+        "code": id.upper(),
+        "vehicles": kw.get("vehicles", [{"vehicle": "loco-e25"}]),
+        "routes": kw.get("routes", []),
+        "systems": kw.get("systems", [{"system": E25}]),
+        "languages": kw.get("languages", [{"lang": "en", "level": "B2"}]),
+        **({"category": kw["category"]} if "category" in kw else {}),
+    }
+
+
+def between(a: str, b: str, until: str | None = None) -> dict:
+    return {"kind": "between", "from_op": OP + a, "to_op": OP + b, "valid_until": until}
+
+
+FX13 = plan(
+    segment(0, "A", "B", 0, 10, "1"),
+    segment(1, "B", "G", 10, 25, "1"),
+    segment(2, "G", "F", 25, 40, "2"),
+    places=[OP + x for x in "ABGF"],
+)
+
+
+def request(*ds: dict, p: dict = FX13, day: str | None = None) -> CoverRequest:
+    return CoverRequest.model_validate({"plan": p, "trains": [TRAIN], "drivers": list(ds), "date": day})
+
+
+def test_route_knowledge_ends_where_the_cover_changes_driver():
+    """FX-13: Ann knows A to G, Bo G to F, Cy knows both but not the electric locomotive."""
+    req = request(
+        driver("ann", routes=[between("A", "G")]),
+        driver("bo", routes=[between("G", "F")]),
+        driver("cy", vehicles=[{"vehicle": "loco-diesel"}], routes=[between("A", "G"), between("G", "F")]),
+    )
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    assert leg.required_vehicle == "loco-e25"
+    # the first two segments are on different sections, so three stretches
+    assert [(s.from_place[-1], s.to_place[-1], s.length_km) for s in leg.stretches] == [
+        ("A", "B", 10),
+        ("B", "G", 15),
+        ("G", "F", 15),
+    ]
+    assert [(c.driver, c.from_place[-1], c.to_place[-1]) for c in leg.cover] == [("ann", "A", "G"), ("bo", "G", "F")]
+    assert leg.gaps == []
+    cy = next(c for c in leg.coverage if c.driver == "cy")
+    assert all(not p.ok and p.reasons == ["vehicle"] for p in cy.parts)
+    bo = next(c for c in leg.coverage if c.driver == "bo")
+    assert [p.reasons for p in bo.parts] == [["route_knowledge"], ["route_knowledge"], []]
+
+
+def test_knowledge_by_section_and_by_national_line_in_its_country():
+    sections = {"kind": "section", "section": SOL + "AB"}
+    lines = {"kind": "line", "line_id": "1", "country": "DE"}
+    p = plan(
+        segment(0, "A", "B", 0, 10, "1", country="DEU", im="http://x/db"),
+        segment(1, "B", "G", 10, 25, "1", country="DEU", im="http://x/db"),
+        places=[OP + x for x in "ABG"],
+    )
+    req = request(
+        driver("s", routes=[sections], languages=[{"lang": "de", "level": "B1"}]),
+        driver("l", routes=[lines], languages=[{"lang": "de", "level": "native"}]),
+        driver(
+            "fr", routes=[{"kind": "line", "line_id": "1", "country": "FR"}], languages=[{"lang": "de", "level": "C1"}]
+        ),
+        driver("en", routes=[lines]),
+        p=p,
+    )
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    assert [s.language for s in leg.stretches] == ["de", "de"]  # Germany's default
+    ok = {c.driver: [p.ok for p in c.parts] for c in leg.coverage}
+    assert ok == {"s": [True, False], "l": [True, True], "fr": [False, False], "en": [False, False]}
+    reasons = {c.driver: c.parts[0].reasons for c in leg.coverage}
+    assert reasons["fr"] == ["route_knowledge"] and reasons["en"] == ["language"]
+    assert [c.driver for c in leg.cover] == ["l"]
+
+
+def test_expired_competences_category_systems_and_language_level():
+    late = "2026-01-31"
+    req = request(
+        driver("old-route", routes=[between("A", "F", late)]),
+        driver("old-loco", vehicles=[{"vehicle": "loco-e25", "valid_until": late}], routes=[between("A", "F")]),
+        driver("shunter", category="A", routes=[between("A", "F")]),
+        driver("no-etcs", systems=[], routes=[between("A", "F")]),
+        driver("a2", languages=[{"lang": "en", "level": "A2"}], routes=[between("A", "F")]),
+        driver("series", vehicles=[{"series": "electric LOCOMOTIVE"}], routes=[between("A", "F")]),
+    )
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    first = {c.driver: c.parts[0].reasons for c in leg.coverage}
+    assert first == {
+        "old-route": ["expired"],
+        "old-loco": ["expired"],
+        "shunter": ["category"],
+        "no-etcs": ["system"],
+        "a2": ["language"],
+        "series": [],
+    }
+    assert [c.driver for c in leg.cover] == ["series"]
+    # on an earlier date the expired competences still hold
+    again = drivers.cover(request(*req.model_dump()["drivers"][:2], day="2026-01-01"), LANGS, TODAY)
+    assert all(p.ok for c in again.legs[0].coverage for p in c.parts)
+
+
+def test_a_stretch_nobody_can_take_is_a_gap_and_the_cover_resumes_after_it():
+    req = request(
+        driver("ann", routes=[between("A", "B")]),
+        driver("bo", routes=[between("G", "F")]),
+    )
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    assert [(g.from_place[-1], g.to_place[-1]) for g in leg.gaps] == [("B", "G")]
+    assert [(c.driver, c.from_place[-1], c.to_place[-1]) for c in leg.cover] == [("ann", "A", "B"), ("bo", "G", "F")]
+
+
+def test_segments_on_the_same_section_merge_into_one_stretch():
+    p = plan(
+        segment(0, "A", "B", 0, 10, "1"),
+        {**segment(1, "B", "G", 10, 25, "1"), "sections": [SOL + "AB"]},
+        places=[OP + x for x in "ABG"],
+    )
+    (leg,) = drivers.cover(request(p=p), LANGS, TODAY).legs
+    assert [(s.from_place[-1], s.to_place[-1], s.length_km) for s in leg.stretches] == [("A", "G", 25)]
+
+
+def test_the_language_table_parses_and_imports_its_vocabulary():
+    langs = drivers.load_languages(ROOT / "rules" / "im-languages.ttl")
+    assert langs.of(None, "DEU") == ("de", "B1") and langs.of(None, "BEL") is None
+    assert langs.of("http://x/unknown", "POL") == ("pl", "B1")
+
+
+def test_the_endpoint_never_logs_a_driver(caplog, monkeypatch):
+    from rinf_routing import main
+
+    monkeypatch.setenv("RR_RULES_PATH", str(ROOT / "rules" / "rules.ttl"))
+
+    body = request(driver("ann", routes=[between("A", "G")]), driver("bo", routes=[between("G", "F")]))
+    caplog.set_level(logging.DEBUG)
+    with TestClient(main.app) as c:
+        r = c.post("/api/drivers/cover", json=body.model_dump(mode="json"))
+    assert r.status_code == 200, r.text
+    assert [x["driver"] for x in r.json()["legs"][0]["cover"]] == ["ann", "bo"]
+    logged = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "ANN" not in logged and "ann" not in logged and "BO" not in logged
+    # an invalid request answers without echoing driver fields
+    bad = body.model_dump(mode="json")
+    bad["drivers"][0]["category"] = "Z"
+    with TestClient(main.app) as c:
+        r = c.post("/api/drivers/cover", json=bad)
+    assert r.status_code == 422
+
+
+def test_plan_shape_is_the_journey_plan():
+    assert Plan.model_validate(FX13).legs[0].segments[0].network_level is NetworkLevel.MICRO
+    assert Plan.model_validate(FX13).level is Level.A
