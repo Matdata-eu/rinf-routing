@@ -227,9 +227,12 @@ class Segment(_Model):
     level: Level
     network_level: NetworkLevel
     from_place: str | None = None
+    from_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     to_place: str | None = None
+    to_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     country: str | None = None
     infrastructure_manager: str | None = None
+    infrastructure_manager_label: str | None = Field(default=None, description="The infrastructure manager's name")
     elements: list[str] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     suggestions: list[Suggestion] = Field(default_factory=list, description="Best resulting level first")

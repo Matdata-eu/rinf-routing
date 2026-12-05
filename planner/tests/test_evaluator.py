@@ -331,3 +331,15 @@ def test_a_fail_says_what_would_pass(key, track, train, constraint, values):
     assert f.result is RuleResult.FAIL, f.message
     assert (f.passes_with.constraint, f.passes_with.values) == (constraint, values)
     assert _run(key, track, {}).passes_with is None  # not failed: nothing to say
+
+
+def test_messages_name_the_vehicles_by_label_and_set_by_keeps_the_ids():
+    """#153: "set by Electric locomotive 25 kV", not "set by loco-e25"."""
+    rules = [r for r in ALL if r.key == "minWheelDiameter"]
+    data = Graph().parse(data=PREFIXES + "<urn:track> era:minimumWheelDiameter 900 .", format="turtle")
+    train = CombinedTrain(train="t", values=[CombinedValue(key="minWheelDiameter", value=840, set_by=["loco-e25"])])
+    f = Evaluator(RULES, rules).evaluate(data, "urn:track", train, vehicles={"loco-e25": "Electric locomotive 25 kV"})[
+        0
+    ]
+    assert f.set_by == ["loco-e25"]
+    assert "Electric locomotive 25 kV" in f.message and "loco-e25" not in f.message

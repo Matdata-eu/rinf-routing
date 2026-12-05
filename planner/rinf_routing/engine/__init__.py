@@ -45,6 +45,7 @@ class Route:
     tier: int
     geometry: dict | None = None
     meta: dict = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)  # operational points and IMs: IRI to name
 
 
 @dataclass

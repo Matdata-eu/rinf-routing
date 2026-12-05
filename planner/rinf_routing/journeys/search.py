@@ -82,7 +82,8 @@ def accepted_level(options: JourneyOptions) -> Level:
 
 
 def place_segments(leg: Leg, route: Route) -> None:
-    """Name each segment's first and last operational point, and the leg's points in order. A
+    """Name each segment's first and last operational point (with the names the router read), and
+    the leg's points in order. A
     segment that starts or ends inside a micro element takes the last point before it and the
     first point after it."""
     edges = route.edges
@@ -101,6 +102,9 @@ def place_segments(leg: Leg, route: Route) -> None:
         after = next((p for later in seen[n:] for p in later), None)
         seg.to_place = seen[n][-1] if seen[n] else after
         before = seg.to_place or before
+        seg.from_place_label = route.labels.get(seg.from_place or "")
+        seg.to_place_label = route.labels.get(seg.to_place or "")
+        seg.infrastructure_manager_label = route.labels.get(seg.infrastructure_manager or "")
     leg.places = list(signature(route))
 
 

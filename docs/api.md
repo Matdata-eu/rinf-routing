@@ -126,8 +126,8 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
-  with both values, the vehicles that set the train's value (`set_by`), the rule's class and a
-  sentence. All results, passes included, come from `/api/journeys/explain`.
+  with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
+  and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.
 - A failed finding carries `passes_with` where the rule can say in one condition: the train
   values that would pass the track (`one_of` or `all_of` the IRIs or choices in `values`,
   `at_most`/`below`/`at_least`/`above` a number in the track's units, or `equipped`). Records,
@@ -143,6 +143,9 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - `segment.from_place` and `to_place` are the first and last operational point of the segment
   (the last point before, or the first after, when it starts or ends inside a micro element).
   `leg.places` lists every operational point the leg passes, in order, even inside one segment.
+  `from_place_label`, `to_place_label` and `infrastructure_manager_label` are their names
+  (`era:opName`, else `era:name`, `skos:prefLabel` or `rdfs:label`), read from the environment's
+  RINF dataset; null when it has none (#153).
 - Levels: segment from its findings, leg the worst of its segments, plan the worst of its legs
   (`levels.py`). `finding_counts` counts a plan's segments per level.
 
