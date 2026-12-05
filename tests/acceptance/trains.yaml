@@ -13,6 +13,11 @@ fixture:
     groups:
       - {vehicle: loco-diesel-1435, count: 1, role: traction, cab: true}
       - {vehicle: wagon-1435, count: 29, role: load}
+  dc-freight-600:           # the same load behind a 3 kV DC locomotive: traction change (FX-19)
+    values: {maxDeceleration: 1.0, brakingDeceleration: 0.8}   # m/s², entered for the whole train
+    groups:
+      - {vehicle: loco-e3dc, count: 1, role: traction, cab: true, pantograph: true}
+      - {vehicle: wagon-1435, count: 29, role: load}
   e-freight-incomplete:     # wagons without a gauging profile: "not checked"
     values: {maxDeceleration: 1.0, brakingDeceleration: 0.8}   # m/s², entered for the whole train
     groups:
@@ -70,6 +75,6 @@ rinf:
         count: 1
         role: traction
         cab: true
-      - vehicle: {label: "Grain hopper wagon 1435", gauge: "1435", gauging: "GA", length: 14}
+      - vehicle: {label: "Grain hopper wagon 1435", gauge: "1435", gauging: ["GA", "GB", "GC"], length: 14}
         count: 32
         role: load

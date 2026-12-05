@@ -236,6 +236,11 @@ def _no_not_applicable(ans, want, _):
     assert not (want and listed), f"not_applicable findings listed: {listed}"
 
 
+def _max_handovers(ans, want, _):
+    most = max((len(p.handovers) for p in ans.plans), default=0)
+    assert most <= want, f"a plan hands over {most} times, at most {want} allowed"
+
+
 def _plans(ans, want, _):
     assert len(ans.plans) == want, f"{len(ans.plans)} plans, expected {want}"
 
@@ -273,6 +278,7 @@ CHECKS = {
     "not_handover_at": _not_handover,
     "border_links_used": _border_links_used,
     "no_not_applicable_findings": _no_not_applicable,
+    "max_handovers_in_any_plan": _max_handovers,
     "plans": _plans,
     "plans_min": _plans_min,
     "every_finding_has": _every_finding_has,

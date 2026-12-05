@@ -131,3 +131,51 @@ async def test_a_tripletrail_error_leaves_the_datasets_used_empty():
 
     tt = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     assert await datasets.used(tt, "prod", "atlas", ["http://data.europa.eu/949/functionalInfrastructure/x"]) == []
+
+
+async def test_change_dates_come_from_the_build_report_between_from_and_until(monkeypatch):
+    changes = [["2026-01-01", 3, 0], ["2027-01-01", 40, 38], ["2033-01-01", 1, 0]]
+
+    async def report(tt, ds, env):
+        return {"data_version": "v1", "validity": {"changes": changes}}, None
+
+    async def load(*a, **k):
+        raise AssertionError("the report has the dates")
+
+    monkeypatch.setattr(datasets, "_build_report", report)
+    monkeypatch.setattr(datasets.validity, "load", load)
+    out = await datasets.change_dates(None, "prod", "routing", "2026-12-05")
+    assert out.model_dump(by_alias=True) == {
+        "env": "prod",
+        "from": "2026-12-05",
+        "until": "2032-12-31",
+        "dates": [{"date": "2027-01-01", "starts": 40, "ends": 38}],
+    }
+
+
+async def test_a_network_built_before_the_report_kept_dates_reads_them_from_rinf_once(monkeypatch):
+    from rinf_routing.network.validity import Period
+
+    calls = []
+
+    async def report(tt, ds, env):
+        return {"data_version": "v2"}, None
+
+    async def load(tt, env, timeout=None):
+        calls.append(env)
+        return {"urn:a": Period("2026-01-01", "2026-12-31"), "urn:b": Period("2027-01-01")}
+
+    monkeypatch.setattr(datasets, "_build_report", report)
+    monkeypatch.setattr(datasets.validity, "load", load)
+    monkeypatch.setattr(datasets, "_changes", {})
+    for _ in range(2):
+        out = await datasets.change_dates(object(), "prod", "routing", "2026-12-05")
+        assert [(d.date, d.starts, d.ends) for d in out.dates] == [("2027-01-01", 1, 1)]
+    assert calls == ["prod"]
+
+
+def test_change_dates_refuse_an_unknown_environment_and_a_bad_date():
+    with TestClient(app) as c:
+        assert c.get("/api/datasets/nope/change-dates").status_code == 404
+        assert c.get("/api/datasets/prod/change-dates", params={"from": "5 Dec"}).status_code == 422
+        assert "ChangeDates" in c.get("/api/openapi.json").json()["components"]["schemas"]

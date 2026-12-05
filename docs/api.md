@@ -141,6 +141,12 @@ A plan has legs (one per train used), a leg has segments, in route order (ADR 00
 - A **segment** is a run of consecutive edges with the same network level (`micro`, `sol`,
   `border`), country, infrastructure manager and findings. `from_km` and `to_km` are distances
   along the leg; `elements` lists the tracks (or sections without tracks) it covers.
+  `sections` lists the sections of line those elements are part of, and `line_ids` their national
+  line numbers (`era:nationalLine/era:lineId`, for example "6343"), for the driver cover (ADR
+  0015). A segment inside a station, whose tracks belong to an operational point only, has none.
+- In a staged journey each leg is reported with its own train (`leg.train`), and the plan's level
+  is the worst leg's level. Its length is the legs' lengths added up, and its `handovers` say
+  where the trains change.
 - `segment.findings` holds only what is not a pass: `fail`, `unknown` and `not_checked`, each
   with both values, the vehicles that set the train's value (`set_by`, by id), the rule's class
   and a sentence, which names those vehicles by label. All results, passes included, come from `/api/journeys/explain`.
@@ -201,6 +207,15 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
   does.
 
 Avoided places are left out of every search and reach, also for `cut-by-rule`.
+
+For a map (#173), each cut has `geometry`, the GeoJSON line of its cut edges (`rr:geom`, a
+LineString or MultiLineString). `cut-by-rule` and `not-connected` also give `origin_area` and
+`destination_area`: GeoJSON outlines of the network the origin reaches and of the network joined
+to the destination, under the tier's rules (`cut-by-rule`) or for any train (`not-connected`).
+Each is the concave hull of the 0.05° grid cells (about 5 km) that the part's edges end in,
+simplified to the grid and rounded to 3 decimals, usually a Polygon; null when the part holds no edge (the train can use no track at
+that place). The outlines are left out (null, `timings_ms.areas_failed` counts them) when
+their query fails or takes more than 15 s; the rest of the diagnosis still comes.
 
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the
@@ -299,4 +314,23 @@ track the rules can judge) and `operational_points` are counted in the environme
 topology. `network_built_at` and `network_data_version` say which build the column is from.
 `web/src/api/fixtures/datasets-prod.json` is a PROD response from 2026-12-04, trimmed to six
 rows.
+
+## GET /api/datasets/{env}/change-dates?from=&until=
+
+Response: `ChangeDates`, the dates on which `env`'s network changes, for a date picker to mark
+(#94). A change is a RINF entity (track, operational point, element, section of line, ...)
+becoming valid that day (`starts`) or no longer being valid (`ends`: its validity ended the day
+before, as RINF's end dates are inclusive). `from` defaults to today (UTC) and `until` to
+2032-12-31; both are `YYYY-MM-DD` (422 otherwise), and an unknown `env` is 404.
+
+```json
+{"env": "prod", "from": "2026-12-05", "until": "2032-12-31",
+ "dates": [{"date": "2026-12-07", "starts": 0, "ends": 15},
+           {"date": "2027-01-01", "starts": 130337, "ends": 157622}, ...]}
+```
+
+The dates come from the last network build, which keeps them from its first routing date on. A
+network built before builds kept them is read from RINF's validities once per data version
+(about 10 s on PROD). PROD on 2026-12-05 had 33 such dates up to 2032, the example's two among
+them.
 

@@ -1,6 +1,7 @@
 // Vehicles and trains as files (docs/files.md): JSON for both, Turtle (era:VehicleType) for
 // vehicles, as RINF Atlas exports them (rinf-atlas web/src/vehicles.ts @ 46923b5, MIT). Turtle
 // follows the ERA vehicle property each rule reads (RuleInfo.vehicle in /api/meta).
+import { migrateTrain, migrateVehicle } from './migrate';
 import type { Train, Vehicle, VehicleGroup } from '../api/types';
 import { savedTrains, saveTrains, savedVehicles, saveVehicles, type SavedVehicle } from './storage';
 
@@ -19,7 +20,16 @@ export interface ParamPath {
   path: string;
   datatype: 'concept' | 'decimal' | 'integer' | 'boolean' | 'string';
   multiple: boolean;
+  /** Multiply the ERA property's value by this for the value in the rule's unit (axle load: kg to
+   *  t, 0.001); none when the units are the same (VehicleParam.era_factor, #143). */
+  era_factor?: number | null;
 }
+
+const tidy = (n: number, p: ParamPath) => (p.datatype === 'integer' ? Math.round(n) : Math.round(n * 1e9) / 1e9);
+/** A number from an ERA property (ERATV, Turtle) in the rule's unit. */
+export const fromEra = (n: number, p: ParamPath) => tidy(p.era_factor ? n * p.era_factor : n, p);
+/** A number in the rule's unit as the ERA property writes it. */
+export const toEra = (n: number, p: ParamPath) => tidy(p.era_factor ? n / p.era_factor : n, p);
 
 type Values = NonNullable<Vehicle['values']>;
 const newId = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -50,14 +60,16 @@ function cleanVehicle(x: unknown): SavedVehicle | null {
   if (!label) return null;
   const note = str(x.note, 2000);
   const eratv = str(x.eratv, 40);
-  return { id: str(x.id, 100) ?? newId('v'), label, ...(eratv ? { eratv } : {}), ...(note ? { note } : {}), values: cleanValues(x.values) };
+  const values = cleanValues(x.values);
+  const fromEratv = Array.isArray(x.fromEratv) ? x.fromEratv.filter((k): k is string => typeof k === 'string' && k in values) : [];
+  return { id: str(x.id, 100) ?? newId('v'), label, ...(eratv ? { eratv } : {}), ...(note ? { note } : {}), values, ...(fromEratv.length ? { fromEratv } : {}) };
 }
 
 export function cleanTrain(x: unknown): Train | null {
   if (!isObj(x) || !Array.isArray(x.vehicles) || !Array.isArray(x.groups)) return null;
   const label = str(x.label);
   if (!label) return null;
-  const vehicles = x.vehicles.map(cleanVehicle).filter((v): v is SavedVehicle => !!v).map(({ note: _, ...v }) => v as Vehicle);
+  const vehicles = x.vehicles.map(cleanVehicle).filter((v): v is SavedVehicle => !!v).map(({ note: _, fromEratv: __, ...v }) => v as Vehicle);
   const ids = new Set(vehicles.map((v) => v.id));
   const groups: VehicleGroup[] = x.groups.filter(isObj).filter((g) => typeof g.vehicle === 'string' && ids.has(g.vehicle)).map((g) => ({
     vehicle: g.vehicle as string,
@@ -108,7 +120,7 @@ const ttlIri = (iri: string) => {
 
 function ttlValue(v: string | number | boolean, p: ParamPath): string {
   if (typeof v === 'boolean') return String(v);
-  if (typeof v === 'number') return p.datatype === 'integer' ? `${ttlString(String(Math.round(v)))}^^xsd:integer` : `${ttlString(String(v))}^^xsd:decimal`;
+  if (typeof v === 'number') return p.datatype === 'integer' ? `${ttlString(String(toEra(v, p)))}^^xsd:integer` : `${ttlString(String(toEra(v, p)))}^^xsd:decimal`;
   return /^(https?:|urn:)/.test(v) ? ttlIri(v) : ttlString(v);
 }
 
@@ -261,7 +273,7 @@ function fromTurtle(text: string, params: ParamPath[]): Imported {
       if (!found.length) continue;
       const one = (o: Term): string | number | boolean | null => {
         if (p.datatype === 'boolean') return o.v === 'true' || o.v === '1';
-        if (p.datatype === 'decimal' || p.datatype === 'integer') { const n = Number(o.v); return Number.isFinite(n) ? n : null; }
+        if (p.datatype === 'decimal' || p.datatype === 'integer') { const n = Number(o.v); return Number.isFinite(n) ? fromEra(n, p) : null; }
         return o.v;
       };
       const list = [...new Set(found.map(one).filter((x) => x !== null))];
@@ -280,7 +292,7 @@ export function parseFile(text: string, params: ParamPath[]): Imported {
   const t = text.trim();
   const out = t.startsWith('{') || t.startsWith('[') ? fromJson(t) : fromTurtle(t, params);
   if (!out.vehicles.length && !out.trains.length) throw new Error('the file holds no vehicles or trains');
-  return out;
+  return { ...out, vehicles: out.vehicles.map(migrateVehicle), trains: out.trains.map(migrateTrain) };
 }
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

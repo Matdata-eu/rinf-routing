@@ -38,6 +38,8 @@ A rule is a `compat:Rule` (TripleTrail's vocabulary: `compat:vehiclePath`, `comp
 | `rr:vehicleDefault`, `rr:lengthFrom` | optional | Inputs to the combination, see below |
 | `rr:group` | exactly one | Band of the plan strip: `gauge`, `energy`, `signalling`, `load`, `length`, `speed` |
 | `sh:message` | English, one per language | Sentence when both values exist |
+| `rr:valueAlias` | optional | `[ rr:value <vehicle value> ; rr:sameAs <track value> ]`: a vehicle value that stands for a track value (ERATV's axle counters, RINF's wheel detector); the evaluator and the TripleTrail profile compare both |
+| `rr:unknownValue` | optional | A track value that says nothing (a curve radius of 0): dropped, so the track is unknown; left out of TripleTrail's rule data |
 | `rr:messageWhenMissing` | English, one per language | Sentence when the infrastructure has no value |
 
 ### Scopes
@@ -63,11 +65,26 @@ characteristic). Without it the most demanding vehicle counts: the highest value
 pantograph per unit), also when it is the only one (#154). A characteristic
 is not checked when a vehicle that counts has no value.
 
+`rr:alsoFits [ rr:value v ; rr:fits w ]` says that a vehicle with value `v` also has `w`, and
+whatever `w` fits in turn: a vehicle built to gauging profile GA also fits GB and GC (#229).
+The planner adds these values to each vehicle's own before combining, so a GC locomotive with
+GA wagons makes a GC train instead of one with no common profile. The train profile TripleTrail
+filters on is written from the combined values, so the filter sees the same values. The
+gauging rule nests G1 ⊂ GA ⊂ GB ⊂ GC (UIC 506, EN 15273; ERA's `gaugings` scheme states no
+containment); G2, GB1, GB2 and the national profiles match only themselves until an entry cites
+a source.
+
 ### Mitigations
 
 Shown in this order (`rr:rank` in the vocabulary), whatever order a rule lists them in:
 `rr:OtherRoute`, `rr:ReplanTrain`, `rr:TractionChange`, `rr:Transloading`,
 `rr:ExceptionalTransport`, `rr:CompleteData`.
+
+A finding's mitigations also say where the fail comes from (#212, ADR 0015). When the train
+value that fails was set only by vehicles in traction groups, `traction_change` comes first,
+even if the rule does not list it, so a staged search can change the locomotive there. When it
+was set only by vehicles in load groups, `transloading` comes first. A value set by both kinds
+of group, by a vehicle in both, or entered for the whole train keeps the rule's own order.
 
 ### Message templates
 
@@ -217,6 +234,13 @@ system (architect, #110): it is no alternative for the class B rule, and it pass
 class B rule passes. A train without ETCS therefore runs on its class B system under an ETCS
 level 2 overlay, and fails where the track lists only ETCS, another class B system, or
 `train-protection-legacy-systems/00` ("None", the class B rule's `compat:noneValue`).
+
+`rr:allOf` joins rules of a group into one alternative, which counts as the worst of them (#175,
+as in RINF Atlas): the ETCS level and the ETCS system compatibility (`rr:allOf "etcs"`), so ETCS
+is an alternative to class B only when both match; GSM-R voice and data (`rr:allOf "gsmr"`)
+against class B radio (`rr:anyOf "radio"`). A rule the train has no value for is left out of its
+alternative. In TripleTrail the group's rule passes on any member, which is more lenient: the
+Reporter gives the exact level.
 
 TripleTrail cannot take the best of two rules, so the network build adds one rule per group to
 every rules graph (`network/tiers.py`), with `sh:hasValue` over `sh:alternativePath` of the

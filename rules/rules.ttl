@@ -28,6 +28,7 @@ PREFIX rule:   <http://w3id.org/rinf-routing/rules#>
 PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX lclc:   <http://data.europa.eu/949/concepts/load-capability-line-categories/>
 PREFIX scl:    <http://data.europa.eu/949/concepts/safe-consist-length/>
+PREFIX tr:     <http://data.europa.eu/949/concepts/temperature-ranges/>
 PREFIX mb:     <http://data.europa.eu/949/concepts/magnetic-braking/>
 PREFIX ecb:    <http://data.europa.eu/949/concepts/eddy-current-braking/>
 PREFIX etcsl:  <http://data.europa.eu/949/concepts/etcs-levels/>
@@ -63,6 +64,16 @@ rule:gaugingProfile a compat:Rule ;
     rr:category rr:Technical ; rr:derogable true ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:ExceptionalTransport, rr:Transloading ;
+    # A vehicle built to a profile also fits the larger ones: G1 ⊂ GA ⊂ GB ⊂ GC (UIC 506,
+    # EN 15273 parts 1-3; architect, #229). ERA's gaugings scheme states no containment itself.
+    # G2, GB1/GB2 and the national profiles match only themselves until an entry cites a source.
+    rr:alsoFits
+        [ rr:value <http://data.europa.eu/949/concepts/gaugings/40> ;   # "G1"
+          rr:fits <http://data.europa.eu/949/concepts/gaugings/10> ] ,  # "GA"
+        [ rr:value <http://data.europa.eu/949/concepts/gaugings/10> ;   # "GA"
+          rr:fits <http://data.europa.eu/949/concepts/gaugings/20> ] ,  # "GB"
+        [ rr:value <http://data.europa.eu/949/concepts/gaugings/20> ;   # "GB"
+          rr:fits <http://data.europa.eu/949/concepts/gaugings/30> ] ;  # "GC"
     sh:message "The track's gauging profiles are {edge} and the train fits {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no gauging profile for this track."@en .
 
@@ -82,6 +93,45 @@ rule:minWheelDiameter a compat:Rule ;
     rr:mitigation rr:OtherRoute, rr:Transloading ;
     sh:message "The track needs wheels of at least {edge} mm and the train's smallest are {vehicle} mm, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no minimum wheel diameter for this track."@en .
+
+rule:minimumHorizontalRadius a compat:Rule ;
+    rdfs:label "Minimum horizontal curve radius"@en ;
+    rdfs:comment "The track's minimum radius of horizontal curve is not below the smallest curve the train can negotiate (m), as in RINF Atlas (TSI OPE Appendix D1)."@en ;
+    rr:key "minimumHorizontalRadius" ;
+    rr:paramGroup "Gauge and dimensions"@en ;
+    rr:unit "m" ;
+    rr:datatype xsd:integer ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:minimumHorizontalRadius ;
+    compat:edgePath era:minimumHorizontalRadius ;
+    compat:constraint sh:minInclusive ;
+    # some sidings give a radius of 0, which says nothing
+    rr:unknownValue 0 ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute ;
+    sh:message "The track's curves go down to {edge} m and the train needs at least {vehicle} m, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no minimum horizontal curve radius for this track."@en .
+
+rule:temperatureRange a compat:Rule ;
+    rdfs:label "Temperature range"@en ;
+    rdfs:comment "The EN 50125-1 temperature range the train is designed for covers the track's, as in RINF Atlas (TSI OPE Appendix D1): T1 -25 to +40 °C, T2 -40 to +35 °C, T3 -25 to +45 °C, TRX -40 to +50 °C. A range covers the ranges that lie within it."@en ;
+    rr:key "temperatureRange" ;
+    rr:paramGroup "Climate"@en ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:temperatureRange ;
+    compat:edgePath era:temperatureRange ;
+    compat:constraint sh:in ;
+    rr:option [ rr:choice tr:10 ; rdfs:label "T1 (-25 to +40 °C)"@en ; sh:order 1 ; rr:matches tr:10 ] ,
+        [ rr:choice tr:20 ; rdfs:label "T2 (-40 to +35 °C)"@en ; sh:order 2 ; rr:matches tr:20 ] ,
+        [ rr:choice tr:30 ; rdfs:label "T3 (-25 to +45 °C)"@en ; sh:order 3 ; rr:matches tr:10, tr:30 ] ,
+        [ rr:choice tr:40 ; rdfs:label "TRX (-40 to +50 °C)"@en ; sh:order 4 ; rr:matches tr:10, tr:20, tr:30, tr:40 ] ;
+    rr:combineBy rr:Union ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track's temperature range is {edge} and the train is designed for {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no temperature range for this track."@en .
 
 # ---- energy ----
 
@@ -235,6 +285,7 @@ rule:etcsLevel a compat:Rule ;
     rdfs:comment "The track has one of the ETCS levels the on-board equipment supports. Or one of the train's class B systems (rr:anyOf). Pick \"No ETCS installed\" for a vehicle without ETCS: it runs where the track has level N, 0 or NTC, and a track that declares ETCS not applicable counts as level N."@en ;
     rr:key "etcsLevel" ;
     rr:anyOf "trainProtection" ;
+    rr:allOf "etcs" ;
     rr:paramGroup "Signalling"@en ;
     rr:group "signalling" ;
     compat:vehiclePath era:etcsEquipmentOnBoardLevel ;
@@ -249,6 +300,24 @@ rule:etcsLevel a compat:Rule ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
     sh:message "The track has ETCS {edge} and the leading cab supports {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no ETCS level for this track."@en .
+
+rule:etcsSystemCompatibility a compat:Rule ;
+    rdfs:label "ETCS system compatibility (ESC)"@en ;
+    rdfs:comment "The track's ESC is one of the ESC checks the leading cab has passed (TSI OPE Appendix D1), as in RINF Atlas. With the ETCS level it makes one alternative to class B (rr:allOf): ETCS counts only when both match. ESC \"Not Defined\" says nothing about the track."@en ;
+    rr:key "etcsSystemCompatibility" ;
+    rr:anyOf "trainProtection" ;
+    rr:allOf "etcs" ;
+    rr:paramGroup "Signalling"@en ;
+    rr:group "signalling" ;
+    compat:vehiclePath era:etcsSystemCompatibility ;
+    compat:edgePath ( era:etcs era:etcsSystemCompatibility ) ;
+    compat:constraint sh:hasValue ;
+    rr:unknownValue <http://data.europa.eu/949/concepts/etcs-system-compatibilities/10> ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:LeadingCab ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track's ETCS needs {edge} and the leading cab has passed {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no ETCS system compatibility for this track."@en .
 
 rule:protectionLegacySystem a compat:Rule ;
     rdfs:label "Class B train protection"@en ;
@@ -268,6 +337,58 @@ rule:protectionLegacySystem a compat:Rule ;
     sh:message "The track uses {edge} and the leading cab has {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no class B train protection for this track."@en .
 
+rule:voiceRadioCompatible a compat:Rule ;
+    rdfs:label "Radio system compatibility, voice (RSC)"@en ;
+    rdfs:comment "The track's GSM-R voice RSC is one the leading cab has passed (TSI OPE Appendix D1), as in RINF Atlas. With the data RSC it makes GSM-R, one alternative to class B radio (rr:allOf)."@en ;
+    rr:key "voiceRadioCompatible" ;
+    rr:anyOf "radio" ;
+    rr:allOf "gsmr" ;
+    rr:paramGroup "Signalling"@en ;
+    rr:group "signalling" ;
+    compat:vehiclePath era:voiceRadioCompatible ;
+    compat:edgePath era:voiceRadioCompatible ;
+    compat:constraint sh:hasValue ;
+    rr:unknownValue <http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/10> ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:LeadingCab ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track's GSM-R voice needs {edge} and the leading cab has passed {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no GSM-R voice radio system compatibility for this track."@en .
+
+rule:dataRadioCompatible a compat:Rule ;
+    rdfs:label "Radio system compatibility, data (RSC)"@en ;
+    rdfs:comment "The track's GSM-R data RSC, for ETCS level 2 or 3, is one the leading cab has passed (TSI OPE Appendix D1), as in RINF Atlas. Leave it empty for a vehicle without ETCS data radio."@en ;
+    rr:key "dataRadioCompatible" ;
+    rr:anyOf "radio" ;
+    rr:allOf "gsmr" ;
+    rr:paramGroup "Signalling"@en ;
+    rr:group "signalling" ;
+    compat:vehiclePath era:dataRadioCompatible ;
+    compat:edgePath era:dataRadioCompatible ;
+    compat:constraint sh:hasValue ;
+    rr:unknownValue <http://data.europa.eu/949/concepts/radio-system-compatibilities-data/10> ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:LeadingCab ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track's GSM-R data needs {edge} and the leading cab has passed {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no GSM-R data radio system compatibility for this track."@en .
+
+rule:legacyRadioSystem a compat:Rule ;
+    rdfs:label "Class B radio"@en ;
+    rdfs:comment "The track has one of the class B or other radio systems fitted in the leading cab, or its GSM-R radio system compatibility (rr:anyOf), as in RINF Atlas (TSI OPE Appendix D1)."@en ;
+    rr:key "legacyRadioSystem" ;
+    rr:anyOf "radio" ;
+    rr:paramGroup "Signalling"@en ;
+    rr:group "signalling" ;
+    compat:vehiclePath era:legacyRadioSystem ;
+    compat:edgePath era:legacyRadioSystem ;
+    compat:constraint sh:hasValue ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:LeadingCab ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track uses radio {edge} and the leading cab has {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no class B radio for this track."@en .
+
 rule:trainDetectionSystemType a compat:Rule ;
     rdfs:label "Train detection systems"@en ;
     rdfs:comment "Every train detection system of the track is one the train is compatible with."@en ;
@@ -277,6 +398,11 @@ rule:trainDetectionSystemType a compat:Rule ;
     compat:vehiclePath era:trainDetectionSystemType ;
     compat:edgePath ( era:trainDetectionSystem era:trainDetectionSystemType ) ;
     compat:constraint sh:in ;
+    # ERATV's "axle counters" is RINF's "wheel detector" (no skos:exactMatch in ERA's lists)
+    rr:valueAlias [
+        rr:value <http://data.europa.eu/949/concepts/train-detection/eratv/axle-counters> ;
+        rr:sameAs <http://data.europa.eu/949/concepts/train-detection/20> ;
+    ] ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:Transloading ;
@@ -545,6 +671,22 @@ rule:safeConsistLength a compat:Rule ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
     sh:message "The track needs safe consist length information ({edge}) and the leading cab gives {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF does not say whether this track needs safe consist length information."@en .
+
+rule:automaticDroppingDevice a compat:Rule ;
+    rdfs:label "Automatic dropping device"@en ;
+    rdfs:comment "A track that requires an automatic dropping device is not for a train whose raised pantographs do not all have one (ERATV 4.10.11, TSI OPE Appendix D1), as in RINF Atlas."@en ;
+    rr:key "automaticDroppingDevice" ;
+    rr:group "equipment" ;
+    rr:paramGroup "Equipment the track may require"@en ;
+    compat:vehiclePath ( era:configDependentParameter era:hasAutomaticDroppingDevice ) ;
+    compat:edgePath era:automaticDroppingDeviceRequired ;
+    compat:constraint sh:in ;
+    rr:requires true ;
+    rr:category rr:Operational ;
+    rr:scope rr:RaisedPantographs ;
+    rr:mitigation rr:TractionChange, rr:OtherRoute ;
+    sh:message "The track requires an automatic dropping device and the train's pantographs do not all have one, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF does not say whether this track requires an automatic dropping device."@en .
 
 # ---- brakes (rr:option) ----
 # ERA's magnetic-braking concepts: 10 allowed, 20 allowed under conditions, 30 allowed under
