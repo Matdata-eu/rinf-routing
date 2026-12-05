@@ -378,7 +378,7 @@ export interface JourneyRequest {
   avoid?: PlaceRef[];
   /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
   date?: string | null;
-  /** trains[0] is the main train; others are alternatives */
+  /** trains[0] is the main train; others are alternatives. At most 8 (#260) */
   trains: Train[];
   options?: JourneyOptions;
   /** The user's own facilities (ADR 0015) */

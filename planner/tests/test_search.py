@@ -439,3 +439,18 @@ async def test_trains_past_the_cap_are_reported_along_the_main_trains_routes():
     checked = await search.search(req, FakeSnapper(), FakeRouter(), FakeReporter(), max_full=1)
     assert checked.trains_not_searched == ["t1", "t2", "t3"]
     assert {(p.level, p.length_km) for p in checked.plans} == {(p.level, p.length_km) for p in everyone.plans}
+
+
+def test_a_request_takes_at_most_eight_trains():
+    """#260: the contract caps a request at MAX_TRAINS trains; validation refuses more (a 422)."""
+    from pydantic import ValidationError
+
+    from rinf_routing.models import MAX_TRAINS
+
+    loco = Vehicle(id="v", label="V")
+    trains = [Train(id=f"t{i}", label=f"T{i}", vehicles=[loco], groups=[VehicleGroup(vehicle="v")]) for i in range(9)]
+    base = request().model_dump()
+    assert MAX_TRAINS == 8
+    JourneyRequest.model_validate({**base, "trains": [t.model_dump() for t in trains[:8]]})
+    with pytest.raises(ValidationError):
+        JourneyRequest.model_validate({**base, "trains": [t.model_dump() for t in trains]})

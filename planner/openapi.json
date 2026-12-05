@@ -1818,10 +1818,11 @@
       "$ref": "#/components/schemas/PlaceRef"
      },
      "trains": {
-      "description": "trains[0] is the main train; others are alternatives",
+      "description": "trains[0] is the main train; others are alternatives. At most 8 (#260)",
       "items": {
        "$ref": "#/components/schemas/Train"
       },
+      "maxItems": 8,
       "minItems": 1,
       "title": "Trains",
       "type": "array"

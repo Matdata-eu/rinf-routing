@@ -158,7 +158,8 @@ the response holds only the single-train plans and `timings_ms` has `staged_fail
 train is only reported along the main train's candidate routes: its plans show how it fares on
 those routes, and a route that only it could take is not found. `trains_not_searched` lists the
 ids of those trains, empty when the cap did not apply. The staged search (above) still uses
-every train.
+every train. A request carries at most 8 trains (`MAX_TRAINS`); more is refused with a 422
+by validation.
 
 **Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
 route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
