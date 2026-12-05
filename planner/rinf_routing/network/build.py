@@ -58,8 +58,9 @@ ROUTING_DATASET = "routing"
 # a network that was built by the previous code even if the RINF data did not change (#171).
 # 2: #174 rr:unknownValue left out of the rule data; 3: #170 edge geometries;
 # 4: #175 ETCS and radio rule data; 5: #205 facilities;
-# 6: #193 vehicle paths aligned with RINF Atlas; 7: #225 curated LHS; 8: #269 border-op links
-SCHEMA_VERSION = 8
+# 6: #193 vehicle paths aligned with RINF Atlas; 7: #225 curated LHS; 8: #269 border-op links;
+# 9: rinf-atlas#158 train integrity and safe consist length implied by the ETCS level
+SCHEMA_VERSION = 9
 
 
 @dataclass
