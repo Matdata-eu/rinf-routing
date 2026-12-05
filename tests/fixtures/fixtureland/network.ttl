@@ -15,7 +15,8 @@
 <http://data.europa.eu/949/concepts/gaugings/10> skos:prefLabel "GA"@en .
 <http://data.europa.eu/949/concepts/gaugings/20> skos:prefLabel "GB"@en .
 <http://data.europa.eu/949/concepts/gaugings/30> skos:prefLabel "GC"@en .
-<http://data.europa.eu/949/concepts/energy-supply-systems/AC25> skos:prefLabel "AC 25 kV-50 Hz"@en .
+<http://data.europa.eu/949/concepts/energy-supply-systems/AC10> skos:prefLabel "AC 25 kV-50 Hz"@en .
+<http://data.europa.eu/949/concepts/energy-supply-systems/DC30> skos:prefLabel "DC 3 kV"@en .
 <http://data.europa.eu/949/concepts/contact-line-systems/40> skos:prefLabel "Not electrified"@en .
 
 fx:op-A a era:OperationalPoint ; rdfs:label "Alpha"@en ; era:opName "Alpha"@en ;
@@ -60,6 +61,24 @@ fx:op-U3 a era:OperationalPoint ; rdfs:label "Whiskey"@en ; era:opName "Whiskey"
 fx:op-U4 a era:OperationalPoint ; rdfs:label "Yankee"@en ; era:opName "Yankee"@en ;
     era:uopid "FXU4" ; era:inCountry country:XXX ;
     geo:hasGeometry [ geo:asWKT "POINT(2.2 55.4)"^^geo:wktLiteral ] .
+fx:op-J a era:OperationalPoint ; rdfs:label "Juliett"@en ; era:opName "Juliett"@en ;
+    era:uopid "FXJ" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.0 57.0)"^^geo:wktLiteral ] .
+fx:op-K a era:OperationalPoint ; rdfs:label "Kilo"@en ; era:opName "Kilo"@en ;
+    era:uopid "FXK" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.3 57.0)"^^geo:wktLiteral ] .
+fx:op-L a era:OperationalPoint ; rdfs:label "Lima"@en ; era:opName "Lima"@en ;
+    era:uopid "FXL" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.6 57.0)"^^geo:wktLiteral ] .
+fx:op-N a era:OperationalPoint ; rdfs:label "November"@en ; era:opName "November"@en ;
+    era:uopid "FXN" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.0 57.3)"^^geo:wktLiteral ] .
+fx:op-O a era:OperationalPoint ; rdfs:label "Oscar"@en ; era:opName "Oscar"@en ;
+    era:uopid "FXO" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.3 57.3)"^^geo:wktLiteral ] .
+fx:op-P a era:OperationalPoint ; rdfs:label "Papa"@en ; era:opName "Papa"@en ;
+    era:uopid "FXP" ; era:inCountry country:XXX ;
+    geo:hasGeometry [ geo:asWKT "POINT(2.6 57.3)"^^geo:wktLiteral ] .
 
 # Alpha - Bravo: level A: every rule passes
 fx:sol-A-B a era:SectionOfLine ; rdfs:label "Alpha <-> Bravo"@en ;
@@ -93,7 +112,7 @@ fx:lc-A-B era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-A-B era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-A-B era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-A-B era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-A-B a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-A-B a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -130,7 +149,7 @@ fx:lc-B-C era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-C era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-C era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-C era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-C a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-C a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -169,7 +188,7 @@ fx:lc-B-D era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-D era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-D era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-D era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-D a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-D a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -206,7 +225,7 @@ fx:lc-B-E era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-E era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-E era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-E era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-E a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-E a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -245,7 +264,7 @@ fx:lc-B-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-B-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-B-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-B-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-B-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-B-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -284,7 +303,7 @@ fx:lc-A-G era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-A-G era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-A-G era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-A-G era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-A-G a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-A-G a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -323,7 +342,7 @@ fx:lc-G-F era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/loa
 fx:etcs-G-F era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
 fx:tds-G-F era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-G-F era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
-fx:cls-G-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-G-F a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
@@ -567,11 +586,157 @@ fx:etcs-C-X era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20
 fx:tds-C-X era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
 fx:rp-C-X era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
 fx:validity-C-X a era:TemporalFeature ; time:hasBeginning [ a time:Instant ; time:inXSDDate "2099-01-01"^^xsd:date ] .
-fx:cls-C-X a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC25> ;
+fx:cls-C-X a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
     era:maxTrainCurrent "1000.0"^^xsd:double ;
     era:maximumContactWireHeight "6.2"^^xsd:double ;
     era:minimumContactWireHeight "5.0"^^xsd:double ;
     era:currentLimitationRequired "false"^^xsd:boolean ;
     era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
+
+# Juliett - Kilo: staged: 25 kV AC up to the border yard
+fx:sol-J-K a era:SectionOfLine ; rdfs:label "Juliett <-> Kilo"@en ;
+    era:opStart fx:op-J ; era:opEnd fx:op-K ;
+    era:lengthOfSectionOfLine "20.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-J-K .
+fx:track-J-K a era:RunningTrack ; rdfs:label "J-K track 1"@en ;
+    era:isPartOf fx:sol-J-K ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-J-K ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:trackLoadCapability fx:lc-J-K ;
+    era:etcs fx:etcs-J-K ;
+    era:trainDetectionSystem fx:tds-J-K ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-J-K .
+fx:lc-J-K era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-J-K era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:tds-J-K era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-J-K era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:cls-J-K a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/AC10> ;
+    era:maxTrainCurrent "1000.0"^^xsd:double ;
+    era:maximumContactWireHeight "6.2"^^xsd:double ;
+    era:minimumContactWireHeight "5.0"^^xsd:double ;
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
+
+# Kilo - Lima: staged: 3 kV DC beyond it, so a traction change at Kilo
+fx:sol-K-L a era:SectionOfLine ; rdfs:label "Kilo <-> Lima"@en ;
+    era:opStart fx:op-K ; era:opEnd fx:op-L ;
+    era:lengthOfSectionOfLine "20.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-K-L .
+fx:track-K-L a era:RunningTrack ; rdfs:label "K-L track 1"@en ;
+    era:isPartOf fx:sol-K-L ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-K-L ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:trackLoadCapability fx:lc-K-L ;
+    era:etcs fx:etcs-K-L ;
+    era:trainDetectionSystem fx:tds-K-L ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-K-L .
+fx:lc-K-L era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-K-L era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:tds-K-L era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-K-L era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:cls-K-L a era:ContactLineSystem ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/DC30> ;
+    era:maxTrainCurrent "1000.0"^^xsd:double ;
+    era:maximumContactWireHeight "6.2"^^xsd:double ;
+    era:minimumContactWireHeight "5.0"^^xsd:double ;
+    era:currentLimitationRequired "false"^^xsd:boolean ;
+    era:conditionalRegenerativeBrake <http://data.europa.eu/949/concepts/regenerative-braking/10> .
+
+# November - Oscar: staged: 1520 mm up to Oscar
+fx:sol-N-O a era:SectionOfLine ; rdfs:label "November <-> Oscar"@en ;
+    era:opStart fx:op-N ; era:opEnd fx:op-O ;
+    era:lengthOfSectionOfLine "20.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-N-O .
+fx:track-N-O a era:RunningTrack ; rdfs:label "N-O track 1"@en ;
+    era:isPartOf fx:sol-N-O ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/40> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-N-O ;
+    era:maxPermittedTrainLength "1050.0"^^xsd:double ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:trackLoadCapability fx:lc-N-O ;
+    era:etcs fx:etcs-N-O ;
+    era:trainDetectionSystem fx:tds-N-O ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-N-O .
+fx:lc-N-O era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-N-O era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:tds-N-O era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-N-O era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:cls-N-O a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+
+# Oscar - Papa: staged: 1435 mm beyond, but Oscar has no facility
+fx:sol-O-P a era:SectionOfLine ; rdfs:label "Oscar <-> Papa"@en ;
+    era:opStart fx:op-O ; era:opEnd fx:op-P ;
+    era:lengthOfSectionOfLine "20.0"^^xsd:double ; era:inCountry country:XXX ;
+    era:infrastructureManager fx:im ; era:hasPart fx:track-O-P .
+fx:track-O-P a era:RunningTrack ; rdfs:label "O-P track 1"@en ;
+    era:isPartOf fx:sol-O-P ;
+    era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/10> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/20> ;
+    era:gaugingProfile <http://data.europa.eu/949/concepts/gaugings/30> ;
+    era:contactLineSystem fx:cls-O-P ;
+    era:maxPermittedTrainLength "750.0"^^xsd:double ;
+    era:minimumWheelDiameter "330.0"^^xsd:double ;
+    era:maximumTrainDeceleration "1.2"^^xsd:double ;
+    era:protectionLegacySystem <http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1> ;
+    era:tsiPantographHead <http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600> ;
+    era:redLightsRequired "false"^^xsd:boolean ;
+    era:isQuietRoute "false"^^xsd:boolean ;
+    era:eddyCurrentBraking <http://data.europa.eu/949/concepts/eddy-current-braking/10> ;
+    era:magneticBraking <http://data.europa.eu/949/concepts/magnetic-braking/10> ;
+    era:safeConsistLengthInformationNecessary <http://data.europa.eu/949/concepts/safe-consist-length/00> ;
+    era:maximumPermittedSpeed "100.0"^^xsd:double ;
+    era:maximumBrakingDistance "1200.0"^^xsd:double ;
+    era:trackLoadCapability fx:lc-O-P ;
+    era:etcs fx:etcs-O-P ;
+    era:trainDetectionSystem fx:tds-O-P ;
+    era:trackRaisedPantographsDistanceAndSpeed fx:rp-O-P .
+fx:lc-O-P era:loadCapabilityLineCategory <http://data.europa.eu/949/concepts/load-capability-line-categories/90> ; era:loadCapabilitySpeed "100.0"^^xsd:double .
+fx:etcs-O-P era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/20> ; era:trainIntegrityOnBoardRequired "false"^^xsd:boolean .
+fx:tds-O-P era:trainDetectionSystemType <http://data.europa.eu/949/concepts/train-detection/track-circuit> .
+fx:rp-O-P era:raisedPantographsSpeed "160.0"^^xsd:double ; era:raisedPantographsNumber "2.0"^^xsd:double ; era:raisedPantographsDistance "35.0"^^xsd:double .
+fx:cls-O-P a era:ContactLineSystem ; era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
 
 fx:im rdfs:label "Fixtureland Infrastructure"@en .

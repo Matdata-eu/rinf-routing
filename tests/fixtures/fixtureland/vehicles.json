@@ -10,7 +10,67 @@
         "http://data.europa.eu/949/concepts/gaugings/30"
       ],
       "energySupplySystem": [
-        "http://data.europa.eu/949/concepts/energy-supply-systems/AC25"
+        "http://data.europa.eu/949/concepts/energy-supply-systems/AC10"
+      ],
+      "trainLength": 20,
+      "minWheelDiameter": 840,
+      "trainDetectionSystemType": [
+        "http://data.europa.eu/949/concepts/train-detection/track-circuit",
+        "http://data.europa.eu/949/concepts/train-detection/wheeldetector",
+        "http://data.europa.eu/949/concepts/train-detection/loop"
+      ],
+      "lineCategory": [
+        "http://data.europa.eu/949/concepts/load-capability-line-categories/40"
+      ],
+      "axleLoad": 20,
+      "redTailLights": true,
+      "quiet": true,
+      "eddyCurrentBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "magneticBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeNotFitted"
+      ],
+      "massPerMetre": 5.0,
+      "fireCategory": [
+        "http://w3id.org/rinf-routing/ns#FireCategoryB"
+      ],
+      "etcsLevel": [
+        "http://data.europa.eu/949/concepts/etcs-levels/20"
+      ],
+      "protectionLegacySystem": [
+        "http://data.europa.eu/949/concepts/protection-legacy-systems/rinf/TBL1"
+      ],
+      "trainIntegrity": true,
+      "safeConsistLength": [
+        "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ],
+      "pantographHead": [
+        "http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"
+      ],
+      "maxTrainCurrent": 800,
+      "maximumContactWireHeight": 6.5,
+      "minimumContactWireHeight": 4.8,
+      "currentLimitation": true,
+      "regenerativeBrake": [
+        "http://w3id.org/rinf-routing/ns#BrakeService"
+      ],
+      "raisedPantographs": 1,
+      "pantographSpacing": 40
+    }
+  },
+  "loco-e3dc": {
+    "id": "loco-e3dc",
+    "label": "Electric locomotive 3 kV DC",
+    "values": {
+      "wheelSetGauge": [
+        "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
+      ],
+      "gaugingProfile": [
+        "http://data.europa.eu/949/concepts/gaugings/30"
+      ],
+      "energySupplySystem": [
+        "http://data.europa.eu/949/concepts/energy-supply-systems/DC30"
       ],
       "trainLength": 20,
       "minWheelDiameter": 840,
@@ -243,7 +303,9 @@
         "http://data.europa.eu/949/concepts/nominal-track-gauges/30"
       ],
       "gaugingProfile": [
-        "http://data.europa.eu/949/concepts/gaugings/10"
+        "http://data.europa.eu/949/concepts/gaugings/10",
+        "http://data.europa.eu/949/concepts/gaugings/20",
+        "http://data.europa.eu/949/concepts/gaugings/30"
       ],
       "trainLength": 14,
       "minWheelDiameter": 840,

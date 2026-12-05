@@ -2,12 +2,17 @@
 // "Start from something"). This first part looks vehicle types up in ERATV, as RINF Atlas does
 // (rinf-atlas web/src/eratv.ts @ 46923b5): search the stored types, look one up by Type ID or
 // link (the worker fetches it; we follow the queued request), or upload ERATV's XML export.
-// The parameter cards come when /api/meta describes each rule's vehicle parameter (#90).
+// Each vehicle's values are edited in ui/vehicle-editor.ts, one card per parameter (#28).
 // Trains are composed from these vehicles in ui/train-builder.ts.
 import { api, PlannerError, type EratvInfo, type EratvRequest, type EratvType, type EratvTypeItem } from '../api/client';
 import { savedVehicles, saveVehicles, type SavedVehicle } from '../state/storage';
 import { h } from '../ui/dom';
 import { trainBuilder } from '../ui/train-builder';
+import { filesBox } from '../ui/files';
+import { checkable, vehicleEditor } from '../ui/vehicle-editor';
+import { lastMeta, whenMeta } from '../api/client';
+import { eratvValues } from '../state/eratv-values';
+import type { ParamPath } from '../state/transfer';
 import type { ScreenDef } from './index';
 
 const TYPE_ID = /\d{2}-\d{3}-\d{4}-\d(?:-\d{3}){1,2}/;
@@ -59,24 +64,47 @@ export const trainsScreen: ScreenDef = {
     const heading = h('h2', { id: 'screen-title', tabindex: '-1' }, 'Trains');
     const vehiclesBox = h('section', { class: 'vehicles', 'aria-labelledby': 'vehicles-title' });
     const eratvBox = h('section', { class: 'eratv', 'aria-labelledby': 'eratv-title' });
-    panel.replaceChildren(heading, h('p', { class: 'muted' }, 'Your trains and vehicles, kept in this browser only. Start from an authorised type in ERATV rather than typing every value.'), trainBuilder(), eratvBox, vehiclesBox);
+    let builder = trainBuilder();
+    // After an import the builder and the list read the browser's storage again.
+    const files = filesBox(() => { const b = trainBuilder(); builder.replaceWith(b); builder = b; drawVehicles(); });
+    panel.replaceChildren(heading, h('p', { class: 'muted' }, 'Your trains and vehicles, kept in this browser only. Start from an authorised type in ERATV rather than typing every value.'), builder, eratvBox, vehiclesBox, files);
 
     // ---- saved vehicles ----
-    function drawVehicles() {
+    let editing: string | null = null;
+    function drawVehicles(focusId?: string) {
+      if (editing) {
+        const id = editing;
+        vehiclesBox.replaceChildren(vehicleEditor(id, () => { editing = null; drawVehicles(`edit-${id}`); }));
+        vehiclesBox.querySelector<HTMLElement>('#veh-name')?.focus();
+        return;
+      }
       const list = savedVehicles();
+      const rules = lastMeta()?.rules ?? [];
+      const fresh = h('button', { type: 'button', class: 'btn small', id: 'new-vehicle' }, 'New vehicle');
+      fresh.addEventListener('click', () => {
+        const v: SavedVehicle = { id: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, label: 'New vehicle', values: {} };
+        if (!saveVehicles([...savedVehicles(), v])) return;
+        editing = v.id;
+        drawVehicles();
+        (document.getElementById('veh-name') as HTMLInputElement | null)?.select();
+      });
       vehiclesBox.replaceChildren(
-        h('h3', { id: 'vehicles-title', class: 'lbl' }, `Your vehicles (${list.length})`),
+        h('div', { class: 'veditor-head' }, h('h3', { id: 'vehicles-title', class: 'lbl' }, `Your vehicles (${list.length})`), fresh),
         list.length
           ? h('ul', { class: 'vehicle-list' }, ...list.map((v) => {
+            const edit = h('button', { type: 'button', class: 'link', id: `edit-${v.id}`, 'aria-label': `Edit ${v.label}` }, 'Edit');
+            edit.addEventListener('click', () => { editing = v.id; drawVehicles(); });
             const del = h('button', { type: 'button', class: 'link', 'aria-label': `Remove ${v.label}` }, 'Remove');
-            del.addEventListener('click', () => { saveVehicles(savedVehicles().filter((x) => x.id !== v.id)); drawVehicles(); });
+            del.addEventListener('click', () => { saveVehicles(savedVehicles().filter((x) => x.id !== v.id)); drawVehicles('new-vehicle'); });
+            const c = checkable(rules, v.values ?? {});
             return h('li', {},
               h('div', {}, h('b', {}, v.label), v.eratv ? h('span', { class: 'mono' }, ` ERATV ${v.eratv}`) : null),
-              h('div', { class: 'muted small' }, Object.keys(v.values ?? {}).length ? `${Object.keys(v.values!).length} values` : 'No parameter values yet: they are filled in once the editor knows ERA’s parameters.'),
-              del);
+              h('div', { class: 'muted small' }, rules.length ? `${c.can} of ${c.of} rules can be checked` : `${Object.keys(v.values ?? {}).length} values`),
+              h('div', { class: 'row' }, edit, del));
           }))
-          : h('p', { class: 'muted small' }, 'No vehicles yet.'),
+          : h('p', { class: 'muted small' }, 'No vehicles yet. Look one up in ERATV, or start a new one.'),
       );
+      if (focusId) document.getElementById(focusId)?.focus();
     }
 
     // ---- ERATV ----
@@ -130,14 +158,31 @@ export const trainsScreen: ScreenDef = {
       const cfgs = s.configurations ?? [];
       const labels = cfgs.length > 1 ? cfgs.filter((_, i) => picked.has(i)).map((c) => `${name} · ${c}`) : [name];
       const date = (type.fetchedAt ?? '').slice(0, 10);
-      const made: SavedVehicle[] = labels.map((label) => ({
-        id: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        label, eratv: type.typeId, values: {},
-        note: `ERATV ${type.typeId}${date ? `, loaded ${date}` : ''}: ${type.url}`,
-      }));
+      // Each configuration's values from the type's Turtle, for the values the rules read (#132).
+      const params = (lastMeta()?.rules ?? []).flatMap((r) => r.vehicle ?? []) as ParamPath[];
+      const chosen = cfgs.length > 1 ? cfgs.filter((_, i) => picked.has(i)) : [cfgs[0] ?? null];
+      let unread = false;
+      const made: SavedVehicle[] = labels.map((label, i) => {
+        let values: SavedVehicle['values'] = {};
+        try {
+          if (type.ttl && params.length) values = eratvValues(type.ttl, params, chosen[i]);
+        } catch {
+          unread = true;
+        }
+        const keys = Object.keys(values ?? {});
+        return {
+          id: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+          label, eratv: type.typeId, values,
+          note: `ERATV ${type.typeId}${chosen[i] ? `, configuration ${chosen[i]}` : ''}${date ? `, loaded ${date}` : ''}: ${type.url}`,
+          ...(keys.length ? { fromEratv: keys } : {}),
+        };
+      });
       const ok = saveVehicles([...savedVehicles(), ...made]);
       loaded = null;
-      status = ok ? { text: `Added ${made.length === 1 ? made[0].label : `${made.length} vehicles`}.` } : { text: 'This browser refused to store the vehicle (storage full or blocked).', error: true };
+      const filled = made.reduce((n, v) => n + (v.fromEratv?.length ?? 0), 0);
+      const what = made.length === 1 ? made[0].label : `${made.length} vehicles`;
+      status = !ok ? { text: 'This browser refused to store the vehicle (storage full or blocked).', error: true }
+        : { text: `Added ${what}. ${unread ? 'The ERATV data could not be read, so no values were filled in.' : filled ? `${filled} value${filled === 1 ? '' : 's'} filled in from ERATV: check them, and complete the rest.` : 'ERATV gave none of the values the rules read: fill them in.'}` };
       drawEratv();
       drawVehicles();
     }
@@ -216,6 +261,8 @@ export const trainsScreen: ScreenDef = {
 
     drawEratv();
     drawVehicles();
+    // Opened from a link before the planner answered: the vehicle cards need its rules.
+    if (!lastMeta()) whenMeta().then(() => { if (alive) drawVehicles(); });
     api.eratv.info().then((i) => {
       info = i;
       if (!alive) return;

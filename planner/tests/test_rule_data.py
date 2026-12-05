@@ -465,3 +465,14 @@ def test_a_value_alias_writes_the_track_value_it_stands_for():
     wheel = "http://data.europa.eu/949/concepts/train-detection/20"
     assert vp.with_aliases([axle]) == [axle, wheel]
     assert vp.with_aliases([wheel]) == [wheel]
+def test_unknown_values_are_left_out_of_the_copy():
+    """rr:unknownValue (#174): a curve radius of 0 says nothing, so the build does not copy it and
+    TripleTrail never excludes a siding for it."""
+    from rinf_routing.network.rule_data import Step, queries, read_rules, unknown_values
+
+    radius = (Step("http://data.europa.eu/949/minimumHorizontalRadius"),)
+    skip = unknown_values(read_rules())
+    assert set(skip[radius]) == {'"0"^^<http://www.w3.org/2001/XMLSchema#integer>'}
+    (q,) = queries([radius], skip=skip)
+    assert 'FILTER(?x1 NOT IN ("0"^^<http://www.w3.org/2001/XMLSchema#integer>))' in q
+    assert all("NOT IN" not in q for q in queries([(Step("http://data.europa.eu/949/wheelSetGauge"),)], skip=skip))

@@ -28,7 +28,7 @@ export function sliceLine(coords: Pos[], f0: number, f1: number): Pos[] {
   return [at(d0), ...coords.filter((_, i) => cum[i] > d0 && cum[i] < d1), at(d1)];
 }
 
-function lines(geom: Record<string, unknown> | null | undefined): Pos[] {
+export function lines(geom: Record<string, unknown> | null | undefined): Pos[] {
   if (!geom) return [];
   if (geom.type === 'LineString') return geom.coordinates as Pos[];
   if (geom.type === 'MultiLineString') return (geom.coordinates as Pos[][]).flat();
@@ -97,6 +97,7 @@ const colour = ['match', ['get', 'level'], ...LEVEL_ORDER.flatMap((l) => [l, LEV
 
 /** Draws plans and keeps one selected (the others fade). Returns a handle to change them. */
 export function showPlans(map: maplibregl.Map) {
+  const stripHeight = () => (map.getContainer().querySelector<HTMLElement>('.route-strip')?.offsetHeight ?? 0) + (map.getContainer().querySelector('.route-strip') ? 30 : 0);
   const opacity = (sel: string | null, on: number, off: number) => (sel ? (['case', ['==', ['get', 'plan'], sel], on, off] as maplibregl.ExpressionSpecification) : on);
   const add = () => {
     if (map.getSource('plans')) return;
@@ -143,18 +144,22 @@ export function showPlans(map: maplibregl.Map) {
       const b = pts.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(pts[0], pts[0]));
       // Keep the routes clear of the level legend at the bottom left on wide maps.
       const wide = map.getContainer().clientWidth > 700;
-      map.fitBounds(b, { padding: wide ? { top: 50, right: 190, bottom: 50, left: 360 } : 40, duration: 0 });
+      // ... and above the strip along the route, when Plan detail shows it.
+      const below = stripHeight();
+      map.fitBounds(b, { padding: wide ? { top: 50, right: 190, bottom: 50 + below, left: 360 } : { top: 40, right: 40, bottom: 40 + below, left: 40 }, duration: 0 });
     },
-    /** Marks part of a plan by kilometre, and zooms to it; null clears the mark. */
-    async highlight(plan: Plan | null, fromKm = 0, toKm = 0) {
+    /** Marks part of a plan by kilometre, and zooms to it unless `zoom` is false (pointing along
+     *  the strip only marks); null clears the mark. */
+    async highlight(plan: Plan | null, fromKm = 0, toKm = 0, { zoom = true } = {}) {
       await ready();
       if (!map.getSource('plan-hl')) return; // removed while waiting
       const part = plan ? segmentLine(plan, fromKm, toKm) : [];
-      marked = part.length > 1;
+      if (zoom || !part.length) marked = part.length > 1;
+      map.getContainer().dataset.marked = part.length > 1 ? `${fromKm}-${toKm}` : ''; // what is marked, for tests and styles
       (map.getSource('plan-hl') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: part.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: part } }] : [] });
-      if (part.length > 1) {
+      if (zoom && part.length > 1) {
         const b = part.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(part[0], part[0]));
-        map.fitBounds(b, { padding: 80, maxZoom: 11, duration: 0 });
+        map.fitBounds(b, { padding: { top: 80, right: 80, left: 80, bottom: 80 + stripHeight() }, maxZoom: 11, duration: 0 });
       }
     },
     remove() {

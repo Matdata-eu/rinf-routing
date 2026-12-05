@@ -84,6 +84,313 @@
     "title": "CombinedValue",
     "type": "object"
    },
+   "CompareRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "avoid": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceRef"
+      },
+      "title": "Avoid",
+      "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011)",
+      "title": "Date"
+     },
+     "destination": {
+      "$ref": "#/components/schemas/PlaceRef"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "facilities": {
+      "description": "The user's own facilities (ADR 0015)",
+      "items": {
+       "$ref": "#/components/schemas/Facility"
+      },
+      "title": "Facilities",
+      "type": "array"
+     },
+     "options": {
+      "$ref": "#/components/schemas/JourneyOptions"
+     },
+     "origin": {
+      "$ref": "#/components/schemas/PlaceRef"
+     },
+     "trains": {
+      "description": "The trains to compare, up to 5",
+      "items": {
+       "$ref": "#/components/schemas/Train"
+      },
+      "maxItems": 5,
+      "minItems": 1,
+      "title": "Trains",
+      "type": "array"
+     },
+     "via": {
+      "items": {
+       "$ref": "#/components/schemas/PlaceRef"
+      },
+      "title": "Via",
+      "type": "array"
+     }
+    },
+    "required": [
+     "origin",
+     "destination",
+     "trains"
+    ],
+    "title": "CompareRequest",
+    "type": "object"
+   },
+   "CompareResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     },
+     "rules": {
+      "description": "Only the rules whose result differs between the trains, in rules order of first appearance",
+      "items": {
+       "$ref": "#/components/schemas/CompareRule"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "timings_ms": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Timings Ms",
+      "type": "object"
+     },
+     "trains": {
+      "description": "In the order of the request",
+      "items": {
+       "$ref": "#/components/schemas/CompareTrain"
+      },
+      "title": "Trains",
+      "type": "array"
+     }
+    },
+    "required": [
+     "request_id",
+     "trains",
+     "rules"
+    ],
+    "title": "CompareResponse",
+    "type": "object"
+   },
+   "CompareRule": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "description": "Rule characteristic key; the web names it from RuleInfo",
+      "title": "Key",
+      "type": "string"
+     },
+     "results": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/RuleResult"
+      },
+      "description": "Per Train.id, the rule's worst result on that train's best plan (pass when it found nothing)",
+      "title": "Results",
+      "type": "object"
+     },
+     "rule": {
+      "description": "Rule IRI",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "key",
+     "results"
+    ],
+    "title": "CompareRule",
+    "type": "object"
+   },
+   "CompareTrain": {
+    "additionalProperties": false,
+    "properties": {
+     "diagnosis_available": {
+      "default": false,
+      "description": "True when no plan reaches the accepted level; diagnose with this train first",
+      "title": "Diagnosis Available",
+      "type": "boolean"
+     },
+     "level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Level"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The best plan's level; null when no route was found"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Plan"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The train's best plan (rank 1 of its search)"
+     },
+     "train": {
+      "description": "Train.id",
+      "title": "Train",
+      "type": "string"
+     }
+    },
+    "required": [
+     "train",
+     "level"
+    ],
+    "title": "CompareTrain",
+    "type": "object"
+   },
+   "ConstraintCost": {
+    "additionalProperties": false,
+    "description": "What the via and avoid places cost a plan (#155): the best route without them.",
+    "properties": {
+     "length_km": {
+      "description": "Its length",
+      "title": "Length Km",
+      "type": "number"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level",
+      "description": "Level of the best route without via and avoid places"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "length_km",
+     "message"
+    ],
+    "title": "ConstraintCost",
+    "type": "object"
+   },
+   "CoverPart": {
+    "additionalProperties": false,
+    "properties": {
+     "driver": {
+      "title": "Driver",
+      "type": "string"
+     },
+     "from_place": {
+      "title": "From Place",
+      "type": "string"
+     },
+     "to_place": {
+      "title": "To Place",
+      "type": "string"
+     }
+    },
+    "required": [
+     "driver",
+     "from_place",
+     "to_place"
+    ],
+    "title": "CoverPart",
+    "type": "object"
+   },
+   "CoverRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "drivers": {
+      "items": {
+       "$ref": "#/components/schemas/Driver"
+      },
+      "title": "Drivers",
+      "type": "array"
+     },
+     "env": {
+      "default": "prod",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "plan": {
+      "$ref": "#/components/schemas/Plan"
+     },
+     "trains": {
+      "items": {
+       "$ref": "#/components/schemas/Train"
+      },
+      "minItems": 1,
+      "title": "Trains",
+      "type": "array"
+     }
+    },
+    "required": [
+     "plan",
+     "trains",
+     "drivers"
+    ],
+    "title": "CoverRequest",
+    "type": "object"
+   },
+   "CoverResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "legs": {
+      "items": {
+       "$ref": "#/components/schemas/LegCover"
+      },
+      "title": "Legs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "legs"
+    ],
+    "title": "CoverResponse",
+    "type": "object"
+   },
    "Cut": {
     "additionalProperties": false,
     "description": "One rule cutting the network at one or more places.",
@@ -107,6 +414,19 @@
       },
       "title": "Elements",
       "type": "array"
+     },
+     "geometry": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "GeoJSON LineString or MultiLineString of the cut edges (rr:geom)",
+      "title": "Geometry"
      },
      "key": {
       "title": "Key",
@@ -422,6 +742,19 @@
       "title": "Datasets",
       "type": "array"
      },
+     "destination_area": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The same outline for the network joined to the destination",
+      "title": "Destination Area"
+     },
      "frontier": {
       "description": "Where the origin's network ends: the points of every cut",
       "items": {
@@ -442,6 +775,19 @@
      "message": {
       "title": "Message",
       "type": "string"
+     },
+     "origin_area": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "cut-by-rule and not-connected: GeoJSON outline (concave hull on a 5 km grid, usually a Polygon) of the network the origin reaches under the tier's rules (any train when not connected)",
+      "title": "Origin Area"
      },
      "rule": {
       "anyOf": [
@@ -482,10 +828,112 @@
     "enum": [
      "connected",
      "not-connected",
-     "cut-by-rule"
+     "cut-by-rule",
+     "cut-by-avoid",
+     "cut-by-via"
     ],
     "title": "DiagnosisKind",
     "type": "string"
+   },
+   "Driver": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "default": "B",
+      "enum": [
+       "A",
+       "B"
+      ],
+      "title": "Category",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "languages": {
+      "items": {
+       "$ref": "#/components/schemas/LanguageSkill"
+      },
+      "title": "Languages",
+      "type": "array"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "pool": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pool"
+     },
+     "routes": {
+      "items": {
+       "$ref": "#/components/schemas/RouteKnowledge"
+      },
+      "title": "Routes",
+      "type": "array"
+     },
+     "systems": {
+      "items": {
+       "$ref": "#/components/schemas/SystemCompetence"
+      },
+      "title": "Systems",
+      "type": "array"
+     },
+     "vehicles": {
+      "items": {
+       "$ref": "#/components/schemas/VehicleCompetence"
+      },
+      "title": "Vehicles",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "code"
+    ],
+    "title": "Driver",
+    "type": "object"
+   },
+   "DriverCoverage": {
+    "additionalProperties": false,
+    "properties": {
+     "driver": {
+      "title": "Driver",
+      "type": "string"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/StretchCoverage"
+      },
+      "title": "Parts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "driver",
+     "parts"
+    ],
+    "title": "DriverCoverage",
+    "type": "object"
    },
    "Environment": {
     "additionalProperties": false,
@@ -796,6 +1244,91 @@
     "title": "EratvTypeItem",
     "type": "object"
    },
+   "Facility": {
+    "additionalProperties": false,
+    "description": "A place where a handover can happen (ADR 0015): curated, or the user's own.",
+    "properties": {
+     "gauges": {
+      "description": "Track gauge concept IRIs it serves",
+      "items": {
+       "type": "string"
+      },
+      "title": "Gauges",
+      "type": "array"
+     },
+     "iri": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "rr:Facility IRI; empty for a user facility",
+      "title": "Iri"
+     },
+     "kinds": {
+      "items": {
+       "$ref": "#/components/schemas/FacilityKind"
+      },
+      "minItems": 1,
+      "title": "Kinds",
+      "type": "array"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "place": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PlaceRef"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point, when known"
+     },
+     "source": {
+      "default": "user",
+      "enum": [
+       "curated",
+       "user"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "uopid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Primary location code of its operational point",
+      "title": "Uopid"
+     }
+    },
+    "required": [
+     "label",
+     "kinds"
+    ],
+    "title": "Facility",
+    "type": "object"
+   },
+   "FacilityKind": {
+    "enum": [
+     "transloading",
+     "traction_change",
+     "gauge_change"
+    ],
+    "title": "FacilityKind",
+    "type": "string"
+   },
    "Finding": {
     "additionalProperties": false,
     "description": "One rule's result on one segment. Also expressible as a sh:ValidationResult.",
@@ -932,11 +1465,59 @@
       "title": "After Leg",
       "type": "integer"
      },
+     "cost_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Planning weight added by the handover (km-equivalent)",
+      "title": "Cost Km"
+     },
+     "facility": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Facility IRI or label used, if any",
+      "title": "Facility"
+     },
+     "from_train": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Train.id before the handover",
+      "title": "From Train"
+     },
      "kind": {
       "$ref": "#/components/schemas/HandoverKind"
      },
      "place": {
       "$ref": "#/components/schemas/Place"
+     },
+     "to_train": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Train.id after the handover",
+      "title": "To Train"
      }
     },
     "required": [
@@ -1007,6 +1588,12 @@
       "title": "Allow Transloading",
       "type": "boolean"
      },
+     "handover_at_stations": {
+      "default": true,
+      "description": "Allow a traction change at any station, freight terminal or border point (ADR 0015)",
+      "title": "Handover At Stations",
+      "type": "boolean"
+     },
      "max_handovers": {
       "default": 2,
       "maximum": 4.0,
@@ -1060,6 +1647,14 @@
       ],
       "title": "Env",
       "type": "string"
+     },
+     "facilities": {
+      "description": "The user's own facilities (ADR 0015)",
+      "items": {
+       "$ref": "#/components/schemas/Facility"
+      },
+      "title": "Facilities",
+      "type": "array"
      },
      "options": {
       "$ref": "#/components/schemas/JourneyOptions"
@@ -1147,6 +1742,35 @@
     "title": "JourneyResponse",
     "type": "object"
    },
+   "LanguageSkill": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "ISO 639-1",
+      "title": "Lang",
+      "type": "string"
+     },
+     "level": {
+      "enum": [
+       "A1",
+       "A2",
+       "B1",
+       "B2",
+       "C1",
+       "C2",
+       "native"
+      ],
+      "title": "Level",
+      "type": "string"
+     }
+    },
+    "required": [
+     "lang",
+     "level"
+    ],
+    "title": "LanguageSkill",
+    "type": "object"
+   },
    "Leg": {
     "additionalProperties": false,
     "properties": {
@@ -1209,6 +1833,62 @@
      "segments"
     ],
     "title": "Leg",
+    "type": "object"
+   },
+   "LegCover": {
+    "additionalProperties": false,
+    "properties": {
+     "cover": {
+      "items": {
+       "$ref": "#/components/schemas/CoverPart"
+      },
+      "title": "Cover",
+      "type": "array"
+     },
+     "coverage": {
+      "items": {
+       "$ref": "#/components/schemas/DriverCoverage"
+      },
+      "title": "Coverage",
+      "type": "array"
+     },
+     "gaps": {
+      "items": {
+       "$ref": "#/components/schemas/Stretch"
+      },
+      "title": "Gaps",
+      "type": "array"
+     },
+     "leg": {
+      "title": "Leg",
+      "type": "integer"
+     },
+     "required_vehicle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Required Vehicle"
+     },
+     "stretches": {
+      "items": {
+       "$ref": "#/components/schemas/Stretch"
+      },
+      "title": "Stretches",
+      "type": "array"
+     }
+    },
+    "required": [
+     "leg",
+     "stretches",
+     "coverage",
+     "cover"
+    ],
+    "title": "LegCover",
     "type": "object"
    },
    "Level": {
@@ -1476,6 +2156,17 @@
    "Plan": {
     "additionalProperties": false,
     "properties": {
+     "constraint_cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ConstraintCost"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Set when the request's via or avoid places make this plan worse than the best without them"
+     },
      "countries": {
       "items": {
        "type": "string"
@@ -1560,6 +2251,97 @@
      "legs"
     ],
     "title": "Plan",
+    "type": "object"
+   },
+   "RouteKnowledge": {
+    "additionalProperties": false,
+    "properties": {
+     "country": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO 3166 alpha-2 (kind line)",
+      "title": "Country"
+     },
+     "from_op": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Operational point IRI (kind between)",
+      "title": "From Op"
+     },
+     "kind": {
+      "enum": [
+       "section",
+       "line",
+       "between"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "line_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "National line number (kind line)",
+      "title": "Line Id"
+     },
+     "section": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "sectionOfLine IRI (kind section)",
+      "title": "Section"
+     },
+     "to_op": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Operational point IRI (kind between)",
+      "title": "To Op"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "RouteKnowledge",
     "type": "object"
    },
    "RuleCategory": {
@@ -1738,8 +2520,24 @@
      "level": {
       "$ref": "#/components/schemas/Level"
      },
+     "line_ids": {
+      "description": "National line numbers the segment runs over",
+      "items": {
+       "type": "string"
+      },
+      "title": "Line Ids",
+      "type": "array"
+     },
      "network_level": {
       "$ref": "#/components/schemas/NetworkLevel"
+     },
+     "sections": {
+      "description": "Section of line IRIs the segment runs over",
+      "items": {
+       "type": "string"
+      },
+      "title": "Sections",
+      "type": "array"
      },
      "suggestions": {
       "description": "Best resulting level first",
@@ -1785,6 +2583,100 @@
      "network_level"
     ],
     "title": "Segment",
+    "type": "object"
+   },
+   "Stretch": {
+    "additionalProperties": false,
+    "properties": {
+     "from_place": {
+      "title": "From Place",
+      "type": "string"
+     },
+     "im": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Im"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "length_km": {
+      "title": "Length Km",
+      "type": "number"
+     },
+     "line_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Line Ids",
+      "type": "array"
+     },
+     "sections": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Sections",
+      "type": "array"
+     },
+     "to_place": {
+      "title": "To Place",
+      "type": "string"
+     }
+    },
+    "required": [
+     "from_place",
+     "to_place",
+     "length_km"
+    ],
+    "title": "Stretch",
+    "type": "object"
+   },
+   "StretchCoverage": {
+    "additionalProperties": false,
+    "properties": {
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "enum": [
+        "route_knowledge",
+        "vehicle",
+        "system",
+        "language",
+        "category",
+        "expired"
+       ],
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "stretch": {
+      "title": "Stretch",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "stretch",
+     "ok"
+    ],
+    "title": "StretchCoverage",
     "type": "object"
    },
    "Suggestion": {
@@ -1833,6 +2725,33 @@
      "level"
     ],
     "title": "Suggestion",
+    "type": "object"
+   },
+   "SystemCompetence": {
+    "additionalProperties": false,
+    "properties": {
+     "system": {
+      "description": "Train protection or signalling system IRI (an option of the rule's values)",
+      "title": "System",
+      "type": "string"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     }
+    },
+    "required": [
+     "system"
+    ],
+    "title": "SystemCompetence",
     "type": "object"
    },
    "Train": {
@@ -1995,6 +2914,61 @@
      "label"
     ],
     "title": "Vehicle",
+    "type": "object"
+   },
+   "VehicleCompetence": {
+    "additionalProperties": false,
+    "properties": {
+     "eratv": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ERATV type id",
+      "title": "Eratv"
+     },
+     "series": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Free text, matched against Vehicle.label",
+      "title": "Series"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     },
+     "vehicle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Vehicle.id from the user's vehicles",
+      "title": "Vehicle"
+     }
+    },
+    "title": "VehicleCompetence",
     "type": "object"
    },
    "VehicleGroup": {
@@ -2180,6 +3154,45 @@
      }
     },
     "summary": "List Datasets"
+   }
+  },
+  "/api/drivers/cover": {
+   "post": {
+    "description": "Which drivers can take which part of a plan (ADR 0016). Never log or store the body. Not built yet.",
+    "operationId": "drivers_cover_api_drivers_cover_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CoverRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CoverResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Drivers Cover"
    }
   },
   "/api/eratv": {
@@ -2441,6 +3454,51 @@
     ]
    }
   },
+  "/api/facilities": {
+   "get": {
+    "description": "Curated facilities matched to the environment's operational points (ADR 0015). Not built yet.",
+    "operationId": "list_facilities_api_facilities_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "env",
+      "required": false,
+      "schema": {
+       "default": "prod",
+       "title": "Env",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Facility"
+         },
+         "title": "Response List Facilities Api Facilities Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Facilities"
+   }
+  },
   "/api/health": {
    "get": {
     "operationId": "health_api_health_get",
@@ -2496,6 +3554,45 @@
      }
     },
     "summary": "Journeys"
+   }
+  },
+  "/api/journeys/compare": {
+   "post": {
+    "description": "One journey for up to five trains: each train's best plan and level, and the rules whose\nresult differs between them (docs/api.md, #160).",
+    "operationId": "journeys_compare_api_journeys_compare_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompareRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompareResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journeys Compare"
    }
   },
   "/api/journeys/diagnose": {

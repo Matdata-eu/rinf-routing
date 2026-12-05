@@ -104,6 +104,23 @@ def implied_only(rules_ttl: str) -> dict[Chain, frozenset[str]]:
     return {c: frozenset(v) for c, v in implied.items() if c not in needed and None not in v}
 
 
+def unknown_values(rules_ttl: str) -> dict[Chain, frozenset[str]]:
+    """The chains whose last values say nothing (rr:unknownValue, N3), left out of the copy so
+    TripleTrail's filter never excludes an edge for them: a curve radius of 0. A chain another
+    rule reads too keeps the values that rule does not declare unknown."""
+    g = Graph().parse(data=rules_ttl, format="turtle")
+    subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
+    per: dict[Chain, frozenset[str]] = {}
+    for rule in [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]:
+        path = g.value(rule, COMPAT.edgePath)
+        if rule in subs or path is None:
+            continue
+        void = frozenset(v.n3() for v in g.objects(rule, RR.unknownValue))
+        for c in _alternatives(g, path):
+            per[c] = per[c] & void if c in per else void
+    return {c: v for c, v in per.items() if v}
+
+
 def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
     """The chains of the rules' own paths, and those of their implied values with the values."""
     g = Graph().parse(data=rules_ttl, format="turtle")
@@ -151,9 +168,11 @@ def queries(
     rule_chains: list[Chain],
     focus_classes: tuple[str, ...] = TRACK_CLASSES,
     only: dict[Chain, frozenset[str]] | None = None,
+    skip: dict[Chain, frozenset[str]] | None = None,
 ) -> list[str]:
     """One CONSTRUCT per distinct chain prefix, copying its last step for every focus node. A
-    chain in ``only`` is copied only where its last node is one of the given values (N3)."""
+    chain in ``only`` is copied only where its last node is one of the given values (N3), a chain
+    in ``skip`` without the given values (rr:unknownValue)."""
     prefixes = sorted({c[:n] for c in rule_chains for n in range(1, len(c) + 1)})
     kinds = " ".join(f"<{c}>" for c in focus_classes)
     out = []
@@ -163,6 +182,8 @@ def queries(
         last = pattern[-1]
         if only and p in only:
             pattern.insert(0, f"VALUES ?x{len(p)} {{ {' '.join(sorted(only[p]))} }}")
+        if skip and p in skip:
+            pattern.append(f"FILTER(?x{len(p)} NOT IN ({', '.join(sorted(skip[p]))}))")
         out.append(f"CONSTRUCT {{ {last} }} WHERE {{ {' '.join(pattern)} }}")
     return out
 
@@ -345,7 +366,7 @@ async def load(
     """The triples the rules read from every track of ``env``, as N-Triples. With ``sink``, each
     query's triples go to it as they come and are not kept: on PROD they are millions (#136)."""
     rule_chains = chains(rules_ttl)
-    qs = queries(rule_chains, only=implied_only(rules_ttl))
+    qs = queries(rule_chains, only=implied_only(rules_ttl), skip=unknown_values(rules_ttl))
     seen: set[int] = set()  # hashes, for the count of distinct triples
     kept: list[str] = []
     derived: set[str] = set()

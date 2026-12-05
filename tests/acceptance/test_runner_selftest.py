@@ -105,3 +105,33 @@ def test_segment_suggestion_passes_and_numbers_compare_as_numbers():
 def test_wrong_segment_suggestion_fails(suggestion):
     with pytest.raises(AssertionError):
         check(from_response(fx16_answer(suggestion)), FX16["expect"], elapsed=0.1)
+
+
+def test_real_data_trains_use_rule_keys_and_era_concepts():
+    """The inline vehicles of the real-data trains reach the planner as rule keys and ERA IRIs;
+    a short name the adapter does not map would leave every rule not checked."""
+    rinf = load_trains()["rinf"]
+    keys = {"wheelSetGauge", "energySupplySystem", "gaugingProfile", "trainLength"}
+    for tid in rinf:
+        for v in to_request({"origin": "a", "destination": "b", "train": tid}, rinf, "rinf-prod")["trains"][0]["vehicles"]:
+            assert set(v["values"]) <= keys, (tid, set(v["values"]) - keys)
+            for k in ("wheelSetGauge", "energySupplySystem"):
+                vals = v["values"].get(k, [])
+                assert all(x.startswith("http://data.europa.eu/949/concepts/") for x in vals), (tid, k)
+
+
+def test_not_applicable_findings_are_reported():
+    na = {**GAUGE_FAIL, "rule": "http://w3id.org/rinf-routing/rules#energySupplySystem",
+          "key": "energySupplySystem", "result": "not_applicable"}
+    body = {"request_id": "t", "plans": [plan(1, "E", True, 20, [seg(0, "A", "B", [na])])]}
+    with pytest.raises(AssertionError):
+        check(from_response(body), {"no_not_applicable_findings": True}, elapsed=0.1)
+    check(from_response(GOOD), {"no_not_applicable_findings": True}, elapsed=0.1)
+
+
+def test_handover_cap_is_checked():
+    staged = plan(1, "A", False, 40, [seg(0, "A", "G"), seg(1, "G", "F")])
+    staged["handovers"] = [{"place": f"{FX}op-G", "kind": "traction_change"}]
+    with pytest.raises(AssertionError):
+        check(from_response({"request_id": "t", "plans": [staged]}), {"max_handovers_in_any_plan": 0}, 0.1)
+    check(from_response(GOOD), {"max_handovers_in_any_plan": 0}, elapsed=0.1)
