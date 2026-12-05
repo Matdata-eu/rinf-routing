@@ -9,6 +9,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
+  needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
+  `rr:matches` may now be a boolean (rinf-atlas#213).
 - Axle load is not applicable on a track where the line category rule gives pass or fail
   ("The train's line category is checked instead"); where the line category is unknown, axle
   load still applies. New `rr:notApplicableWhen [ rr:rule … ]`. G2 still matches only itself
@@ -23,9 +26,6 @@ and M4 (driver analysis, #237) pass on the Fixtureland test network but are not 
 real data; that is part of 1.0.0.
 
 ### Added
-- Rule `snowIceHail`: a track with severe snow, ice and hail conditions (RINF 1.1.1.1.2.8)
-  needs vehicles designed for severe conditions (ERATV 4.3.3); S1 to S3 count as nominal.
-  `rr:matches` may now be a boolean (rinf-atlas#213).
 - Plan detail: "Open in Routebook" opens the plan's route in RINF Routebook, by UOPID with the
   plan's via points, in a new tab. Only the route and the environment go along. Shown when
   `RR_ROUTEBOOK_URL` is set; `/api/meta` gives it as `routebook_url` per environment. Part of
