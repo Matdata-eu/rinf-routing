@@ -8,7 +8,7 @@
   "lighthouse": {
     "minScore": 45,
     "maxLcpMs": 7000,
-    "maxTbtMs": 1600,
+    "maxTbtMs": 2000,
     "maxCls": 0.1
   },
   "screens": {

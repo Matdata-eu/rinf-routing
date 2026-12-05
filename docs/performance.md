@@ -39,9 +39,10 @@ the budget was set:
 | Plan detail | 58 | 5.5 s | 908 ms | 0.045 |
 | Network | 80 | 2.6 s | 532 ms | 0.027 |
 
-The budget allows score ≥ 45, LCP ≤ 7 s, TBT ≤ 1600 ms and CLS ≤ 0.1 (Google's "good"
-threshold): about 1.5 times the worst screen, since single runs vary by a few hundred
-milliseconds. LCP depends on which element Lighthouse picks: on Plan and Plans in CI it is the
+The budget allows score ≥ 45, LCP ≤ 7 s, TBT ≤ 2000 ms and CLS ≤ 0.1 (Google's "good"
+threshold). TBT gets the most room, about twice the worst screen: simulated throttling scales
+what the host measured, so a slower runner reads higher (a local run at benchmark index 1650 had
+Plans at 1817 ms). LCP depends on which element Lighthouse picks: on Plan and Plans in CI it is the
 panel text, on Plan detail the map. Locally (Chrome 158) the LCP is 5.2 to 5.5 s on every screen.
 CLS is higher in CI than locally (0.001) because the IBM Plex fonts arrive after the first
 paint there.
