@@ -17,8 +17,8 @@ PROD, so a fresh install stays not ready until the first build ends.
 
 ## Metrics
 
-`GET /metrics` returns the Prometheus text format. The image runs two uvicorn workers and sets
-`PROMETHEUS_MULTIPROC_DIR`, so one scrape covers both. The network gauges are read from
+`GET /metrics` returns the Prometheus text format. The image runs `RR_WORKERS` uvicorn workers (2 by default) and sets
+`PROMETHEUS_MULTIPROC_DIR`, so one scrape covers them all. The network gauges are read from
 TripleTrail at most once a minute, on a scrape.
 
 | Metric | Type | Labels | What |
@@ -68,8 +68,10 @@ for reading by hand). `RR_LOG_LEVEL` sets the level (default `INFO`).
 
 ## Limits
 
-Every number is per uvicorn worker, set by environment variable. The image runs two workers, so the
-effective rate limit and heavy-request cap are double what is set.
+Every number is per uvicorn worker, set by environment variable. The image runs `RR_WORKERS`
+workers (2 by default, 4 on staging), so the effective rate limit and heavy-request cap are that
+many times what is set. A worker takes about one core and 0.5 GiB. Give it the cores TripleTrail
+does not use: on staging's 8 vCPU, TripleTrail stayed under one core in the load test.
 
 | What | Default | Answer |
 |---|---|---|
@@ -175,10 +177,10 @@ get 503. Throughput stops at about 3 requests a second.
   and the ones that run finish in their single-user time.
 - **Rate limit: `RR_RATE_LIMIT_PER_MIN=30`, burst 20,** for a public demo. `docker-compose.yml` sets it; staging turns it off, because all its requests come from one runner. A simulated user here
   sends about 30 requests a minute, which is more than a person clicking. Each worker keeps its
-  own buckets, so a client can get up to twice that.
+  own buckets, so a client can get up to `RR_WORKERS` times that.
 - **Planner workers.** Two workers use two of eight vCPU. A third and fourth worker would add
-  about 0.5 GiB each and should double the capacity at 10 users, since TripleTrail has room. The
-  image now fixes two (`--workers 2`). Making that a setting is a small follow-up.
+  about 0.5 GiB each and should double the capacity at 10 users, since TripleTrail has room. `RR_WORKERS`
+  sets the count (default 2); staging runs 4 (#366).
 - **Code.** Long journeys are slow because of the Reporter. Antwerp to Milan evaluates every rule
   for each of 1,848 tracks: about 1.1 s goes to the parse and 0.8 s to the evaluation (#285).
   #365 keeps each track's data, and its findings per train, until the network is rebuilt:
