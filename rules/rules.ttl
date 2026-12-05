@@ -543,7 +543,7 @@ rule:maxSpeed a rr:Input ;
     rdfs:label "Maximum speed"@en ;
     rdfs:comment "The train's maximum speed (km/h): the lowest of its vehicles', or entered for the train. Not checked on its own: the load capability rules read it."@en ;
     rr:key "maxSpeed" ;
-    rr:order 66 ;
+    rr:order 200 ;
     rr:paramGroup "Speed and braking"@en ;
     rr:unit "km/h" ;
     rr:datatype xsd:integer ;
