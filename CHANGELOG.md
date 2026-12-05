@@ -67,6 +67,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Plans and Plan detail show operational points and infrastructure managers by the names the
+  planner sends with their IRIs (`from_place_label`, `infrastructure_manager_label`): on PROD
+  plans were titled "Via 773be1c894 and 800e369b78". The staging web smoke test reads the
+  plan cards only and accepts RINF's alpha-3 country codes.
 - Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
   tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
   failure step prints the planner's error-level lines.
