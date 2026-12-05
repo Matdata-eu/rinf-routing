@@ -139,6 +139,24 @@ class PlaceRef(_Model):
     lat: float | None = None
 
 
+class FacilityKind(StrEnum):
+    TRANSLOADING = "transloading"
+    TRACTION_CHANGE = "traction_change"
+    GAUGE_CHANGE = "gauge_change"
+
+
+class Facility(_Model):
+    """A place where a handover can happen (ADR 0015): curated, or the user's own."""
+
+    iri: str | None = Field(default=None, description="rr:Facility IRI; empty for a user facility")
+    label: str
+    uopid: str | None = Field(default=None, description="Primary location code of its operational point")
+    place: PlaceRef | None = Field(default=None, description="The operational point, when known")
+    kinds: list[FacilityKind] = Field(min_length=1)
+    gauges: list[str] = Field(default_factory=list, description="Track gauge concept IRIs it serves")
+    source: Literal["curated", "user"] = "user"
+
+
 class JourneyOptions(_Model):
     accept_missing_data: bool = True
     accept_operational: bool = False
@@ -146,6 +164,9 @@ class JourneyOptions(_Model):
     allow_traction_change: bool = False
     allow_transloading: bool = False
     max_handovers: Annotated[int, Field(ge=0, le=4)] = 2
+    handover_at_stations: bool = Field(
+        default=True, description="Allow a traction change at any station, freight terminal or border point (ADR 0015)"
+    )
     max_plans: Annotated[int, Field(ge=1, le=8)] = 5
 
 
@@ -170,6 +191,7 @@ class JourneyRequest(_Model):
 
     trains: list[Train] = Field(min_length=1, description="trains[0] is the main train; others are alternatives")
     options: JourneyOptions = Field(default_factory=JourneyOptions)
+    facilities: list[Facility] = Field(default_factory=list, description="The user's own facilities (ADR 0015)")
 
 
 # --- Plans ------------------------------------------------------------------------------
@@ -233,6 +255,8 @@ class Segment(_Model):
     country: str | None = None
     infrastructure_manager: str | None = None
     infrastructure_manager_label: str | None = Field(default=None, description="The infrastructure manager's name")
+    sections: list[str] = Field(default_factory=list, description="Section of line IRIs the segment runs over")
+    line_ids: list[str] = Field(default_factory=list, description="National line numbers the segment runs over")
     elements: list[str] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     suggestions: list[Suggestion] = Field(default_factory=list, description="Best resulting level first")
@@ -260,6 +284,10 @@ class Handover(_Model):
     place: Place
     kind: HandoverKind
     after_leg: int
+    from_train: str | None = Field(default=None, description="Train.id before the handover")
+    to_train: str | None = Field(default=None, description="Train.id after the handover")
+    facility: str | None = Field(default=None, description="Facility IRI or label used, if any")
+    cost_km: float | None = Field(default=None, description="Planning weight added by the handover (km-equivalent)")
 
 
 class LevelCount(_Model):
@@ -548,3 +576,97 @@ class Meta(_Model):
 class Health(_Model):
     status: Literal["ok", "degraded"]
     tripletrail: bool
+
+
+# --- Drivers (ADR 0016) -----------------------------------------------------------------
+# Personal data: browser only, sent for one analysis, never stored, logged or linked.
+
+
+class VehicleCompetence(_Model):
+    vehicle: str | None = Field(default=None, description="Vehicle.id from the user's vehicles")
+    eratv: str | None = Field(default=None, description="ERATV type id")
+    series: str | None = Field(default=None, description="Free text, matched against Vehicle.label")
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class RouteKnowledge(_Model):
+    kind: Literal["section", "line", "between"]
+    section: str | None = Field(default=None, description="sectionOfLine IRI (kind section)")
+    line_id: str | None = Field(default=None, description="National line number (kind line)")
+    country: str | None = Field(default=None, description="ISO 3166 alpha-2 (kind line)")
+    from_op: str | None = Field(default=None, description="Operational point IRI (kind between)")
+    to_op: str | None = Field(default=None, description="Operational point IRI (kind between)")
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class SystemCompetence(_Model):
+    system: str = Field(description="Train protection or signalling system IRI (an option of the rule's values)")
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class LanguageSkill(_Model):
+    lang: str = Field(description="ISO 639-1")
+    level: Literal["A1", "A2", "B1", "B2", "C1", "C2", "native"]
+
+
+class Driver(_Model):
+    id: str
+    code: str
+    name: str | None = None
+    category: Literal["A", "B"] = "B"
+    pool: str | None = None
+    vehicles: list[VehicleCompetence] = Field(default_factory=list)
+    routes: list[RouteKnowledge] = Field(default_factory=list)
+    systems: list[SystemCompetence] = Field(default_factory=list)
+    languages: list[LanguageSkill] = Field(default_factory=list)
+
+
+class CoverRequest(_Model):
+    env: Literal["prod", "uat"] = "prod"
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    plan: Plan
+    trains: list[Train] = Field(min_length=1)
+    drivers: list[Driver]
+
+
+class Stretch(_Model):
+    from_place: str
+    to_place: str
+    length_km: float
+    sections: list[str] = Field(default_factory=list)
+    line_ids: list[str] = Field(default_factory=list)
+    im: str | None = None
+    language: str | None = None
+
+
+DriverReason = Literal["route_knowledge", "vehicle", "system", "language", "category", "expired"]
+
+
+class StretchCoverage(_Model):
+    stretch: int
+    ok: bool
+    reasons: list[DriverReason] = Field(default_factory=list)
+
+
+class DriverCoverage(_Model):
+    driver: str
+    parts: list[StretchCoverage]
+
+
+class CoverPart(_Model):
+    driver: str
+    from_place: str
+    to_place: str
+
+
+class LegCover(_Model):
+    leg: int
+    required_vehicle: str | None = None
+    stretches: list[Stretch]
+    coverage: list[DriverCoverage]
+    cover: list[CoverPart]
+    gaps: list[Stretch] = Field(default_factory=list)
+
+
+class CoverResponse(_Model):
+    legs: list[LegCover]

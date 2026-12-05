@@ -22,3 +22,5 @@ new one that supersedes it.
 | [0012](0012-track-behind-micro-edge.md) | The track behind a micro edge: the track whose net reference lists the element | Proposed (phase 0 spike 2) |
 | [0013](0013-routing-datasets.md) | Route on a materialised network in `net-{env}` datasets; cache vehicle profiles by content | Accepted |
 | [0014](0014-tiered-search-and-report.md) | Tiered search with generated rule graphs; segments from per-edge findings | Accepted |
+| [0015](0015-staged-journeys.md) | Staged journeys: the user's trains as configurations, curated facilities, layered handover search | Proposed |
+| [0016](0016-driver-records-and-cover.md) | Driver record shape and the driver cover analysis, browser-only data | Proposed |

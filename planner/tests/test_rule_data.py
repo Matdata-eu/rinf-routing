@@ -454,3 +454,16 @@ async def test_load_streams_each_query_to_the_sink_and_counts_distinct_triples()
     )
     kept = await rule_data.load(_Constructs(tt.answers), "prod", IMPLIED)
     assert kept.ntriples.count("\n") == 3 and kept.stats == data.stats
+
+
+def test_unknown_values_are_left_out_of_the_copy():
+    """rr:unknownValue (#174): a curve radius of 0 says nothing, so the build does not copy it and
+    TripleTrail never excludes a siding for it."""
+    from rinf_routing.network.rule_data import Step, queries, read_rules, unknown_values
+
+    radius = (Step("http://data.europa.eu/949/minimumHorizontalRadius"),)
+    skip = unknown_values(read_rules())
+    assert set(skip[radius]) == {'"0"^^<http://www.w3.org/2001/XMLSchema#integer>'}
+    (q,) = queries([radius], skip=skip)
+    assert 'FILTER(?x1 NOT IN ("0"^^<http://www.w3.org/2001/XMLSchema#integer>))' in q
+    assert all("NOT IN" not in q for q in queries([(Step("http://data.europa.eu/949/wheelSetGauge"),)], skip=skip))
