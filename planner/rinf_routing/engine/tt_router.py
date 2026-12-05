@@ -244,6 +244,7 @@ SELECT ?id (SAMPLE(?l) AS ?level) (MIN(STR(?t)) AS ?track) (SAMPLE(?c) AS ?count
             "rules": tiers.graph(tier) if vehicle else None,
             "network": network,
             "constraint": constraint,
+            "date": validity.iso_day(day),  # the Reporter takes the tracks valid on it (#303)
         }
         stops = [origin, *via, destination]
         if len(stops) == 2:

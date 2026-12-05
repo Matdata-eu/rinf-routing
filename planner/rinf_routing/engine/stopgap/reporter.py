@@ -53,7 +53,7 @@ from ...models import (
     RuleResult,
     Train,
 )
-from ...network import rule_data
+from ...network import rule_data, validity
 from ...network.curated import CURATED_GRAPH
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -790,7 +790,9 @@ class StopgapReporter:
                 if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)
             )
         )
-        section_tracks = await self._section_tracks(env, sol) if sol else {}
+        days = {r.meta.get("date") for r in routes}
+        day = days.pop() if len(days) == 1 else None  # one search, one date
+        section_tracks = await self._section_tracks(env, sol, day) if sol else {}
         per_route: list[tuple[list[str], dict[str, list[str]]]] = []
         for route in routes:
             elements = list(dict.fromkeys(e.element for e in route.edges))
@@ -921,17 +923,25 @@ class StopgapReporter:
                     lines.append(r["line"])
         return {e: (sorted(s), sorted(ln)) for e, (s, ln) in out.items()}
 
-    async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
+    async def _section_tracks(self, env: str, elements: list[str], day: str | None = None) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of
         the other section-of-line edges between the same two points (sol-tracks.rq gives one
-        edge per running track). A section without tracks is its own element."""
+        edge per running track). A section without tracks is its own element. With ``day`` (an
+        ISO date), only the edges valid on it: RINF publishes a network again as new versions of
+        its sections and tracks, and another version is no parallel track (#303)."""
         values = " ".join(f"<{e}>" for e in dict.fromkeys(elements))
+        valid = ""
+        if day:
+            d = f'"{validity.iso_day(day)}"^^<http://www.w3.org/2001/XMLSchema#date>'
+            valid = f"""
+  OPTIONAL {{ ?o rr:validFrom ?f }} OPTIONAL {{ ?o rr:validUntil ?u }}
+  FILTER((!BOUND(?f) || ?f <= {d}) && (!BOUND(?u) || ?u >= {d}))"""
         rows = await self.tt.select(
             net_dataset(env),
             f"""PREFIX rr: <{RR}>
 SELECT ?el ?t WHERE {{ VALUES ?el {{ {values} }}
   ?e rr:track ?el ; rr:level "sol" ; rr:source ?a ; rr:target ?b .
-  ?o rr:level "sol" ; rr:source ?a ; rr:target ?b ; rr:track ?t . }}""",
+  ?o rr:level "sol" ; rr:source ?a ; rr:target ?b ; rr:track ?t .{valid} }}""",
         )
         out: dict[str, list[str]] = {}
         for r in rows:
