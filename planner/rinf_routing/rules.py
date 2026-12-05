@@ -68,6 +68,8 @@ class Rule:
     mitigation: tuple[Mitigation, ...] = field(default_factory=tuple)
     ranks: int = 0  # compat:rank paths: with more than one the train gives categories, not a number
     requires: bool = False  # rr:requires: equipment the track may require, true or false on the train
+    # rr:alsoFits: a vehicle value that implies others (a GA vehicle fits GB and GC), closed
+    also_fits: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     @property
     def is_input(self) -> bool:
@@ -95,6 +97,28 @@ def _local(iri: URIRef | None) -> str:
 
 def _one(g: Graph, s: URIRef, p: URIRef) -> object:
     return g.value(s, p)
+
+
+def _also_fits(g: Graph, s: URIRef, key: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """rr:alsoFits [ rr:value v ; rr:fits w, ... ], closed under itself: a vehicle with v also
+    has every value v fits, and what those fit in turn."""
+    direct: dict[str, set[str]] = {}
+    for node in g.objects(s, RR.alsoFits):
+        v, fits = g.value(node, RR.value), [str(w) for w in g.objects(node, RR.fits)]
+        if not isinstance(v, URIRef) or not fits:
+            raise RuleError(f"{key}: rr:alsoFits needs an rr:value IRI and rr:fits")
+        direct.setdefault(str(v), set()).update(fits)
+    closed = {}
+    for v in direct:
+        seen: set[str] = set()
+        todo = list(direct[v])
+        while todo:
+            w = todo.pop()
+            if w not in seen and w != v:
+                seen.add(w)
+                todo += direct.get(w, ())
+        closed[v] = tuple(sorted(seen))
+    return tuple(sorted(closed.items()))
 
 
 def parse_rules(g: Graph) -> list[Rule]:
@@ -142,6 +166,7 @@ def parse_rules(g: Graph) -> list[Rule]:
                 mitigation=tuple(mit),
                 ranks=len(list(g.objects(own, COMPAT.rank))),
                 requires=bool(getattr(_one(g, s, RR.requires), "toPython", lambda: False)()),
+                also_fits=_also_fits(g, s, str(key)),
             )
         )
     return sorted(out, key=lambda r: r.key)

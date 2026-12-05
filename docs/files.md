@@ -57,3 +57,13 @@ On import, a value is read from the type itself or from one blank node below it
 IRIs, literals, numbers, booleans, `;`, `,` and blank node property lists, not collections.
 
 The code is `web/src/state/transfer.ts` and `web/src/ui/files.ts`.
+
+## Drivers
+
+The Drivers screen exports and imports its drivers as one JSON list in the `Driver` shape of
+ADR 0016: `id`, `code`, `name`, `category` (`A` or `B`), `pool`, `vehicles`, `routes`,
+`systems` and `languages`. The file holds personal data. It is the only way drivers leave the
+browser, apart from the cover analysis request, and they are never put in a link
+(docs/urls.md). An import also reads `{"drivers": [...]}`. A driver without a code is skipped,
+and a driver with the code of one already kept replaces it. Unknown fields are dropped, and so
+are rows that miss what their kind needs, such as a line without a number.

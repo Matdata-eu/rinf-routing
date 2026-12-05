@@ -1,0 +1,43 @@
+# ETCS system compatibility (ported from RINF Atlas): one alternative with the ETCS level (rr:allOf).
+rule: etcsSystemCompatibility
+cases:
+  - expect: pass
+    why: the track's value is one the leading cab has passed
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
+    train: {"etcsSystemCompatibility": ["http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"]}
+  - expect: fail
+    why: the leading cab has not passed the track's value
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
+    train: {"etcsSystemCompatibility": ["http://data.europa.eu/949/concepts/etcs-system-compatibilities/30"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"etcsSystemCompatibility": ["http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> .
+    train: {}
+  - expect: unknown
+    why: a Not Defined value says nothing about the track
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/10> .
+    train: {"etcsSystemCompatibility": ["http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"]}
+  - expect: fail
+    why: ETCS counts only when level and ESC both match, and the class B system is not on the track
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:etcs> era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/11> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "etcsSystemCompatibility": ["http://data.europa.eu/949/concepts/etcs-system-compatibilities/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/43"]}
+  - expect: pass
+    why: ETCS does not match, but the train's class B system is on the track
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:etcs> era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/11> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "etcsSystemCompatibility": ["http://data.europa.eu/949/concepts/etcs-system-compatibilities/30"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/11"]}
+  - expect: pass
+    why: level and ESC both match
+    track: |
+      <urn:track> era:etcs <urn:etcs> . <urn:etcs> era:etcsLevelType <http://data.europa.eu/949/concepts/etcs-levels/30> . <urn:etcs> era:etcsSystemCompatibility <http://data.europa.eu/949/concepts/etcs-system-compatibilities/20> . <urn:track> era:protectionLegacySystem <http://data.europa.eu/949/concepts/train-protection-legacy-systems/11> .
+    train: {"etcsLevel": ["http://data.europa.eu/949/concepts/etcs-levels/30"], "etcsSystemCompatibility": ["http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"], "protectionLegacySystem": ["http://data.europa.eu/949/concepts/train-protection-legacy-systems/43"]}

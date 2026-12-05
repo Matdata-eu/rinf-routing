@@ -71,3 +71,13 @@ async def test_a_missing_file_empties_the_graph_and_does_not_fail(tmp_path, monk
 def test_the_match_query_quotes_uopids():
     q = facilities.match_query(['PL1" } DROP ALL #'])
     assert '"PL1\\" } DROP ALL #"' in q
+
+
+def test_uopids_are_compared_without_spaces_and_case():
+    assert facilities.normal(" pl 06596 ") == "PL06596"
+    g = Graph().parse(
+        data='<urn:f> a <http://w3id.org/rinf-routing/ns#Facility> ; <http://w3id.org/rinf-routing/ns#uopid> "si 44351" .',
+        format="turtle",
+    )
+    assert set(facilities.uopids(g)) == {"SI44351"}
+    assert 'UCASE(REPLACE(STR(?raw), "\\\\s", ""))' in facilities.match_query(["SI44351"])

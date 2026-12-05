@@ -230,9 +230,10 @@ class Evaluator:
         train has a value for counts for each of them: a train is compatible when the track has one
         of the systems it carries. A rule whose rr:withoutValue the train picked (No ETCS installed)
         carries no system: it is no alternative for the others, and it passes only when another
-        passes, so a track listing only ETCS fails such a train (architect, #110)."""
+        passes, so a track listing only ETCS fails such a train (architect, #110). Rules with the
+        same rr:allOf make one alternative, the worst of them (ETCS level and ESC, #175)."""
         g = self.g
-        groups: dict[str, list[tuple[int, bool]]] = {}  # (finding, its withoutValue picked)
+        groups: dict[str, list[tuple[int, bool, str]]] = {}  # (finding, its withoutValue picked, alternative)
         for i, f in enumerate(findings):
             node = URIRef(f.rule)
             name = g.value(node, RR.anyOf)
@@ -241,15 +242,22 @@ class Evaluator:
             without = g.value(node, RR.withoutValue)
             cv = values.get(f.key)
             picked = without is not None and cv is not None and _py(without) in _list(cv.value)
-            groups.setdefault(str(name), []).append((i, picked))
+            alt = str(g.value(node, RR.allOf) or f.key)  # rr:allOf: rules that make one alternative
+            groups.setdefault(str(name), []).append((i, picked, alt))
         out = list(findings)
         for members in groups.values():
-            sources = [i for i, picked in members if not picked]
+            # an alternative counts as the worst of its rules, and is none when one of them is
+            # the train's withoutValue (no ETCS); the best alternative counts for every member
+            alts: dict[str, list[int]] = {}
+            for i, _, alt in members:
+                alts.setdefault(alt, []).append(i)
+            out_of = {alt for _, picked, alt in members if picked}
+            sources = [max(ids, key=lambda i: _RANK[findings[i].result]) for a, ids in alts.items() if a not in out_of]
             if not sources:
                 continue
             best = min(sources, key=lambda i: _RANK[findings[i].result])
             b = findings[best]
-            for i, picked in members:
+            for i, picked, _ in members:
                 f = findings[i]
                 if _RANK[b.result] < _RANK[f.result] and (b.result is PASS or not picked):
                     other = next(r.label for r in self.rules if r.iri == b.rule)
@@ -375,6 +383,9 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        # rr:valueAlias: a vehicle value that stands for a track value (axle counters, wheel detector)
+        have = {str(v) for v in train}
+        train += [s for a, s in rule_data.value_aliases(g, node) if a in have and s not in have]
         if (braking := g.value(node, RR.brakingDistance)) is not None:
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):

@@ -125,6 +125,14 @@ def test_unknown_environment_is_404():
         assert "/api/datasets" in spec["paths"] and "DatasetList" in spec["components"]["schemas"]
 
 
+async def test_a_tripletrail_error_leaves_the_datasets_used_empty():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, text="query failed")
+
+    tt = TripleTrail(Settings(tripletrail_url="http://tt"), httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    assert await datasets.used(tt, "prod", "atlas", ["http://data.europa.eu/949/functionalInfrastructure/x"]) == []
+
+
 async def test_change_dates_come_from_the_build_report_between_from_and_until(monkeypatch):
     changes = [["2026-01-01", 3, 0], ["2027-01-01", 40, 38], ["2033-01-01", 1, 0]]
 
