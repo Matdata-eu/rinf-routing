@@ -242,11 +242,11 @@ jobs:
         if: always() && steps.token.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.web_smoke) && steps.server.outputs.ip != ''
         working-directory: web
         env:
-          RR_WEB_URL: http://127.0.0.1:8092
+          RR_WEB_URL: http://127.0.0.1:18092
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-          ssh -f -N -o ExitOnForwardFailure=yes -i ~/.ssh/staging -L 8092:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
+          ssh -f -N -o ExitOnForwardFailure=yes -i "$RR_SSH_KEY" -L 18092:127.0.0.1:8090 root@${{ steps.server.outputs.ip }}
           set -o pipefail   # the tee below must not hide a failed test
           start=$(date +%s)
           status=0
