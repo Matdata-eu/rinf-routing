@@ -13,6 +13,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   750 V DC third rail (rinf-atlas#155). Network schema 18.
 
 ### Fixed
+- Web: in a browser without WebGL the app no longer stops before it starts. The map area says the
+  map needs WebGL; planning, plans, trains, drivers and help work without it, and the network
+  view says it needs the map (#328).
 - Rules: a track that says its energy supply system or contact line does not apply
   (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
   electrified. A contact line type without a voltage stays unknown (rinf-atlas#155).
