@@ -1,4 +1,4 @@
-import { expect, mockPlanner, test } from './fixtures';
+import { expect, mockPlanner, test, suggestion } from './fixtures';
 
 // Option IRIs the rules renamed (PR 193): a train stored before the change sends the new ones.
 const OLD = 'http://w3id.org/rinf-routing/ns#FireCategoryB';
@@ -11,7 +11,7 @@ test('migrate: a stored train with an old fire category sends the new IRI', asyn
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(suggestion(page)).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption({ label: 'Old freight' });
@@ -34,7 +34,7 @@ test('migrate: a stored train with an old safe consist length choice sends ERA\'
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(suggestion(page)).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption({ label: 'Old loco' });
@@ -54,7 +54,7 @@ test('migrate: a stored train drops the braking inputs of #353 (#349)', async ({
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(suggestion(page)).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption({ label: 'Old braked' });

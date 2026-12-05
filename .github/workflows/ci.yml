@@ -72,6 +72,10 @@ jobs:
           for f in ("rules/rules.ttl", "ontology/rr.ttl"):
               print(f, len(Graph().parse(f)), "triples")
           PY
+      # The rules, vocabulary, shapes and cases are vendored from the public
+      # Matdata-eu/rinf-routing-rules at the tag in rules/PIN (#440): change them there.
+      - name: Vendored rules match their pin
+        run: bash scripts/sync-rules.sh --check
 
   monitoring:
     name: Monitoring rules (promtool)

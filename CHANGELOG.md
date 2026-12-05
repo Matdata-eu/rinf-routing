@@ -4,10 +4,20 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Changed
+- The rules, the rr: vocabulary, its shapes, the rule cases and the authoring guide now live in
+  the public repository Matdata-eu/rinf-routing-rules (CC BY 4.0). This repository vendors a
+  tagged version (`scripts/sync-rules.sh`, pinned in `rules/PIN`), and CI fails when the copy
+  differs from the pin (#440).
+
 ### Added
 - Web follows the instance limits in `/api/meta` (#361): handovers and compared trains stop at
   the limit, and driver analysis, printing and downloads leave the app when they are off. Each
   says in one line that the full version has it. Without `limits` everything is offered.
+- Web in German, French and Dutch (#448): the language picker in the top bar (in Help on a phone)
+  and the browser's language choose it. A first machine draft that waits for a native railway
+  reviewer; legal text stays in English. docs/i18n.md has a glossary of the railway terms, and a
+  parity test fails CI on a missing or extra key, parameter or markup in any language.
 - Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
   a point with the reasons that stop the drivers there, and opens into its stretches; the table
   shows one cell per run of stretches with the same answer.

@@ -134,6 +134,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .env-switch:empty { visibility: hidden; width: 104px; height: 34px; box-sizing: border-box; } /* room for PROD/UAT before /api/meta, so the bar does not jump (#279) */
 .seg { border: 0; background: transparent; color: var(--bar-muted); padding: 4px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 28px; }
 .seg[aria-pressed='true'] { background: #fff; color: #10273f; }
+/* The language picker in the top bar: on the navy bar, so its own colours (the select's default
+   light grey would put white text on it). The list itself keeps the system's colours. */
+.top .lang-pick { display: flex; align-items: center; gap: 6px; color: var(--bar-muted); font-size: 13px; }
+.top .lang-pick label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.top .lang-select { background: var(--bar-2); color: var(--bar-text); border: 1px solid #5f7a96; border-radius: 6px; padding: 4px 6px; font: inherit; }
+.top .lang-select option { background: Canvas; color: CanvasText; }
 .theme-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--bar-muted); cursor: pointer; }
 .theme-btn:hover { background: var(--bar-2); color: var(--bar-text); }
 .env-version { color: var(--bar-muted); font-size: 12.5px; font-family: var(--mono); }
@@ -165,7 +171,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
      environment, the screens. */
   .top > .theme-btn { order: 1; }
   .top > .theme-btn:first-of-type { margin-left: auto; }
-  .env, .lang-pick { order: 2; }
+  .env { order: 2; }
+  /* No room for the language picker in the bar on a phone: Help has it too. */
+  .top > .lang-pick { display: none; }
   .spacer { display: none; }
 }
 /* Short and narrow, as at 200 % zoom and more (WCAG 1.4.10): the page scrolls as a whole, the

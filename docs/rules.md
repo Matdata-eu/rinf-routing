@@ -2,17 +2,17 @@
 
 A compatibility rule compares one characteristic of the train with one parameter of the
 infrastructure, and says what it means when they don't match. Every rule lives in
-[`rules/rules.ttl`](../rules/rules.ttl) ([ADR 0005](../planning/decisions/0005-rules-as-data.md)).
+[`rules/rules.ttl`](../rules/rules.ttl) (RINF Routing's ADR 0005).
 A new rule, or a changed class, needs no code: the outcome levels follow from the data.
 
 The vocabulary is [`ontology/rr.ttl`](../ontology/rr.ttl). What a rule must carry is checked by
-[`ontology/rr-shapes.ttl`](../ontology/rr-shapes.ttl), and the planner's tests validate the rule
-file against it (`pytest planner/tests/test_vocabulary.py`).
+[`ontology/rr-shapes.ttl`](../ontology/rr-shapes.ttl), and this repository's tests validate the rule
+file against it (`pytest`).
 
 ## What one rule returns
 
 Applied to one infrastructure element and one train, a rule returns one result
-([ADR 0004](../planning/decisions/0004-outcome-levels.md)):
+(RINF Routing's ADR 0004):
 
 | Result | When |
 |---|---|
@@ -104,7 +104,7 @@ language tag, one per language. Write the sentence a dispatcher would say: "The 
 
 ## The five outcome levels
 
-Evaluated top down; the first that applies wins. `planner/rinf_routing/levels.py` is the only
+Evaluated top down; the first that applies wins. RINF Routing's planner (`levels.py`) is the only
 code that computes a level. The wording below is also in `rr.ttl` (`rr:OutcomeLevel`), so the
 web and the docs say the same thing.
 
@@ -469,7 +469,7 @@ alternative (`rr:anyOf`), the specific checks (`rr:checkPath`), and a national g
 `rules/tests/<key>.yaml` lists, per rule, a Turtle track about `<urn:track>` (prefixes `era:`,
 `lclc:` and `xsd:` are declared by the loader) and the train's values in `Vehicle.values` units
 for each result: `pass`, `fail`, `unknown` (the track has no value) and `not_checked` (the
-train has none). `planner/tests/test_rule_cases.py` checks every rule has the four and that its
+train has none). `tests/test_cases.py` here, and the planner's evaluator tests, check every rule has the four and that its
 messages render; the evaluator (#22) runs them.
 
 ## Example
@@ -493,6 +493,7 @@ rule:energySupplySystem a compat:Rule ;
 ## Checklist for a new or changed rule
 
 1. Add or change it in `rules/rules.ttl` with every annotation above.
-2. Run `pytest -q planner` (the shapes check the annotations).
-3. Add a test that shows the rule's result on a fixture track (Fixtureland, `tests/fixtures/`).
+2. Run `pytest` (the shapes check the annotations), then vendor the new version into RINF Routing and RINF Atlas.
+3. Add its four cases in `rules/tests/<key>.yaml`. RINF Routing's tests run them and add a
+   Fixtureland track when it vendors the new version.
 4. Note it in `CHANGELOG.md` when users see a different result.

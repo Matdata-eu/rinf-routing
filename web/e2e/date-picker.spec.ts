@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, mockPlanner, test } from './fixtures';
+import { expect, mockPlanner, test, suggestion } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const DATES = { dates: [
@@ -9,7 +9,7 @@ const DATES = { dates: [
 
 async function pick(page: Page, name: string, text: string) {
   await page.getByRole('combobox', { name, exact: true }).fill(text);
-  await expect(page.getByRole('option').first()).toBeVisible();
+  await expect(suggestion(page)).toBeVisible();
   await page.getByRole('combobox', { name, exact: true }).press('Enter');
 }
 
