@@ -317,6 +317,11 @@ rule:trainDetectionSystemType a compat:Rule ;
     compat:vehiclePath era:trainDetectionSystemType ;
     compat:edgePath ( era:trainDetectionSystem era:trainDetectionSystemType ) ;
     compat:constraint sh:in ;
+    # ERATV's "axle counters" is RINF's "wheel detector" (no skos:exactMatch in ERA's lists)
+    rr:valueAlias [
+        rr:value <http://data.europa.eu/949/concepts/train-detection/eratv/axle-counters> ;
+        rr:sameAs <http://data.europa.eu/949/concepts/train-detection/20> ;
+    ] ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:Transloading ;
