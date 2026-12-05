@@ -105,6 +105,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Trains: `train.classify` names the handover between two trains from their groups (traction
   change, transloading, change of trains); consecutive groups of the same vehicle count as one
   load, so 10 + 10 wagons are the same load as 20 (#210).
+- `POST /api/drivers/cover`: for a chosen plan and a pool of drivers, the stretches of each
+  leg, who can take each one and why not, a cover with the fewest drivers, and the gaps.
+  Driver data is never logged or stored (#233, ADR 0016).
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by

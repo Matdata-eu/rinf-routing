@@ -18,7 +18,7 @@ describes behaviour. ADR 0008 governs changes.
 | `POST /api/journeys/explain` | planned | Every rule for one segment, with both values and the rule text |
 | `POST /api/journeys/diagnose` | done (stopgap, tripletrail#945) | Where and why the network is cut |
 | `POST /api/network` | planned (phase 2) | Level of every section of line for one train |
-| `POST /api/drivers/cover` | planned (phase 4) | Which drivers can take which part of a plan |
+| `POST /api/drivers/cover` | done | Which drivers can take which part of a plan |
 | `/api/eratv/...` | done | RINF Atlas's ERATV lookups, unchanged |
 | `POST /api/exports` | planned (phase 2) | PDF, CSV, GeoJSON, Turtle |
 
@@ -291,6 +291,33 @@ a bad train, 502 when TripleTrail fails.
 The level can be lower than the map's (B instead of A): the map's level is the search tiers',
 which skip a rule the train has no value for, while the Reporter reports it as not checked. On
 PROD a click takes about 0.08 s.
+
+## POST /api/drivers/cover
+
+Body `CoverRequest` (ADR 0016): a plan the user chose, its trains and a pool of drivers. Driver
+records are personal data. The planner reads them for this one answer and never logs, stores or
+caches them, and no error names a driver. The answer has one `LegCover` per leg:
+
+- `stretches`: the leg's segments, with consecutive ones merged where nothing a driver needs
+  changes (sections of line, national lines, infrastructure manager, operating language). A
+  driver changes only at the operational point between two stretches.
+- `coverage`: per driver and stretch, `ok` or the `reasons`. `category` means category B is
+  needed to drive a train. `vehicle` means no competence for the leading traction unit (its
+  vehicle id, ERATV type, or a series that its label contains). `route_knowledge` means not every
+  section of line is known, by section, by national line in its country, or as part of a route
+  known between two operational points that enclose the stretch on this leg. `system` means the
+  driver is trained on none of the train protection systems the leading cab carries.
+  `language` means the stretch's operating language is missing at the level needed (B1 by
+  default). `expired` means the competence exists but its `valid_until` is before the plan's
+  date (or today).
+- `cover`: from the first stretch on, the driver who can go furthest, then the next, so the
+  fewest drivers. `gaps` are the stretches nobody can take, and the cover starts again after one.
+
+The operating languages come from `data/im-languages.ttl` (#234): an entry for the
+infrastructure manager, else the country's. Where an entry lists several languages, any one at
+the level will do, and the stretch's `language` lists them separated by `/` (`de/fr/nl`). A
+stretch whose IM and country have no entry needs no language. A segment inside a station has no
+section of line, so it needs no route knowledge.
 
 ## ERATV
 
