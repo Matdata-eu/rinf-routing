@@ -359,6 +359,38 @@ requests from forks of a private repository don't run unless that is turned on, 
 runner is acceptable. No workflow uses `pull_request_target`; keep it that way. The runner sees
 the repository's secrets (`HCLOUD_TOKEN`, `PROJECT_TOKEN`) while it runs a job that uses them.
 
+## TripleTrail upgrades
+
+The planner works around four TripleTrail 0.3.4 issues that are fixed upstream but not
+released yet (tracker #36). Two of them change the queries the planner sends, each behind a
+setting that keeps today's behaviour (`planner/rinf_routing/tt_compat.py`, #433):
+
+| Setting | Default | Issue | With the setting on |
+|---|---|---|---|
+| `RR_TT_SPLIT_VALUES_UNION` | 1 | tripletrail#987 | The Reporter reads each rule chain in its own query (one with every chain took 1.7 s on PROD, one per chain 5 ms). |
+| `RR_TT_SPLIT_GRAPH_UNION` | 1 | tripletrail#970 | An operational point's elements come from one GRAPH block per branch, with VALUES (the plain shape ran over 10 min on PROD). |
+
+The other two need no setting. tripletrail#949 (vehicle filter skipped with named graphs) does
+not reach the planner, which routes on `net-{env}`'s default graph by design (ADR 0013).
+tripletrail#932 (text search in tiles, features and facets) concerns the map API, which the
+planner never sends a text search to.
+
+The **TripleTrail edge** workflow (`.github/workflows/tripletrail-edge.yml`, Mondays and by hand
+with a branch or tag) builds TripleTrail from source and runs the planner's TripleTrail tests
+with each setting off in turn. Its summary lists which runs pass. It never blocks a PR, and it
+checks results, not speed.
+
+**To upgrade TripleTrail:**
+
+1. Bump the image tag in `docker-compose.yml` (staging, acceptance and the demo all use it, or
+   Atlas's, for the demo) and read the release notes for changed flags.
+2. For each fix the release ships, set its setting to `0` in `docker-compose.yml`'s planner
+   environment. The last TripleTrail edge run should show that setting's run passing.
+3. Run staging (the Staging workflow): the M1 to M4 gate, and the timings of
+   `docs/qa` RINF-01 and RINF-02, against the last green run. A slow query shows there, not in
+   the edge job.
+4. When it holds, remove the workaround's code and its setting, and file the swap in #36.
+
 ## Threat model
 
 What the planner exposes and how it is protected. Reviewed for #289.

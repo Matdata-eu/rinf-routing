@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- TripleTrail upgrades become a version bump: the two query workarounds for TripleTrail 0.3.4
+  (tripletrail#970, #987) each sit behind a setting, a weekly "TripleTrail edge" workflow runs
+  the planner's TripleTrail tests against TripleTrail's main with each one off, and
+  docs/operations.md has the upgrade checklist (#433).
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
   `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
