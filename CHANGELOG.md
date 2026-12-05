@@ -4,6 +4,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Web, checked against a real Fixtureland journey: place search asks the planner
+  (`/api/places`) instead of the example list; places and infrastructure managers that the
+  planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
 ### Changed
 - Rules: on a track stated as not electrified, pantograph head, contact wire heights, maximum
   train current and regenerative brake are not applicable with the reason "No contact line",
@@ -14,6 +18,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
   pin. Both go into the request, the link and the journey's title (also in the print view). A
   plan says what they cost it when the planner sends `constraint_cost` (#156).
+- Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
+  and away from avoided points, sections of line, lines or tracks; a plan worse than the best
+  route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
+  `cut-by-via` when they are what leaves no route.
+- Web: strip along the route under the map on Plan detail: the plan's segments to scale,
+  coloured by level with the route outline, places and countries; pointing at or focusing a
+  segment marks it on the map and shows its findings, what changes there and what would help
+  (from the findings' mitigations). Arrow keys move, Enter zooms. Light and dark.
 - Web: shareable journeys. A planned journey goes into the link (places, options, date and the
   whole train, compressed in the fragment; never drivers; docs/urls.md), so a link opens the same
   plans in another browser, with a shared train that can be saved. **Copy link** on the Plans
@@ -55,6 +67,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Journeys: a rule that does not apply to the train is no longer a finding of the segment, so the
+  Plans card never shows "does not apply" as a plan's reason (#172).
 - Journeys: segments name their operational points and infrastructure manager
   (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
   name the vehicles by label; `set_by` keeps the ids (#153).

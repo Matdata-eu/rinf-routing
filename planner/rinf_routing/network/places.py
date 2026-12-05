@@ -211,3 +211,14 @@ async def snap_position(tt: TripleTrail, env: str, lon: float, lat: float, day: 
         except NotSnappable:
             continue
     raise NotSnappable(f"no operational point on the routing network of {env} near {lon:.5f}, {lat:.5f}")
+
+
+async def tracks_of(tt: TripleTrail, env: str, iri: str) -> list[str]:
+    """``iri`` and the tracks that are part of it (a section of line or a line to avoid, #155)."""
+    if not is_iri(iri):
+        return []
+    rows = await tt.select(
+        env,
+        PREFIXES + f"SELECT DISTINCT ?t WHERE {{ {{ ?t era:isPartOf <{iri}> }} UNION {{ <{iri}> era:hasPart ?t }} }}",
+    )
+    return [iri, *sorted(r["t"] for r in rows if r["t"] != iri)]
