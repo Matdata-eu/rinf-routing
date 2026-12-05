@@ -43,7 +43,6 @@ const keyOf = (item: object, p: string) => keys.get(item) ?? (keys.set(item, `${
 
 export const driversScreen: ScreenDef = {
   id: 'drivers',
-  label: 'Drivers',
   render(panel, { map }) {
     let alive = true;
     let cleanupEditor: (() => void) | null = null;

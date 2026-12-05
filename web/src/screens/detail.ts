@@ -78,7 +78,6 @@ const SUMMARY: Record<Level, (n: string) => [string, string]> = {
 
 export const detailScreen: ScreenDef = {
   id: 'detail',
-  label: 'Plan detail',
   navAs: 'plans',
   render(panel, { store, map }) {
     const routes = showPlans(map);

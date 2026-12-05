@@ -2,27 +2,27 @@
 // never the only carrier: every level has an icon and a line style too.
 import type { Level } from '../api/types';
 import { h } from './dom';
+import { t } from '../i18n';
 
 // `edge` is the 2 px outline of a route line: the same hue at 60 % brightness, 4.1:1 or more against
 // the white halo, so C and D read on the light map too (#68). The ADR 0004 colours stay.
-export const LEVELS: Record<Level, { label: string; colour: string; edge: string; icon: string; dash?: number[] }> = {
-  A: { label: 'Compatible', colour: '#1a9850', edge: '#0f5b30', icon: 'check' },
-  B: { label: 'No incompatibility found, data missing', colour: '#6b8aa8', edge: '#405264', icon: 'question', dash: [2, 2] },
-  C: { label: 'Operational rules not respected', colour: '#e6b800', edge: '#8a6e00', icon: 'clock' },
-  D: { label: 'Exceptional transport may be possible', colour: '#f46d43', edge: '#924128', icon: 'warning' },
-  E: { label: 'Not compatible', colour: '#d73027', edge: '#811c17', icon: 'stop' },
+const LOOK: Record<Level, { colour: string; edge: string; icon: string; dash?: number[] }> = {
+  A: { colour: '#1a9850', edge: '#0f5b30', icon: 'check' },
+  B: { colour: '#6b8aa8', edge: '#405264', icon: 'question', dash: [2, 2] },
+  C: { colour: '#e6b800', edge: '#8a6e00', icon: 'clock' },
+  D: { colour: '#f46d43', edge: '#924128', icon: 'warning' },
+  E: { colour: '#d73027', edge: '#811c17', icon: 'stop' },
 };
+// The label is read when shown, in the language in use (#259).
+export const LEVELS = Object.fromEntries((Object.keys(LOOK) as Level[]).map((l) => [l, { ...LOOK[l], get label() { return t(`level.${l}.label`); } }])) as Record<Level, { label: string; colour: string; edge: string; icon: string; dash?: number[] }>;
 
 export const LEVEL_ORDER: Level[] = ['A', 'B', 'C', 'D', 'E'];
 
 /** Short labels for chips, and the help text that explains each level (UI mockups, common.py). */
-export const LEVEL_TEXT: Record<Level, { short: string; help: string }> = {
-  A: { short: 'Compatible', help: 'Every rule passes: the train fits the track and its operational rules.' },
-  B: { short: 'Data missing', help: 'Nothing fails, but RINF or the train lacks a value for at least one rule. Check those values before you rely on the plan.' },
-  C: { short: 'Operational', help: 'The train fits the track, but breaks an operational rule such as train length or speed. Planning it differently may solve it.' },
-  D: { short: 'Exceptional transport', help: 'A technical rule fails that the infrastructure manager may waive, for example a gauging profile. Ask for an exceptional transport.' },
-  E: { short: 'Not compatible', help: 'A technical rule fails that cannot be waived, such as track gauge or train protection. Another route or another train is needed.' },
-};
+export const LEVEL_TEXT = Object.fromEntries((Object.keys(LOOK) as Level[]).map((l) => [l, {
+  get short() { return t(`level.${l}.short`); },
+  get help() { return t(`level.${l}.help`); },
+}])) as Record<Level, { short: string; help: string }>;
 
 /** 16 × 16 icon paths, stroked. */
 export const LEVEL_ICON: Record<Level, string> = {
@@ -48,8 +48,7 @@ export function levelIcon(l: Level, size = 15): SVGSVGElement {
 
 /** The level chip: icon, letter and words, never colour alone. */
 export function levelBadge(l: Level, { short = false } = {}): HTMLElement {
-  const t = LEVEL_TEXT[l];
-  const el = h('span', { class: `lv-badge lv-${l}`, title: LEVELS[l].label }, `${l} · ${short ? t.short : LEVELS[l].label}`);
+  const el = h('span', { class: `lv-badge lv-${l}`, title: LEVELS[l].label }, t('level.badge', { level: l, label: short ? LEVEL_TEXT[l].short : LEVELS[l].label }));
   el.prepend(levelIcon(l));
   return el;
 }

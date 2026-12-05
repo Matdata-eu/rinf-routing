@@ -1,0 +1,144 @@
+import { globSync } from 'node:fs';
+import { expect, mockPlanner, test } from './fixtures';
+import { scan } from './i18n-scan';
+import type { Locator, Page } from '@playwright/test';
+
+// Translatable UI (#259, docs/i18n.md).
+
+/** Files whose text is not in the catalogue yet. Each conversion PR removes its files; #259 is
+ *  done when the list is empty. A file listed here that has no text left fails the test, so the
+ *  list only shrinks. */
+const NOT_YET = [
+  'src/api/client.ts',
+  'src/map/facilities-layer.ts',
+  'src/map/index.ts',
+  'src/map/routes.ts',
+  'src/screens/compare.ts',
+  'src/screens/detail.ts',
+  'src/screens/drivers.ts',
+  'src/screens/network.ts',
+  'src/screens/plan.ts',
+  'src/screens/plans.ts',
+  'src/screens/trains.ts',
+  'src/state/drivers.ts',
+  'src/state/eratv-values.ts',
+  'src/state/facilities.ts',
+  'src/state/plan-export.ts',
+  'src/state/train-link.ts',
+  'src/state/transfer.ts',
+  'src/ui/datasets.ts',
+  'src/ui/date-field.ts',
+  'src/ui/diagnosis.ts',
+  'src/ui/driver-cover.ts',
+  'src/ui/files.ts',
+  'src/ui/legs.ts',
+  'src/ui/place-field.ts',
+  'src/ui/plan-text.ts',
+  'src/ui/print-sheet.ts',
+  'src/ui/route-strip.ts',
+  'src/ui/share.ts',
+  'src/ui/staged-options.ts',
+  'src/ui/train-builder.ts',
+  'src/ui/vehicle-editor.ts',
+];
+
+const SOURCES = globSync('src/**/*.ts').filter((f) => !f.startsWith('src/i18n/') && f !== 'src/api/types.ts' && !f.endsWith('.d.ts')).sort();
+
+test('no user-facing text in the code outside the message catalogue', () => {
+  const found = SOURCES.filter((f) => !NOT_YET.includes(f)).flatMap(scan);
+  expect(found.map((x) => `${x.file}:${x.line}  ${JSON.stringify(x.text)}`), 'Put these in src/i18n/en.ts and use t() or rich(); see docs/i18n.md').toEqual([]);
+  const done = NOT_YET.filter((f) => !SOURCES.includes(f) || scan(f).length === 0);
+  expect(done, 'These files have no text left: take them off NOT_YET').toEqual([]);
+});
+
+/** Text and accessible names in `root` that did not come through the catalogue: under the
+ *  pseudo-locale every message is ⟦bracketed⟧, so whatever is left outside brackets, and outside
+ *  data marked translate="no", was written into the code. */
+async function untranslated(root: Locator): Promise<string[]> {
+  return root.evaluateAll((els) => {
+    const strip = (s: string) => {
+      let prev;
+      do { prev = s; s = s.replace(/⟦[^⟦⟧]*⟧/g, ' '); } while (s !== prev);
+      return s;
+    };
+    const bad: string[] = [];
+    for (const el of els) {
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('[translate="no"], svg, style, script').forEach((n) => n.replaceWith(' '));
+      const rest = strip(copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (/[A-Za-z]{2,}/.test(rest)) bad.push(`text: ${rest}`);
+      for (const n of [el, ...el.querySelectorAll('*')]) {
+        if (n.closest('[translate="no"]')) continue;
+        for (const a of ['aria-label', 'title', 'placeholder', 'alt']) {
+          const v = n.getAttribute(a);
+          if (v && /[A-Za-z]{2,}/.test(strip(v))) bad.push(`${a}: ${v}`);
+        }
+      }
+    }
+    return bad;
+  });
+}
+
+async function pseudo(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('rr.lang', 'en-XA'));
+  await mockPlanner(page);
+}
+
+test('pseudo-locale: the top bar, Help and the guide only show catalogue text', async ({ page }) => {
+  await pseudo(page);
+  await page.goto('/#screen=help');
+  await expect(page.locator('#screen-title')).toHaveText(/^⟦.*⟧$/);
+  await expect(page.locator('.env-switch button')).toHaveCount(2);
+  expect(await untranslated(page.locator('header.top, .skip, #panel'))).toEqual([]);
+  await page.locator('#panel .row button').first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await untranslated(page.getByRole('dialog'))).toEqual([]);
+  // The page still says it is English: the pseudo-locale is English, disguised.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('language: the browser\'s, else English; the picker in Help draws the app again', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'de-DE' });
+  const page = await context.newPage();
+  await mockPlanner(page);
+  await page.goto('/#screen=help');
+  // No German yet: English.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const picker = page.getByRole('combobox', { name: 'Language' });
+  await expect(picker).toHaveValue('en');
+  await expect(picker.getByRole('option')).toHaveText(['English', '[Pseudo]']);
+  await picker.selectOption('en-XA');
+  await expect(page.locator('#screen-title')).toHaveText('⟦Hélp⟧');
+  await expect(page).toHaveURL(/screen=help/);
+  expect(await page.evaluate(() => localStorage.getItem('rr.lang'))).toBe('en-XA');
+  await context.close();
+});
+
+test('messages: parameters, plurals, bold, numbers and dates', async ({ page }) => {
+  await mockPlanner(page);
+  await page.goto('/');
+  const r = await page.evaluate(async () => {
+    const path = '/src/i18n/index.ts';
+    const m = await import(/* @vite-ignore */ path);
+    return {
+      param: m.t('guide.step', { n: 2, total: 3 }),
+      one: m.t('problem.inMinutes', { n: 1 }),
+      many: m.t('problem.inMinutes', { n: 1200 }),
+      rich: (m.rich('help.levels.pass') as unknown[]).map((x) => (typeof x === 'string' ? x : `<${(x as Element).tagName}>${(x as Element).textContent}`)),
+      km: m.km(1234.6),
+      day: m.day('2026-11-28'),
+      list: m.list(['A', 'B', 'C']),
+      pick: [m.pickLanguage(null, ['de-AT', 'fr'], ['en', 'fr']), m.pickLanguage(null, ['de-AT'], ['en', 'de']), m.pickLanguage('fr', ['de'], ['en', 'de', 'fr']), m.pickLanguage(null, ['nl'], ['en', 'de'])],
+    };
+  });
+  expect(r).toEqual({
+    param: 'Step 2 of 3',
+    one: 'in 1 minute',
+    many: 'in 1,200 minutes',
+    rich: ['<B>Passes', ': the track and the train fit.'],
+    km: '1,235',
+    day: '28 Nov 2026',
+    list: 'A, B and C',
+    pick: ['fr', 'de', 'fr', 'en'],
+  });
+});

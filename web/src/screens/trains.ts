@@ -52,7 +52,6 @@ function failure(e: unknown): { text: string; upload: boolean } {
 
 export const trainsScreen: ScreenDef = {
   id: 'trains',
-  label: 'Trains',
   render(panel) {
     let alive = true;
     let run = 0; // a newer lookup makes an older one stop

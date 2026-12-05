@@ -31,6 +31,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the text of the top bar, Help, the first-run guide, the level names and the planner
+  problems comes from a message catalogue with English as the source, so other languages can be
+  added without code changes (#259, part 1; docs/i18n.md). The language follows the browser when
+  it is offered and falls back to English; Help has a language picker. Numbers and dates are
+  formatted for the language. A test fails on text written into the code.
 - Web: Help (#257): the five outcome levels, how routes are found, staged journeys, drivers,
   where the data comes from and what stays in this browser; a "?" at the top opens the part about
   the screen in view (`#screen=help&topic=…`). A three-step guide shows on the first visit and
