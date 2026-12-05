@@ -3,8 +3,9 @@
 # host. Two misses a minute apart fail the run, and GitHub mails a failed scheduled run to the
 # workflow's last editor; the run history is the availability record.
 #
-# Hourly, so it costs about 720 runner minutes a month. For a check every 5 minutes, point a
-# free uptime service at /api/health as well (docs/operations.md). Off until the repository
+# Hourly, so on GitHub's runners it costs about 720 runner minutes a month. On a self-hosted
+# runner (RR_RUNNER_LIGHT) it costs nothing, and the cron can go to every 5 minutes; a free
+# uptime service on /api/health is the other option (docs/operations.md). Off until the repository
 # variable RR_PROBE_URL holds the demo's public URL.
 name: Probe
 
@@ -24,8 +25,9 @@ jobs:
   probe:
     name: Public demo answers
     if: vars.RR_PROBE_URL != ''
-    # Always GitHub's own runner: a probe on the demo host would not see the host's network fail.
-    runs-on: ubuntu-latest
+    # RR_RUNNER_LIGHT, else GitHub's runner. Never a runner on the demo host itself: it would not
+    # see the host's network fail. Once the demo runs elsewhere, the NUC runner can probe it.
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7

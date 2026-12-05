@@ -85,13 +85,15 @@ URL:
 That journey is the public test train of `data/warmup.json`, with no personal data. A miss is
 retried a minute later, and only two misses in a row fail the probe.
 
-- **Probe workflow** (`.github/workflows/probe.yml`). It runs hourly on GitHub's runners, never
-  on the demo host. Set the repository variable `RR_PROBE_URL` to the public URL to turn it on.
+- **Probe workflow** (`.github/workflows/probe.yml`). It runs hourly on `RR_RUNNER_LIGHT`, else
+  on GitHub's runners, and never on the demo host itself. Set the repository variable `RR_PROBE_URL` to the public URL to turn it on.
   A failed run is mailed to the workflow's last editor, and the run history is the availability
   record. If the workflow itself stops running, the gap shows in that history.
-  Hourly costs about 720 runner minutes a month. Every 5 minutes would cost about 8,600, more
-  than a private repository's free minutes.
-- **Every 5 minutes.** Point a free uptime service (keyword monitor) at `GET <public
+  On GitHub's runners, hourly costs about 720 runner minutes a month. Every 5 minutes would
+  cost about 8,600, more than a private repository's free minutes. Once the demo runs on a
+  host other than the NUC, and `RR_RUNNER_LIGHT` points at the NUC runner, the probe costs
+  nothing: set the cron to `*/5 * * * *`.
+- **Or a free uptime service, every 5 minutes.** Point a free uptime service (keyword monitor) at `GET <public
   URL>/api/health` and look for `"tripletrail":true`. Have it confirm a failure before alerting,
   which most do by checking again from a second location. This adds no load: the health check
   is cheap and asks TripleTrail only whether it is ready.
