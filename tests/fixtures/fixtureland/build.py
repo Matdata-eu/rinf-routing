@@ -73,7 +73,9 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "automaticDroppingDeviceRequired": True,
     "contactStripMaterial": f"<{STRIP_CARBON}>",
 }
+OVERHEAD = ERA + "concepts/contact-line-systems/10"  # overhead contact line
 CONTACT_LINE_FULL = {  # on every contact line with an energy supply
+    "contactLineSystemType": f"<{OVERHEAD}>",
     "maxTrainCurrent": 1000,
     "maximumContactWireHeight": 6.2,
     "minimumContactWireHeight": 5.0,
@@ -115,6 +117,7 @@ PANTOGRAPH_FULL = {  # rr:scope RaisedPantographs: the electric locomotive
     "pantographSpacing": 40,
     "automaticDroppingDevice": True,
     "contactStripMaterial": [STRIP_CARBON],
+    "contactLineSystemType": [OVERHEAD],
 }
 
 # Operational points: key -> (name, lon, lat, uopid). Placed in the North Sea so that

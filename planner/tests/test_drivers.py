@@ -228,6 +228,33 @@ def test_the_endpoint_never_logs_a_driver(caplog, monkeypatch):
     assert r.status_code == 422
 
 
+def test_drivers_change_at_a_point_inside_a_merged_segment():
+    """#385: one merged segment A to F, passing G where a section of line ends; drivers who know
+    A to G and G to F together cover it, with a change at G."""
+    merged = segment(0, "A", "F", 0, 40, "1")
+    merged["sections"] = [SOL + "AG", SOL + "GF"]
+    p = plan(merged, places=[OP + x for x in "AGF"])
+    p["legs"][0]["stops"] = [
+        {"place": OP + "A", "km": 0},
+        {"place": OP + "G", "km": 25, "sections": [SOL + "AG"], "line_ids": ["1"]},
+        {"place": OP + "F", "km": 40, "sections": [SOL + "GF"], "line_ids": ["1"]},
+    ]
+    req = request(driver("ann", routes=[between("A", "G")]), driver("bo", routes=[between("G", "F")]), p=p)
+    (leg,) = drivers.cover(req, LANGS, TODAY).legs
+    assert [(s.from_place, s.to_place, s.length_km) for s in leg.stretches] == [
+        (OP + "A", OP + "G", 25),
+        (OP + "G", OP + "F", 15),
+    ]
+    assert [(c.driver, c.from_place, c.to_place) for c in leg.cover] == [
+        ("ann", OP + "A", OP + "G"),
+        ("bo", OP + "G", OP + "F"),
+    ]
+    # without stops (a plan stored before them) the segment is one stretch, as before
+    p["legs"][0]["stops"] = []
+    (old,) = drivers.cover(request(driver("ann", routes=[between("A", "G")]), p=p), LANGS, TODAY).legs
+    assert len(old.stretches) == 1
+
+
 def test_plan_shape_is_the_journey_plan():
     assert Plan.model_validate(FX13).legs[0].segments[0].network_level is NetworkLevel.MICRO
     assert Plan.model_validate(FX13).level is Level.A
