@@ -32,7 +32,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Local stack: docker-compose.yml pins the RINF Atlas worker to 2.1.0 (RR_ATLAS_VERSION) instead
   of `latest`, so a cached Atlas 1.x image no longer waits for a Postgres host `db`; RR_ENVS
-  accepts spaces ("prod, uat").
+  accepts spaces ("prod, uat"). The worker skips Atlas's SHACL quality pass, which rinf-routing
+  doesn't use (RR_ATLAS_QUALITY=1 turns it back on).
 - Driver cover: where the driver changes, a border link or a run inside a station just before
   the change goes to the next driver, so the change is at the border point of the first driver's
   network (Gouvy-Frontière, not Troisvierges across the border) (#237).
