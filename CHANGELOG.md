@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- `GET /api/meta`: the braking distance rule lists the maximum speed as a vehicle parameter too,
+  since it takes the train's own maximum speed when lower than the line speed (#124).
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).
