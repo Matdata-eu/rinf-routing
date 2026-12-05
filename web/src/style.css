@@ -244,6 +244,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lv-D { background: var(--lv-D-bg); color: var(--lv-D-ink); }
 .lv-E { background: var(--lv-E-bg); color: var(--lv-E-ink); }
 .lv-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px 3px 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+/* A long level name wraps on a narrow screen rather than widen the page (WCAG 1.4.10). */
+.plan-head .lv-badge, .strip-info .lv-badge { white-space: normal; min-width: 0; }
 .map-legend { color: var(--text); position: absolute; left: 12px; bottom: 28px; z-index: 2; background: var(--surface); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; box-shadow: var(--shadow); max-width: 320px; }
 .lv-legend { display: grid; gap: 2px; }
 .lv-legend summary { display: flex; align-items: center; gap: 6px; cursor: pointer; }
