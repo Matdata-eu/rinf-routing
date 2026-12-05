@@ -38,9 +38,14 @@ test('About: what it is, the disclaimer, data versions, links, licence and What\
   await expect(data).toContainText('UAT: data version 2026-12-02');
   const links = page.locator('#about-links');
   await expect(links.getByRole('link', { name: 'RINF Atlas' })).toHaveAttribute('href', 'https://rinf-atlas.matdata.eu');
-  await expect(links.getByRole('link', { name: 'The repository' })).toHaveAttribute('href', 'https://github.com/Matdata-eu/rinf-routing');
-  await expect(links).toContainText('Licence: to be announced.');
-  await expect(links.getByRole('link', { name: 'Accessibility' })).toHaveAttribute('href', 'https://github.com/Matdata-eu/rinf-routing/blob/main/docs/accessibility.md');
+  // Closed source (#421): evaluation only, and no link into the private repository.
+  await expect(links).toContainText('RINF Routing is offered for evaluation only, not for production use.');
+  await expect(links).not.toContainText('Licence');
+  await expect(page.locator('#panel a[href*="github.com"]')).toHaveCount(0);
+  await links.getByRole('link', { name: 'Accessibility' }).click();
+  await expect(page).toHaveURL(/screen=help.*topic=accessibility/);
+  await expect(page.locator('#help-accessibility')).toContainText('WCAG 2.1 level AA');
+  await page.goBack();
   await links.getByRole('link', { name: 'What stays in this browser' }).click();
   await expect(page).toHaveURL(/screen=help.*topic=privacy/);
   await page.goBack();

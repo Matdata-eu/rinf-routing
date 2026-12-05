@@ -142,6 +142,12 @@ SELECT ?n WHERE {{ ?n a rr:DatedNetwork ; rr:validFrom ?f . OPTIONAL {{ ?n rr:va
     return rows[0]["n"] if rows else None
 
 
+async def any_network(tt: TripleTrail, env: str) -> bool:
+    """Whether the environment has any routing network built (of any validity window)."""
+    rows = await tt.select(net_dataset(env), f"PREFIX rr: <{RR}>\nSELECT ?n WHERE {{ ?n a rr:DatedNetwork }} LIMIT 1")
+    return bool(rows)
+
+
 def report_turtle(report: BuildReport) -> str:
     """How the network was built, for urn:rr:network:{env} in the routing dataset."""
     return f"""@prefix rr: <{RR}> .

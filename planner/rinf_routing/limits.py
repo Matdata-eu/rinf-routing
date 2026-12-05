@@ -38,8 +38,19 @@ def _settings(scope: Scope) -> Settings:
     return s if s is not None else get_settings()
 
 
-async def _answer(send: Send, status: int, detail: str, headers: dict[str, str] | None = None) -> None:
-    body = json.dumps({"detail": detail}).encode()
+class ApiError(HTTPException):
+    """An error answered as {"detail", "reason"}: ``reason`` is a stable, machine-readable code
+    the web maps to its own message (docs/api.md, "Errors"; #411)."""
+
+    def __init__(self, status: int, detail: str, reason: str, headers: dict[str, str] | None = None) -> None:
+        super().__init__(status, detail, headers=headers)
+        self.reason = reason
+
+
+async def _answer(
+    send: Send, status: int, detail: str, headers: dict[str, str] | None = None, reason: str | None = None
+) -> None:
+    body = json.dumps({"detail": detail, **({"reason": reason} if reason else {})}).encode()
     raw = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
     raw += [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
     await send({"type": "http.response.start", "status": status, "headers": raw})
@@ -139,7 +150,7 @@ class RateLimit:
         client = (scope.get("client") or ("unknown", 0))[0]
         wait = b.take(client, time.monotonic())
         if wait > 0:
-            await _answer(send, 429, "too many requests", {"Retry-After": str(math.ceil(wait))})
+            await _answer(send, 429, "too many requests", {"Retry-After": str(math.ceil(wait))}, "rate_limited")
             return
         await self.app(scope, receive, send)
 
@@ -158,8 +169,11 @@ class Heavy:
         try:
             await asyncio.wait_for(self._gate.acquire(), self.wait_s)
         except TimeoutError:
-            raise HTTPException(
-                503, "the planner is busy, try again shortly", headers={"Retry-After": str(max(1, round(self.wait_s)))}
+            raise ApiError(
+                503,
+                "the planner is busy, try again shortly",
+                "busy",
+                headers={"Retry-After": str(max(1, round(self.wait_s)))},
             ) from None
 
     def release(self) -> None:

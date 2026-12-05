@@ -64,6 +64,25 @@ mistake that no client can rely on yet, add the label `api:breaking`. Either way
 changes are still listed in the job's log. A new endpoint must be given a level in
 `api.STABILITY`; a test fails otherwise.
 
+## Errors
+
+Errors answer `{"detail": "…"}`. Those a client should tell apart also carry a stable,
+machine-readable `reason` (#411), so a client maps them to its own message without matching
+text:
+
+| Status | `reason` | When | `Retry-After` |
+|---|---|---|---|
+| 429 | `rate_limited` | The client is over the rate limit (`RR_RATE_LIMIT_PER_MIN`) | yes |
+| 503 | `busy` | Every slot for heavy requests stayed taken for `RR_HEAVY_WAIT_S` | yes |
+| 503 | `tripletrail` | TripleTrail does not answer | 10 s |
+| 503 | `not_built` | The environment has no routing network yet (a new stack before its first build, #299): a journey, compare or diagnose that would otherwise answer 404 for a place or 422 for a date | 60 s |
+
+While a network is rebuilt after a sync or a deploy, the old one keeps answering: `/api/meta`
+says `rebuilding: true` for that environment (see below), and answers may be slower or from the
+previous data. A planner worker only takes requests once it has warmed up (#394), so a client
+never sees a cold worker. `GET /api/meta` also says `demo: true` on a public demo instance
+(`RR_DEMO`).
+
 ## GET /api/places
 
 `q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
@@ -395,6 +414,12 @@ caches them, and no error names a driver. The answer has one `LegCover` per leg:
   date (or today).
 - `cover`: from the first stretch on, the driver who can go furthest, then the next, so the
   fewest drivers. `gaps` are the stretches nobody can take, and the cover starts again after one.
+- `runs` on each driver's coverage and `gap_runs` on the leg group the same answers (#428):
+  consecutive stretches with the same `ok` and `reasons` become one run, and consecutive gaps
+  one gap from a point to a point, with `from_stretch` and `to_stretch` (inclusive) indexing
+  `stretches`. With `"detail": "runs"` in the request, `parts` and `gaps` come back empty and only
+  the runs are sent. On Antwerp to Milan (340 stretches) with 200 drivers that is 0.24 MB instead
+  of 4.4 MB. The default, `"stretches"`, sends both, as before.
 
 The operating languages come from `data/im-languages.ttl` (#234): an entry for the
 infrastructure manager, else the country's. Where an entry lists several languages, any one at

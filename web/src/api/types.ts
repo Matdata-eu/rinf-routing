@@ -127,10 +127,22 @@ export interface CoverRequest {
   plan: Plan;
   trains: Train[];
   drivers: Driver[];
+  /** stretches: every driver's coverage per stretch (parts) and every gap stretch (gaps), as before; runs: only the grouped runs and gap_runs, a fraction of the size with many drivers (#428) */
+  detail?: "stretches" | "runs";
 }
 
 export interface CoverResponse {
   legs: LegCover[];
+}
+
+/** Consecutive stretches with the same answer for one driver (#428). */
+export interface CoverageRun {
+  /** Index of the first stretch in the leg's stretches */
+  from_stretch: number;
+  /** Index of the last stretch, inclusive */
+  to_stretch: number;
+  ok: boolean;
+  reasons?: ("route_knowledge" | "vehicle" | "system" | "language" | "category" | "expired")[];
 }
 
 /** One rule cutting the network at one or more places. */
@@ -238,7 +250,10 @@ export interface Driver {
 
 export interface DriverCoverage {
   driver: string;
+  /** Per stretch; empty when the request asked for detail=runs */
   parts: StretchCoverage[];
+  /** parts grouped where ok and reasons stay the same */
+  runs?: CoverageRun[];
 }
 
 export interface EdgeFeature {
@@ -268,6 +283,8 @@ export interface Environment {
   id: string;
   label: string;
   data_version?: string | null;
+  /** The routing network is not built yet, or not from the data TripleTrail holds now: a rebuild is due or running (#299), so answers may be slow or from the previous data for a while (#411) */
+  rebuilding?: boolean;
   /** RINF Describe's base URL for this environment, to link an element's page; none when not configured */
   describe_url?: string | null;
   /** RINF Routebook's base URL (RR_ROUTEBOOK_URL), for the plan detail's "Open in Routebook" link; none when not configured, and the link is hidden */
@@ -320,6 +337,12 @@ export interface EratvTypeItem {
   fetchedAt?: string | null;
 }
 
+/** An error answer. ``reason`` is set on the errors a client should tell apart (docs/api.md, Errors). */
+export interface ErrorBody {
+  detail: string;
+  reason?: "busy" | "tripletrail" | "not_built" | "rate_limited" | null;
+}
+
 /** A place where a handover can happen (ADR 0015): curated, or the user's own. */
 export interface Facility {
   /** rr:Facility IRI; empty for a user facility */
@@ -358,6 +381,16 @@ export interface Finding {
   dataset?: string | null;
   /** On a fail: the train values that would pass, when the rule can say */
   passes_with?: PassCondition | null;
+}
+
+/** Consecutive stretches nobody can take (#428): one gap from a point to a point. */
+export interface GapRun {
+  from_stretch: number;
+  /** Inclusive */
+  to_stretch: number;
+  from_place: string;
+  to_place: string;
+  length_km: number;
 }
 
 export type GroupKind = "traction" | "load";
@@ -460,7 +493,10 @@ export interface LegCover {
   stretches: Stretch[];
   coverage: DriverCoverage[];
   cover: CoverPart[];
+  /** Every stretch nobody can take; empty when the request asked for detail=runs */
   gaps?: Stretch[];
+  /** gaps grouped where they follow each other */
+  gap_runs?: GapRun[];
 }
 
 /** The five outcome levels, best first. Computed, never assigned (levels.py). */
@@ -476,6 +512,8 @@ export interface Meta {
   version: string;
   /** The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version */
   api_version: string;
+  /** A public demo instance on public RINF data (RR_DEMO, #411) */
+  demo?: boolean;
   environments: Environment[];
   rules: RuleInfo[];
   /** Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, braked mass percentage, brake position, service (#349). A choice lists its rr:option values. */

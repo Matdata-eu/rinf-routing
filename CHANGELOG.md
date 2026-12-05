@@ -7,6 +7,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - Acceptance: RINF-09 (driver change at Hønefoss) and RINF-10 (driver changes at three borders,
   Antwerp to Milan), M4 on PROD, from Builder 4's pre-flight (#403).
+- Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
+  answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
+  Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
+- API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
+  `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
+  `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
+  network build is now 503 `not_built` instead of a 404 for the place.
+- CI can run on a self-hosted runner (#422): repository variables `RR_RUNNER`, `RR_RUNNER_STAGING`
+  and `RR_RUNNER_LIGHT` choose the runner (unset: `ubuntu-latest`); jobs clean up their compose
+  stacks, images and packages, and heavy jobs queue one at a time. docs/operations.md, CI runners.
 - API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
   marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
   the stability promise and deprecation rules, and CI fails on a breaking change to a stable
@@ -17,6 +27,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Driver cover: where the driver changes, a border link or a run inside a station just before
+  the change goes to the next driver, so the change is at the border point of the first driver's
+  network (Gouvy-Frontière, not Troisvierges across the border) (#237).
+- A journey on a later date through a country RINF republishes under new IRIs (Germany 2027)
+  found no route when a place was picked today: the planner now takes the point's version valid
+  on the journey date (#403).
 - Planner problems read in plain words with what to do: a network still loading after an RINF
   update, the RINF data store unreachable, ERATV refusing a lookup, too many place searches. The
   example journeys find their places in the planner by code, so they work on real data (#411).
@@ -48,6 +64,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
   (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
   (rinf-atlas#212).
+- A demo instance (`RR_DEMO`) says so in a dismissible notice: public RINF data, no accounts,
+  data stays in the browser, with a link to About. While new RINF data is loaded into an
+  environment's network, a line under the top bar says answers may be slow or from the previous
+  data, and goes once the network is rebuilt (#411).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
@@ -65,6 +85,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
   again after a network build, so the first user after a restart gets steady-state times. Bounded
   by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+- About says RINF Routing is offered for evaluation only, not for production use, and no longer
+  links to the source repository. The accessibility statement is a Help topic, linked from
+  About (#421).
 - The web app shows its panel before the map library has loaded: the first page loads 60 kB
   of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
   1.1 s instead of 2.7 s. The map follows when it is ready (#400).

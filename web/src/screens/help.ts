@@ -30,6 +30,14 @@ const BODIES: Record<string, () => (Node | string)[]> = {
   drivers: () => [p('help.drivers.1'), p('help.drivers.2'), p('help.drivers.3'), p('help.drivers.4')],
   data: () => [p('help.data.1'), ul('help.data.prod', 'help.data.uat'), p('help.data.2'), p('help.data.3'), p('help.data.4'), p('help.data.5')],
   privacy: () => [p('help.privacy.1'), ul('help.privacy.journey', 'help.privacy.profile', 'help.privacy.drivers', 'help.privacy.link')],
+  // The accessibility statement (docs/accessibility.md), in the app since the repository is private (#421).
+  accessibility: () => [
+    p('help.accessibility.1'),
+    ul('help.accessibility.keyboard', 'help.accessibility.contrast', 'help.accessibility.reflow', 'help.accessibility.touch', 'help.accessibility.language'),
+    p('help.accessibility.limits'),
+    ul('help.accessibility.map', 'help.accessibility.translations'),
+    p('help.accessibility.report'),
+  ],
 };
 
 /** The help sections, in order; titles in the language in use. */
