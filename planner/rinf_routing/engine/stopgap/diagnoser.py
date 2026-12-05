@@ -16,7 +16,7 @@ For each leg, under the search tier the request's options accept:
 
 For a map (#173), each cut carries the line of its edges, and ``cut-by-rule`` and
 ``not-connected`` carry the outline of each part: the concave hull of the edges of its
-shortest-path tree (``pgr:edge``), run next to the Reporter.
+shortest-path tree (``pgr:edge``) on a 5 km grid, run next to the Reporter.
 
 With via points each leg is diagnosed in turn; when a leg is cut but the journey without the via
 points is not, the kind is ``cut-by-via``. Avoided places and tracks (#155) are left out of every
@@ -96,21 +96,37 @@ _EDGE = """?e rr:level ?lv . OPTIONAL { ?e rr:track ?tr } OPTIONAL { ?e rr:op ?o
 
 GEOF = "http://www.opengis.net/def/function/geosparql/"
 ST = "http://w3id.org/tripletrail/st#"
-SIMPLIFY_DEG = 0.01  # about 1 km: enough for a map of the reached part, and keeps the polygon small
+GRID_DEG = 0.05  # about 5 km: the hull is taken over the grid cells the part's edges end in
+DECIMALS = 3  # coordinates rounded to about 100 m: finer than the grid, and a smaller answer
 
 
 def area_query(part: str) -> str:
-    """The outline of a reached part: the concave hull of the edges of its shortest-path tree
-    (``part`` is a reach block binding ``?x`` to the edges), simplified to about 1 km."""
+    """The outline of a reached part: the concave hull of the grid cells (``GRID_DEG``) that the
+    ends of its shortest-path tree's edges fall in (``part`` is a reach block binding ``?x`` to
+    the edges), simplified to the grid. A whole continent is a few thousand cells, not the
+    millions of points of its lines (#219 review: 8 s and 4.4 MB from Vilnius on PROD)."""
     return f"""PREFIX pgr: <{PGR}>
 PREFIX rr: <{RR}>
 PREFIX geof: <{GEOF}>
 PREFIX st: <{ST}>
-SELECT (geof:asGeoJSON(st:ST_SimplifyPreserveTopology(geof:aggConcaveHull(?g), {SIMPLIFY_DEG})) AS ?area)
-       (COUNT(?x) AS ?edges) WHERE {{
-  {part}
-  ?e rr:edgeId ?x ; rr:geom ?g .
+SELECT (geof:asGeoJSON(st:ST_SimplifyPreserveTopology(geof:aggConcaveHull(?p), {GRID_DEG})) AS ?area)
+       (COUNT(?p) AS ?cells) WHERE {{
+  {{ SELECT DISTINCT ?p WHERE {{
+    {part}
+    ?e rr:edgeId ?x ; rr:geom ?g .
+    VALUES ?end {{ false true }}
+    BIND(st:ST_SnapToGrid(IF(?end, st:ST_EndPoint(?g), st:ST_StartPoint(?g)), {GRID_DEG}) AS ?p)
+  }} }}
 }}"""
+
+
+def rounded(geojson: dict) -> dict:
+    """The GeoJSON with every coordinate rounded to ``DECIMALS``."""
+
+    def r(c):
+        return [round(x, DECIMALS) for x in c] if c and isinstance(c[0], float | int) else [r(x) for x in c]
+
+    return {**geojson, "coordinates": r(geojson["coordinates"])} if "coordinates" in geojson else geojson
 
 
 def between_query(origin: str, destination: str, day: str) -> str:
@@ -259,8 +275,8 @@ class StopgapDiagnoser:
         except (TripleTrailError, httpx.TimeoutException) as e:
             log.warning("diagnosis area left out: %s", e)
             return None, True
-        area = rows[0].get("area") if rows and int(rows[0].get("edges") or 0) else None
-        return (json.loads(area) if area else None), False
+        area = rows[0].get("area") if rows and int(rows[0].get("cells") or 0) else None
+        return (rounded(json.loads(area)) if area else None), False
 
     async def _areas(
         self,

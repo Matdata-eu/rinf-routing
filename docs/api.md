@@ -206,8 +206,8 @@ For a map (#173), each cut has `geometry`, the GeoJSON line of its cut edges (`r
 LineString or MultiLineString). `cut-by-rule` and `not-connected` also give `origin_area` and
 `destination_area`: GeoJSON outlines of the network the origin reaches and of the network joined
 to the destination, under the tier's rules (`cut-by-rule`) or for any train (`not-connected`).
-Each is the concave hull of the edges reaching every vertex of that part, simplified to about
-1 km (0.01°), usually a Polygon; null when the part holds no edge (the train can use no track at
+Each is the concave hull of the 0.05° grid cells (about 5 km) that the part's edges end in,
+simplified to the grid and rounded to 3 decimals, usually a Polygon; null when the part holds no edge (the train can use no track at
 that place). The outlines are left out (null, `timings_ms.areas_failed` counts them) when
 their query fails or takes more than 15 s; the rest of the diagnosis still comes.
 

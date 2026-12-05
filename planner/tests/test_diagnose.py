@@ -84,8 +84,14 @@ def test_an_area_is_the_hull_of_the_reach_tree():
     part = dg.reach([OP + "A"], "urn:net", None, None, True, "n", edge="x")
     assert "pgr:node ?n ; pgr:edge ?x ." in part
     q = dg.area_query(part)
-    assert "geof:aggConcaveHull(?g)" in q and "st:ST_SimplifyPreserveTopology" in q
+    assert "geof:aggConcaveHull(?p)" in q and "st:ST_SimplifyPreserveTopology" in q
     assert "?e rr:edgeId ?x ; rr:geom ?g" in q and "PREFIX pgr:" in q
+    assert "SELECT DISTINCT ?p" in q and "st:ST_SnapToGrid" in q  # hull over grid cells, not every point
+
+
+def test_area_coordinates_are_rounded():
+    poly = {"type": "Polygon", "coordinates": [[[3.1500000000000004, 55.85], [3, 56.150000000000006], [3.15, 55.85]]]}
+    assert dg.rounded(poly)["coordinates"] == [[[3.15, 55.85], [3, 56.15], [3.15, 55.85]]]
 
 
 def test_endpoint_diagnoses_at_the_accepted_tier(monkeypatch):

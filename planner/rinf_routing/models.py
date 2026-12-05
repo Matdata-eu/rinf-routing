@@ -398,7 +398,7 @@ class Diagnosis(_Model):
     )
     origin_area: dict | None = Field(
         default=None,
-        description="cut-by-rule and not-connected: GeoJSON outline (concave hull, simplified to about 1 km, "
+        description="cut-by-rule and not-connected: GeoJSON outline (concave hull on a 5 km grid, "
         "usually a Polygon) of the network the origin reaches under the tier's rules (any train when not "
         "connected)",
     )
