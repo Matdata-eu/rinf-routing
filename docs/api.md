@@ -22,6 +22,12 @@ describes behaviour. ADR 0008 governs changes.
 | `/api/eratv/...` | done | RINF Atlas's ERATV lookups, unchanged |
 | `POST /api/exports` | planned (phase 2) | PDF, CSV, GeoJSON, Turtle |
 
+**Limits on every endpoint** (#289, docs/operations.md): 413 for a body over the size limit, 422
+for a field past its bound, 429 with `Retry-After` when rate limiting is on and the client is over
+it, and 503 with `Retry-After` when the heavy endpoints (journeys, compare, diagnose, network levels
+and edge, driver cover) are all busy for longer than the wait. Liveness, readiness and metrics
+(`/healthz`, `/readyz`, `/metrics`) are described in docs/operations.md.
+
 ## GET /api/places
 
 `q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,

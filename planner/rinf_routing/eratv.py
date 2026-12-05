@@ -157,7 +157,9 @@ async def eratv_info(request: Request) -> EratvInfo:
 
 
 @router.get("/api/eratv/types", response_model=list[EratvTypeItem])
-async def eratv_types(request: Request, q: str = "", limit: int = Query(20, ge=1, le=100)) -> list[EratvTypeItem]:
+async def eratv_types(
+    request: Request, q: str = Query("", max_length=100), limit: int = Query(20, ge=1, le=100)
+) -> list[EratvTypeItem]:
     tt, ds = _tt(request)
     q = q.strip().lower()
     rows = await tt.select(

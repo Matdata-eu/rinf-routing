@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
+  them and takes the first match (or says there is none) instead of doing nothing.
 - Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
   SimpleMemory graph instead of rdflib's parser. Antwerp to Milan on PROD: about 3.6 s to 2.7 s (#285).
 - Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
@@ -61,6 +63,19 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   reads another value, with both values. The response's `closed_today` lists the elements of
   today's shortest route that are gone on the date. Versions are matched by `era:canonicalURI`,
   so Germany's yearly republication counts as unchanged. FX-15 checks the new section.
+- Limits (#289, docs/operations.md): request bodies over 1 MB answer 413 (16 MB for the driver
+  cover), every request field has a bound (8 trains, 10 vias, 50 avoided places, 300 values a
+  vehicle, ...; 422), optional per-client rate limiting answers 429 with Retry-After
+  (`RR_RATE_LIMIT_PER_MIN`, off by default), at most 4 heavy requests run at once per worker
+  (503 after 10 s waiting), and TripleTrail calls have a connect timeout and a connection cap.
+  The Reporter's label cache is bounded. docs/operations.md has a threat model.
+- Operations (#288, docs/operations.md): `/healthz` (liveness), `/readyz` (TripleTrail and each
+  environment's network, with its versions; 503 when not ready) and Prometheus `/metrics`
+  (requests and latency per route, search stages including the Reporter, TripleTrail request
+  time, network build time and age), summed over both uvicorn workers. Logs are JSON lines with a
+  request id (`X-Request-ID`, `RR_LOG_FORMAT`, `RR_LOG_LEVEL`); access lines name the route
+  template, never the path, query or body, and a test checks that no train or vehicle field is
+  logged or used as a metric label.
 - Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
   search; further trains are reported along the main train's candidate routes, and the response
   names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422
