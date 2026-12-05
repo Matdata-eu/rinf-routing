@@ -3,21 +3,46 @@ title: ERA grain train demo, 1520 mm into the EU, transload, 1435 mm to an Adria
 milestone: M3
 data: rinf-prod
 source: ERA webinar "Don't miss the ontology train", 3 December 2026, slides 28 to 42 (Dragos Patru)
-request:
-  origin: "Hrubieszów"              # Polish side of the UA border, LHS 1520 mm
-  destination: "Koper"
-  train: grain-ua-m62
-  alternatives: [grain-eu-1435]
-  options: {allowTransloading: true, maxHandovers: 1}
-expect:
-  best:
-    level_in: [A, B, C, D]
-    legs:
-      - {train: grain-ua-m62, gauge: "1520"}
-      - {train: grain-eu-1435, gauge: "1435"}
-    handovers:
-      - {kind: transloading, at_one_of: ["Zamość Bortatycze", "Biłgoraj LHS", "Sławków LHS"]}
-  first_leg_km: [300, 450]          # the deck: about 395 km into the EU on 1520 mm
-  without_transloading:
-    diagnosis: {kind: cut-by-rule, rule: wheelSetGauge}
-  max_seconds: 10
+# #218. The journey starts at the LHS's km 0 at the Ukrainian border, a curated point that
+# only 1520 mm reaches (PR 414): every other LHS point transfers to a 1435 mm PKP station,
+# where the 1435 train alone would be the best plan. The planner ranks the shortest staged
+# plan first: on PROD that transloads at Zamość Bortatycze (1520 leg about 60 km); the deck's
+# Sławków (about 395 km) comes as a further plan (Builder 4, local PROD, 2026-12-05).
+cases:
+  - request:
+      origin: "Most na Bugu LHS"      # PL-LHS-BUG, LHS km 0, 1520 mm only
+      destination: "Koper"
+      train: grain-ua-m62
+      alternatives: [grain-eu-1435]
+      options: {allowTransloading: true, maxHandovers: 1}
+    expect:
+      best:
+        level_in: [A, B, C]
+        legs:
+          - {train: grain-ua-m62}
+          - {train: grain-eu-1435}
+        handovers:
+          - {kind: transloading, at_one_of: ["Zamość Bortatycze", "Biłgoraj LHS", "Sławków LHS"]}
+      first_leg_km: [50, 450]
+      handover_among_plans: ["Sławków LHS"]
+      without_transloading:
+        best: {level: E}
+        findings:
+          - {rule: wheelSetGauge, result: fail}
+      max_seconds: 10
+  # From the Polish side of the border on 1435 mm, the 1435 train alone runs the whole way
+  # (alternatives may run the whole journey, #260).
+  - request:
+      origin: "Hrubieszów"            # resolves to Hrubieszów Towarowy (PL06610), 1435 and 1520 mm
+      destination: "Koper"
+      train: grain-ua-m62
+      alternatives: [grain-eu-1435]
+      options: {allowTransloading: true, maxHandovers: 1}
+    expect:
+      best:
+        level_in: [A, B, C]
+        legs:
+          - {train: grain-eu-1435}
+        handovers: []
+        length_km: [1200, 1400]
+      max_seconds: 10

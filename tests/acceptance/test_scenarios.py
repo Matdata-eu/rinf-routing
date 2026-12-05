@@ -138,7 +138,20 @@ def test_scenario(client, req, exp, record_property):
         d = client.post("/api/journeys/diagnose", json=body)
         assert d.status_code == 200, f"diagnose: {d.status_code}: {d.text[:500]}"
         diagnosis = d.json()
-    check(from_response(r.json(), diagnosis), exp, elapsed if on_server is None else on_server)
+    ans = from_response(r.json(), diagnosis)
+    if "without_transloading" in exp:
+        # The same journey with transloading off: what the user gets without a handover (#218).
+        alt = {**req, "options": {**req.get("options", {}), "allowTransloading": False}}
+        alt_body = to_request(alt, load_trains()[DATA if DATA == "fixture" else "rinf"], DATA, resolver(client))
+        a = client.post(endpoint(alt), json=alt_body)
+        assert a.status_code == 200, f"without transloading: {a.status_code}: {a.text[:500]}"
+        alt_diag = None
+        if "diagnosis" in exp["without_transloading"]:
+            d = client.post("/api/journeys/diagnose", json=alt_body)
+            assert d.status_code == 200, f"diagnose: {d.status_code}: {d.text[:500]}"
+            alt_diag = d.json()
+        ans.other["without_transloading"] = from_response(a.json(), alt_diag)
+    check(ans, exp, elapsed if on_server is None else on_server)
 
 
 # ---- expectations -------------------------------------------------------------------------
@@ -353,6 +366,26 @@ def _changes(ans, want, _):
         assert hits, f"no change matches {w}; got {[c for c in changes if c['element'] == FX + w['element']]}"
 
 
+def _first_leg_km(ans, want, _):
+    """The best plan's first leg (before the first handover) is this long."""
+    legs = best(ans).legs
+    assert legs, "the best plan has no legs"
+    assert in_range(legs[0]["length_km"], want), f"first leg {legs[0]['length_km']:.1f} km, expected {want}"
+
+
+def _handover_among_plans(ans, want, _):
+    """Some plan hands over at one of these places (the planner ranks the shortest first, #218)."""
+    got = {h["at"] for p in ans.plans for h in p.handovers}
+    assert got & set(want), f"handovers at {sorted(got)}, expected one of {want}"
+
+
+def _without_transloading(ans, want, elapsed):
+    """The same journey with transloading off, checked like a scenario of its own."""
+    other = ans.other.get("without_transloading")
+    assert other is not None, "the variant without transloading was not asked"
+    check(other, want, elapsed)
+
+
 CHECKS = {
     "best": lambda ans, w, _: check_plan(best(ans), w),
     "findings": lambda ans, w, _: check_findings(best(ans), w),
@@ -372,4 +405,7 @@ CHECKS = {
     "failed_rules_only": _failed_rules_only,
     "matrix": _matrix,
     "changes": _changes,
+    "first_leg_km": _first_leg_km,
+    "handover_among_plans": _handover_among_plans,
+    "without_transloading": _without_transloading,
 }

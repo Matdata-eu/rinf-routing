@@ -58,7 +58,7 @@ class Plan:
     reference: bool  # the unconstrained shortest route
     length_km: float
     route: list[str]  # places passed, in order (FX uopids for Fixtureland)
-    legs: list[dict] = field(default_factory=list)  # {train, route}
+    legs: list[dict] = field(default_factory=list)  # {train, route, length_km}
     handovers: list[dict] = field(default_factory=list)  # {at, kind}
     findings: list[Finding] = field(default_factory=list)
     network_levels: set[str] = field(default_factory=set)
@@ -72,6 +72,7 @@ class Answer:
     plans: list[Plan]
     diagnosis: dict | None
     raw: dict
+    other: dict = field(default_factory=dict)  # answers to variants of the request, by check name
 
 
 def fx_iri(code: str) -> str:
@@ -224,7 +225,7 @@ def from_response(body: dict, diagnosis: dict | None = None) -> Answer:
                     )
             if leg.get("places"):  # the points the leg passes, segments merged or not
                 leg_route = [short(x) for x in leg["places"]]
-            legs.append({"train": leg.get("train"), "route": leg_route})
+            legs.append({"train": leg.get("train"), "route": leg_route, "length_km": leg.get("length_km", 0)})
             for x in leg_route:
                 if not route or route[-1] != x:
                     route.append(x)
