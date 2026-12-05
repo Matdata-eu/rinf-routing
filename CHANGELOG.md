@@ -11,6 +11,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (4.10.14). The braking distance no longer takes ERATV's peak deceleration as its mean
   deceleration (`rr:meanBrakingDeceleration`, entered). Values a train already has keep their
   keys. Network schema 10.
+- Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
+  longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
+  require them (rinf-atlas#158). Network schema 9.
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with

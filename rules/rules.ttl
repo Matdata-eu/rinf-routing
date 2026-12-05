@@ -633,6 +633,13 @@ rule:trainIntegrity a compat:Rule ;
     compat:edgePath ( era:etcs era:trainIntegrityOnBoardRequired ) ;
     compat:constraint sh:in ;
     rr:requires true ;
+    # Only ETCS level 2 or 3 without trackside train detection can require it (TSI CCS): an ETCS
+    # of level N, 0, 1 or NTC, or a track that declares ETCS not applicable, does not (rinf-atlas#158).
+    rr:impliedValue [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:10 ; rr:value false ] ,
+        [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:20 ; rr:value false ] ,
+        [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:50 ; rr:value false ] ,
+        [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:60 ; rr:value false ] ,
+        [ rr:path era:notApplicable ; rr:when era:etcs ; rr:value false ] ;
     rr:category rr:Operational ;
     rr:scope rr:LeadingCab ;
     rr:mitigation rr:TractionChange, rr:OtherRoute ;
@@ -701,6 +708,13 @@ rule:safeConsistLength a compat:Rule ;
     compat:vehiclePath rr:safeConsistLength ;
     compat:edgePath era:safeConsistLengthInformationNecessary ;
     compat:constraint sh:in ;
+    # Only ETCS level 2 or 3 without trackside train detection needs it, as for train integrity
+    # (rinf-atlas#158): elsewhere the track needs none (scl:00, "N").
+    rr:impliedValue [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:10 ; rr:value scl:00 ] ,
+        [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:20 ; rr:value scl:00 ] ,
+        [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:50 ; rr:value scl:00 ] ,
+        [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:60 ; rr:value scl:00 ] ,
+        [ rr:path era:notApplicable ; rr:when era:etcs ; rr:value scl:00 ] ;
     rr:option [ rr:choice rr:SafeConsistLengthNone ; rdfs:label "Not available"@en ; sh:order 1 ;
             rr:matches scl:00 ] ,
         [ rr:choice rr:SafeConsistLengthSil2 ; rdfs:label "SIL 2"@en ; sh:order 2 ;
