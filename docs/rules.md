@@ -38,6 +38,7 @@ A rule is a `compat:Rule` (TripleTrail's vocabulary: `compat:vehiclePath`, `comp
 | `rr:vehicleDefault`, `rr:lengthFrom` | optional | Inputs to the combination, see below |
 | `rr:group` | exactly one | Band of the plan strip: `gauge`, `energy`, `signalling`, `load`, `length`, `speed` |
 | `sh:message` | English, one per language | Sentence when both values exist |
+| `rr:unknownValue` | optional | A track value that says nothing (a curve radius of 0): dropped, so the track is unknown; left out of TripleTrail's rule data |
 | `rr:messageWhenMissing` | English, one per language | Sentence when the infrastructure has no value |
 
 ### Scopes
@@ -68,6 +69,12 @@ is not checked when a vehicle that counts has no value.
 Shown in this order (`rr:rank` in the vocabulary), whatever order a rule lists them in:
 `rr:OtherRoute`, `rr:ReplanTrain`, `rr:TractionChange`, `rr:Transloading`,
 `rr:ExceptionalTransport`, `rr:CompleteData`.
+
+A finding's mitigations also say where the fail comes from (#212, ADR 0015). When the train
+value that fails was set only by vehicles in traction groups, `traction_change` comes first,
+even if the rule does not list it, so a staged search can change the locomotive there. When it
+was set only by vehicles in load groups, `transloading` comes first. A value set by both kinds
+of group, by a vehicle in both, or entered for the whole train keeps the rule's own order.
 
 ### Message templates
 

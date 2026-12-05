@@ -1,0 +1,28 @@
+# Automatic dropping device (ported from RINF Atlas): a track that requires one.
+rule: automaticDroppingDevice
+cases:
+  - expect: pass
+    why: the track requires it and the train has it
+    track: |
+      <urn:track> era:automaticDroppingDeviceRequired true .
+    train: {"automaticDroppingDevice": true}
+  - expect: fail
+    why: the track requires it and the train does not have it
+    track: |
+      <urn:track> era:automaticDroppingDeviceRequired true .
+    train: {"automaticDroppingDevice": false}
+  - expect: unknown
+    why: the track has no value and the train does not have it
+    track: |
+      <urn:track> era:trackId "1" .
+    train: {"automaticDroppingDevice": false}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:automaticDroppingDeviceRequired true .
+    train: {}
+  - expect: pass
+    why: the track does not require it
+    track: |
+      <urn:track> era:automaticDroppingDeviceRequired false .
+    train: {"automaticDroppingDevice": false}

@@ -16,13 +16,19 @@ from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
 from .engine.stopgap.reporter import StopgapReporter, TrainValueError
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
-from .journeys import search
+from .journeys import compare, search
 from .meta import MetaBuilder, etag
 from .models import (
+    ChangeDates,
     CombinedTrain,
+    CompareRequest,
+    CompareResponse,
+    CoverRequest,
+    CoverResponse,
     DatasetList,
     Diagnosis,
     Environment,
+    Facility,
     Health,
     JourneyRequest,
     JourneyResponse,
@@ -116,6 +122,21 @@ async def list_datasets(env: str = Query(description="Environment: prod or uat")
     return await datasets.datasets(app.state.tt, env, s.atlas_dataset, s.app_dataset)
 
 
+@app.get("/api/datasets/{env}/change-dates", response_model=ChangeDates, response_model_by_alias=True)
+async def change_dates(
+    env: str,
+    from_date: str | None = Query(None, alias="from", description="YYYY-MM-DD, default today (UTC)"),
+    until: str = Query(validity.CHANGE_DATES_UNTIL, description="YYYY-MM-DD, last date covered"),
+) -> ChangeDates:
+    """The dates on which the network changes (an element, point or track becomes or stops being
+    valid), each with how many entities start and end: a date picker marks them (docs/api.md, #94)."""
+    s = app.state.settings
+    if env not in s.environments:
+        raise HTTPException(status_code=404, detail=f"Unknown environment {env!r}")
+    frm, last = _day(from_date) or validity.today(), _day(until)
+    return await datasets.change_dates(app.state.tt, env, s.app_dataset, frm, last)
+
+
 @app.post("/api/trains/combine", response_model=CombinedTrain)
 async def trains_combine(train: Train) -> CombinedTrain:
     """A train's vehicles combined into one profile, with the vehicles that set each value
@@ -150,6 +171,22 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     except DateOutOfRange as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except (TrainError, TrainValueError) as e:  # a vehicle value a rule cannot take (a deceleration of 0)
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+@app.post("/api/journeys/compare", response_model=CompareResponse)
+async def journeys_compare(req: CompareRequest) -> CompareResponse:
+    """One journey for up to five trains: each train's best plan and level, and the rules whose
+    result differs between them (docs/api.md, #160)."""
+    try:
+        return await compare.compare(req, *_engine())
+    except places.NotSnappable as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except DateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
@@ -220,3 +257,16 @@ async def nearest_place(
     except places.NotSnappable as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     return snap.place
+
+
+@app.get("/api/facilities", response_model=list[Facility])
+async def list_facilities(env: str = "prod") -> list[Facility]:
+    """Curated facilities matched to the environment's operational points (ADR 0015). Not built yet."""
+    _env(env)
+    raise HTTPException(status_code=501, detail="Facilities are not available yet (ADR 0015)")
+
+
+@app.post("/api/drivers/cover", response_model=CoverResponse)
+async def drivers_cover(req: CoverRequest) -> CoverResponse:
+    """Which drivers can take which part of a plan (ADR 0016). Never log or store the body. Not built yet."""
+    raise HTTPException(status_code=501, detail="Driver cover is not available yet (ADR 0016)")
