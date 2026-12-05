@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
+  steady state and the cold time is reported as information.
 - Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
   the deployed code from the synced data (`GET /readyz?fresh=true`, new `up_to_date`). Run
   47510394132 tested while net-prod was still the schema 7 build: Oslo S to Bergen took 54 s or
