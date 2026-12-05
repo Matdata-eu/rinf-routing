@@ -747,6 +747,50 @@ rule:emergencyStoppingDistance a rr:Input ;
     rr:combineBy rr:Max ;
     rr:scope rr:AllVehicles .
 
+# Inputs for braked mass percentage (λ, #349). No rule reads them yet: the conversion from λ to a
+# stopping distance waits for a verified source (architect: no UIC 544-1 or Mindener formula
+# from memory). They show the train's λ in the vehicle editor and the planner's combined values.
+rule:brakedMass a rr:Input ;
+    rdfs:label "Braked mass"@en ;
+    rdfs:comment "The braked mass (t) of the train's vehicles (ERATV 4.7.6): their sum, each vehicle counted as often as it occurs, or entered for the train."@en ;
+    rr:key "brakedMass" ;
+    rr:order 216 ;
+    rr:paramGroup "Speed and braking"@en ;
+    rr:unit "t" ;
+    rr:datatype xsd:double ;
+    rr:group "speed" ;
+    compat:vehiclePath era:withBrakedMass ;
+    rr:combineBy rr:Sum ;
+    rr:scope rr:AllVehicles .
+
+rule:brakedMassPercentage a rr:Input ;
+    rdfs:label "Braked mass percentage"@en ;
+    rdfs:comment "The train's braked mass percentage λ (%): its braked mass over its mass. Worked out from each vehicle's braked mass and percentage (ERATV 4.7.6), only when every vehicle has both, or entered for the train."@en ;
+    rr:key "brakedMassPercentage" ;
+    rr:order 217 ;
+    rr:paramGroup "Speed and braking"@en ;
+    rr:unit "%" ;
+    rr:datatype xsd:double ;
+    rr:group "speed" ;
+    compat:vehiclePath era:withBrakedMassPercentage ;
+    rr:combineBy rr:BrakedMassPercentage ;
+    rr:brakedMassFrom "brakedMass" ;
+    rr:scope rr:AllVehicles .
+
+rule:brakePosition a rr:Input ;
+    rdfs:label "Brake position"@en ;
+    rdfs:comment "The train's brake position, entered for the whole train: G for goods trains (slower to apply), P for passenger and most freight, R for fast passenger trains."@en ;
+    rr:key "brakePosition" ;
+    rr:order 218 ;
+    rr:paramGroup "Speed and braking"@en ;
+    rr:group "speed" ;
+    compat:vehiclePath rr:brakePosition ;
+    rr:option [ rr:choice rr:BrakePositionG ; rdfs:label "G (goods)"@en ; sh:order 1 ] ,
+        [ rr:choice rr:BrakePositionP ; rdfs:label "P (passenger)"@en ; sh:order 2 ] ,
+        [ rr:choice rr:BrakePositionR ; rdfs:label "R (rapid)"@en ; sh:order 3 ] ;
+    rr:combineBy rr:Union ;
+    rr:scope rr:WholeTrain .
+
 # An input: not checked on its own, read by the braking distance (rr:responseFrom).
 rule:brakeResponseTime a rr:Input ;
     rdfs:label "Brake response time"@en ;

@@ -732,6 +732,10 @@ class VehicleParam(_Model):
     values: list[ParamValue] = Field(default_factory=list, description="For concepts: the code list, English labels")
     comment: str | None = Field(default=None, description="The ERA property's rdfs:comment")
     group: str = Field(description="Editor section, e.g. Gauge and dimensions, Energy, Signalling")
+    scope: str | None = Field(
+        default=None, description="Meta.inputs only: the vehicles whose values make the train's (rr:scope)"
+    )
+    order: int | None = Field(default=None, description="Meta.inputs only: rr:order, lowest first")
 
 
 class RuleInfo(_Model):
@@ -769,6 +773,11 @@ class Meta(_Model):
     version: str
     environments: list[Environment]
     rules: list[RuleInfo]
+    inputs: list[VehicleParam] = Field(
+        default_factory=list,
+        description="Train inputs (rr:Input) that no rule's vehicle list holds, in rr:order: braked mass, "
+        "braked mass percentage, brake position, service (#349). A choice lists its rr:option values.",
+    )
 
 
 class Health(_Model):

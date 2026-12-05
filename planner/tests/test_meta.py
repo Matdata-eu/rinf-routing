@@ -168,3 +168,24 @@ async def test_rules_come_in_their_shared_order():
     orders = [i.order for i in infos.values()]
     assert None not in orders and orders == sorted(orders)
     assert list(infos)[:2] == ["wheelSetGauge", "gaugingProfile"]
+
+
+async def test_inputs_no_rule_reads_are_listed_for_the_editors():
+    """#349: braked mass, its percentage and the brake position are read by no rule yet; meta
+    lists them (and the service) in inputs, a choice with its rr:option values."""
+    from rinf_routing.meta import MetaBuilder
+
+    b = MetaBuilder((ROOT / "rules" / "rules.ttl").read_text())
+    ins = {p.key: p for p in b.input_infos()}
+    assert {"brakedMass", "brakedMassPercentage", "brakePosition", "service"} <= set(ins)
+    assert "maxSpeed" not in ins  # the load capability rules list it
+    bm = ins["brakedMassPercentage"]
+    assert (bm.path, bm.unit, bm.datatype, bm.scope) == (
+        "http://data.europa.eu/949/withBrakedMassPercentage",
+        "%",
+        "decimal",
+        "all",
+    )
+    assert [v.label for v in ins["brakePosition"].values] == ["G (goods)", "P (passenger)", "R (rapid)"]
+    orders = [p.order for p in b.input_infos()]
+    assert orders == sorted(orders)

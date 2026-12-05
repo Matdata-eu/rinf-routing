@@ -20,6 +20,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- Train inputs for braking: braked mass and braked mass percentage (λ, worked out from every
+  vehicle's ERATV 4.7.6 values, never from part of the train) and brake position G/P/R. No rule
+  reads λ yet: its conversion to a stopping distance waits for a verified source (#349).
 - Braking distance: a train's declared emergency stopping distance (ERATV 4.7.5, new input
   `emergencyStoppingDistance`, `rr:declaredFrom`) comes before the mean deceleration. It counts
   only when every vehicle declares one, and the finding says which of the two it used (#316).

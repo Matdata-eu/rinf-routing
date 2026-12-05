@@ -397,6 +397,15 @@ deceleration of …". Without a deceleration it is not checked. Wagons rarely de
 is the usual case for a mixed freight train for now. Combining by braked-weight percentage
 (lambda) is #349. A unit with several load conditions should give its longest distance.
 
+**Braked mass percentage (#349).** The train's λ is Σ braked mass / Σ mass · 100
+(`rr:combineBy rr:BrakedMassPercentage`). ERATV 4.7.6 gives each vehicle type a braked mass *B*
+(t) and a percentage λv, so its mass is *B* · 100 / λv, for the load condition both are declared
+for. The value is empty when any vehicle lacks either value (an unbraked vehicle too), never a
+partial sum, and an entered train value wins. The brake position (G/P/R) is a train input. No
+rule reads λ yet: the architect wants a verified source (UIC 544-1, EN 16834 or a national
+method) for turning λ into a stopping distance before such an estimate can fail a train. When it
+comes, it is used only where no declared stopping distance applies, and a fail is operational.
+
 `compat:` cannot compute a distance, so only the planner's evaluator reads `rr:brakingDistance`:
 the train profile writes nothing for the rule and TripleTrail does not filter on it. A route
 can therefore run over a track whose braking distance is too short; the plan then shows the
