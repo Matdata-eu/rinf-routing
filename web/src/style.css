@@ -268,6 +268,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .eratv-result p { margin: 0; }
 .configs { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 .configs legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.train-edit fieldset.pair { border: 0; padding: 0; margin: 0; min-width: 0; }
+.train-edit fieldset.pair > legend { padding: 0; }
 .vehicle-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .vehicle-list li { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; justify-items: start; }
 /* Plan detail */

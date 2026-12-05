@@ -25,9 +25,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   before the declared distance and counts only where the train runs at that speed or slower (#349).
 - /api/meta: each vehicle parameter carries `combine_by`, how vehicles' values combine (for
   the web's nested ERATV values).
-- Web: braking inputs in the editors. A vehicle has a braked mass and a braked mass percentage
-  (filled from ERATV 4.7.6 where known), and a train shows the λ the planner works out from its
-  vehicles, which can be overridden, and takes a brake position (G, P or R) (#353).
+- Web: the train editor takes the stopping distance from the operator's own brake calculation
+  and the speed it is from, as a pair. Until they are entered, the fields show the emergency
+  stopping distance declared for the vehicle types (ERATV 4.7.5) and the train's maximum speed,
+  and say so. This replaces the braked mass, λ and brake position inputs of #353 (#349).
 - Braking distance: a train's declared emergency stopping distance (ERATV 4.7.5, new input
   `emergencyStoppingDistance`, `rr:declaredFrom`) comes before the mean deceleration. It counts
   only when every vehicle declares one, and the finding says which of the two it used (#316).
