@@ -29,6 +29,7 @@ PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX lclc:   <http://data.europa.eu/949/concepts/load-capability-line-categories/>
 PREFIX scl:    <http://data.europa.eu/949/concepts/safe-consist-length/>
 PREFIX tr:     <http://data.europa.eu/949/concepts/temperature-ranges/>
+PREFIX ice:    <http://data.europa.eu/949/concepts/ice-conditions/>
 PREFIX mb:     <http://data.europa.eu/949/concepts/magnetic-braking/>
 PREFIX ecb:    <http://data.europa.eu/949/concepts/eddy-current-braking/>
 PREFIX etcsl:  <http://data.europa.eu/949/concepts/etcs-levels/>
@@ -146,6 +147,32 @@ rule:temperatureRange a compat:Rule ;
     rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
     sh:message "The track's temperature range is {edge} and the train is designed for {vehicle}, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no temperature range for this track."@en .
+
+# ERA's scope note on era:hasSevereWeatherConditions (RINF 1.1.1.1.2.8): true means a vehicle
+# designed for severe snow, ice and hail conditions is needed (TSI LOC&PAS 4.2.6.1.2 (3), (4)),
+# which ERATV 4.3.3 declares as "Severe". S1, S2 and S3 are the categories of nominal conditions,
+# so they count as nominal (rinf-atlas#213).
+rule:snowIceHail a compat:Rule ;
+    rdfs:label "Snow, ice and hail"@en ;
+    rdfs:comment "A track with severe snow, ice and hail conditions needs a train whose vehicles are all designed for severe conditions (ERATV 4.3.3 against RINF 1.1.1.1.2.8, TSI OPE Appendix D1)."@en ;
+    rr:key "snowIceHail" ;
+    rr:order 132 ;
+    rr:paramGroup "Climate"@en ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:snowIceHailConditions ;
+    compat:edgePath era:hasSevereWeatherConditions ;
+    compat:constraint sh:in ;
+    rr:option [ rr:choice ice:Nominal ; rdfs:label "Nominal"@en ; sh:order 1 ; rr:matches false ] ,
+        [ rr:choice ice:S1 ; rdfs:label "Nominal, S1"@en ; sh:order 2 ; rr:matches false ] ,
+        [ rr:choice ice:S2 ; rdfs:label "Nominal, S2"@en ; sh:order 3 ; rr:matches false ] ,
+        [ rr:choice ice:S3 ; rdfs:label "Nominal, S3"@en ; sh:order 4 ; rr:matches false ] ,
+        [ rr:choice ice:Severe ; rdfs:label "Severe"@en ; sh:order 5 ; rr:anyTrack true ] ;
+    rr:combineBy rr:Union ;
+    rr:category rr:Technical ; rr:derogable true ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track has severe snow, ice and hail conditions and the train is designed for {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF does not say whether this track has severe snow, ice and hail conditions."@en .
 
 # ---- energy ----
 
@@ -496,6 +523,9 @@ rule:trainDetectionSystemType a compat:Rule ;
         rr:value <http://data.europa.eu/949/concepts/train-detection/eratv/axle-counters> ;
         rr:sameAs <http://data.europa.eu/949/concepts/train-detection/20> ;
     ] ;
+    # some infrastructure managers state ".../train-detection/N", which is not in ERA's list: it
+    # says nothing, as in RINF Atlas (rinf-routing#383)
+    rr:unknownValue <http://data.europa.eu/949/concepts/train-detection/N> ;
     rr:category rr:Technical ; rr:derogable false ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:Transloading ;

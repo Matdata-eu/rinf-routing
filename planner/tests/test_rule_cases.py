@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from rdflib import Graph, Namespace
+from rdflib import Graph, Literal, Namespace
 from rdflib.namespace import RDF, SH
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,8 +74,14 @@ def test_messages_render_with_both_values(key):
     values = {"edge": "EDGE", "vehicle": "TRAIN", "setBy": "Wagon 12", "element": "track 1"}
     msg = next(m for m in RULES.objects(rule, SH.message) if m.language == "en")
     text = str(msg).format_map(values)
+    yes_no = (
+        all(isinstance(m, Literal) for o in RULES.objects(rule, RR.option) for m in RULES.objects(o, RR.matches))
+        and (rule, RR.option, None) in RULES
+    )
     if (rule, RR.requires, None) in RULES:  # equipment: yes or no, the sentence says which
         assert "Wagon 12" in text
+    elif yes_no:  # a yes/no track value (severe weather, #213): the sentence says which
+        assert "TRAIN" in text and "Wagon 12" in text
     elif (rule, RR.brakingDistance, None) in RULES:
         # the train's side is a deceleration or a declared distance: the estimate's note names it (#316)
         assert "EDGE" in text
