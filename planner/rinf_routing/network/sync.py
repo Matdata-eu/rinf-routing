@@ -21,9 +21,10 @@ import fcntl
 import hashlib
 import json
 import logging
+from datetime import datetime
 
 from ..tripletrail import TripleTrail, TripleTrailError
-from . import build
+from . import build, pacing
 
 log = logging.getLogger(__name__)
 
@@ -71,16 +72,26 @@ SELECT ?graph ?fp WHERE {{
 
 
 async def refresh(
-    tt: TripleTrail, atlas_dataset: str, env: str, routing_dataset: str = build.ROUTING_DATASET, **kw
+    tt: TripleTrail,
+    atlas_dataset: str,
+    env: str,
+    routing_dataset: str = build.ROUTING_DATASET,
+    now: datetime | None = None,
+    **kw,
 ) -> build.BuildReport | None:
     """Rebuild the network of ``env`` when its data changed since the last build. Returns the
-    report of a build, or None when the network was up to date."""
+    report of a build, or None when the network was up to date or the rebuild waits for the
+    build window (RR_BUILD_WINDOW, #436; ``now`` is for tests)."""
     current = await data_version(tt, atlas_dataset, env)
     if current == EMPTY:
         log.debug("network %s: no data graphs yet, nothing to build", env)
         return None
     built = await build.built_version(tt, env, routing_dataset)
     if built == current:
+        return None
+    pace = kw.get("pace") or pacing.Pacing()
+    if built is not None and not pace.in_window(now):
+        log.debug("network %s: data version %s waits for the build window %s", env, current, pace.window)
         return None
     log.info("network %s: data version %s, built from %s: rebuilding", env, current, built)
     return await build.build(tt, env, current, routing_dataset=routing_dataset, **kw)
