@@ -2,7 +2,8 @@
 // Plans screen (#30) runs it. Places come from fixtures until /api/places exists. The journey
 // goes into the link (state/journey-link.ts), so a link opens it again, also in another browser.
 import { addMarker } from '../map/no-map';
-import * as maplibregl from 'maplibre-gl';
+import { afterMap } from '../map/pending';
+import type * as maplibregl from 'maplibre-gl';
 import EXAMPLES from '../api/fixtures/example-journeys.json';
 import { placeByCode, placeByIri } from '../api/places';
 import type { JourneyOptions, JourneyRequest, PlaceRef, Train } from '../api/types';
@@ -134,7 +135,7 @@ export const planScreen: ScreenDef = {
     }
     // Which field a map click fills: the one last focused, else the first empty endpoint.
     let focusKey: 'origin' | 'destination' | { list: 'via' | 'avoid'; i: number } | null = null;
-    const markers: maplibregl.Marker[] = [];
+    const markers: { remove(): void }[] = [];
     const drawMarkers = () => {
       markers.splice(0).forEach((m) => m.remove());
       const pts: [PlaceValue, string, string][] = [[draft.origin, 'A', 'pin-a'], ...draft.via.map((v, i): [PlaceValue, string, string] => [v, String(i + 1), 'pin-via']), [draft.destination, 'B', 'pin-b'],
@@ -143,7 +144,7 @@ export const planScreen: ScreenDef = {
         const ll = v.point ?? (v.place?.lon != null && v.place.lat != null ? { lon: v.place.lon, lat: v.place.lat } : null);
         if (!ll) continue;
         const el = h('div', { class: `pin ${cls}`, 'aria-hidden': 'true' }, text);
-        markers.push(addMarker(map, new maplibregl.Marker({ element: el }).setLngLat([ll.lon, ll.lat])));
+        markers.push(addMarker(map, (ml) => new ml.Marker({ element: el }).setLngLat([ll.lon, ll.lat])));
       }
     };
 
@@ -388,10 +389,12 @@ export const planScreen: ScreenDef = {
       drawMarkers();
     };
     map.on('click', onClick);
-    map.getCanvas().style.cursor = 'crosshair';
+    // On the real canvas, which may not exist yet while MapLibre loads (#400); a cleanup before
+    // then is queued after this, so the cursor ends up cleared.
+    afterMap(map, (m) => { m.getCanvas().style.cursor = 'crosshair'; });
     return () => {
       map.off('click', onClick);
-      map.getCanvas().style.cursor = '';
+      afterMap(map, (m) => { m.getCanvas().style.cursor = ''; });
       markers.forEach((m) => m.remove());
     };
   },
