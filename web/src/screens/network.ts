@@ -156,6 +156,8 @@ export const networkScreen: ScreenDef = {
       clearTimeout(timer);
       if (!train) { status.replaceChildren(h('p', {}, 'Add a train on the Trains screen to colour the network.')); return; }
       timer = window.setTimeout(() => {
+        // The environment is known once the shell has read /api/meta: ask then, never without it.
+        if (!getEnv()) { if (alive) load(); return; }
         const b = map.getBounds();
         const mine = ++run;
         const t = train!;
