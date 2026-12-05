@@ -54,7 +54,7 @@ from ...models import (
     RuleResult,
     Train,
 )
-from ...network import rule_data
+from ...network import rule_data, validity
 from ...network.curated import CURATED_GRAPH
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -308,17 +308,29 @@ class Evaluator:
         train_value = _list(cv.value) if cv is not None else []
         labels = self.labels.get(rule.iri, {})
         train_value = [labels.get(str(v)) or v for v in train_value]  # an option by its label
+        category, derogable, note, setters = rule.category, rule.derogable, "", None
+        if rule.technical_unless and out.result is FAIL:  # rinf-atlas#156
+            prevent = values.get(rule.technical_unless)
+            said = _list(prevent.value) if prevent is not None else []
+            if said == [False]:  # a fitted vehicle cannot switch the brake off
+                category, derogable, setters = RuleCategory.TECHNICAL, False, list(prevent.set_by)
+            elif not said:
+                note = " Brake isolation not stated: whether the vehicles can switch the brake off decides between operational and technical."
         return Finding(
             rule=rule.iri,
             key=rule.key,
             result=out.result,
-            category=rule.category,
-            derogable=rule.derogable,
+            category=category,
+            derogable=derogable,
             mitigation=self._mitigation(rule, out, cv),
-            message=self._message(node, rule, out, train_value, cv),
+            message=self._message(node, rule, out, train_value, cv) + note,
             infra_value=_show(out.edge, self._labels) or None,
             train_value=_show(train_value, self._labels) or None,
-            set_by=list(cv.set_by) if cv is not None and out.result is not NOT_CHECKED else [],
+            set_by=setters
+            if setters is not None
+            else list(cv.set_by)
+            if cv is not None and out.result is not NOT_CHECKED
+            else [],
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
@@ -835,7 +847,9 @@ class StopgapReporter:
                 if e.network_level is NetworkLevel.SECTION_OF_LINE and is_iri(e.element)
             )
         )
-        section_tracks = await self._section_tracks(env, sol) if sol else {}
+        days = {r.meta.get("date") for r in routes}
+        day = days.pop() if len(days) == 1 else None  # one search, one date
+        section_tracks = await self._section_tracks(env, sol, day) if sol else {}
         per_route: list[tuple[list[str], dict[str, list[str]]]] = []
         for route in routes:
             elements = list(dict.fromkeys(e.element for e in route.edges))
@@ -966,17 +980,25 @@ class StopgapReporter:
                     lines.append(r["line"])
         return {e: (sorted(s), sorted(ln)) for e, (s, ln) in out.items()}
 
-    async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
+    async def _section_tracks(self, env: str, elements: list[str], day: str | None = None) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of
         the other section-of-line edges between the same two points (sol-tracks.rq gives one
-        edge per running track). A section without tracks is its own element."""
+        edge per running track). A section without tracks is its own element. With ``day`` (an
+        ISO date), only the edges valid on it: RINF publishes a network again as new versions of
+        its sections and tracks, and another version is no parallel track (#303)."""
         values = " ".join(f"<{e}>" for e in dict.fromkeys(elements))
+        valid = ""
+        if day:
+            d = f'"{validity.iso_day(day)}"^^<http://www.w3.org/2001/XMLSchema#date>'
+            valid = f"""
+  OPTIONAL {{ ?o rr:validFrom ?f }} OPTIONAL {{ ?o rr:validUntil ?u }}
+  FILTER((!BOUND(?f) || ?f <= {d}) && (!BOUND(?u) || ?u >= {d}))"""
         rows = await self.tt.select(
             net_dataset(env),
             f"""PREFIX rr: <{RR}>
 SELECT ?el ?t WHERE {{ VALUES ?el {{ {values} }}
   ?e rr:track ?el ; rr:level "sol" ; rr:source ?a ; rr:target ?b .
-  ?o rr:level "sol" ; rr:source ?a ; rr:target ?b ; rr:track ?t . }}""",
+  ?o rr:level "sol" ; rr:source ?a ; rr:target ?b ; rr:track ?t .{valid} }}""",
         )
         out: dict[str, list[str]] = {}
         for r in rows:

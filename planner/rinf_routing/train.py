@@ -156,6 +156,16 @@ def combine(rules: Iterable[Rule], train: Train) -> CombinedTrain:
             out.append(CombinedValue(key=key, value=_output(_norm(r, entered))))
             continue
         scope = _scope(r, train)
+        if r.fitted_with:  # only the vehicles fitted with the brake the input is about (#156)
+            brake, not_fitted = r.fitted_with
+            scope = [
+                i
+                for i in scope
+                if not is_empty(values[i].get(brake)) and not set(_list_of(values[i].get(brake))) <= set(not_fitted)
+            ]
+            if not scope:
+                out.append(CombinedValue(key=key, value=None))
+                continue
         if not scope and r.scope != "train":
             # no vehicle the rule is about (no raised pantograph): not applicable (ADR 0004)
             out.append(CombinedValue(key=key, value=None, applicable=False))
@@ -194,6 +204,10 @@ def combine(rules: Iterable[Rule], train: Train) -> CombinedTrain:
             ]
         out.append(CombinedValue(key=key, value=_output(result), set_by=_ids(train, setters)))
     return CombinedTrain(train=train.id, values=out)
+
+
+def _list_of(v: Any) -> list:
+    return list(v) if isinstance(v, list | tuple) else [v]
 
 
 def _ids(train: Train, groups: list[int]) -> list[str]:

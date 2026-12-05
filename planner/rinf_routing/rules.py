@@ -11,7 +11,7 @@ from functools import cache
 from pathlib import Path
 
 from rdflib import Graph, Namespace, URIRef
-from rdflib.namespace import RDF, RDFS
+from rdflib.namespace import RDF, RDFS, XSD
 
 from .models import Mitigation, RuleCategory
 
@@ -70,6 +70,13 @@ class Rule:
     requires: bool = False  # rr:requires: equipment the track may require, true or false on the train
     # rr:alsoFits: a vehicle value that implies others (a GA vehicle fits GB and GC), closed
     also_fits: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    boolean_input: bool = False  # an rr:Input with rr:datatype xsd:boolean
+    # rr:technicalUnless: the key of a boolean input; when the train says false, a failure of this
+    # rule is technical, not its declared category (a brake it cannot switch off, rinf-atlas#156)
+    technical_unless: str | None = None
+    # On the input rr:technicalUnless names: the rule it decides and that rule's choices that mean
+    # "not fitted". Only vehicles fitted with the brake count for the input (rinf-atlas#156).
+    fitted_with: tuple[str, tuple[str, ...]] | None = None
 
     @property
     def is_input(self) -> bool:
@@ -80,7 +87,7 @@ class Rule:
     def kind(self) -> str:
         """terms, number or boolean: the shape of the train's value."""
         if self.is_input:
-            return "number"
+            return "boolean" if self.boolean_input else "number"
         if self.requires:
             return "boolean"
         if self.constraint in _NUMBER and self.ranks <= 1:
@@ -121,6 +128,16 @@ def _also_fits(g: Graph, s: URIRef, key: str) -> tuple[tuple[str, tuple[str, ...
     return tuple(sorted(closed.items()))
 
 
+def _technical_unless(g: Graph, s) -> str | None:
+    node = _one(g, s, RR.technicalUnless)
+    if node is None:
+        return None
+    key = _one(g, node, RR.key)
+    if key is None or (node, RDF.type, RR.Input) not in g or _one(g, node, RR.datatype) != XSD.boolean:
+        raise RuleError(f"{s}: rr:technicalUnless names a boolean rr:Input with an rr:key")
+    return str(key)
+
+
 def parse_rules(g: Graph) -> list[Rule]:
     """Every compat:Rule and rr:Input of `g`, sorted by key."""
     out = []
@@ -150,6 +167,13 @@ def parse_rules(g: Graph) -> list[Rule]:
         fields = [f for f in g.objects(s, COMPAT.field) if g.value(f, RR.key) is None]
         own = fields[0] if len(fields) == 1 else s
         constraint = _one(g, own, COMPAT.constraint)
+        decides = next(iter(g.subjects(RR.technicalUnless, s)), None) if s in inputs else None
+        fitted_with = None
+        if decides is not None:
+            none = tuple(
+                sorted(str(g.value(o, RR.choice)) for o in g.objects(decides, RR.option) if g.value(o, RR.anyTrack))
+            )
+            fitted_with = (str(_one(g, decides, RR.key)), none)
         out.append(
             Rule(
                 iri=str(s),
@@ -167,6 +191,9 @@ def parse_rules(g: Graph) -> list[Rule]:
                 ranks=len(list(g.objects(own, COMPAT.rank))),
                 requires=bool(getattr(_one(g, s, RR.requires), "toPython", lambda: False)()),
                 also_fits=_also_fits(g, s, str(key)),
+                boolean_input=s in inputs and _one(g, s, RR.datatype) == XSD.boolean,
+                technical_unless=_technical_unless(g, s),
+                fitted_with=fitted_with,
             )
         )
     return sorted(out, key=lambda r: r.key)
