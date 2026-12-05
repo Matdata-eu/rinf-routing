@@ -115,7 +115,7 @@ def profile(values: Mapping[str, Any], vehicle_paths: Mapping[str, VehiclePath |
             vals = [True, False] if True in vals else [False] if False in vals else vals
         if vp.options:
             vals = vp.option_values(vals)
-        vals = vp.with_without(vals)
+        vals = vp.with_aliases(vp.with_without(vals))
         for v in vals:
             if vp.factor and isinstance(v, (int, float)) and not isinstance(v, bool):
                 v = float(v) / vp.factor

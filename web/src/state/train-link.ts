@@ -3,6 +3,7 @@
 // as it would the original. Compact JSON, deflated, base64url, after a version byte. It sits in
 // the fragment, so it never reaches a server or its logs. Ids are left out: vehicles are named by
 // their position. Architect's decision on #32, 2026-12-04.
+import { migrateTrain } from './migrate';
 import type { Train } from '../api/types';
 import { cleanTrain } from './transfer';
 
@@ -59,12 +60,13 @@ export async function decodeTrain(value: string, label: string, id: string): Pro
     const p = JSON.parse(json) as Packed;
     if (!p || !Array.isArray(p.v) || !Array.isArray(p.g)) return null;
     const vid = (i: number) => `v${i + 1}`;
-    return cleanTrain({
+    const t = cleanTrain({
       id, label: label || 'Shared train',
       vehicles: p.v.map((v, i) => ({ id: vid(i), label: v?.l, eratv: v?.e, values: v?.x })),
       groups: p.g.map((g) => ({ vehicle: typeof g?.v === 'number' ? vid(g.v) : '', count: g?.n ?? 1, kind: g?.k, roles: g?.r })),
       ...(p.x ? { values: p.x } : {}),
     });
+    return t && migrateTrain(t);
   } catch {
     return null;
   }
