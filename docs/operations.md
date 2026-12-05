@@ -269,6 +269,58 @@ told not to) the API rate limit. The acceptance and staging workflows run it.
 `/`, and the worker's whether it reaches TripleTrail. The planner and the worker start once
 TripleTrail is healthy. `docker compose ps` shows the health of each.
 
+## Releases
+
+**Images.** `.github/workflows/publish.yml` builds the planner and web images (linux/amd64) and
+pushes them to GHCR as `ghcr.io/matdata-eu/rinf-routing-planner` and `-web` (#417):
+
+| Event | Tags |
+| --- | --- |
+| push to main | `edge`, `sha-<short>` |
+| tag `vX.Y.Z` | `X.Y.Z`, `X.Y`, `latest` |
+| tag `vX.Y.Z-rc.N` (pre-release) | `X.Y.Z-rc.N` only |
+
+The worker image is RINF Atlas's and TripleTrail's is TripleTrail's; this repository builds
+neither. `/api/meta` and `/healthz` report the planner's version: `X.Y.Z` from a tag,
+`main-<sha>` from main, `0.0.0` from a local build.
+
+**Publishing a release.** Pushing a `vX.Y.Z` tag on main publishes it. A tag made before the
+workflow existed (v0.4.0) has no copy of it, so publish such a tag from main: Actions →
+"Publish images" → Run workflow on `main`, with `tag` = `v0.4.0`. The run checks out the tag and
+tags the images as if the tag had been pushed. To republish an older version without moving
+`latest` back, turn the `latest` input off. The first push creates the two GHCR packages; check
+once that they are public (they follow the repository's visibility when linked to it).
+
+**Running a release.** A host uses `docker-compose.release.yml` on top of `docker-compose.yml`. It
+drops the `build:` sections, so the host never builds, and it needs two versions in `.env`:
+
+```sh
+RR_VERSION=0.4.0          # this repository's release (planner and web)
+RR_ATLAS_VERSION=2.1.0    # RINF Atlas's worker release
+```
+
+```sh
+alias rr='docker compose -f docker-compose.yml -f docker-compose.release.yml'
+rr pull && rr up -d --wait
+```
+
+The planner rebuilds a network whose build code changed (`SCHEMA_VERSION`): after such an update
+the journeys answer 503 `not_built` or plan on the previous build until `GET /readyz?fresh=true`
+says `up_to_date` (10-15 min for PROD). Read the release notes before updating a public host.
+
+**Updating to a tag.** Take a backup if the release notes mention the data (below), set
+`RR_VERSION` to the new version, then `rr pull && rr up -d --wait`. Check `GET /api/meta`
+(`version`) and `deploy/check-hardening.sh https://<host>`.
+
+**Rolling back.** Set `RR_VERSION` back to the previous version and run `rr pull && rr up -d
+--wait` again. Images are never deleted, so every released version stays pullable. If the
+newer version had raised `SCHEMA_VERSION`, the older planner rebuilds its own network (as above);
+the ERA graphs in the `tripletrail` volume stay as they are. Restore a backup only if the release
+notes say the newer version changed data the older one can't read.
+
+Pin versions, not `latest`: `latest` moves with every release, so a restart could update a host
+that nobody meant to update.
+
 ## Backup and restore
 
 The data lives in two volumes: `tripletrail` (every dataset: the ERA graphs, the routing

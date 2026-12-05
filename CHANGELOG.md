@@ -11,6 +11,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Published images (#417): main pushes `edge` and `sha-<short>` of the planner and web images to
+  GHCR, a `vX.Y.Z` tag pushes `X.Y.Z`, `X.Y` and `latest`. `docker-compose.release.yml` runs
+  released images at `RR_VERSION` without building; docs/operations.md, Releases, covers updates
+  and roll-backs. The planner reports the image's version in `/api/meta`.
 - Every rule is not applicable where the track or its contact line states `era:notApplicable`
   for the property the rule reads; the network build copies those statements (ADR 0004).
 - Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that

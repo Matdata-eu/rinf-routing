@@ -1,0 +1,17 @@
+# A host that runs a released version (#417): the planner and web images come from GHCR at the
+# version in RR_VERSION, so the host never builds and never runs a version nobody tagged.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml up -d
+#
+# Update and roll back by changing RR_VERSION in .env: docs/operations.md, Releases.
+services:
+  planner:
+    build: !reset null
+    image: ghcr.io/matdata-eu/rinf-routing-planner:${RR_VERSION:?set RR_VERSION in .env, a released version like 0.4.0}
+  web:
+    build: !reset null
+    image: ghcr.io/matdata-eu/rinf-routing-web:${RR_VERSION:?set RR_VERSION in .env, a released version like 0.4.0}
+  # RINF Atlas's worker: pin a released version too, so an Atlas release doesn't change this host.
+  worker:
+    image: ghcr.io/matdata-eu/rinf-atlas-worker:${RR_ATLAS_VERSION:?set RR_ATLAS_VERSION in .env, a released RINF Atlas version like 2.1.0}
