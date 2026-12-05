@@ -128,7 +128,7 @@ review with Mathias:
 
 | Class | Rules |
 |---|---|
-| Technical, not derogable | Track gauge, energy supply system, pantograph head, contact wire heights, minimum wheel diameter, train detection system, ETCS level, class B system |
+| Technical, not derogable | Track gauge, energy supply system, pantograph head, contact strip material, contact wire heights, minimum wheel diameter, train detection system, ETCS level, class B system |
 | Technical, derogable | Gauging profile, line category, axle load, mass per metre, tunnel fire category |
 | Operational | Freight train length without special permission, maximum speed, braking distance, maximum deceleration, raised pantographs and their spacing, maximum train current and current limitation, magnetic, eddy current and regenerative brakes, train integrity, safe consist length, red tail lights, quiet route |
 
@@ -152,6 +152,7 @@ alternatives (#76).
 | energy | `maximumContactWireHeight` | Maximum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `minimumContactWireHeight` | Minimum contact wire height reached | Technical | RaisedPantographs | default |
 | energy | `pantographHead` | Pantograph head | Technical | RaisedPantographs | default |
+| energy | `contactStripMaterial` | Contact strip material | Technical | RaisedPantographs | default |
 | energy | `raisedPantographs` | Raised pantographs | Operational | RaisedPantographs | Sum (1 per unit) |
 | signalling | `etcsLevel` | ETCS level on board | Technical | LeadingCab | default |
 | signalling | `protectionLegacySystem` | Class B train protection | Technical | LeadingCab | default |
@@ -340,9 +341,9 @@ for passenger brakes. *a′* is *a* less g·i/1000 for *i* the steepest gradient
 gradient profile (`rr:gradientPath era:gradientProfile`, RINF 1.1.1.1.3.6, mm/m). A track does
 not say which way a train runs over it, so the steepest gradient of either sign counts. The
 distance must not exceed the track's `era:maximumBrakingDistance`. The result is unknown when the
-track has no maximum braking distance, when neither speed is known, or when the infrastructure
-manager publishes more braking requirements (`rr:caveatPath era:hasAdditionalBrakingInformation`
-is true).
+track has no maximum braking distance or when neither speed is known. A pass where the
+infrastructure manager publishes more braking requirements is unknown too, as a specific check
+(below).
 
 It stays an estimate (rinf-atlas#164). A pass reads "compatible on this estimate" with the
 computed distance. A failure names the speed at which the train would meet the distance, since
@@ -353,6 +354,27 @@ the usual answer is a lower speed. The vehicle's declared stopping distances (ER
 the train profile writes nothing for the rule and TripleTrail does not filter on it. A route
 can therefore run over a track whose braking distance is too short; the plan then shows the
 failure as a finding.
+
+### Specific checks
+
+`rr:checkPath` names track values that ask for a specific check even when the train fits
+(rinf-atlas#162, architect). Where the track has a value there that is not an `rr:checkIgnore`,
+a pass becomes unknown (level B) with the mitigation `specific_check` and the rule's
+`rr:checkMessage` ("Specific check needed: …", `{check}` the values found). A failure stays a
+failure. Only the evaluator reads it: TripleTrail lets such tracks pass. The mitigation tells the
+web that this unknown is not missing data.
+
+| Rule | Check paths | Ignored | PROD (2026-12-05) |
+|---|---|---|---|
+| `gaugingProfile` | `era:gaugingCheckLocation`, `era:gaugingTransversalDocument` | | ~11.5k running tracks |
+| `trainDetectionSystemType` | `era:trainDetectionSystem` / `era:trainDetectionSystemSpecificCheck`, `era:tdsFrenchTrainDetectionSystemLimitation` | specific-checks `NotApplicable`, French limitation `N` | 2.4k + 1.8k train detection systems |
+| `lineCategory`, `axleLoad`, `massPerMetre` | `era:structureCheckLocation` | | 4.7k running tracks |
+| `brakingDeceleration` | `era:hasAdditionalBrakingInformation` | `false` | |
+
+It replaces `rr:caveatPath`, which only the braking distance had. With it a braking failure on a
+track with more braking requirements now stays a failure; before, it was unknown. Left out:
+`era:nationalRollingStockFireCategory` (free text), `era:nationalLoadCapability` and
+`era:highSpeedLoadModelCompliance`.
 
 ### Test cases
 

@@ -5,6 +5,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web on phones: the page no longer jumps while it loads (layout shift 0.18 to 0.44 down to
+  under 0.02): the side panel has a fixed height, and the top bar keeps room for the environment
+  switch and data version (#279). The UAT notice no longer repeats the data version.
+- Web: Compare, Network, Trains, Drivers and Plan detail load when first shown, and nginx caches
+  the hashed assets for a year (#279).
 - Rules: the train length rule is what RINF's value is, the freight train length without special
   permission (rinf-atlas#161). A passenger train (new whole-train input `service`) is not
   concerned, a track without the value publishes no limit (not applicable, not unknown), and a
@@ -14,6 +19,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   `brakeResponseTime`, 2 s when empty) and lowers the deceleration on the track's steepest
   gradient (RINF gradient profile). A pass says "compatible on this estimate" with the distance;
   a failure names the speed at which the train would meet it (rinf-atlas#164). Network schema 13.
+- Rules: a track that asks for a specific check no longer passes plainly (rinf-atlas#162). Gauging
+  check locations and transversal documents, a train detection system's specific check or French
+  limitation, and structure check locations turn a pass into unknown (level B) with the new
+  mitigation `specific_check` and a "Specific check needed" message (`rr:checkPath`, replacing the
+  braking rule's `rr:caveatPath`). Network schema 16.
 - Rules: current limitation is not applicable to a train with own traction on a track without
   a contact line, like the other contact line rules, and a maximum train current of 0 A counts
   as no value (rinf-atlas#159). Network schema 11.
@@ -107,9 +117,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Web: the train editor has a Service field, passenger or freight, for the whole train. It
   starts as freight for a train with load groups and says so; trains stored without it keep
   working, and every rule then applies (#320).
+- Web: a performance budget checked in CI (#279; docs/performance.md): bundle sizes and mobile
+  Lighthouse (score, LCP, TBT, CLS) on Plan, Plans, Plan detail and Network against
+  `web/perf/budget.json`.
 - Web: a plan for another date lists what differs from today along it (new elements, and values
   that change with today's and the date's value and result), each with Show on the map, and the
   sections of today's shortest route that are gone on that date, dashed red on the map (#297).
+- Rules: contact strip material (TSI OPE Appendix D1, rinf-atlas#162). The contact line must permit
+  a material every vehicle with a raised pantograph may be fitted with (RINF 1.1.1.2.3.4, ERATV
+  4.10.10); clear ERATV free-text materials are aliased to RINF's codes. Technical, not
+  derogable; not applicable without a contact line. Network schema 15.
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).

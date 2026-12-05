@@ -65,8 +65,10 @@ ROUTING_DATASET = "routing"
 # 12: rinf-atlas#156 brake prevention inputs in the rules graph;
 # 13: rinf-atlas#164 brake response time and gradient profile for the braking distance;
 # 14: rinf-atlas#161 freight train length: service input, rr:notApplicableWhen, rr:whenMissing;
-# 15: #308 safe consist length on the vehicle as era:safeConsistLengthInformationNecessary
-SCHEMA_VERSION = 15
+# 15: #308 safe consist length on the vehicle as era:safeConsistLengthInformationNecessary;
+# 16: rinf-atlas#162 contact strip material rule (its rule data in net-{env});
+# 17: rinf-atlas#162 specific check paths (rr:checkPath) in the rule data
+SCHEMA_VERSION = 17
 
 
 @dataclass

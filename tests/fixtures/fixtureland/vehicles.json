@@ -73,7 +73,10 @@
       ],
       "raisedPantographs": 1,
       "pantographSpacing": 40,
-      "automaticDroppingDevice": true
+      "automaticDroppingDevice": true,
+      "contactStripMaterial": [
+        "http://data.europa.eu/949/concepts/contact-strip-materials/20"
+      ]
     }
   },
   "loco-e3dc": {
@@ -150,7 +153,10 @@
       ],
       "raisedPantographs": 1,
       "pantographSpacing": 40,
-      "automaticDroppingDevice": true
+      "automaticDroppingDevice": true,
+      "contactStripMaterial": [
+        "http://data.europa.eu/949/concepts/contact-strip-materials/20"
+      ]
     }
   },
   "loco-diesel-1435": {

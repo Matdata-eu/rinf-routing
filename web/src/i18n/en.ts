@@ -19,7 +19,7 @@ export const en = {
   'app.noEnvs': 'The planner lists no RINF environments. Load PROD or UAT data first.',
   'app.loadData': 'load the RINF data',
   'app.cannotReach': 'The planner cannot be reached, so no RINF data is available.',
-  'app.testEnv': '<b>You are on RINF {env}</b> ({version}). This is acceptance data: use it to test, not to request a path. The choice is part of the link.',
+  'app.testEnv': '<b>You are on RINF {env}</b>. This is acceptance data: use it to test, not to request a path. The choice is part of the link.',
   'app.offline': 'You are offline. Saved trains, vehicles and drivers still work; plans and checks need the planner.',
   'app.help': 'Help',
   'app.helpAbout': 'Help: {topic}',
@@ -314,6 +314,7 @@ export const en = {
   'mitigation.exceptional_transport': 'Ask the infrastructure manager for an exceptional transport, and accept level D.',
   'mitigation.replan_train': 'Plan the train differently: shorter, slower or with another stop.',
   'mitigation.complete_data': 'Complete the missing values, or accept level B.',
+  'mitigation.specific_check': 'Ask the infrastructure manager for the specific check it names, or accept level B.',
   'diag.leg': 'Between stop {a} and stop {b} of the journey.',
   'diag.connected': 'A route reaches the levels you accept. Ask again to see it.',
   'diag.notConnected': 'These networks don’t touch',
@@ -386,6 +387,7 @@ export const en = {
   'act.transloading': 'Transload to another train.',
   'act.exceptional_transport': 'Ask {im} for an exceptional transport.',
   'act.replan_train': 'Plan the train differently: shorter, slower or with another stop.',
+  'act.specific_check': 'Ask {im} for the specific check it names.',
   'detail.summary.A': '<b>Every rule passes on the whole route.</b>',
   'detail.summary.B': '<b>Nothing fails</b>, but {km} km lack a value for at least one rule. Check those values before you rely on the plan.',
   'detail.summary.C': '<b>The train fits the track everywhere</b>, but an operational rule fails on {km} km. Plan the train differently, or pick a plan without failures.',
@@ -984,6 +986,10 @@ export const en = {
   // Drivers screen, languages
   'drv.langLevel': '{lang} {level}',
   'drv.nativeLevel': 'native',
+
+  // Screens loaded on demand (src/screens/index.ts)
+  'app.screenFailed': 'This screen could not be loaded. The app may have been updated: reload the page.',
+  'app.reload': 'Reload',
 } as const;
 
 export type MessageKey = keyof typeof en;

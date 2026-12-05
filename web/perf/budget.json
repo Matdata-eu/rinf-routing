@@ -1,0 +1,20 @@
+{
+  "bundle": {
+    "initialJs": 360,
+    "css": 20,
+    "lazyScreen": 15,
+    "mapWorker": 155
+  },
+  "lighthouse": {
+    "minScore": 45,
+    "maxLcpMs": 7000,
+    "maxTbtMs": 2000,
+    "maxCls": 0.1
+  },
+  "screens": {
+    "Plan": "/#env=uat",
+    "Plans": "/#screen=plans&env=uat&from=op:BE00ANR&to=op:IT00MIS&acc=B,C&trn=Container+train+600+m+(example)",
+    "Plan detail": "/#screen=detail&plan=simplon&env=uat&from=op:BE00ANR&to=op:IT00MIS&acc=B,C&trn=Container+train+600+m+(example)",
+    "Network": "/#screen=network&env=uat"
+  }
+}
