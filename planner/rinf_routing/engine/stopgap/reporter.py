@@ -324,6 +324,10 @@ class Evaluator:
                 category, derogable, setters = RuleCategory.TECHNICAL, False, list(prevent.set_by)
             elif not said:
                 note = " Brake isolation not stated: whether the vehicles can switch the brake off decides between operational and technical."
+        if rule.estimate_without and rule.estimate_note and out.result in (PASS, FAIL):
+            other = values.get(rule.estimate_without)
+            if other is None or not _list(other.value):  # axle load without mass per metre (#166)
+                note += f" {rule.estimate_note}"
         return Finding(
             rule=rule.iri,
             key=rule.key,

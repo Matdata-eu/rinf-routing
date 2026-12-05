@@ -82,6 +82,10 @@ class Rule:
     # On the input rr:technicalUnless names: the rule it decides and that rule's choices that mean
     # "not fitted". Only vehicles fitted with the brake count for the input (rinf-atlas#156).
     fitted_with: tuple[str, tuple[str, ...]] | None = None
+    # rr:estimateWithout: the key of the rule whose value the train needs too, else the result is
+    # an estimate and the finding ends with rr:estimateNote (axle load alone, rinf-atlas#166)
+    estimate_without: str | None = None
+    estimate_note: str | None = None
 
     @property
     def is_input(self) -> bool:
@@ -141,6 +145,25 @@ def _technical_unless(g: Graph, s) -> str | None:
     if key is None or (node, RDF.type, RR.Input) not in g or _one(g, node, RR.datatype) != XSD.boolean:
         raise RuleError(f"{s}: rr:technicalUnless names a boolean rr:Input with an rr:key")
     return str(key)
+
+
+def _estimate_without(g: Graph, s) -> str | None:
+    node = _one(g, s, RR.estimateWithout)
+    if node is None:
+        return None
+    key = _one(g, node, RR.key)
+    if key is None or _one(g, s, RR.estimateNote) is None:
+        raise RuleError(f"{s}: rr:estimateWithout names a rule with an rr:key, and goes with rr:estimateNote")
+    return str(key)
+
+
+def _en_literal(g: Graph, s, p) -> str | None:
+    """The English (or untagged) literal of ``p``."""
+    vals = list(g.objects(s, p))
+    for v in vals:
+        if getattr(v, "language", None) == "en":
+            return str(v)
+    return str(vals[0]) if vals else None
 
 
 def parse_rules(g: Graph) -> list[Rule]:
@@ -205,6 +228,8 @@ def parse_rules(g: Graph) -> list[Rule]:
                 boolean_input=s in inputs and _one(g, s, RR.datatype) == XSD.boolean,
                 technical_unless=_technical_unless(g, s),
                 fitted_with=fitted_with,
+                estimate_without=_estimate_without(g, s),
+                estimate_note=_en_literal(g, s, RR.estimateNote),
             )
         )
     return sorted(out, key=lambda r: r.key)

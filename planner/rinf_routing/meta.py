@@ -155,6 +155,8 @@ class MetaBuilder:
                     help=_en(self.graph, URIRef(r.iri), RDFS.comment),
                     order=int(o) if (o := self.graph.value(URIRef(r.iri), RR.order)) is not None else None,
                     vehicle=vehicle,
+                    estimate_without=r.estimate_without,
+                    estimate_note=r.estimate_note,
                 )
             )
         # rr:order (shared with RINF Atlas); a rule without one comes last, in file order

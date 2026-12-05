@@ -1,0 +1,39 @@
+# Contact line type: the results of rule contactLineSystemType (rinf-atlas#155).
+# Tracks are Turtle about <urn:track>; train values use the keys of the planner's Vehicle.values.
+rule: contactLineSystemType
+cases:
+  - expect: pass
+    why: an overhead line and a vehicle with a pantograph
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/10> .
+    train: {"contactLineSystemType": ["http://data.europa.eu/949/concepts/contact-line-systems/10"]}
+  - expect: fail
+    why: a third rail and a vehicle that only has a pantograph (750 V DC on both)
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/20> ; era:energySupplySystem <http://data.europa.eu/949/concepts/energy-supply-systems/DC60> .
+    train: {"contactLineSystemType": ["http://data.europa.eu/949/concepts/contact-line-systems/10"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> .
+    train: {"contactLineSystemType": ["http://data.europa.eu/949/concepts/contact-line-systems/10"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/10> .
+    train: {}
+  - expect: not_applicable
+    why: a track stated as not electrified is the power supply rule's to judge
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/40> .
+    train: {"contactLineSystemType": ["http://data.europa.eu/949/concepts/contact-line-systems/10"]}
+  - expect: not_applicable
+    why: a bi-mode train (own traction) on a third rail
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/20> .
+    train: {"contactLineSystemType": ["http://data.europa.eu/949/concepts/contact-line-systems/10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+  - expect: pass
+    why: a vehicle with a pantograph and third rail shoes on a third rail
+    track: |
+      <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:contactLineSystemType <http://data.europa.eu/949/concepts/contact-line-systems/20> .
+    train: {"contactLineSystemType": ["http://data.europa.eu/949/concepts/contact-line-systems/10", "http://data.europa.eu/949/concepts/contact-line-systems/20"]}

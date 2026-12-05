@@ -747,6 +747,12 @@ class RuleInfo(_Model):
     vehicle: list[VehicleParam] = Field(
         default_factory=list, description="The vehicle values the rule reads; empty: no vehicle input"
     )
+    estimate_without: str | None = Field(
+        default=None,
+        description="rr:estimateWithout: the key of another rule the vehicle needs a value for too, else this "
+        "rule's result is an estimate (axle load without mass per metre); the editor warns with estimate_note",
+    )
+    estimate_note: str | None = None
 
 
 class Environment(_Model):
