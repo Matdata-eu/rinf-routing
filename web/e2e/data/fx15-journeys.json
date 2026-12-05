@@ -1,0 +1,167 @@
+{
+ "request_id": "fx15",
+ "date": "2099-06-01",
+ "plans": [
+  {
+   "id": "p-fx15",
+   "rank": 1,
+   "level": "B",
+   "is_shortest": true,
+   "tier": 2,
+   "length_km": 30.0,
+   "est_minutes": null,
+   "countries": [
+    "XXX"
+   ],
+   "legs": [
+    {
+     "train": "example-container",
+     "level": "B",
+     "length_km": 30.0,
+     "est_minutes": null,
+     "segments": [
+      {
+       "index": 0,
+       "from_km": 0.0,
+       "to_km": 10.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://example.org/fixtureland/op-A",
+       "to_place": "http://example.org/fixtureland/op-B",
+       "country": "XXX",
+       "infrastructure_manager": "http://example.org/fixtureland/im",
+       "elements": [
+        "http://example.org/fixtureland/track-A-B"
+       ],
+       "findings": []
+      },
+      {
+       "index": 1,
+       "from_km": 10.0,
+       "to_km": 20.0,
+       "level": "B",
+       "network_level": "sol",
+       "from_place": "http://example.org/fixtureland/op-B",
+       "to_place": "http://example.org/fixtureland/op-C",
+       "country": "XXX",
+       "infrastructure_manager": "http://example.org/fixtureland/im",
+       "elements": [
+        "http://example.org/fixtureland/track-B-C"
+       ],
+       "findings": [
+        {
+         "rule": "http://w3id.org/rinf-routing/rules#gaugingProfile",
+         "key": "gaugingProfile",
+         "result": "unknown",
+         "category": "technical",
+         "derogable": false,
+         "mitigation": [
+          "other_route"
+         ],
+         "message": "Gauging profile: RINF has no value here, so it is not known whether the train fits.",
+         "infra_value": null,
+         "train_value": "http://data.europa.eu/949/concepts/gaugings/30",
+         "set_by": [],
+         "elements": [
+          "http://example.org/fixtureland/track-B-C"
+         ],
+         "dataset": null
+        }
+       ]
+      },
+      {
+       "index": 2,
+       "from_km": 20.0,
+       "to_km": 30.0,
+       "level": "A",
+       "network_level": "sol",
+       "from_place": "http://example.org/fixtureland/op-C",
+       "to_place": "http://example.org/fixtureland/op-X",
+       "country": "XXX",
+       "infrastructure_manager": "http://example.org/fixtureland/im",
+       "elements": [
+        "http://example.org/fixtureland/track-C-X"
+       ],
+       "findings": []
+      }
+     ],
+     "places": [
+      "http://example.org/fixtureland/op-A",
+      "http://example.org/fixtureland/op-B",
+      "http://example.org/fixtureland/op-C",
+      "http://example.org/fixtureland/op-X"
+     ],
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        3.0,
+        56.0
+       ],
+       [
+        3.15,
+        56.0
+       ],
+       [
+        3.3,
+        56.08
+       ],
+       [
+        3.6,
+        56.0
+       ]
+      ]
+     }
+    }
+   ],
+   "handovers": [],
+   "finding_counts": [
+    {
+     "level": "B",
+     "count": 1
+    }
+   ],
+   "network_levels": [
+    "sol"
+   ],
+   "changes": [
+    {
+     "kind": "new",
+     "element": "http://example.org/fixtureland/sol-C-X",
+     "today_element": null,
+     "leg": 0,
+     "segment": 2,
+     "key": null,
+     "value": null,
+     "today_value": null,
+     "result": null,
+     "today_result": null,
+     "valid_from": "2099-01-01",
+     "valid_until": null
+    },
+    {
+     "kind": "new",
+     "element": "http://example.org/fixtureland/track-C-X",
+     "today_element": null,
+     "leg": 0,
+     "segment": 2,
+     "key": null,
+     "value": null,
+     "today_value": null,
+     "result": null,
+     "today_result": null,
+     "valid_from": "2099-01-01",
+     "valid_until": null
+    }
+   ]
+  }
+ ],
+ "datasets": [],
+ "diagnosis_available": false,
+ "timings_ms": {
+  "total": 40.0,
+  "changes": 3.1
+ },
+ "closed_today": [],
+ "trains_not_searched": []
+}
