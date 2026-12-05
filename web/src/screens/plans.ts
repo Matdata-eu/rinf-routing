@@ -50,7 +50,6 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
 
 export const plansScreen: ScreenDef = {
   id: 'plans',
-  label: 'Plans',
   render(panel, { store, map }) {
     const routes = showPlans(map);
     // Open on wide screens; folded on a phone, where it would cover the map.

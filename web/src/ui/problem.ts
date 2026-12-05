@@ -3,6 +3,7 @@
 // stack, no URL, no request body (it can hold drivers, ADR 0016).
 import { isAborted, PlannerError } from '../api/client';
 import { h } from './dom';
+import { t } from '../i18n';
 
 export interface ProblemContext {
   /** What was being done, as a verb phrase: "compute the journey", "compare the trains". */
@@ -23,26 +24,27 @@ export interface Problem {
 }
 
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
-const later = (s?: number) => (s == null ? 'in a minute' : s <= 1 ? 'now' : s < 90 ? `in ${s} seconds` : `in ${Math.round(s / 60)} minutes`);
+const later = (s?: number) => (s == null ? t('problem.inAMinute') : s <= 1 ? t('problem.now') : s < 90 ? t('problem.inSeconds', { s }) : t('problem.inMinutes', { n: Math.round(s / 60) }));
 
 /** The message and the action for an error. Null for a request the user cancelled. */
 export function problemOf(e: unknown, ctx: ProblemContext): Problem | null {
   if (isAborted(e)) return null;
   const st = e instanceof PlannerError ? e.status : 0;
   const special = ctx.status?.[st];
+  const doing = ctx.doing;
   if (special) return { text: special, retry: false, kind: 'refused' };
   if (st === 0) {
     return offline()
-      ? { text: `You are offline, so the planner cannot ${ctx.doing}. Try again when your connection is back.`, retry: true, kind: 'offline' }
-      : { text: `The planner cannot be reached, so it cannot ${ctx.doing}. Check your connection, then try again.`, retry: true, kind: 'unreachable' };
+      ? { text: t('problem.offline', { doing }), retry: true, kind: 'offline' }
+      : { text: t('problem.unreachable', { doing }), retry: true, kind: 'unreachable' };
   }
   const wait = e instanceof PlannerError ? e.retryAfter : undefined;
-  if (st === 429) return { text: `The planner is getting more requests than it can take. Try again ${later(wait)}.`, retry: true, wait, kind: 'rate-limited' };
-  if (st === 503) return { text: `The planner is busy or being updated, so it cannot ${ctx.doing} right now. Try again ${later(wait)}.`, retry: true, wait, kind: 'busy' };
-  if (st === 501) return { text: ctx.notYet ?? `The planner cannot ${ctx.doing} yet.`, retry: false, kind: 'not-yet' };
-  if (st === 504) return { text: `The planner took too long to ${ctx.doing}. Try again, or ask for less at once.`, retry: true, kind: 'timeout' };
-  if (st >= 500) return { text: `The planner failed to ${ctx.doing} (error ${st}). Try again; if it keeps failing, the problem is on the planner's side.`, retry: true, kind: 'failed' };
-  return { text: `The planner did not accept this request (error ${st}), so it cannot ${ctx.doing}.`, retry: false, kind: 'refused' };
+  if (st === 429) return { text: t('problem.rateLimited', { when: later(wait) }), retry: true, wait, kind: 'rate-limited' };
+  if (st === 503) return { text: t('problem.busy', { doing, when: later(wait) }), retry: true, wait, kind: 'busy' };
+  if (st === 501) return { text: ctx.notYet ?? t('problem.notYet', { doing }), retry: false, kind: 'not-yet' };
+  if (st === 504) return { text: t('problem.timeout', { doing }), retry: true, kind: 'timeout' };
+  if (st >= 500) return { text: t('problem.failed', { doing, status: st }), retry: true, kind: 'failed' };
+  return { text: t('problem.refused', { doing, status: st }), retry: false, kind: 'refused' };
 }
 
 /** An alert with the message, and "Try again" when it makes sense; after a Retry-After the button
@@ -50,15 +52,15 @@ export function problemOf(e: unknown, ctx: ProblemContext): Problem | null {
 export function problemBox(p: Problem, onRetry?: () => void, extra: (Node | string)[] = []): HTMLElement {
   const box = h('div', { class: 'note err-box', role: 'alert', 'data-problem': p.kind }, h('span', {}, p.text), ...extra);
   if (p.retry && onRetry) {
-    const btn = h('button', { type: 'button', class: 'btn small' }, 'Try again') as HTMLButtonElement;
+    const btn = h('button', { type: 'button', class: 'btn small' }, t('common.tryAgain')) as HTMLButtonElement;
     btn.addEventListener('click', onRetry);
     let left = p.wait ?? 0;
     if (left > 1) {
       btn.disabled = true;
       const tick = () => {
         if (!btn.isConnected && left < (p.wait ?? 0)) return; // the box is gone
-        if (left <= 0) { btn.disabled = false; btn.textContent = 'Try again'; return; }
-        btn.textContent = `Try again in ${left} s`;
+        if (left <= 0) { btn.disabled = false; btn.textContent = t('common.tryAgain'); return; }
+        btn.textContent = t('common.tryAgainIn', { s: left });
         left -= 1;
         setTimeout(tick, 1000);
       };
@@ -76,7 +78,7 @@ export function busyBox(text: string, onCancel: () => void, { slowAfter = 3, slo
   const started = Date.now();
   const secs = h('span', { 'aria-hidden': 'true' });
   const slow = h('span', {});
-  const cancel = h('button', { type: 'button', class: 'btn small' }, 'Cancel');
+  const cancel = h('button', { type: 'button', class: 'btn small' }, t('common.cancel'));
   cancel.addEventListener('click', onCancel);
   const el = h('div', { class: 'loading busy' },
     h('span', { class: 'spinner', 'aria-hidden': 'true' }),
@@ -85,7 +87,7 @@ export function busyBox(text: string, onCancel: () => void, { slowAfter = 3, slo
   const timer = setInterval(() => {
     const s = Math.round((Date.now() - started) / 1000);
     if (s < slowAfter) return;
-    secs.textContent = ` ${s} s.`;
+    secs.textContent = ` ${t('problem.seconds', { s })}`;
     if (slowText && !slow.textContent) slow.textContent = ` ${slowText}`;
   }, 1000);
   return { el, stop: () => clearInterval(timer) };
@@ -93,7 +95,7 @@ export function busyBox(text: string, onCancel: () => void, { slowAfter = 3, slo
 
 /** After Cancel: says so and offers to ask again. */
 export function cancelledBox(what: string, onRetry: () => void): HTMLElement {
-  const again = h('button', { type: 'button', class: 'btn small' }, 'Ask again');
+  const again = h('button', { type: 'button', class: 'btn small' }, t('common.askAgain'));
   again.addEventListener('click', onRetry);
-  return h('div', { class: 'note', role: 'status', 'data-problem': 'cancelled' }, h('span', {}, `${what} cancelled. `), again);
+  return h('div', { class: 'note', role: 'status', 'data-problem': 'cancelled' }, h('span', {}, `${t('common.cancelled', { what })} `), again);
 }

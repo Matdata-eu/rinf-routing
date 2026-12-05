@@ -109,7 +109,6 @@ const OPTION_TEXT: { key: keyof Draft['options']; level: 'B' | 'C' | 'D'; label:
 
 export const planScreen: ScreenDef = {
   id: 'plan',
-  label: 'Plan',
   render(panel, { store, map }) {
     // Opened from a link with a journey: the form shows it.
     const link = store.get();

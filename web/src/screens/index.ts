@@ -18,7 +18,6 @@ export interface ScreenContext {
 
 export interface ScreenDef {
   id: Screen;
-  label: string;
   /** A sub-screen: left out of the navigation, which marks this screen as current instead. */
   navAs?: Screen;
   /** Renders into the side panel; returns a cleanup function or nothing. */

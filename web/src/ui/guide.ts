@@ -3,35 +3,18 @@
 import type { LinkStore } from '../state/url';
 import { h } from './dom';
 import { levelLegend } from './levels';
+import { t, type MessageKey } from '../i18n';
 
 const SEEN = 'rr.guideSeen';
 
 export const guideSeen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem(SEEN, '1'); } catch { /* private mode: it shows again next time */ } };
 
-const STEPS: { title: string; body: () => (Node | string)[] }[] = [
-  {
-    title: 'Where from, where to',
-    body: () => [
-      h('p', {}, 'Type a station name or its code in From and To, or click the map. Via and avoid places are optional.'),
-      h('p', {}, 'The data comes from RINF, the EU register of railway infrastructure. PROD is the published data, UAT ERA\'s test data; the switch is at the top.'),
-    ],
-  },
-  {
-    title: 'With which train',
-    body: () => [
-      h('p', {}, 'Pick one of your trains, or an example. Build your own on the Trains screen: look vehicles up in ERATV or type their values, then put them together.'),
-      h('p', {}, 'Your trains stay in this browser. The planner checks them, and does not keep them.'),
-    ],
-  },
-  {
-    title: 'Reading a plan',
-    body: () => [
-      h('p', {}, 'Each plan gets a level from A to E: how well the train fits every track on the way. The map colours each section the same way.'),
-      levelLegend(),
-      h('p', {}, 'Open "Why?" on a plan to see each finding, where it is, and what would help. Help, at the top, explains more.'),
-    ],
-  },
+const P = (k: MessageKey) => h('p', {}, t(k));
+const STEPS: { title: MessageKey; body: () => (Node | string)[] }[] = [
+  { title: 'guide.places.title', body: () => [P('guide.places.1'), P('guide.places.2')] },
+  { title: 'guide.train.title', body: () => [P('guide.train.1'), P('guide.train.2')] },
+  { title: 'guide.plan.title', body: () => [P('guide.plan.1'), levelLegend(), P('guide.plan.2')] },
 ];
 
 let dlg: HTMLDialogElement | null = null;
@@ -44,17 +27,17 @@ export function openGuide(store: LinkStore, start = 0) {
   d.addEventListener('cancel', (ev) => { ev.preventDefault(); close(); });
   const draw = () => {
     const s = STEPS[step];
-    const back = h('button', { type: 'button', class: 'btn' }, 'Back') as HTMLButtonElement;
+    const back = h('button', { type: 'button', class: 'btn' }, t('guide.back')) as HTMLButtonElement;
     back.disabled = step === 0;
     back.addEventListener('click', () => { step -= 1; draw(); });
     const last = step === STEPS.length - 1;
-    const next = h('button', { type: 'button', class: 'btn pri' }, last ? 'Start planning' : 'Next');
+    const next = h('button', { type: 'button', class: 'btn pri' }, last ? t('guide.start') : t('guide.next'));
     next.addEventListener('click', () => { if (last) { close(); store.set({ screen: 'plan' }); } else { step += 1; draw(); } });
-    const x = h('button', { type: 'button', class: 'btn small guide-close', 'aria-label': 'Close the guide' }, '✕');
+    const x = h('button', { type: 'button', class: 'btn small guide-close', 'aria-label': t('guide.close') }, '✕');
     x.addEventListener('click', close);
     d.replaceChildren(
-      h('div', { class: 'guide-head' }, h('p', { class: 'muted small' }, `Step ${step + 1} of ${STEPS.length}`), x),
-      h('h2', { id: 'guide-title', tabindex: '-1' }, s.title),
+      h('div', { class: 'guide-head' }, h('p', { class: 'muted small' }, t('guide.step', { n: step + 1, total: STEPS.length })), x),
+      h('h2', { id: 'guide-title', tabindex: '-1' }, t(s.title)),
       ...s.body(),
       h('div', { class: 'row guide-nav' }, back, next));
     (d.querySelector('#guide-title') as HTMLElement).focus();

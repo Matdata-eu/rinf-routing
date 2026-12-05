@@ -25,7 +25,6 @@ let lastTrain = '';
 
 export const networkScreen: ScreenDef = {
   id: 'network',
-  label: 'Network',
   render(panel, { store, map }) {
     let alive = true;
     const trains = allTrains();

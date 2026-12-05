@@ -50,7 +50,6 @@ export function compareCsv(res: CompareResponse, trains: Train[]): string {
 
 export const compareScreen: ScreenDef = {
   id: 'compare',
-  label: 'Compare trains',
   navAs: 'plans',
   render(panel, { store }) {
     const back = h('a', { href: '#screen=plans', class: 'back' }, '← Plans');
