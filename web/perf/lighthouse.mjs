@@ -50,10 +50,10 @@ const chromePath = process.env.CHROME_PATH ?? process.env.PW_EXECUTABLE ?? (awai
 // SwiftShader when told to; without it MapLibre fails, the app stops before /api/meta, and
 // Lighthouse times an empty page (score 100). Playwright passes the same flag for the e2e tests.
 const chrome = await chromeLauncher.launch({ chromePath, chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu', '--enable-unsafe-swiftshader'] });
-const within = (x) => x.score >= b.minScore && x.lcp <= b.maxLcpMs && x.tbt <= b.maxTbtMs && x.cls <= b.maxCls;
-const best = (runs) => ({ score: Math.max(...runs.map((x) => x.score)), ...Object.fromEntries(['lcp', 'tbt', 'cls'].map((k) => [k, Math.min(...runs.map((x) => x[k]))])) });
+const within = (x) => x.score >= b.minScore && x.lcp <= b.maxLcpMs && x.tbt <= b.maxTbtMs && x.cls <= b.maxCls && x.kb <= b.maxTransferKb;
+const best = (runs) => ({ score: Math.max(...runs.map((x) => x.score)), ...Object.fromEntries(['lcp', 'tbt', 'cls', 'kb'].map((k) => [k, Math.min(...runs.map((x) => x[k]))])) });
 const b = budget.lighthouse;
-out.push('### Lighthouse, mobile (best of up to ' + RUNS + ' runs)', '', '| Screen | Score | LCP | TBT | CLS |', '| --- | ---: | ---: | ---: | ---: |');
+out.push('### Lighthouse, mobile (best of up to ' + RUNS + ' runs)', '', '| Screen | Score | LCP | TBT | CLS | First load |', '| --- | ---: | ---: | ---: | ---: | ---: |');
 const broken = [];
 let env;
 try {
@@ -78,12 +78,14 @@ try {
         broken.push(`${name}: ${r.lhr.runtimeError ? `${r.lhr.runtimeError.code} ${r.lhr.runtimeError.message}` : `the app did not run (${urls.length} requests: ${urls.slice(0, 8).join(', ')}; console: ${consoleErrors.join(' | ') || 'none'})`}`);
         break;
       }
-      runs.push({ score: r.lhr.categories.performance.score * 100, lcp: a['largest-contentful-paint'].numericValue, tbt: a['total-blocking-time'].numericValue, cls: a['cumulative-layout-shift'].numericValue });
+      runs.push({ score: r.lhr.categories.performance.score * 100, lcp: a['largest-contentful-paint'].numericValue, tbt: a['total-blocking-time'].numericValue, cls: a['cumulative-layout-shift'].numericValue,
+        // What a first-time visitor downloads for this screen, compressed, map tiles left out (#396).
+        kb: a['total-byte-weight'].numericValue / 1024 });
       if (within(best(runs))) break;
     }
-    if (!runs.length) { over++; out.push(`| ${name} | not measured ❌ | | | |`); continue; }
+    if (!runs.length) { over++; out.push(`| ${name} | not measured ❌ | | | | |`); continue; }
     const m = best(runs);
-    out.push(`| ${name} | ${Math.round(m.score)}${ok(m.score >= b.minScore)} | ${(m.lcp / 1000).toFixed(1)} s${ok(m.lcp <= b.maxLcpMs)} | ${Math.round(m.tbt)} ms${ok(m.tbt <= b.maxTbtMs)} | ${m.cls.toFixed(3)}${ok(m.cls <= b.maxCls)} |`);
+    out.push(`| ${name} | ${Math.round(m.score)}${ok(m.score >= b.minScore)} | ${(m.lcp / 1000).toFixed(1)} s${ok(m.lcp <= b.maxLcpMs)} | ${Math.round(m.tbt)} ms${ok(m.tbt <= b.maxTbtMs)} | ${m.cls.toFixed(3)}${ok(m.cls <= b.maxCls)} | ${Math.round(m.kb)} kB${ok(m.kb <= b.maxTransferKb)} |`);
   }
 } finally {
   await chrome.kill();
@@ -91,7 +93,7 @@ try {
 }
 if (broken.length) out.push('', '**Lighthouse did not measure the app:**', '', ...broken.map((x) => `- ${x}`));
 out.push('', `Measured with ${env}.`);
-out.push('', `Budget: score ≥ ${b.minScore}, LCP ≤ ${(b.maxLcpMs / 1000).toFixed(1)} s, TBT ≤ ${b.maxTbtMs} ms, CLS ≤ ${b.maxCls} (perf/budget.json).`);
+out.push('', `Budget: score ≥ ${b.minScore}, LCP ≤ ${(b.maxLcpMs / 1000).toFixed(1)} s, TBT ≤ ${b.maxTbtMs} ms, CLS ≤ ${b.maxCls}, first load ≤ ${b.maxTransferKb} kB (perf/budget.json).`);
 const text = out.join('\n');
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);

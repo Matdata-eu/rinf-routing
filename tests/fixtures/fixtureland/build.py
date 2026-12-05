@@ -65,6 +65,8 @@ TRACK_FULL = {  # on every track: (property, value) pairs
     "safeConsistLengthInformationNecessary": f"<{ERA}concepts/safe-consist-length/00>",
     "maximumPermittedSpeed": 100,  # km/h; at 0.8 m/s² a train needs 482 m to stop
     "maximumBrakingDistance": 1200,
+    "hasSevereWeatherConditions": False,  # snowIceHail (rinf-atlas#213)
+    "hasHotAxleBoxDetector": False,  # hotAxleBox (rinf-atlas#214)
     "minimumHorizontalRadius": 300,
     "temperatureRange": f"<{TEMP}20>",
     "voiceRadioCompatible": f"<{VOICE_20}>",
@@ -95,6 +97,8 @@ ALL_VEHICLES_FULL = {  # rr:scope AllVehicles, TailVehicle and WholeTrain: every
     "fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"],
     "minimumHorizontalRadius": 150,
     "temperatureRange": [TEMP + "40"],  # TRX covers T2 on the tracks
+    "snowIceHail": [ERA + "concepts/ice-conditions/Nominal"],  # fine where conditions are not severe
+    "hotAxleBox": [ERA + "concepts/axle-monitoring/eratv/Trackside"],
 }
 CAB_FULL = {  # rr:scope LeadingCab: the locomotives
     "etcsLevel": [ETCS_L1],

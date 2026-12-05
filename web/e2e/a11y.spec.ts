@@ -207,8 +207,89 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('dialog')).toBeVisible();
       await check(page, 'datasets dialog');
     });
+
+    test('staged plans and a staged plan\'s detail', async ({ page }) => {
+      await page.goto('/#env=uat&screen=plans&from=op:BE00ANR&to=op:IT00MIS&trn=Container+train+600+m+(example)&alt=Passenger+EMU%252C+6+cars+(example)&hnd=tc');
+      await expect(page.getByRole('heading', { name: '3 plans found' })).toBeVisible();
+      await check(page, 'staged plans');
+      await page.getByRole('article', { name: 'Plan 1' }).getByRole('link').first().click();
+      await expect(page.getByRole('tab', { name: /Findings/ })).toBeVisible();
+      await check(page, 'staged plan detail');
+    });
+
+    test('the print sheet', async ({ page }) => {
+      await page.addInitScript(() => { window.print = () => {}; });
+      await journey(page);
+      await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
+      await page.getByRole('button', { name: 'Print or save as PDF' }).click();
+      await expect(page.locator('.print-sheet')).toHaveCount(1);
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.locator('.print-sheet')).toBeVisible();
+      await check(page, 'print sheet');
+    });
   });
 }
+
+// Keyboard (WCAG 2.1.1, 2.4.3, 2.4.7): every stop on every screen shows a focus ring and has a
+// name, and a screen opened from inside the panel puts focus on its title, not on the page.
+async function tabStops(page: Page) {
+  // Start at the top of the page: the skip link is the first stop.
+  await page.evaluate(() => { document.querySelectorAll('[data-tab-seen]').forEach((e) => e.removeAttribute('data-tab-seen')); (document.querySelector('a.skip') as HTMLElement).focus(); });
+  // …reached by keyboard, so :focus-visible applies to it too.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const stops: { id: string; ring: boolean; named: boolean; visible: boolean }[] = [];
+  for (let i = 0; i < 150; i++) {
+    if (i) await page.keyboard.press('Tab');
+    const info = await page.evaluate(() => {
+      const e = document.activeElement as HTMLElement | null;
+      if (!e || e === document.body || e.hasAttribute('data-tab-seen')) return null;
+      e.setAttribute('data-tab-seen', '');
+      const cs = getComputedStyle(e);
+      const r = e.getBoundingClientRect();
+      const named = !!(e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.getAttribute('title')
+        || (e as HTMLInputElement).labels?.length || e.textContent?.trim());
+      return {
+        id: `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}.${String(e.className).split(' ')[0]} "${(e.textContent ?? '').trim().slice(0, 30)}"`,
+        ring: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none',
+        named, visible: r.width > 0 && r.height > 0 && cs.visibility !== 'hidden',
+      };
+    });
+    if (!info) break;
+    stops.push(info);
+  }
+  return stops;
+}
+
+test('a11y keyboard: focus is visible and named on every screen, and follows a screen change', async ({ page }) => {
+  await mockPlanner(page);
+  const bad: string[] = [];
+  const audit = async (what: string) => {
+    const stops = await tabStops(page);
+    expect(stops.length, what).toBeGreaterThan(10);
+    for (const s of stops) {
+      if (!s.ring) bad.push(`${what}: no focus ring on ${s.id}`);
+      if (!s.named) bad.push(`${what}: no name on ${s.id}`);
+      if (!s.visible) bad.push(`${what}: focus on a hidden element ${s.id}`);
+    }
+  };
+  for (const s of ['plan', 'trains', 'drivers', 'network', 'help', 'about']) {
+    await page.goto(`/#env=uat&screen=${s}`);
+    await expect(page.locator('#screen-title')).toBeAttached();
+    await page.waitForTimeout(200);
+    await audit(s);
+  }
+  await journey(page);
+  await expect(page.locator('#screen-title')).toBeFocused();
+  await expect(page.locator('#screen-title')).toHaveText('Plans');
+  await audit('plans');
+  await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
+  await expect(page.locator('#screen-title')).toBeFocused();
+  await audit('detail');
+  await page.getByRole('link', { name: /All 4 plans/ }).click();
+  await expect(page.locator('#screen-title')).toBeFocused();
+  expect(bad).toEqual([]);
+});
 
 
 // Reflow (WCAG 1.4.10): at 400 % zoom (320 px wide) and 200 % (720 × 450) no screen scrolls

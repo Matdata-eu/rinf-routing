@@ -178,6 +178,12 @@ jobs:
             code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8090/tt/prod/ogc/collections?f=json")
             echo "?f=json -> $code"; [ "$code" = 200 ]'
 
+      # The public face of the stack (#393): headers, refused paths, body limit. The staging
+      # overlay raises nginx's rate limit for the scenarios, so it is not checked here.
+      - name: Hardening checks
+        if: steps.token.outputs.present == 'true'
+        run: ssh -i ~/.ssh/staging root@${{ steps.server.outputs.ip }} 'bash -s' < deploy/check-hardening.sh http://127.0.0.1:8090 --no-rate-limit
+
       - uses: actions/setup-python@v7
         if: steps.token.outputs.present == 'true'
         with:
