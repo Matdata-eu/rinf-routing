@@ -135,3 +135,12 @@ def test_handover_cap_is_checked():
     with pytest.raises(AssertionError):
         check(from_response({"request_id": "t", "plans": [staged]}), {"max_handovers_in_any_plan": 0}, 0.1)
     check(from_response(GOOD), {"max_handovers_in_any_plan": 0}, elapsed=0.1)
+
+
+def test_failed_rules_only():
+    e_plan = {"request_id": "t", "plans": [plan(1, "E", True, 20, [seg(0, "A", "B", [GAUGE_FAIL])])]}
+    check(from_response(e_plan), {"failed_rules_only": ["wheelSetGauge"]}, elapsed=0.1)
+    with pytest.raises(AssertionError):
+        check(from_response(e_plan), {"failed_rules_only": ["energySupplySystem"]}, elapsed=0.1)
+    with pytest.raises(AssertionError):
+        check(from_response(GOOD), {"failed_rules_only": ["wheelSetGauge"]}, elapsed=0.1)
