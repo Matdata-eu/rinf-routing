@@ -25,6 +25,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   On the map the selected plan's legs get a band in the leg's colour under the level colours,
   and each handover a marker with its kind's letter (T, L, P). Until the planner computes
   staged journeys, a request that may hand over gets a staged example plan first.
+- Web: handover places on the map (#216, ADR 0015): the environment's curated facilities
+  (`GET /api/facilities`, none while the planner has no list) as filled squares and the
+  user's own as outlined ones, under "Handover places" in the Layers control. A click names the
+  place and what can happen there. While a handover place is being added on the Plan screen, a
+  map click takes the nearest operational point (`GET /api/places/nearest`). The user's places
+  now keep their position.
 - Web: "Change trains on the way" on the Plan screen (#214, ADR 0015): other trains the journey
   may use, traction change and transloading, handover at any station, and at most 0 to 4
   handovers. The user's own handover places (name, place, what can happen there) are kept in

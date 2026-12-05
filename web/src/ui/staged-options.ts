@@ -1,6 +1,7 @@
 // "Change trains on the way" on the Plan screen (#214, ADR 0015): alternative trains besides the
 // main one, the handovers the planner may use, and the user's own handover places, kept in this
 // browser and sent with the request.
+import { api } from '../api/client';
 import type { Facility, FacilityKind, Place, Train } from '../api/types';
 import { placeName } from '../api/places';
 import { FACILITY_KINDS, savedFacilities, saveFacilities } from '../state/facilities';
@@ -59,7 +60,9 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
 
   // The user's own handover places.
   let adding: { label: string; place: PlaceValue; kinds: Set<FacilityKind> } | null = null;
+  let pickOnMap: ((lon: number, lat: number) => void) | null = null;
   function facilitiesBox(): HTMLElement {
+    pickOnMap = null;
     const list = savedFacilities();
     const box = h('fieldset', { class: 'staged-fs', id: 'my-facilities' }, h('legend', { class: 'lbl' }, 'My handover places'),
       h('p', { class: 'help' }, 'Sidings or terminals you use that RINF does not list. Kept in this browser and sent with a journey that may hand over.'));
@@ -80,7 +83,13 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
     const name = h('input', { id: 'fac-name', class: 'fld', type: 'text', maxlength: '120', autocomplete: 'off' }) as HTMLInputElement;
     name.value = a.label;
     name.addEventListener('input', () => { a.label = name.value; });
-    const where = placeField({ label: 'Place', help: 'The operational point it belongs to.', value: a.place, onChange: (v) => { a.place = v; if (!a.label && v.place) { a.label = placeName(v.place); name.value = a.label; } } });
+    const chosen = (v: PlaceValue) => { a.place = v; if (!a.label && v.place) { a.label = v.place.label || placeName(v.place); name.value = a.label; } };
+    const where = placeField({ label: 'Place', help: 'The operational point it belongs to. Type a name or code, or click an operational point on the map.', value: a.place, onChange: chosen });
+    pickOnMap = (lon, lat) => {
+      where.set({ place: null, point: { lon, lat } });
+      a.place = { place: null, point: { lon, lat } };
+      api.nearest(lon, lat).then((p) => { if (adding !== a) return; where.set({ place: p }); chosen({ place: p }); }, () => undefined);
+    };
     const kindBoxes = FACILITY_KINDS.map(({ kind, label }) => {
       const c = h('input', { type: 'checkbox', id: `fac-${kind}` }) as HTMLInputElement;
       c.checked = a.kinds.has(kind);
@@ -97,7 +106,7 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
       if (problem) { err.textContent = problem; return; }
       const f: Facility = {
         label: a.label.trim(), kinds: [...a.kinds], source: 'user',
-        ...(p ? { place: { iri: p.iri }, ...(p.uopid ? { uopid: p.uopid } : {}) } : { place: { lon: a.place.point!.lon, lat: a.place.point!.lat } }),
+        ...(p ? { place: { iri: p.iri, ...(p.lon != null && p.lat != null ? { lon: p.lon, lat: p.lat } : a.place.point ?? {}) }, ...(p.uopid ? { uopid: p.uopid } : {}) } : { place: { lon: a.place.point!.lon, lat: a.place.point!.lat } }),
       };
       if (!saveFacilities([...savedFacilities(), f])) { err.textContent = 'This browser refused to store it.'; return; }
       adding = null;
@@ -113,5 +122,13 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
   }
 
   redraw();
-  return { el, redraw };
+  return {
+    el, redraw,
+    /** A map click while a handover place is being added: its nearest operational point. */
+    mapPick(lon: number, lat: number): boolean {
+      if (!pickOnMap || !el.open) return false;
+      pickOnMap(lon, lat);
+      return true;
+    },
+  };
 }
