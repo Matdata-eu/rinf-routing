@@ -32,6 +32,8 @@ export function placeField(opts: { label: string; help: string; value: PlaceValu
   let options: Place[] = [];
   let active = -1;
   let query = 0;
+  // The search for what is typed now, while it runs: Enter waits for it (a quick typist).
+  let pending: { id: number; q: string; search: Promise<Place[]> } | null = null;
 
   const close = () => {
     list.hidden = true;
@@ -62,11 +64,15 @@ export function placeField(opts: { label: string; help: string; value: PlaceValu
     }
     note.textContent = t('place.searching');
     let found: Place[];
+    const search = searchPlaces(q);
+    pending = { id: mine, q, search };
     try {
-      found = await searchPlaces(q);
+      found = await search;
     } catch {
       if (mine === query) note.textContent = t('place.searchFailed');
       return;
+    } finally {
+      if (pending?.id === mine) pending = null;
     }
     if (mine !== query) return;
     options = found;
@@ -86,6 +92,14 @@ export function placeField(opts: { label: string; help: string; value: PlaceValu
     highlight(found.length ? 0 : -1);
   });
   input.addEventListener('keydown', (ev) => {
+    // Enter before the suggestions arrive: wait for them and take the first, as if they had been
+    // there (the "no match" note says so otherwise). The form is not sent meanwhile.
+    if (ev.key === 'Enter' && list.hidden && pending && pending.id === query) {
+      ev.preventDefault();
+      const { id: mine, q, search } = pending;
+      search.then((found) => { if (mine === query && input.value === q && found.length) pick(found[0]); }, () => undefined);
+      return;
+    }
     if (list.hidden) return;
     if (ev.key === 'ArrowDown') highlight(Math.min(active + 1, options.length - 1));
     else if (ev.key === 'ArrowUp') highlight(Math.max(active - 1, 0));
