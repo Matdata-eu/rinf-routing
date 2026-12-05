@@ -14,6 +14,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
+  change traction, transload or change trains at a facility or station near the route, ranked
+  with each train's own plans; every train now gets its own tiered search.
 - Plans: segments carry their sections of line and national line numbers; a staged plan
   reports each leg with its own train and takes the worst leg's level (#211).
 - Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`

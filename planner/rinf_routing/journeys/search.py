@@ -21,10 +21,21 @@ import asyncio
 import hashlib
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
-from ..engine import Avoid, Diagnoser, Reporter, Route, Router, Snapped, Snapper
+from ..engine import (
+    Avoid,
+    Diagnoser,
+    HandoverPlace,
+    Reporter,
+    Route,
+    Router,
+    Snapped,
+    Snapper,
+    StagedSearch,
+    StagedSequence,
+)
 from ..models import (
     ConstraintCost,
     Diagnosis,
@@ -34,6 +45,7 @@ from ..models import (
     JourneyResponse,
     Leg,
     Level,
+    Place,
     PlaceRef,
     Plan,
     Train,
@@ -44,6 +56,17 @@ from . import report
 
 DEFAULT_K = 3
 _ORDER = list(Level)
+
+# (env, origin, destination, the tier-5 route's GeoJSON line, request) → the handover places
+HandoverPlaces = Callable[[str, Snapped, Snapped, dict | None, JourneyRequest], Awaitable[list[HandoverPlace]]]
+
+
+@dataclass
+class Staging:
+    """What a staged journey needs (ADR 0015): the layered search and where handovers may happen."""
+
+    search: StagedSearch
+    places: HandoverPlaces
 
 
 @dataclass
@@ -298,15 +321,99 @@ def _below(plans: Sequence[Plan], options: JourneyOptions) -> bool:
     return not any(_ORDER.index(p.level) <= accepted for p in plans)
 
 
+def staging_wanted(req: JourneyRequest) -> bool:
+    """A staged search runs with two trains or more, a handover allowed, and no via points
+    (ADR 0015). Which kinds the trains allow is the staged search's to decide."""
+    return len(req.trains) >= 2 and req.options.max_handovers > 0 and not req.via
+
+
+async def _staged_plans(
+    req: JourneyRequest,
+    snapped: Sequence[Snapped],
+    avoid: Avoid,
+    router: Router,
+    reporter: Reporter,
+    staging: Staging,
+    timings: dict[str, float],
+) -> list[Plan]:
+    """Plans with handovers: the staged search's sequences, each leg routed and reported with
+    its own train at the accepted tier (ADR 0015, #203)."""
+    origin, destination = snapped[0], snapped[1]
+    tier = accepted_tier(req.options)
+    t1 = time.perf_counter()
+    free = await router.routes(req.env, origin, destination, [], req.trains[0], 5, 1, req.date, avoid)
+    found = await staging.places(req.env, origin, destination, free[0].geometry if free else None, req)
+    timings["handover_places"] = _ms(t1)
+    t1 = time.perf_counter()
+    seqs = await staging.search.sequences(
+        req.env, origin, destination, req.trains, found, tier, req.options, req.date, avoid
+    )
+    timings["staged_search"] = _ms(t1)
+    by_key = {s.place_iri or s.ref.iri: s for s in [origin, destination, *(h.place for h in found)]}
+    trains = {t.id: t for t in req.trains}
+
+    async def plan(seq: StagedSequence) -> Plan | None:
+        legs = await asyncio.gather(
+            *(
+                router.routes(
+                    req.env, by_key[lg.origin], by_key[lg.destination], [], trains[lg.train], tier, 1, req.date, avoid
+                )
+                for lg in seq.legs
+            )
+        )
+        if not all(legs):
+            return None
+        handovers = [
+            Handover(
+                place=Place(iri=h.place, label=by_key[h.place].label),
+                kind=h.kind,
+                after_leg=h.after_leg,
+                from_train=h.from_train,
+                to_train=h.to_train,
+                facility=h.facility,
+                cost_km=h.cost_km,
+            )
+            for h in seq.handovers
+        ]
+        pairs = [(routes[0], trains[lg.train]) for routes, lg in zip(legs, seq.legs, strict=True)]
+        return await staged_plan(req.env, pairs, handovers, tier, reporter)
+
+    t1 = time.perf_counter()
+    plans = [p for p in await asyncio.gather(*(plan(s) for s in seqs)) if p is not None]
+    timings["staged_legs"] = _ms(t1)
+    return plans
+
+
 async def search(
-    req: JourneyRequest, snapper: Snapper, router: Router, reporter: Reporter, k: int = DEFAULT_K
+    req: JourneyRequest,
+    snapper: Snapper,
+    router: Router,
+    reporter: Reporter,
+    k: int = DEFAULT_K,
+    staging: Staging | None = None,
 ) -> JourneyResponse:
-    """Raises places.NotSnappable when a place is not on the routing network."""
+    """Raises places.NotSnappable when a place is not on the routing network. Each train gets
+    its own tiered search; with ``staging`` and two trains or more, plans that hand over between
+    them join the ranking (ADR 0015)."""
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     snapped, avoid = await _snap(req, snapper)
     timings["snap"] = _ms(t0)
-    plans = await _plans(req, req.trains[0], snapped, avoid, router, reporter, k, timings)
+    others: list[dict[str, float]] = [{} for _ in req.trains[1:]]
+    work = [
+        _plans(req, req.trains[0], snapped, avoid, router, reporter, k, timings),
+        *(
+            _plans(req, t, snapped, avoid, router, reporter, k, tm)
+            for t, tm in zip(req.trains[1:], others, strict=True)
+        ),
+    ]
+    if staging is not None and staging_wanted(req):
+        work.append(_staged_plans(req, snapped, avoid, router, reporter, staging, timings))
+    found = await asyncio.gather(*work)
+    plans = found[0] if len(found) == 1 else rank([p for ps in found for p in ps], req.options.max_plans)
+    for t, tm in zip(req.trains[1:], others, strict=True):
+        if "total" not in tm and tm:
+            timings[f"train_{t.id}"] = round(sum(v for key, v in tm.items() if key in ("route", "report")), 1)
     timings["total"] = _ms(t0)
     return JourneyResponse(
         request_id=str(uuid.uuid4()),

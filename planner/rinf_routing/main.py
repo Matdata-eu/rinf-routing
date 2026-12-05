@@ -15,8 +15,9 @@ from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
 from .engine.stopgap.reporter import StopgapReporter, TrainValueError
+from .engine.stopgap.staged import StopgapStagedSearch
 from .engine.tt_router import DateOutOfRange, TripleTrailRouter
-from .journeys import compare, search
+from .journeys import candidates, compare, search
 from .meta import MetaBuilder, etag
 from .models import (
     ChangeDates,
@@ -162,7 +163,7 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
     try:
-        resp = await search.search(req, *_engine())
+        resp = await search.search(req, *_engine(), staging=_staging())
         stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
         resp.datasets = await datasets.used(app.state.tt, req.env, app.state.settings.atlas_dataset, stops)
         return resp
@@ -190,6 +191,28 @@ async def journeys_compare(req: CompareRequest) -> CompareResponse:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+
+
+def _staging() -> search.Staging:
+    """The staged search (ADR 0015): one cost matrix per train, handover places near the route."""
+    snapper, router, _ = _engine()
+    tt, settings = app.state.tt, app.state.settings
+
+    async def handover_places(env, origin, destination, line, req):
+        return await candidates.candidates(
+            tt,
+            snapper,
+            env,
+            origin,
+            destination,
+            line,
+            req.options,
+            settings.handover_corridor_km,
+            day=req.date,
+            user=req.facilities,
+        )
+
+    return search.Staging(StopgapStagedSearch(tt, router, settings), handover_places)
 
 
 def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:

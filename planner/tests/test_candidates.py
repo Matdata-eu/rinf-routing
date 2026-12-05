@@ -92,3 +92,29 @@ async def test_candidates_are_snapped_and_skip_what_does_not_snap():
         (OP + "B", [L], None),
         (OP + "V", sorted([T, L]), "urn:f:v"),
     ]
+
+
+async def test_the_users_own_facilities_count_as_facilities():
+    from test_search import FakeSnapper
+
+    from rinf_routing.models import Facility, FacilityKind
+
+    seen = []
+
+    class TT:
+        async def select(self, ds, q, timeout=None):
+            if "rr:Facility" in q:
+                return []
+            seen.append(q)
+            return [{"op": OP + "Y", "x": "1", "y": "0"}]
+
+    def snapped(x):
+        return Snapped(ref=PlaceRef(iri=OP + x), vertices=[OP + x], label=x, place_iri=OP + x)
+
+    mine = Facility(label="My siding", place=PlaceRef(iri=OP + "Y"), kinds=[FacilityKind.TRANSLOADING])
+    nowhere = Facility(label="Somewhere", kinds=[FacilityKind.TRACTION_CHANGE])  # no point: left out
+    got = await cd.candidates(
+        TT(), FakeSnapper(), "prod", snapped("A"), snapped("F"), None, JourneyOptions(), 200.0, user=[mine, nowhere]
+    )
+    assert [(h.place.place_iri, sorted(h.kinds), h.facility) for h in got] == [(OP + "Y", sorted([T, L]), "My siding")]
+    assert f"<{OP}Y>" in seen[0]
