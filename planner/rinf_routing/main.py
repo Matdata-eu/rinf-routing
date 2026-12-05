@@ -29,6 +29,8 @@ from .models import (
     JourneyRequest,
     JourneyResponse,
     Meta,
+    NetworkEdge,
+    NetworkEdgeRequest,
     NetworkLevels,
     NetworkLevelsRequest,
     Place,
@@ -215,6 +217,24 @@ async def network_levels(req: NetworkLevelsRequest) -> NetworkLevels:
     except httpx.TransportError as e:
         raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
     except TripleTrailError as e:  # a query or the SHACL validation failed upstream
+        raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
+
+
+@app.post("/api/network/edge", response_model=NetworkEdge)
+async def network_edge(req: NetworkEdgeRequest) -> NetworkEdge:
+    """One edge of the Network view explained for a train (#222): its level and findings, as a
+    plan's segment over that edge shows them (docs/api.md)."""
+    _, _, reporter = _engine()
+    try:
+        out = await view.edge(app.state.tt, reporter, req.env, req.id, req.train, req.date or validity.today())
+        return NetworkEdge.model_validate(out)
+    except view.NoSuchEdge as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except (TrainError, TrainValueError) as e:
+        raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
+    except httpx.TransportError as e:
+        raise HTTPException(status_code=503, detail="TripleTrail is unreachable") from e
+    except TripleTrailError as e:
         raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
 

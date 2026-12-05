@@ -15,6 +15,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `POST /api/network/edge` (#222): one edge of the Network view with its level and findings for
+  a train, as a plan's segment over it shows them.
 - `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
   edge with the train's level (A to E) on its track, for the Network view.
 - `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and

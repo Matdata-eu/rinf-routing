@@ -5,6 +5,7 @@ Runs only when RR_TEST_TRIPLETRAIL_URL is set, with the datasets of test_network
 
 from pathlib import Path
 
+import pytest
 from test_router_tripletrail import DS, ERA, FX, G1435, pytestmark, tt  # noqa: F401
 
 from rinf_routing.engine.tt_router import TripleTrailRouter
@@ -56,3 +57,32 @@ async def test_without_a_train_edges_have_no_level(tt):  # noqa: F811
     out = await view.levels(tt, DS, None, BOX, "2026-12-05", limit=3)
     assert out["truncated"] and len(out["features"]) == 3
     assert {f["properties"]["level"] for f in out["features"]} == {None}
+
+
+async def test_an_edge_explains_its_level_as_a_plan_over_it_does(tt):  # noqa: F811
+    from rinf_routing.engine.snapper import NetworkSnapper
+    from rinf_routing.engine.stopgap.reporter import StopgapReporter
+    from rinf_routing.journeys import report
+    from rinf_routing.models import PlaceRef
+
+    reporter = StopgapReporter(tt, RULES.read_text())
+    train = electric_1435()
+    out = await view.edge(tt, reporter, DS, FX + "track-B-F", train, "2026-12-05")
+    assert (out["level"], out["track"]) == ("E", FX + "track-B-F")
+    assert any(f.key == "wheelSetGauge" and f.result == "fail" for f in out["findings"])
+
+    snapper = NetworkSnapper(tt)
+    a, f = await snapper.snap(DS, PlaceRef(iri=FX + "op-A")), await snapper.snap(DS, PlaceRef(iri=FX + "op-F"))
+    route = (await TripleTrailRouter(tt, RULES.read_text()).routes(DS, a, f, [], train, tier=5, k=1, date=None))[0]
+    segs = report.segments(route, await reporter.report(DS, route, train))
+    seg = next(s for s in segs if FX + "track-B-F" in s.elements)
+    assert seg.level == out["level"] and seg.findings == out["findings"]
+
+    lvl = await view.edge(tt, reporter, DS, FX + "track-A-B", train, "2026-12-05")
+    # The map's A: every rule the tiers check passes. The plan's segment is B: rules the train
+    # has no value for are not checked, which only the Reporter says (docs/api.md).
+    assert lvl["level"] == "B" and {f.result for f in lvl["findings"]} <= {"not_checked", "unknown"}
+    with pytest.raises(view.NoSuchEdge):
+        await view.edge(tt, reporter, DS, FX + "track-C-X", train, "2026-12-05")  # valid from 2099
+    with pytest.raises(view.NoSuchEdge):
+        await view.edge(tt, reporter, DS, "no such edge", train, "2026-12-05")

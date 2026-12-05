@@ -1586,6 +1586,97 @@
     "title": "Mitigation",
     "type": "string"
    },
+   "NetworkEdge": {
+    "additionalProperties": false,
+    "properties": {
+     "findings": {
+      "description": "The issues, as a plan's segment shows them (fail, unknown, not checked)",
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Level"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The level of a plan's segment over this edge alone; none without a track"
+     },
+     "track": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The RINF track behind the edge",
+      "title": "Track"
+     }
+    },
+    "required": [
+     "id",
+     "level",
+     "findings"
+    ],
+    "title": "NetworkEdge",
+    "type": "object"
+   },
+   "NetworkEdgeRequest": {
+    "additionalProperties": false,
+    "description": "One edge of the Network view, explained for a train (#222).",
+    "properties": {
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date (YYYY-MM-DD) of the network; empty means today",
+      "title": "Date"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "id": {
+      "description": "The edge's id: EdgeFeature.id from POST /api/network/levels",
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+     },
+     "train": {
+      "$ref": "#/components/schemas/Train"
+     }
+    },
+    "required": [
+     "id",
+     "train"
+    ],
+    "title": "NetworkEdgeRequest",
+    "type": "object"
+   },
    "NetworkLevel": {
     "enum": [
      "micro",
@@ -3019,6 +3110,45 @@
      }
     },
     "summary": "Meta"
+   }
+  },
+  "/api/network/edge": {
+   "post": {
+    "description": "One edge of the Network view explained for a train (#222): its level and findings, as a\nplan's segment over that edge shows them (docs/api.md).",
+    "operationId": "network_edge_api_network_edge_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NetworkEdgeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkEdge"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Network Edge"
    }
   },
   "/api/network/levels": {
