@@ -585,6 +585,36 @@ class ChangeDates(_Model):
     dates: list[ChangeDate]
 
 
+class NetworkEdgeRequest(_Model):
+    """One edge of the Network view, explained for a train (#222)."""
+
+    env: Literal["prod", "uat"] = Field(default="prod", description="RINF environment (ADR 0011)")
+    date: str | None = Field(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="ISO date (YYYY-MM-DD) of the network; empty means today",
+    )
+
+    @field_validator("date")
+    @classmethod
+    def _real_date(cls, v: str | None) -> str | None:
+        if v is not None:
+            date_type.fromisoformat(v)
+        return v
+
+    id: str = Field(min_length=1, description="The edge's id: EdgeFeature.id from POST /api/network/levels")
+    train: Train
+
+
+class NetworkEdge(_Model):
+    id: str
+    level: Level | None = Field(description="The level of a plan's segment over this edge alone; none without a track")
+    track: str | None = Field(default=None, description="The RINF track behind the edge")
+    findings: list[Finding] = Field(
+        description="The issues, as a plan's segment shows them (fail, unknown, not checked)"
+    )
+
+
 class DatasetList(_Model):
     env: str
     network_built_at: str | None = None
@@ -633,6 +663,7 @@ class RuleInfo(_Model):
     scope: str | None = None
     mitigation: list[Mitigation] = Field(default_factory=list)
     help: str | None = None
+    order: int | None = Field(default=None, description="rr:order: position in the vehicle editor, lowest first")
     vehicle: list[VehicleParam] = Field(
         default_factory=list, description="The vehicle values the rule reads; empty: no vehicle input"
     )

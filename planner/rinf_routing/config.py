@@ -36,6 +36,8 @@ class Settings:
     cost_traction_change_km: float = field(default_factory=lambda: float(_env("RR_COST_TRACTION_CHANGE_KM", "50")))
     cost_transloading_km: float = field(default_factory=lambda: float(_env("RR_COST_TRANSLOADING_KM", "300")))
     cost_change_of_trains_km: float = field(default_factory=lambda: float(_env("RR_COST_CHANGE_OF_TRAINS_KM", "20")))
+    # Handover candidates for staged journeys lie within this distance of the tier-5 route (ADR 0015).
+    handover_corridor_km: float = field(default_factory=lambda: float(_env("RR_HANDOVER_CORRIDOR_KM", "200")))
     request_timeout_s: float = field(default_factory=lambda: float(_env("RR_TIMEOUT_S", "30")))
 
     def describe_url(self, env: str) -> str | None:

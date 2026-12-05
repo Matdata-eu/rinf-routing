@@ -77,7 +77,7 @@ ALL_VEHICLES_FULL = {  # rr:scope AllVehicles, TailVehicle and WholeTrain: every
     "eddyCurrentBrake": [RR + "BrakeNotFitted"],
     "magneticBrake": [RR + "BrakeNotFitted"],
     "massPerMetre": 5.0,
-    "fireCategory": [RR + "FireCategoryB"],
+    "fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"],
 }
 CAB_FULL = {  # rr:scope LeadingCab: the locomotives
     "etcsLevel": [ETCS_L1],

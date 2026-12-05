@@ -3,6 +3,8 @@
 import type { Facility, FacilityKind } from '../api/types';
 
 const KEY = 'rr.facilities';
+/** Fired on window when the list changes, so the map layer can follow. */
+export const CHANGED = 'rr-facilities';
 export const FACILITY_KINDS: { kind: FacilityKind; label: string }[] = [
   { kind: 'traction_change', label: 'Traction change' },
   { kind: 'transloading', label: 'Transloading' },
@@ -22,6 +24,7 @@ export function savedFacilities(): Facility[] {
 export function saveFacilities(list: Facility[]): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(list));
+    dispatchEvent(new Event(CHANGED));
     return true;
   } catch {
     return false;

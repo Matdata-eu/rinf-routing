@@ -56,8 +56,9 @@ ROUTING_DATASET = "routing"
 # (edges, rule data, derived facts, networks), so the next refresh after a deploy rebuilds
 # a network that was built by the previous code even if the RINF data did not change (#171).
 # 2: #174 rr:unknownValue left out of the rule data; 3: #170 edge geometries;
-# 4: #175 ETCS and radio rule data; 5: #205 facilities; 6: #225 curated LHS
-SCHEMA_VERSION = 6
+# 4: #175 ETCS and radio rule data; 5: #205 facilities;
+# 6: #193 vehicle paths aligned with RINF Atlas; 7: #225 curated LHS
+SCHEMA_VERSION = 7
 
 
 @dataclass

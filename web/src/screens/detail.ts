@@ -9,6 +9,7 @@ import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import { findingLevel, hm, km, NETWORK, placeOf, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
+import { driverCoverPanel } from '../ui/driver-cover';
 import { dayText } from '../ui/date-field';
 import { printSheet } from '../ui/print-sheet';
 import { download, exportName, planCsv, planGeoJson } from '../state/plan-export';
@@ -204,7 +205,8 @@ export const detailScreen: ScreenDef = {
       head.append(h('div', { class: 'row exports', role: 'group', 'aria-label': 'Take this plan out' }, printBtn, csvBtn, geoBtn));
 
       const data = dataPanel(plan, res, req);
-      const tabs = tablist([[`Findings (${nFindings})`, findings], ['Data and coverage', data]]);
+      const drivers = driverCoverPanel(plan, req, { onDriversScreen: () => store.set({ screen: 'drivers' }) });
+      const tabs = tablist([[`Findings (${nFindings})`, findings], ['Data and coverage', data], ['Drivers', drivers]]);
       body.replaceChildren(head, tabs);
 
       // The strip along the route, under the map.

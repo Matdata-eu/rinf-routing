@@ -273,6 +273,15 @@ cost from `RR_COST_*_KM`. The search keeps the cheapest sequence for each handov
 each set of handover places. A sequence alternates one matrix hop and one handover, because a
 matrix entry is already a shortest path. The Router then fetches each leg in full.
 
+The handover places come from `journeys/candidates.py` (#204):
+
+- the curated facilities that the build matched into `net-{env}` (#205);
+- with `handover_at_stations` on, stations, freight terminals, shunting yards, technical change points and border points, for a traction change;
+- stations, for a change of trains;
+- the frontier places of the no-route diagnosis.
+
+They must lie within `RR_HANDOVER_CORRIDOR_KM` (200) of the tier-5 route, after that route is simplified to about 5 km. The list is capped at 40, ranked frontier first, then facilities, border points, freight terminals and stations, and nearest first within each group.
+
 ## Workstreams for parallel builders
 
 To keep three builders from colliding, issues are cut along these lanes. A PR stays inside one

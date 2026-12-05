@@ -219,6 +219,51 @@ def test_max_speed_is_an_input_the_slowest_vehicle_sets():
     assert _by_key(combine(shipped, entered))["maxSpeed"].value == 80
 
 
+def _t(id: str, *groups: tuple[str, str, int]) -> Train:
+    """A train from (vehicle, kind, count) groups, front to back."""
+    ids = list(dict.fromkeys(v for v, _, _ in groups))
+    return Train.model_validate(
+        {
+            "id": id,
+            "label": id,
+            "vehicles": [{"id": v, "label": v} for v in ids],
+            "groups": [{"vehicle": v, "kind": k, "count": n} for v, k, n in groups],
+        }
+    )
+
+
+def test_handover_kinds_from_the_groups():
+    """#210, ADR 0015: same load behind other traction, another load, or no load at all."""
+    from rinf_routing.models import HandoverKind
+    from rinf_routing.train import classify
+
+    broad = _t("broad", ("m62", "traction", 1), ("hopper-1520", "load", 20))
+    std_loco = _t("std-loco", ("class66", "traction", 1), ("hopper-1520", "load", 20))
+    std = _t("std", ("class66", "traction", 1), ("hopper-1435", "load", 20))
+    assert classify(broad, std_loco) is HandoverKind.TRACTION_CHANGE
+    assert classify(broad, std) is HandoverKind.TRANSLOADING
+    assert classify(broad, _t("x", ("m62", "traction", 1), ("hopper-1520", "load", 10))) is HandoverKind.TRANSLOADING
+    # the order of the load counts: other wagons in another order are another load
+    mixed = _t("m", ("m62", "traction", 1), ("a", "load", 5), ("b", "load", 5))
+    assert classify(mixed, _t("n", ("class66", "traction", 1), ("b", "load", 5), ("a", "load", 5))) is (
+        HandoverKind.TRANSLOADING
+    )
+    # 10 + 10 wagons are the same load as 20; a second locomotive is other traction
+    split = _t("split", ("class66", "traction", 1), ("hopper-1520", "load", 10), ("hopper-1520", "load", 10))
+    assert classify(broad, split) is HandoverKind.TRACTION_CHANGE
+    double = _t("double", ("m62", "traction", 2), ("hopper-1520", "load", 20))
+    assert classify(broad, double) is HandoverKind.TRACTION_CHANGE
+    # nothing changes
+    assert classify(broad, broad) is None
+    assert classify(broad, _t("same", ("m62", "traction", 1), ("hopper-1520", "load", 20))) is None
+    # passenger trains (no load groups) change trains; a light engine onto a loaded train is transloading
+    assert (
+        classify(_t("ice", ("ice", "traction", 1)), _t("tgv", ("tgv", "traction", 1))) is HandoverKind.CHANGE_OF_TRAINS
+    )
+    assert classify(_t("ice", ("ice", "traction", 1)), _t("ice", ("ice", "traction", 1))) is None
+    assert classify(_t("light", ("m62", "traction", 1)), broad) is HandoverKind.TRANSLOADING
+
+
 GAUGING = """
 PREFIX compat: <http://w3id.org/tripletrail/compat#>
 PREFIX sh: <http://www.w3.org/ns/shacl#>

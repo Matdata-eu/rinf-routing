@@ -7,6 +7,7 @@ import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { isDark, onThemeChange } from '../state/theme';
 import { h } from '../ui/dom';
+import { FACILITY_LAYER, facilitiesOnMap, facilityLayer, facilitySource } from './facilities-layer';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -33,6 +34,7 @@ export const TOGGLES: Toggle[] = [
   { id: 'rinf', label: 'RINF network', layers: ['rinf-sol', 'rinf-op'], visible: true },
   { id: 'orm', label: 'OpenRailwayMap', layers: ['orm'], visible: false },
   { id: 'osm', label: 'OpenStreetMap', layers: ['osm'], visible: true },
+  { id: 'facilities', label: 'Handover places', layers: [FACILITY_LAYER], visible: true },
 ];
 const shown = (id: string) => (TOGGLES.find((t) => t.id === id)!.visible ? ('visible' as const) : ('none' as const));
 
@@ -80,6 +82,7 @@ export function createMap(container: HTMLElement): RRMap {
           maxzoom: 14,
           attribution: 'RINF &copy; <a href="https://www.era.europa.eu/">ERA</a>, served by <a href="https://github.com/Matdata-eu/tripletrail">TripleTrail</a>',
         },
+        facilities: facilitySource,
       },
       layers: [
         { id: 'osm', type: 'raster', source: 'osm', paint: t.osm, layout: { visibility: shown('osm') } },
@@ -98,6 +101,7 @@ export function createMap(container: HTMLElement): RRMap {
             'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 12, 1.5],
           },
         },
+        facilityLayer(shown('facilities')),
       ],
     },
     center: [10, 50],
@@ -117,11 +121,13 @@ export function createMap(container: HTMLElement): RRMap {
     whenStyle(map, apply);
   });
   let env = '';
+  const facilities = facilitiesOnMap(map);
   return Object.assign(map, {
-    /** Points the RINF network layers at another environment's TripleTrail dataset. */
+    /** Points the RINF network layers and the handover places at another environment. */
     setEnv(next: string) {
       if (next === env) return;
       env = next;
+      facilities.setEnv(env);
       const apply = () => (map.getSource('rinf') as maplibregl.VectorTileSource).setTiles([env ? networkTilesUrl(env) : NO_TILES]);
       whenStyle(map, apply);
     },

@@ -40,6 +40,7 @@ A rule is a `compat:Rule` (TripleTrail's vocabulary: `compat:vehiclePath`, `comp
 | `sh:message` | English, one per language | Sentence when both values exist |
 | `rr:valueAlias` | optional | `[ rr:value <vehicle value> ; rr:sameAs <track value> ]`: a vehicle value that stands for a track value (ERATV's axle counters, RINF's wheel detector); the evaluator and the TripleTrail profile compare both |
 | `rr:unknownValue` | optional | A track value that says nothing (a curve radius of 0): dropped, so the track is unknown; left out of TripleTrail's rule data |
+| `rr:order` | optional | Position in the vehicle editor, lowest first; `GET /api/meta` and RINF Atlas list the rules in this order |
 | `rr:messageWhenMissing` | English, one per language | Sentence when the infrastructure has no value |
 
 ### Scopes
@@ -185,16 +186,6 @@ says a track value another way: a track that declares the parameter not applicab
 require red tail lights. Only the planner's evaluator reads it; TripleTrail lets such a track
 pass as if it had no value, which gives the same route.
 
-### Inputs
-
-`rule:maxSpeed a rr:Input` is a train characteristic that is not checked on its own: the train's
-maximum speed (km/h), the lowest of its vehicles' (`rr:combineBy rr:Min`) or entered for the
-train. The `compat:selectBy` sub-rules of `lineCategory`, `axleLoad` and `massPerMetre` name it
-with `rr:key "maxSpeed"`, so only the load capabilities at a speed of at least the train's
-apply (a capability without a speed applies at any speed). Without a maximum speed every load
-capability applies. An input is not a `compat:Rule`, so TripleTrail does not compile it; the
-vehicle profile writes its value under its `compat:vehiclePath` for the sub-rules to read.
-
 ### Options the vehicle picks
 
 Some track values say how the track allows a piece of equipment ("magnetic brake allowed only
@@ -211,9 +202,13 @@ The train carries the `rr:choice` of each vehicle in scope (`rr:combineBy rr:Uni
 choice must suit the track: a track passes when its values are among the `rr:matches` of each,
 is unknown when some are only among the `rr:maybe` values ("allowed under conditions"), and
 fails otherwise. `rr:anyTrack true` accepts every track. For TripleTrail the train profile writes
-the matches and maybe values at the rule's `compat:vehiclePath` (`rr:magneticBrakeUse`, ...) and
+the matches and maybe values at the rule's `compat:vehiclePath` (`era:hasMagneticBrake`, ...) and
 nothing for an any-track choice, so `compat:constraint sh:in` filters the same tracks out; a
-maybe passes there, as unknown does. Findings show a choice by its label.
+maybe passes there, as unknown does. Findings show a choice by its label. The vehicle paths are
+ERA's vehicle type properties where ERA has one, and `rr:pathValue` on each option gives the
+value a vehicle type states there (`era:hasMagneticBrake true`), so that RINF Atlas, which stores
+that value, maps it to the option. The fire category options are ERATV's own concepts
+(`rolling-stock-fire/eratv/20` for B).
 
 A vehicle without the system at all picks the rule's `rr:withoutValue`, labelled by
 `rr:withoutLabel` ("No ETCS installed", `etcs-levels/10`, level N). The evaluator and the train
@@ -277,7 +272,13 @@ maximum speed (km/h), the lowest of its vehicles' (`rr:combineBy rr:Min`) or ent
 train. The `compat:selectBy` sub-rules of `lineCategory`, `axleLoad` and `massPerMetre` name it
 with `rr:key "maxSpeed"`, so only the load capabilities at a speed of at least the train's
 apply (a capability without a speed applies at any speed). Without a maximum speed every load
-capability applies. `rule:pantographSpacing` is an input too: the shortest distance between raised
+capability applies. These sub-rules, and that of `raisedPantographs`, carry `rr:capPath
+era:maximumPermittedSpeed`: the speed they select by is the lower of the train's and the
+track's, since a train never runs faster than the track allows (as RINF Atlas does). Only the
+planner's evaluator caps; the TripleTrail rule graphs leave capped `compat:selectBy` sub-rules
+out, so the filter compares every record and lets a track pass that the evaluator then checks.
+An input is not a `compat:Rule`, so TripleTrail does not compile it; the vehicle profile writes
+its value under its `compat:vehiclePath` for the sub-rules to read. `rule:pantographSpacing` is an input too: the shortest distance between raised
 pantographs (m), within a unit or between the centres of units with one raised each
 (`rr:combineBy rr:PantographSpacing`).
 

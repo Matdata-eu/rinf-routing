@@ -586,7 +586,10 @@ class Evaluator:
             if not checked:
                 return Outcome(NOT_CHECKED, [])
             shown += [v for o in checked for v in o.edge]
-            sel = [self._rule(s, data, rec, values, sub_key(s)).result for s in selects]
+            sel = [
+                self._rule(s, data, rec, self._capped(s, data, focus, values, sub_key(s)), sub_key(s)).result
+                for s in selects
+            ]
             if FAIL in sel:
                 continue  # the record does not apply to this train (a lower speed)
             results.append(max((o.result for o in checked), key=_WORST.index))
@@ -598,6 +601,20 @@ class Evaluator:
             return Outcome(FAIL, shown)  # records, none at the train's speed
         pick = min if kind == "hasValue" else max
         return Outcome(pick(results, key=_WORST.index), shown)
+
+    def _capped(self, sub, data, focus, values, key):
+        """rr:capPath on a compat:selectBy: the train value it selects records by is capped at the
+        track's value at that path (a train never runs faster than the track allows)."""
+        cap_node = self.g.value(sub, RR.capPath)
+        cv = values.get(key) if key else None
+        if cap_node is None or cv is None:
+            return values
+        caps = [n for o in data.objects(focus, shacl_path(self.g, cap_node)) if (n := _num(_py(o))) is not None]
+        own = [n for v in _list(cv.value) if (n := _num(v)) is not None]
+        if not caps or not own:
+            return values
+        capped = min(min(own), min(caps))
+        return {**values, key: cv.model_copy(update={"value": capped})}
 
 
 def _key(v: Any) -> tuple:

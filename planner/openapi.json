@@ -2118,6 +2118,97 @@
     "title": "Mitigation",
     "type": "string"
    },
+   "NetworkEdge": {
+    "additionalProperties": false,
+    "properties": {
+     "findings": {
+      "description": "The issues, as a plan's segment shows them (fail, unknown, not checked)",
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "level": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Level"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The level of a plan's segment over this edge alone; none without a track"
+     },
+     "track": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The RINF track behind the edge",
+      "title": "Track"
+     }
+    },
+    "required": [
+     "id",
+     "level",
+     "findings"
+    ],
+    "title": "NetworkEdge",
+    "type": "object"
+   },
+   "NetworkEdgeRequest": {
+    "additionalProperties": false,
+    "description": "One edge of the Network view, explained for a train (#222).",
+    "properties": {
+     "date": {
+      "anyOf": [
+       {
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "ISO date (YYYY-MM-DD) of the network; empty means today",
+      "title": "Date"
+     },
+     "env": {
+      "default": "prod",
+      "description": "RINF environment (ADR 0011)",
+      "enum": [
+       "prod",
+       "uat"
+      ],
+      "title": "Env",
+      "type": "string"
+     },
+     "id": {
+      "description": "The edge's id: EdgeFeature.id from POST /api/network/levels",
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+     },
+     "train": {
+      "$ref": "#/components/schemas/Train"
+     }
+    },
+    "required": [
+     "id",
+     "train"
+    ],
+    "title": "NetworkEdgeRequest",
+    "type": "object"
+   },
    "NetworkLevel": {
     "enum": [
      "micro",
@@ -2658,6 +2749,18 @@
       },
       "title": "Mitigation",
       "type": "array"
+     },
+     "order": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "rr:order: position in the vehicle editor, lowest first",
+      "title": "Order"
      },
      "scope": {
       "anyOf": [
@@ -3495,7 +3598,7 @@
   },
   "/api/drivers/cover": {
    "post": {
-    "description": "Which drivers can take which part of a plan (ADR 0016). Never log or store the body. Not built yet.",
+    "description": "Which drivers can take which part of a plan (ADR 0016, #233). Driver records are personal\ndata: the body is never logged, stored or cached, and no error names a driver.",
     "operationId": "drivers_cover_api_drivers_cover_post",
     "requestBody": {
      "content": {
@@ -3793,7 +3896,7 @@
   },
   "/api/facilities": {
    "get": {
-    "description": "Curated facilities matched to the environment's operational points (ADR 0015). Not built yet.",
+    "description": "Curated facilities matched to the environment's operational points by the last network\nbuild (ADR 0015, docs/api.md).",
     "operationId": "list_facilities_api_facilities_get",
     "parameters": [
      {
@@ -3988,6 +4091,45 @@
      }
     },
     "summary": "Meta"
+   }
+  },
+  "/api/network/edge": {
+   "post": {
+    "description": "One edge of the Network view explained for a train (#222): its level and findings, as a\nplan's segment over that edge shows them (docs/api.md).",
+    "operationId": "network_edge_api_network_edge_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NetworkEdgeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkEdge"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Network Edge"
    }
   },
   "/api/network/levels": {

@@ -7,17 +7,17 @@ cases:
     why: the tunnel requires category A and the train is category B
     track: |
       <urn:tun> a era:Tunnel ; era:isPartOf <urn:track> ; era:rollingStockFireCategory <http://data.europa.eu/949/concepts/rolling-stock-fire/10> . <urn:track> era:trackId "1" .
-    train: {"fireCategory": ["http://w3id.org/rinf-routing/ns#FireCategoryB"]}
+    train: {"fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"]}
   - expect: fail
     why: the tunnel requires category B and the train is category A
     track: |
       <urn:tun> a era:Tunnel ; era:isPartOf <urn:track> ; era:rollingStockFireCategory <http://data.europa.eu/949/concepts/rolling-stock-fire/20> . <urn:track> era:trackId "1" .
-    train: {"fireCategory": ["http://w3id.org/rinf-routing/ns#FireCategoryA"]}
+    train: {"fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/10"]}
   - expect: unknown
     why: the tunnel has no fire category
     track: |
       <urn:tun> a era:Tunnel ; era:isPartOf <urn:track> . <urn:track> era:trackId "1" .
-    train: {"fireCategory": ["http://w3id.org/rinf-routing/ns#FireCategoryA"]}
+    train: {"fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/10"]}
   - expect: not_checked
     why: the train has no value
     track: |
@@ -27,19 +27,19 @@ cases:
     why: a track without a tunnel
     track: |
       <urn:track> era:trackId "1" .
-    train: {"fireCategory": ["http://w3id.org/rinf-routing/ns#FireCategoryNone"]}
+    train: {"fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/no-category-acceptable-in-unnels-shorter-then-1km"]}
   - expect: pass
     why: the tunnel declares the category not applicable
     track: |
       <urn:tun> a era:Tunnel ; era:isPartOf <urn:track> ; era:notApplicable era:rollingStockFireCategory . <urn:track> era:trackId "1" .
-    train: {"fireCategory": ["http://w3id.org/rinf-routing/ns#FireCategoryNone"]}
+    train: {"fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/no-category-acceptable-in-unnels-shorter-then-1km"]}
   - expect: fail
     why: one of two tunnels, linked the other way round, requires category B
     track: |
       <urn:track> era:hasPart <urn:t1>, <urn:t2> . <urn:t1> a era:Tunnel ; era:rollingStockFireCategory <http://data.europa.eu/949/concepts/rolling-stock-fire/30> . <urn:t2> a era:Tunnel ; era:rollingStockFireCategory <http://data.europa.eu/949/concepts/rolling-stock-fire/20> .
-    train: {"fireCategory": ["http://w3id.org/rinf-routing/ns#FireCategoryA"]}
+    train: {"fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/10"]}
   - expect: pass
     why: a part of the track that is not a tunnel (a platform) does not count
     track: |
       <urn:track> era:hasPart <urn:p> . <urn:p> a era:Platform ; era:platformId "1" .
-    train: {"fireCategory": ["http://w3id.org/rinf-routing/ns#FireCategoryA"]}
+    train: {"fireCategory": ["http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/10"]}
