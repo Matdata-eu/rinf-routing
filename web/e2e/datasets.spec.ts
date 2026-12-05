@@ -52,7 +52,7 @@ test('datasets dialog: sort, filter and close with the keyboard', async ({ page 
 test('datasets dialog: a failure says so and can be retried', async ({ page }) => {
   let n = 0;
   const { dialog } = await open(page, () => (n++ === 0 ? { status: 500 } : { status: 200, json: DATASETS }));
-  await expect(dialog.getByRole('alert')).toContainText('The datasets could not be loaded (error 500).');
+  await expect(dialog.getByRole('alert')).toContainText('The planner failed to list the datasets (error 500).');
   await dialog.getByRole('button', { name: 'Try again' }).click();
   await expect(dialog.getByRole('row')).toHaveCount(7);
 });

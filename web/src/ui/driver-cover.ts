@@ -1,10 +1,11 @@
 // Driver cover on Plan detail (#236, ADR 0016): which of my drivers can take which stretch of
 // each leg, the smallest cover with its driver changes, and the stretches no driver can take.
 // Drivers leave the browser only when the user asks for the check (POST /api/drivers/cover).
-import { api, getEnv, PlannerError, type CoverResponse, type JourneyRequest, type LegCover, type Plan, type Stretch } from '../api/client';
+import { api, getEnv, type CoverResponse, type JourneyRequest, type LegCover, type Plan, type Stretch } from '../api/client';
 import { forPlanner, savedDrivers, type SavedDriver } from '../state/drivers';
 import { displayName } from '../state/journey';
 import { h } from './dom';
+import { problemBox, problemOf } from './problem';
 import { km } from './plan-text';
 
 type Reason = 'route_knowledge' | 'vehicle' | 'system' | 'language' | 'category' | 'expired';
@@ -52,8 +53,9 @@ export function driverCoverPanel(plan: Plan, req: JourneyRequest, opts: { onDriv
       if (mine === n) out.replaceChildren(...result(res, drivers));
     } catch (e) {
       if (mine !== n) return;
-      const st = e instanceof PlannerError ? e.status : 0;
-      out.replaceChildren(h('p', { class: 'note err-box', role: 'alert' }, st === 404 || st === 501 ? 'The planner cannot check drivers yet.' : `The check failed (${st ? `error ${st}` : 'the planner cannot be reached'}).`));
+      // Never the request: it holds the drivers (ADR 0016).
+      const p = problemOf(e, { doing: 'check who can drive this plan', notYet: 'The planner cannot check drivers yet.', status: { 404: 'The planner cannot check drivers yet.', 422: 'The planner did not accept these drivers: export them and check the file.' } });
+      if (p) out.replaceChildren(problemBox(p, () => run.click()));
     } finally {
       run.disabled = false;
     }

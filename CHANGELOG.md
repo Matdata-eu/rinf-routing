@@ -34,6 +34,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
   search; further trains are reported along the main train's candidate routes, and the response
   names them in `trains_not_searched` (#260).
+- Web: error, empty and loading states (#258, `docs/states.md`). Every screen words planner
+  problems the same way: offline, not reachable, rate limited (429, with the wait the planner
+  asks), busy (503), not built yet (501), too slow, failed, or refused, with "Try again" where it
+  helps and never the raw error or the request. Finding routes, comparing trains and checking the
+  network show how long they take and can be cancelled. A note at the top says when the browser is
+  offline and what still works.
 - Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
   change traction, transload or change trains at a facility or station near the route, ranked
   with each train's own plans; every train now gets its own tiered search.
