@@ -121,6 +121,13 @@ Measured on PROD with Antwerp to Milan for five trains, then Oslo to Bergen for 
 process (one worker) peaked at 340 MB and ended at 290 MB. Without the bounds it reached 614 MB.
 With `RR_WORKERS=4`, plan on about 1.4 GB for the planner.
 
+Because the cache belongs to each worker, a journey is fast only on a worker that has already
+reported it. After a restart or a rebuild, the first long journey on each worker costs what it
+did without the cache (Antwerp to Milan: about 4 s of server time on staging, #371). A timed test
+of steady state must therefore warm every worker first: send at least `RR_WORKERS` untimed
+requests, each on a new connection, because uvicorn's workers share one listening socket and a
+reused connection stays on one worker.
+
 ## Load test
 
 `tests/load/` holds a Locust script for the planner (#323). Each simulated user waits 1 to 3 s
