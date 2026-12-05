@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: current limitation is not applicable to a train with own traction on a track without
+  a contact line, like the other contact line rules, and a maximum train current of 0 A counts
+  as no value (rinf-atlas#159). Network schema 11.
 - Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
   longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
   require them (rinf-atlas#158). Network schema 9.
