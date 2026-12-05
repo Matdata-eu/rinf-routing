@@ -82,15 +82,18 @@ test('compare: the planner busy (503), then cancelled', async ({ page }) => {
 
 test('network view: rate limited, then cancelled while checking', async ({ page }) => {
   await mockPlanner(page);
-  let n = 0;
+  // Rate limited until the test retries: the map can settle late and ask again on its own
+  // (moveend), which must not take the alert away before the click.
+  let limited = true;
   await page.route((u) => u.pathname === '/api/network/levels', async (r) => {
-    if (n++ === 0) return r.fulfill({ status: 429, json: {} });
+    if (limited) return r.fulfill({ status: 429, json: {} });
     await new Promise((res) => setTimeout(res, 5000));
     return r.fulfill({ json: LEVELS }).catch(() => undefined);
   });
   await page.goto('/#screen=network&env=uat');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('The planner is getting more requests than it can take. Try again in a minute.');
+  limited = false;
   await alert.getByRole('button', { name: 'Try again' }).click();
   await page.locator('.busy').filter({ hasText: 'Checking the network in view' }).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Checking the network cancelled.')).toBeVisible();
