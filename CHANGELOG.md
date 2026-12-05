@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
+  the deployed code from the synced data (`GET /readyz?fresh=true`, new `up_to_date`). Run
+  47510394132 tested while net-prod was still the schema 7 build: Oslo S to Bergen took 54 s or
+  timed out and Antwerp to Milan missed the Swiss border links (#299, #269).
 - Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
   them and takes the first match (or says there is none) instead of doing nothing.
 - Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
