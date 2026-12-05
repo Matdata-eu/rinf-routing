@@ -73,7 +73,8 @@ ROUTING_DATASET = "routing"
 # 20: #316 declared emergency stopping distance (rr:declaredFrom) in the rules graph;
 # 21: #349 braked mass inputs and rr:BrakedMassPercentage in the rules graph
 # 22: #349 redesign: entered stopping distance inputs replace the braked mass ones
-SCHEMA_VERSION = 22
+# 23: rinf-atlas#215 cant deficiency, rail inclination and siding vertical radius rule data
+SCHEMA_VERSION = 23
 
 
 @dataclass

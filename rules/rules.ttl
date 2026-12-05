@@ -124,6 +124,99 @@ rule:minimumHorizontalRadius a compat:Rule ;
     sh:message "The track's curves go down to {edge} m and the train needs at least {vehicle} m, set by {setBy}."@en ;
     rr:messageWhenMissing "RINF has no minimum horizontal curve radius for this track."@en .
 
+# Track geometry of TSI OPE Appendix D1 (rinf-atlas#215).
+# RINF 1.1.1.1.4.2 is the cant deficiency the line's speeds were set for; ERATV 4.6.4 the cant
+# deficiency the vehicle was assessed for, with its maximum speed. A train assessed for less runs
+# slower than the line speed in curves: an operational limit. RINF has no curve radius or cant,
+# so the speed it allows cannot be computed here.
+rule:cantDeficiency a compat:Rule ;
+    rdfs:label "Cant deficiency"@en ;
+    rdfs:comment "The train was assessed for at least the cant deficiency the track's speeds were set for (mm), TSI OPE Appendix D1."@en ;
+    rr:key "cantDeficiency" ;
+    rr:order 126 ;
+    rr:paramGroup "Speed and braking"@en ;
+    rr:unit "mm" ;
+    rr:datatype xsd:integer ;
+    rr:group "speed" ;
+    compat:vehiclePath ( era:vehicleTypeMaximumSpeedAndCantDeficiency era:vehicleTypeMaximumCantDeficiency ) ;
+    compat:edgePath era:cantDeficiency ;
+    compat:constraint sh:maxInclusive ;
+    # 12,638 running tracks on PROD state 0 mm, which says nothing about the line's speeds
+    rr:unknownValue 0 ;
+    rr:category rr:Operational ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:ReplanTrain ;
+    sh:message "The track's speeds are set for a cant deficiency of {edge} mm and the train is assessed for {vehicle} mm, set by {setBy}: it runs below the line speed in curves."@en ;
+    rr:messageWhenMissing "RINF has no cant deficiency for this track."@en .
+
+# RINF 1.1.1.1.4.3 and ERATV 4.6.5: the rail inclinations (1/20, 1/30, 1/40) the vehicle's
+# wheel profile was assessed for. Another inclination is an operational limit (TSI OPE
+# Appendix D1).
+rule:railInclination a compat:Rule ;
+    rdfs:label "Rail inclination"@en ;
+    rdfs:comment "The train was assessed for the track's rail inclination, TSI OPE Appendix D1."@en ;
+    rr:key "railInclination" ;
+    rr:order 127 ;
+    rr:paramGroup "Gauge and dimensions"@en ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:railInclination ;
+    compat:edgePath era:railInclination ;
+    compat:constraint sh:in ;
+    # ".../rail-inclinations/00" has no label in ERA's list (103 tracks on PROD): it says nothing
+    rr:unknownValue <http://data.europa.eu/949/concepts/rail-inclinations/00> ;
+    rr:category rr:Operational ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:ReplanTrain, rr:OtherRoute ;
+    sh:message "The track's rail inclination is {edge} and the train is assessed for {vehicle}, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no rail inclination for this track."@en .
+
+# RINF siding parameters (minimum radius of vertical curve, crest and hollow) and ERATV 4.8.5
+# and 4.8.6: the smallest convex and concave vertical curve the vehicle can pass. Only sidings
+# state it (3,278 on PROD); 0 and 999 are placeholders there.
+rule:verticalRadiusCrest a compat:Rule ;
+    rdfs:label "Vertical curve radius, crest"@en ;
+    rdfs:comment "The siding's smallest crest (convex) vertical curve is not below the smallest the train can pass (m), TSI OPE Appendix D1."@en ;
+    rr:key "verticalRadiusCrest" ;
+    rr:order 128 ;
+    rr:paramGroup "Gauge and dimensions"@en ;
+    rr:unit "m" ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:minimumConvexVerticalRadius ;
+    compat:edgePath ( era:minimumVerticalRadius era:minimumVerticalRadiusCrest ) ;
+    compat:constraint sh:minInclusive ;
+    rr:unknownValue 0, 999 ;
+    # running tracks never state it: without a value the rule does not apply (a route stays
+    # level A); a siding with only a placeholder is not applicable either
+    rr:whenMissing rr:NotApplicable ;
+    rr:missingReason "RINF states vertical curve radii for sidings only"@en ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute ;
+    sh:message "The siding's crest vertical curves go down to {edge} m and the train needs at least {vehicle} m, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no crest vertical curve radius for this siding."@en .
+
+rule:verticalRadiusHollow a compat:Rule ;
+    rdfs:label "Vertical curve radius, hollow"@en ;
+    rdfs:comment "The siding's smallest hollow (concave) vertical curve is not below the smallest the train can pass (m), TSI OPE Appendix D1."@en ;
+    rr:key "verticalRadiusHollow" ;
+    rr:order 129 ;
+    rr:paramGroup "Gauge and dimensions"@en ;
+    rr:unit "m" ;
+    rr:group "gauge" ;
+    compat:vehiclePath era:minimumConcaveVerticalRadius ;
+    compat:edgePath ( era:minimumVerticalRadius era:minimumVerticalRadiusHollow ) ;
+    compat:constraint sh:minInclusive ;
+    rr:unknownValue 0, 999 ;
+    # running tracks never state it: without a value the rule does not apply (a route stays
+    # level A); a siding with only a placeholder is not applicable either
+    rr:whenMissing rr:NotApplicable ;
+    rr:missingReason "RINF states vertical curve radii for sidings only"@en ;
+    rr:category rr:Technical ; rr:derogable false ;
+    rr:scope rr:AllVehicles ;
+    rr:mitigation rr:OtherRoute ;
+    sh:message "The siding's hollow vertical curves go down to {edge} m and the train needs at least {vehicle} m, set by {setBy}."@en ;
+    rr:messageWhenMissing "RINF has no hollow vertical curve radius for this siding."@en .
+
 rule:temperatureRange a compat:Rule ;
     rdfs:label "Temperature range"@en ;
     rdfs:comment "The EN 50125-1 temperature range the train is designed for covers the track's, as in RINF Atlas (TSI OPE Appendix D1): T1 -25 to +40 °C, T2 -40 to +35 °C, T3 -25 to +45 °C, TRX -40 to +50 °C. A range covers the ranges that lie within it."@en ;

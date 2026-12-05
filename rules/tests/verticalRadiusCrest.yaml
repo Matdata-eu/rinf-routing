@@ -1,0 +1,30 @@
+# Vertical curve radius, crest (a siding's smallest is not below the train's): the four results of rule verticalRadiusCrest (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: verticalRadiusCrest
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:minimumVerticalRadius <urn:mvr> . <urn:mvr> era:minimumVerticalRadiusCrest 500 .
+    train: {"verticalRadiusCrest": 250}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:minimumVerticalRadius <urn:mvr> . <urn:mvr> era:minimumVerticalRadiusCrest 500 .
+    train: {"verticalRadiusCrest": 600}
+  - expect: not_applicable
+    why: the track has no value (running tracks never state it, rr whenMissing)
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"verticalRadiusCrest": 250}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:minimumVerticalRadius <urn:mvr> . <urn:mvr> era:minimumVerticalRadiusCrest 500 .
+    train: {}
+  - expect: not_applicable
+    why: 999 is a placeholder (rr unknownValue), so the siding has no value
+    track: |
+      <urn:track> era:minimumVerticalRadius <urn:mvr> . <urn:mvr> era:minimumVerticalRadiusCrest 999 .
+    train: {"verticalRadiusCrest": 250}

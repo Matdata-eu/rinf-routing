@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rules: cant deficiency and rail inclination (operational), and the crest and hollow vertical
+  curve radius of sidings (technical, not applicable where RINF states none), from TSI OPE
+  Appendix D1 (rinf-atlas#215).
 - Journeys: legs give `place_uopids` next to `places`, and segments `from_place_uopid` and
   `to_place_uopid`, so the plan can link to RINF Routebook by UOPID (rinf-routebook#55).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
@@ -48,6 +51,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   each stage with its duration (#340).
 
 ### Added
+- Rules: cant deficiency and rail inclination (operational), and the crest and hollow vertical
+  curve radius of sidings (technical, not applicable where RINF states none), from TSI OPE
+  Appendix D1 (rinf-atlas#215).
 - Braking distance: the operator can enter the train's stopping distance from their own brake
   calculation with the speed it is from (`stoppingDistance`, `stoppingDistanceSpeed`); it comes
   before the declared distance and counts only where the train runs at that speed or slower (#349).
@@ -208,6 +214,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Rules: cant deficiency and rail inclination (operational), and the crest and hollow vertical
+  curve radius of sidings (technical, not applicable where RINF states none), from TSI OPE
+  Appendix D1 (rinf-atlas#215).
 - Web: the train editor has a Service field, passenger or freight, for the whole train. It
   starts as freight for a train with load groups and says so; trains stored without it keep
   working, and every rule then applies (#320).
@@ -482,6 +491,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   rules matching one of several values (track gauge).
 
 ### Added
+- Rules: cant deficiency and rail inclination (operational), and the crest and hollow vertical
+  curve radius of sidings (technical, not applicable where RINF states none), from TSI OPE
+  Appendix D1 (rinf-atlas#215).
 - Rules: braking distance, ported from RINF Atlas: the distance at the train's mean braking
   deceleration from the line speed (or its maximum speed, if lower) against the track's
   maximum braking distance (`rr:brakingDistance`, evaluated by the planner only).

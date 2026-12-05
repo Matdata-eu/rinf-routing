@@ -1,0 +1,30 @@
+# Rail inclination (the train is assessed for the track's): the four results of rule railInclination (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: railInclination
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:railInclination <http://data.europa.eu/949/concepts/rail-inclinations/40> .
+    train: {"railInclination": ["http://data.europa.eu/949/concepts/rail-inclinations/20", "http://data.europa.eu/949/concepts/rail-inclinations/40"]}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:railInclination <http://data.europa.eu/949/concepts/rail-inclinations/30> .
+    train: {"railInclination": ["http://data.europa.eu/949/concepts/rail-inclinations/20", "http://data.europa.eu/949/concepts/rail-inclinations/40"]}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"railInclination": ["http://data.europa.eu/949/concepts/rail-inclinations/20"]}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:railInclination <http://data.europa.eu/949/concepts/rail-inclinations/40> .
+    train: {}
+  - expect: unknown
+    why: the value 00 has no label in ERA's list and says nothing (rr unknownValue)
+    track: |
+      <urn:track> era:railInclination <http://data.europa.eu/949/concepts/rail-inclinations/00> .
+    train: {"railInclination": ["http://data.europa.eu/949/concepts/rail-inclinations/20"]}

@@ -1,0 +1,30 @@
+# Cant deficiency (the train is assessed for at least the track's): the four results of rule cantDeficiency (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values.
+rule: cantDeficiency
+cases:
+  - expect: pass
+    why: both have a value and the constraint holds
+    track: |
+      <urn:track> era:cantDeficiency 130 .
+    train: {"cantDeficiency": 150}
+  - expect: fail
+    why: both have a value and the constraint does not hold
+    track: |
+      <urn:track> era:cantDeficiency 130 .
+    train: {"cantDeficiency": 100}
+  - expect: unknown
+    why: the track has no value
+    track: |
+      <urn:track> a era:RunningTrack .
+    train: {"cantDeficiency": 150}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:cantDeficiency 130 .
+    train: {}
+  - expect: unknown
+    why: a cant deficiency of 0 mm says nothing (rr unknownValue)
+    track: |
+      <urn:track> era:cantDeficiency 0 .
+    train: {"cantDeficiency": 100}
