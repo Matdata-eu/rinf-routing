@@ -22,6 +22,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   switch the brake off (new inputs `...BrakePrevention`, ERATV 4.7.4.x.2). A fitted vehicle that
   cannot makes a failure technical (level E); one that can keeps it operational (C); without the
   value the finding says brake isolation is not stated (rinf-atlas#156). Network schema 12.
+- Journeys: a section of line takes only the tracks valid on the plan's date. Another version
+  of the same section (Germany publishes 2026 and 2027 in full) no longer counts as a parallel
+  track whose values can make the section pass (#303).
 - Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
   longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
   require them (rinf-atlas#158). Network schema 9.
@@ -84,6 +87,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: a plan for another date lists what differs from today along it (new elements, and values
+  that change with today's and the date's value and result), each with Show on the map, and the
+  sections of today's shortest route that are gone on that date, dashed red on the map (#297).
 - Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
   others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
   along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
