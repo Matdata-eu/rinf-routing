@@ -76,6 +76,9 @@
       "automaticDroppingDevice": true,
       "contactStripMaterial": [
         "http://data.europa.eu/949/concepts/contact-strip-materials/20"
+      ],
+      "contactLineSystemType": [
+        "http://data.europa.eu/949/concepts/contact-line-systems/10"
       ]
     }
   },
@@ -156,6 +159,9 @@
       "automaticDroppingDevice": true,
       "contactStripMaterial": [
         "http://data.europa.eu/949/concepts/contact-strip-materials/20"
+      ],
+      "contactLineSystemType": [
+        "http://data.europa.eu/949/concepts/contact-line-systems/10"
       ]
     }
   },
