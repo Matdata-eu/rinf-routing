@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
+  and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
+  journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.
 - Acceptance: RINF-09 (driver change at Hønefoss) and RINF-10 (driver changes at three borders,
   Antwerp to Milan), M4 on PROD, from Builder 4's pre-flight (#403).
 - Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
