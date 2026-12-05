@@ -14,6 +14,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: derive trains in the train builder (#213). The same load with each of my other
+  locomotives, each a new saved train that keeps the load and the traction's count and roles,
+  for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
+  group's kind is labelled Kind, and a vehicle used as traction in one of my trains is offered
+  as traction when added.
 - `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
   level, and the rules whose result differs between them; places are snapped and the unfiltered
   tier routed once for all (#160).
