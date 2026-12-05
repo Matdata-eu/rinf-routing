@@ -570,6 +570,8 @@ class NetworkLevels(_Model):
     truncated: bool = Field(description="More edges meet the bbox than limit: zoom in")
     levels: dict[str, int] = Field(description="Features per level A to E, and none")
     features: list[EdgeFeature]
+
+
 class ChangeDate(_Model):
     date: str = Field(description="YYYY-MM-DD: the first day the change applies")
     starts: int = Field(description="RINF entities (tracks, points, elements, ...) valid from that day")
