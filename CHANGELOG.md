@@ -99,6 +99,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   a train, as a plan's segment over it shows them.
 - `POST /api/network/levels` (#158): the routed network in a bounding box as GeoJSON, each
   edge with the train's level (A to E) on its track, for the Network view.
+- Trains: `train.classify` names the handover between two trains from their groups (traction
+  change, transloading, change of trains); consecutive groups of the same vehicle count as one
+  load, so 10 + 10 wagons are the same load as 20 (#210).
 - `GET /api/datasets/{env}/change-dates` (part of #94): the dates up to 2032 on which the
   network changes, with how many RINF entities start and end that day, for the date picker.
 - Findings: a fail set only by traction groups lists the traction change first, one set only by
