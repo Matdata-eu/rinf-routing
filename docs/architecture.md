@@ -257,7 +257,7 @@ matrix entry is already a shortest path. The Router then fetches each leg in ful
 The handover places come from `journeys/candidates.py` (#204):
 
 - the curated facilities that the build matched into `net-{env}` (#205);
-- with `handover_at_stations` on, stations, freight terminals and border points, for a traction change;
+- with `handover_at_stations` on, stations, freight terminals, shunting yards, technical change points and border points, for a traction change;
 - stations, for a change of trains;
 - the frontier places of the no-route diagnosis.
 

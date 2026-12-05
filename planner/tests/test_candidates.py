@@ -14,6 +14,7 @@ def test_kinds_from_the_facility_and_the_point_type():
     assert cd.kinds_of("90", set(), True) == {L}  # a border point
     assert cd.kinds_of("40", set(), True) == {L}  # a freight terminal
     assert cd.kinds_of("80", set(), True) == set()  # a junction
+    assert cd.kinds_of("100", set(), True) == {L} and cd.kinds_of("110", set(), True) == {L}  # yard, technical change
     assert cd.kinds_of("", {T, L}, False) == {T, L}  # a facility, whatever its type
     assert cd.FACILITY_KINDS[cd.RR + "Transloading"] == {T, L}
 
@@ -49,7 +50,10 @@ def test_selection_keeps_the_corridor_and_ranks_frontier_facilities_borders_firs
 def test_the_ops_query_names_the_types_the_box_and_the_extra_points():
     q = cd.ops_query((1.0, 2.0, 3.0, 4.0), [OP + "F", "not an iri"])
     assert "op-types/90>" in q and "op-types/40>" in q and "op-types/10>" in q
-    assert "?x >= 1.0 && ?x <= 3.0 && ?y >= 2.0 && ?y <= 4.0" in q
+    assert "?x0 >= 1.0 && ?x0 <= 3.0 && ?y0 >= 2.0 && ?y0 <= 4.0" in q
+    assert "op-types/100>" in q and "op-types/110>" in q
+    assert "era:primaryLocation/era:netReference/geo:hasGeometry" in q  # #239 review: RINF's usual position
+    assert "SAMPLE(STR(?type))" in q and "SAMPLE(?w" not in q
     assert f"VALUES ?op {{ <{OP}F> }}" in q and "not an iri" not in q
     assert "VALUES" not in cd.ops_query(None, [])
 
@@ -71,10 +75,10 @@ async def test_candidates_are_snapped_and_skip_what_does_not_snap():
                 assert ds == "net-prod"
                 return [{"f": "urn:f:v", "op": OP + "V", "kind": cd.RR + "Transloading"}]
             return [
-                {"op": OP + "V", "wkt": "POINT(1 0.1)"},
-                {"op": OP + "B", "t": "http://data.europa.eu/949/concepts/op-types/90", "wkt": "POINT(1.5 0)"},
-                {"op": OP + "X", "t": "http://data.europa.eu/949/concepts/op-types/10", "wkt": "POINT(1 0)"},
-                {"op": OP + "A", "t": "http://data.europa.eu/949/concepts/op-types/10", "wkt": "POINT(0 0)"},
+                {"op": OP + "V", "x": "1", "y": "0.1"},
+                {"op": OP + "B", "t": "http://data.europa.eu/949/concepts/op-types/90", "x": "1.5", "y": "0"},
+                {"op": OP + "X", "t": "http://data.europa.eu/949/concepts/op-types/10", "x": "1", "y": "0"},
+                {"op": OP + "A", "t": "http://data.europa.eu/949/concepts/op-types/10", "x": "0", "y": "0"},
             ]
 
     def snapped(x):

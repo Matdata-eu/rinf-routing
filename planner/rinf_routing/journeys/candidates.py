@@ -5,8 +5,8 @@ another, and the kinds of handover each allows:
 
 - curated facilities, matched into ``net-{env}`` by the build (#205): their ``rr:kind``
   (``rr:Transloading`` also allows a traction change);
-- with ``handover_at_stations`` (default on): stations, freight terminals and border points
-  allow a traction change, since locomotive changes at borders are rarely recorded as a
+- with ``handover_at_stations`` (default on): stations, freight terminals, shunting yards,
+  technical change points and border points allow a traction change, since locomotive changes at borders are rarely recorded as a
   facility;
 - stations allow a change of trains;
 - the frontier places of the no-route diagnosis (ADR 0014), with the kinds their type or
@@ -28,7 +28,7 @@ from ..engine import HandoverPlace, Snapped, Snapper
 from ..models import HandoverKind, JourneyOptions, PlaceRef
 from ..network import places
 from ..network.facilities import FACILITIES_GRAPH
-from ..network.links import coords, op_type_code
+from ..network.links import op_type_code
 from ..network.queries import RR, is_iri, net_dataset
 from ..tripletrail import TripleTrail
 
@@ -39,6 +39,8 @@ SIMPLIFY_DEG = 0.05  # the route line, about 5 km: far finer than the corridor
 STATION_TYPES = {"10", "20", "30"}  # station, small station, passenger terminal
 FREIGHT_TYPES = {"40"}  # freight terminal
 BORDER_TYPES = {"90", "140"}  # border point, domestic border point
+YARD_TYPES = {"100", "110"}  # shunting yard, technical change
+HANDOVER_TYPES = STATION_TYPES | FREIGHT_TYPES | BORDER_TYPES | YARD_TYPES
 
 FACILITY_KINDS = {
     RR + "Transloading": {HandoverKind.TRANSLOADING, HandoverKind.TRACTION_CHANGE},
@@ -68,7 +70,7 @@ class Candidate:
             else 2
             if self.type in BORDER_TYPES
             else 3
-            if self.type in FREIGHT_TYPES
+            if self.type in FREIGHT_TYPES | YARD_TYPES
             else 4
         )
         return (group, round(self.distance_km, 1), self.iri)
@@ -79,7 +81,7 @@ def kinds_of(op_type: str, facility_kinds: set[HandoverKind], at_stations: bool)
     kinds = set(facility_kinds)
     if op_type in STATION_TYPES:
         kinds.add(C)
-    if at_stations and op_type in STATION_TYPES | FREIGHT_TYPES | BORDER_TYPES:
+    if at_stations and op_type in HANDOVER_TYPES:
         kinds.add(T)
     return kinds
 
@@ -155,30 +157,63 @@ SELECT ?f ?op ?kind WHERE {{ GRAPH <{FACILITIES_GRAPH}> {{
 
 def ops_query(box: tuple[float, float, float, float] | None, also: Sequence[str]) -> str:
     """Operational points of the handover types within ``box`` (all of them without one), and the
-    points ``also`` names whatever their type, with type and coordinates."""
-    types = ", ".join(
-        f"<http://data.europa.eu/949/concepts/op-types/{t}>"
-        for t in sorted(STATION_TYPES | FREIGHT_TYPES | BORDER_TYPES)
-    )
+    points ``also`` names whatever their type, with type and position. RINF mostly positions a
+    point through its net reference, not its own geometry (#186: 7,731 of 65,874 on PROD), so
+    the position is the centre of the first of: its own geometry, its primary location's net
+    reference, a net reference."""
+    types = ", ".join(f"<http://data.europa.eu/949/concepts/op-types/{t}>" for t in sorted(HANDOVER_TYPES))
     named = " ".join(f"<{p}>" for p in dict.fromkeys(also) if is_iri(p))
-    within = ""
-    if box:
-        x0, y0, x1, y1 = box
-        within = f"FILTER(?x >= {x0} && ?x <= {x1} && ?y >= {y0} && ?y <= {y1})"
-    typed = f"""{{ ?op a era:OperationalPoint ; era:opType ?type . FILTER(?type IN ({types}))
-    ?op geo:hasGeometry/geo:asWKT ?w . BIND(st:ST_X(?w) AS ?x) BIND(st:ST_Y(?w) AS ?y) {within} }}"""
-    union = (
-        f"""{typed} UNION {{ VALUES ?op {{ {named} }} OPTIONAL {{ ?op era:opType ?type }}
-    OPTIONAL {{ ?op geo:hasGeometry/geo:asWKT ?w }} }}"""
+    typed = f"{{ ?op a era:OperationalPoint ; era:opType ?type . FILTER(?type IN ({types})) }}"
+    pick = (
+        f"{typed} UNION {{ VALUES ?op {{ {named} }} BIND(true AS ?named) OPTIONAL {{ ?op era:opType ?type }} }}"
         if named
         else typed
     )
+    within = "true"
+    if box:
+        x0, y0, x1, y1 = box
+        within = f"?x0 >= {x0} && ?x0 <= {x1} && ?y0 >= {y0} && ?y0 <= {y1}"
     return f"""PREFIX era: <http://data.europa.eu/949/>
 PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 PREFIX st: <http://w3id.org/tripletrail/st#>
-SELECT ?op (SAMPLE(?type) AS ?t) (SAMPLE(?w) AS ?wkt) WHERE {{
-  {union}
+SELECT ?op (SAMPLE(STR(?type)) AS ?t) (SAMPLE(?x0) AS ?x) (SAMPLE(?y0) AS ?y) WHERE {{
+  {pick}
+  OPTIONAL {{ ?op geo:hasGeometry/geo:asWKT ?w0 }}
+  OPTIONAL {{ ?op era:primaryLocation/era:netReference/geo:hasGeometry/geo:asWKT ?w1 }}
+  OPTIONAL {{ ?op era:netReference/geo:hasGeometry/geo:asWKT ?w2 }}
+  BIND(st:ST_Centroid(COALESCE(?w0, ?w1, ?w2)) AS ?c)
+  BIND(st:ST_X(?c) AS ?x0)
+  BIND(st:ST_Y(?c) AS ?y0)
+  FILTER(BOUND(?named) || ({within}))
 }} GROUP BY ?op"""
+
+
+async def load_points(
+    tt: TripleTrail,
+    env: str,
+    box: tuple[float, float, float, float] | None,
+    fac: dict[str, tuple[str, set[HandoverKind]]],
+    frontier: Sequence[str],
+    at_stations: bool,
+) -> dict[str, Candidate]:
+    """The candidate points of ``env``, positioned, with the kinds they allow."""
+    rows = await tt.select(env, ops_query(box, [*fac, *frontier]))
+    found: dict[str, Candidate] = {}
+    for r in rows:
+        op = r["op"]
+        typ = op_type_code(r.get("t"))
+        facility, fk = fac.get(op, (None, set()))
+        x, y = r.get("x"), r.get("y")
+        found[op] = Candidate(
+            iri=op,
+            type=typ,
+            lon=float(x) if x not in (None, "") else None,
+            lat=float(y) if y not in (None, "") else None,
+            kinds=kinds_of(typ, fk, at_stations),
+            facility=facility,
+            frontier=op in frontier,
+        )
+    return found
 
 
 def select(
@@ -226,22 +261,7 @@ async def candidates(
 
     line = simplify(line_of(route_geometry))
     box = bbox(line, corridor_km) if line else None
-    rows = await tt.select(env, ops_query(box, [*fac, *frontier]))
-    found: dict[str, Candidate] = {}
-    for r in rows:
-        op = r["op"]
-        pts = coords(r["wkt"]) if r.get("wkt") else []
-        typ = op_type_code(r.get("t"))
-        facility, fk = fac.get(op, (None, set()))
-        found[op] = Candidate(
-            iri=op,
-            type=typ,
-            lon=pts[0][0] if pts else None,
-            lat=pts[0][1] if pts else None,
-            kinds=kinds_of(typ, fk, at_stations),
-            facility=facility,
-            frontier=op in frontier,
-        )
+    found = await load_points(tt, env, box, fac, frontier, at_stations)
     exclude = {p for p in (origin.place_iri, destination.place_iri, origin.ref.iri, destination.ref.iri) if p}
     chosen = select(found, line, corridor_km, exclude, cap)
 
