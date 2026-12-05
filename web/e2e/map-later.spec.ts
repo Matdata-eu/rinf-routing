@@ -28,3 +28,22 @@ test('the panel works before MapLibre has loaded, and the map catches up', async
   await expect(page.locator('.pin')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
 });
+
+test('MapLibre fails to load: the panel keeps working without a map, with no errors', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/\/maplibre-gl(\.js|-[\w-]+\.js)(\?|$)/, (r) => r.abort('connectionrefused'));
+  await mockPlanner(page);
+  await page.goto('/#env=uat');
+  await expect(page.getByRole('heading', { name: 'Where from, where to, with what?' })).toBeVisible();
+  for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
+    await page.getByRole('combobox', { name }).fill(text);
+    await expect(page.getByRole('listbox', { name: `${name} suggestions` }).getByRole('option').first()).toBeVisible();
+    await page.getByRole('combobox', { name }).press('Enter');
+  }
+  await expect(page.locator('#map')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('#map canvas.maplibregl-canvas')).toHaveCount(0);
+  await expect(page.locator('.pin')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(errors).toEqual([]);
+});
