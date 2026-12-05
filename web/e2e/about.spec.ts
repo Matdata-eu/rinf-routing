@@ -40,6 +40,7 @@ test('About: what it is, the disclaimer, data versions, links, licence and What\
   await expect(links.getByRole('link', { name: 'RINF Atlas' })).toHaveAttribute('href', 'https://rinf-atlas.matdata.eu');
   await expect(links.getByRole('link', { name: 'The repository' })).toHaveAttribute('href', 'https://github.com/Matdata-eu/rinf-routing');
   await expect(links).toContainText('Licence: to be announced.');
+  await expect(links.getByRole('link', { name: 'Accessibility' })).toHaveAttribute('href', 'https://github.com/Matdata-eu/rinf-routing/blob/main/docs/accessibility.md');
   await links.getByRole('link', { name: 'What stays in this browser' }).click();
   await expect(page).toHaveURL(/screen=help.*topic=privacy/);
   await page.goBack();
