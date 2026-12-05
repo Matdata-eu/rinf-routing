@@ -10,6 +10,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- `GET /api/meta`: the braking distance rule lists the maximum speed as a vehicle parameter too,
+  since it takes the train's own maximum speed when lower than the line speed (#124).
 - API: a journey's plans state the date they were computed for and the RINF datasets they pass,
   with their publication dates; `/api/places` and `/api/places/nearest` take `date` and return
   only the points valid that day (#93).
