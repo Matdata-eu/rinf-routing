@@ -2,11 +2,11 @@
   "name": "rinf-routing-web",
   "private": true,
   "version": "0.0.0",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/third-party.mjs > dist/THIRD_PARTY_LICENSES.txt",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "gen:api": "cd ../planner && python -m rinf_routing.openapi > openapi.json && python -m rinf_routing.tsgen > ../web/src/api/types.ts",

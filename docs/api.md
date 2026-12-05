@@ -414,6 +414,12 @@ caches them, and no error names a driver. The answer has one `LegCover` per leg:
   date (or today).
 - `cover`: from the first stretch on, the driver who can go furthest, then the next, so the
   fewest drivers. `gaps` are the stretches nobody can take, and the cover starts again after one.
+- `runs` on each driver's coverage and `gap_runs` on the leg group the same answers (#428):
+  consecutive stretches with the same `ok` and `reasons` become one run, and consecutive gaps
+  one gap from a point to a point, with `from_stretch` and `to_stretch` (inclusive) indexing
+  `stretches`. With `"detail": "runs"` in the request, `parts` and `gaps` come back empty and only
+  the runs are sent. On Antwerp to Milan (340 stretches) with 200 drivers that is 0.24 MB instead
+  of 4.4 MB. The default, `"stretches"`, sends both, as before.
 
 The operating languages come from `data/im-languages.ttl` (#234): an entry for the
 infrastructure manager, else the country's. Where an entry lists several languages, any one at

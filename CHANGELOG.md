@@ -9,6 +9,14 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (tripletrail#970, #987) each sit behind a setting, a weekly "TripleTrail edge" workflow runs
   the planner's TripleTrail tests against TripleTrail's main with each one off, and
   docs/operations.md has the upgrade checklist (#433).
+- Acceptance: RINF-07, the M2 scenario on PROD (#382): a train too long for RINF with its length
+  and derogation suggestions, the electric and diesel train compared on Oslo S to Bergen, and a
+  journey through Germany on a 2027 date, and the one German track whose gauging changes in 2027.
+- Acceptance: RINF-09 (driver change at Hønefoss) and RINF-10 (driver changes at three borders,
+  Antwerp to Milan), M4 on PROD, from Builder 4's pre-flight (#403).
+- Driver cover: `runs` per driver and `gap_runs` per leg group consecutive stretches with the same
+  answer, and `"detail": "runs"` leaves out the per-stretch lists: 200 drivers on Antwerp to
+  Milan answer with 0.24 MB instead of 4.4 MB, in under a second (#428).
 - API for a public demo (#411): `/api/meta` says `demo` (`RR_DEMO`) and, per environment,
   `rebuilding` while its network is not built or not up to date. 429 and 503 answers carry a
   `reason` (`rate_limited`, `busy`, `tripletrail`, `not_built`); a journey before the first
@@ -63,6 +71,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
   (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
   (rinf-atlas#212).
+- A demo instance (`RR_DEMO`) says so in a dismissible notice: public RINF data, no accounts,
+  data stays in the browser, with a link to About. While new RINF data is loaded into an
+  environment's network, a line under the top bar says answers may be slow or from the previous
+  data, and goes once the network is rebuilt (#411).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
@@ -77,9 +89,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- RINF Routing is proprietary (#421, #420): LICENSE replaces MIT with an all-rights-reserved notice,
+  the package metadata and the OpenAPI document say so, and CONTRIBUTING.md takes no outside
+  contributions. Each image carries `THIRD_PARTY_LICENSES.txt` with the licences of the
+  packages it ships (`/app` in the planner, `/THIRD_PARTY_LICENSES.txt` in the web app).
 - Planner: each worker plans the journeys in `data/warmup.json` before it takes requests, and
   again after a network build, so the first user after a restart gets steady-state times. Bounded
   by `RR_WARMUP_TIMEOUT_S`. Staging reports the first requests after a restart (#394).
+- About says RINF Routing is offered for evaluation only, not for production use, and no longer
+  links to the source repository. The accessibility statement is a Help topic, linked from
+  About (#421).
 - The web app shows its panel before the map library has loaded: the first page loads 60 kB
   of JavaScript instead of 352 kB, and on a throttled phone the first screen appears in about
   1.1 s instead of 2.7 s. The map follows when it is ready (#400).
