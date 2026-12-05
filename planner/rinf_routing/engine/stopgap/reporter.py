@@ -160,6 +160,7 @@ def _list(v: Any) -> list:
 class Outcome:
     result: RuleResult
     edge: list[Any]  # the track values compared (records: the field values)
+    reason: str | None = None  # not applicable because of the track: its rr:missingReason ("No contact line")
 
 
 class Evaluator:
@@ -292,6 +293,8 @@ class Evaluator:
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
             return f"The train has no value for {rule.label.lower()}, so it is not checked."
+        if out.result is NOT_APPLICABLE and out.reason:
+            return f"{rule.label}: {out.reason.rstrip('.')}, so the rule does not apply."
         if out.result is NOT_APPLICABLE and cv is not None and not cv.applicable:
             return f"{rule.label}: the train has no vehicle this rule is about, so it does not apply."
         if out.result is NOT_APPLICABLE:
@@ -355,7 +358,7 @@ class Evaluator:
             return Outcome(NOT_APPLICABLE, [_py(t) for t in data.objects(focus, path)])
         edge = self._edge(node, data, focus, path)
         if not edge:
-            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
+            return self._missing(node, data, focus, fail_missing)
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
         if ranks:
             return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
@@ -395,23 +398,24 @@ class Evaluator:
             ok = m if ok is None else ok & m
             maybe = mm if maybe is None else maybe & mm
         if not edge:
-            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
+            return self._missing(node, data, focus, fail_missing)
         vals = {str(e) for e in edge}
         return Outcome(PASS if vals <= (ok or set()) else UNKNOWN if vals <= (maybe or set()) else FAIL, edge)
 
-    def _missing(self, node, data: Graph, focus, values, fail_missing: bool) -> RuleResult:
-        """A track without a value: rr:noneFrom lets it pass where the track states that the system
-        is absent (the other rule's noneValue, "not electrified") and the train has that none
-        value too (it runs without one). A track that says nothing stays unknown."""
+    def _missing(self, node, data: Graph, focus, fail_missing: bool) -> Outcome:
+        """A track without a value: with rr:noneFrom, a track that states the system is absent (the
+        other rule's noneValue, "not electrified") makes the rule not applicable, for the reason
+        rr:missingReason ("No contact line"; architect, #142). A track that says nothing there
+        stays unknown, as missing data does."""
         g = self.g
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
-            cv = values.get(str(g.value(other, RR.key)))
-            if cv is not None and any(v in nones for v in _list(cv.value)):
-                there = {_py(t) for t in data.objects(focus, shacl_path(g, g.value(other, COMPAT.edgePath)))}
-                if there and there <= nones:  # explicitly not electrified; no data is unknown
-                    return PASS
-        return FAIL if fail_missing else UNKNOWN
+            # the other rule's track values, its rr:impliedValue too (contact line type /40)
+            there = set(self._edge(other, data, focus, shacl_path(g, g.value(other, COMPAT.edgePath))))
+            if there and there <= nones:  # explicitly not electrified; no data is unknown
+                reason = _en(g, node, RR.missingReason) or "The system is absent on this track"
+                return Outcome(NOT_APPLICABLE, [], reason)
+        return Outcome(FAIL if fail_missing else UNKNOWN, [])
 
     def _linked(self, link, data: Graph, focus) -> list:
         """rr:linked: the features of rr:featureClass linked to the track by rr:path (its tunnels)."""
