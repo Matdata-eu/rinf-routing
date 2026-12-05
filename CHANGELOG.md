@@ -29,6 +29,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   and the speed it is from, as a pair. Until they are entered, the fields show the emergency
   stopping distance declared for the vehicle types (ERATV 4.7.5) and the train's maximum speed,
   and say so. This replaces the braked mass, λ and brake position inputs of #353 (#349).
+  Trains and vehicles stored, linked or imported with those old inputs drop them on read.
 - Braking distance: a train's declared emergency stopping distance (ERATV 4.7.5, new input
   `emergencyStoppingDistance`, `rr:declaredFrom`) comes before the mean deceleration. It counts
   only when every vehicle declares one, and the finding says which of the two it used (#316).
