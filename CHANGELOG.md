@@ -35,7 +35,7 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - Curated LHS (#225): RINF PROD does not publish the LHS broad-gauge line (1520 mm,
   Hrubieszów to Sławków), so `data/curated/lhs.ttl` adds its three sections of line from public
-  sources (kilometre posts, gauge, not electrified; geometry © OpenStreetMap contributors, ODbL),
+  sources (kilometre posts, gauge, not electrified; drawn as straight lines between the points),
   with transfer links to the PKP PLK stations of the same places. Each network build loads it
   into `net-{env}` only (graph `…/graph/curated`, `RR_CURATED_PATH`); every curated track carries
   the finding "Not in RINF: curated from public sources". **Release note for 0.3.0: the grain
