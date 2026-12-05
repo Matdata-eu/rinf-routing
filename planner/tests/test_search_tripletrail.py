@@ -30,3 +30,35 @@ async def test_detour_first_and_the_blocked_shortest_as_reference(tt):  # noqa: 
     assert [(s.from_place, s.to_place) for s in blocked] == [(f"{FX}op-B", f"{FX}op-F")]
     assert any(f.key == "wheelSetGauge" for f in blocked[0].findings)
     assert [p.rank for p in res.plans] == list(range(1, len(res.plans) + 1))
+
+
+async def test_compare_a_1435_train_with_a_dual_gauge_one(tt):  # noqa: F811
+    """#160: the dual-gauge train takes the short way over the 1520 mm section, the 1435 mm train
+    the detour via Golf; the shortest route is routed once for both."""
+    from test_router_tripletrail import G1435
+
+    from rinf_routing.journeys import compare
+    from rinf_routing.models import CompareRequest
+
+    g1520 = "http://data.europa.eu/949/concepts/nominal-track-gauges/40"
+    one = electric_1435()
+    dual = one.model_copy(
+        update={
+            "id": "dual",
+            "vehicles": [
+                one.vehicles[0].model_copy(
+                    update={"values": one.vehicles[0].values | {"wheelSetGauge": [G1435, g1520]}}
+                )
+            ],
+        }
+    )
+    req = CompareRequest(
+        origin=PlaceRef(iri=f"{FX}op-A"), destination=PlaceRef(iri=f"{FX}op-F"), trains=[one, dual]
+    ).model_copy(update={"env": DS})
+    rules = rule_data.read_rules()
+    res = await compare.compare(req, NetworkSnapper(tt), TripleTrailRouter(tt, rules), StopgapReporter(tt, rules))
+    by = {c.train: c for c in res.trains}
+    assert by["t"].plan.legs[0].places == [f"{FX}op-{x}" for x in "AGF"]
+    assert by["dual"].plan.legs[0].places == [f"{FX}op-{x}" for x in "ABF"]
+    assert by["t"].level is not Level.E and by["dual"].level is not Level.E
+    assert all(r.results.get("t") is not None and r.results.get("dual") is not None for r in res.rules)
