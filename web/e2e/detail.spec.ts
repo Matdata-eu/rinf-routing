@@ -93,7 +93,7 @@ test('plan detail: back to all plans, and links that cannot be shown', async ({ 
 
   await page.goto('/#screen=detail&plan=nope&env=uat');
   await page.reload();
-  await expect(page.getByText('This plan belongs to a journey that is not open in this browser.')).toBeVisible();
+  await expect(page.getByText('This link has no journey, or names a train this browser does not have.')).toBeVisible();
 });
 
 test('plan detail: dark screenshot at 1440 px', async ({ page }, info) => {

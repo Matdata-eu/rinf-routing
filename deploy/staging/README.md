@@ -4,7 +4,7 @@ Staging is not a permanent server. `.github/workflows/staging.yml` rents a Hetzn
 for one run, nightly and on request (Actions → Staging → Run workflow), as tripletrail-bench does
 for benchmarks (ADR 0010):
 
-1. Create a server (`cpx41`, Ubuntu 24.04) with the persistent volume `rinf-routing-staging-data`
+1. Create a server (the first available of `cpx42`, `cx43`, `ccx23`, `cx42`; Ubuntu 24.04) with the persistent volume `rinf-routing-staging-data`
    attached. The workflow creates the volume on its first run.
 2. `provision.sh`: install Docker, check out the commit under test, start TripleTrail, the
    worker, the planner and the web app with their data on the volume.
@@ -22,7 +22,7 @@ address, and the SSH key is only in the runner, so use the Hetzner console to re
 
 One repository secret: `HCLOUD_TOKEN`, a Hetzner Cloud API token (read and write) of the project
 the servers go in. Optional variables: `RR_STAGING_LOCATION` (default `fsn1`),
-`RR_STAGING_SERVER_TYPE` (`cpx41`), `RR_STAGING_VOLUME_GB` (`200`).
+`RR_STAGING_SERVER_TYPES` (`cpx42 cx43 ccx23 cx42`, tried in order), `RR_STAGING_VOLUME_GB` (`200`).
 
 Cost: the volume is billed all the time (about €10 a month for 200 GB); the server only while
 a run lasts.

@@ -22,7 +22,9 @@ describes behaviour. ADR 0008 governs changes.
 
 ## GET /api/places
 
-`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10). Answers
+`q` (1 to 100 characters), `env` (default `prod`), `limit` (1 to 50, default 10), `date` (ISO,
+default today: only points valid that day, as the journey on that date sees them; 422 when it is
+not a date). Answers
 `Place[]`, best first: an exact UOPID first, then names that start with `q`, then TripleTrail's
 full-text ranking (`tt:search` over `era:opName` and `era:uopid`, the last word as a prefix, so it
 works as you type). Every operational point of the environment is searchable, also one that is not
@@ -30,8 +32,9 @@ on the routing network; `POST /api/journeys` answers 404 for such a place.
 
 ## GET /api/places/nearest
 
-`lon`, `lat` (WGS84), `env`. Answers the `Place` a map click resolves to: of the ten nearest
-operational points, the nearest one on the routing network. 404 when none of them is.
+`lon`, `lat` (WGS84), `env`, `date` (as above). Answers the `Place` a map click resolves to: of
+the ten nearest operational points valid on the date, the nearest one on the routing network. 404
+when none of them is. A journey snaps its positions the same way, on its own `date`.
 
 ## Snapping
 
@@ -103,7 +106,11 @@ today): only elements valid on that date are routed over (ADR 0011).
 Response: `JourneyResponse` with 1 to `max_plans` plans, best first. The unconstrained shortest
 route is always included (`is_shortest: true`), even at level E. Each plan's level is the worst
 of its legs; each leg's the worst of its segments. `diagnosis_available` is true when no plan
-reaches the level the options accept.
+reaches the level the options accept. `date` is the day the plans were computed for (the
+request's, else today in UTC). `datasets` lists the RINF datasets that publish the operational
+points the plans pass, with their title and `published` (ERA's modification date) where RINF
+Atlas records them; without worker records the label is the graph's code and `published` is
+empty.
 
 Errors: 422 for an invalid request or a `date` before the first validity window; 404 when a place cannot be snapped (body names it); 503 when
 TripleTrail is unreachable.
@@ -116,7 +123,15 @@ level, handovers, length and tier. `plan.tier` is the tier that found it. `timin
 `snap`, `route` (and `tier_1` to `tier_5`), `report` and `total`.
 
 For now only `trains[0]` is routed: alternative trains, handovers and staged journeys come in
-0.3.0, and `avoid` is not used yet. `date` picks the network of its validity window (ADR 0011, #92).
+0.3.0. `date` picks the network of its validity window (ADR 0011, #92).
+
+**Via and avoid** (#155). `via` places are passed in order: each tier routes leg by leg (one
+route per tier). `avoid` keeps every tier's routes away from places: an operational point (by
+IRI or position) leaves out every edge that passes it; any other IRI, such as a section of line,
+a line or a track, leaves out its tracks. With either, the best route without them is searched
+too (one route per tier, the strictest found is reported), and a plan that is worse than it, by
+level or by length, carries `constraint_cost` (that route's level and length, and a sentence).
+`timings_ms.without_via_avoid` times that search.
 
 ### Plan structure
 
@@ -164,6 +179,12 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
   values), the operational points on the origin's side (`places`) and the tracks (`elements`).
   `rule` is the key of the first cut, `frontier` the points of every cut, and `message` the
   first cut's sentence with its places.
+- `cut-by-avoid`: avoiding the request's `avoid` places leaves no route for this leg, at this
+  level or at all, but there is one without avoiding them.
+- `cut-by-via`: this leg has no route at this level, but the journey without the via points
+  does.
+
+Avoided places are left out of every search and reach, also for `cut-by-rule`.
 
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the
