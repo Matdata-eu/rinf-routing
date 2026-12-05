@@ -1,19 +1,23 @@
-// Operational points by name or code. Answers from api/fixtures/places.json until the planner's
-// GET /api/places exists (docs/api.md); this module is the one place to switch over.
+// Operational points by name or code: GET /api/places (docs/api.md), for the environment in use.
+// api/fixtures/places.json only names the example journeys' places (Plan screen).
+import { api } from './client';
 import FIXTURE from './fixtures/places.json';
 import type { Place } from './types';
 
 const PLACES = FIXTURE as Place[];
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/** The planner's matches for a name or code, best first. Rejects when the planner cannot answer. */
 export async function searchPlaces(q: string, limit = 8): Promise<Place[]> {
-  const t = fold(q.trim());
+  const t = q.trim().slice(0, 100);
   if (!t) return [];
-  const hits = PLACES.filter((p) => fold(p.label).includes(t) || fold(p.uopid ?? '') === t || fold(p.uopid ?? '').startsWith(t));
-  // Codes and name starts first.
-  const rank = (p: Place) => (fold(p.uopid ?? '') === t ? 0 : fold(p.label).startsWith(t) ? 1 : 2);
-  return hits.sort((a, b) => rank(a) - rank(b)).slice(0, limit);
+  const found = await api.places(t, limit);
+  for (const p of found) if (p.iri) names.set(p.iri, p.label);
+  return found;
 }
+
+const names = new Map<string, string>();
+/** The label of a place this browser has found by search, or an example place, by IRI. */
+export const knownPlaceName = (iri: string): string | undefined => names.get(iri) ?? PLACES.find((p) => p.iri === iri)?.label;
 
 export function placeByCode(uopid: string): Place | undefined {
   return PLACES.find((p) => p.uopid === uopid);

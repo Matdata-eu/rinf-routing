@@ -4,6 +4,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## Unreleased
 
+### Fixed
+- Web, checked against a real Fixtureland journey: place search asks the planner
+  (`/api/places`) instead of the example list; places and infrastructure managers that the
+  planner sends as IRIs show as names; a finding that lacks a value only suggests completing it.
+
 ### Added
 - `GET /api/meta`: `VehicleParam.era_factor` converts an ERATV value to the rule's unit (axle
   load: kg to t), for the vehicle editor's ERATV import (#143).
