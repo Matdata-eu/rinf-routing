@@ -325,20 +325,34 @@ export function trainBuilder(): HTMLElement {
   }
 
   // ---------- whole-train values ----------
-  function serviceField(): HTMLElement {
-    // The choices from /api/meta (rule service), else the two the planner knows (PR 319).
-    const fromMeta = (lastMeta()?.inputs?.find((p) => p.key === SERVICE.key) ?? lastMeta()?.rules.find((r) => r.key === SERVICE.key)?.vehicle?.[0])?.values;
+  /** A whole-train choice (service, brake position): the options from /api/meta (Meta.inputs,
+   *  else a rule's vehicle list), else `fallback`; "Not said" first. */
+  function choiceField(o: { key: string; id: string; label: string; help: string; fallback: { iri: string; label: string }[];
+    value: string; onChange: (v: string) => void }): HTMLElement {
+    const meta = lastMeta();
+    const fromMeta = [...(meta?.inputs ?? []), ...(meta?.rules ?? []).flatMap((r) => r.vehicle ?? [])].find((p) => p.key === o.key)?.values;
     const choices = fromMeta?.length ? fromMeta.map((v) => ({ iri: v.iri, label: v.label, data: true }))
-      : [{ iri: SERVICE.passenger, label: t('builder.servicePassenger'), data: false }, { iri: SERVICE.freight, label: t('builder.serviceFreight'), data: false }];
-    const sel = h('select', { id: 'train-service', class: 'fld', 'aria-describedby': 'train-service-help' },
+      : o.fallback.map((c) => ({ ...c, data: false }));
+    const sel = h('select', { id: o.id, class: 'fld', 'aria-describedby': `${o.id}-help` },
       h('option', { value: '' }, t('builder.serviceUnset')),
       ...choices.map((c) => h('option', { value: c.iri, ...(c.data ? { translate: 'no' } : {}) }, c.label))) as HTMLSelectElement;
-    sel.value = serviceOf(current!);
-    sel.addEventListener('change', () => { setService(sel.value); serviceGuessed = false; serviceTouched = true; changed(); });
-    const guessed = serviceGuessed && serviceOf(current!) === SERVICE.freight;
+    sel.value = o.value;
+    sel.addEventListener('change', () => o.onChange(sel.value));
     return h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'train-service' }, t('builder.service')), sel,
-      h('div', { class: 'help', id: 'train-service-help' }, guessed ? t('builder.serviceGuessed') : t('builder.serviceHelp')));
+      h('label', { class: 'lbl', for: o.id }, o.label), sel,
+      h('div', { class: 'help', id: `${o.id}-help` }, o.help));
+  }
+
+  function serviceField(): HTMLElement {
+    // the two the planner knows (PR 319) when the meta lists none
+    const guessed = serviceGuessed && serviceOf(current!) === SERVICE.freight;
+    return choiceField({
+      key: SERVICE.key, id: 'train-service', label: t('builder.service'),
+      help: guessed ? t('builder.serviceGuessed') : t('builder.serviceHelp'),
+      fallback: [{ iri: SERVICE.passenger, label: t('builder.servicePassenger') }, { iri: SERVICE.freight, label: t('builder.serviceFreight') }],
+      value: serviceOf(current!),
+      onChange: (v) => { setService(v); serviceGuessed = false; serviceTouched = true; changed(); },
+    });
   }
 
   /** The brake response time (rule brakeResponseTime, #315): seconds, empty means the planner's 2 s. */
@@ -366,23 +380,18 @@ export function trainBuilder(): HTMLElement {
   /** The brake position for the whole train (rule brakePosition, #353): G, P or R, or not said. */
   function brakePositionField(): HTMLElement {
     const key = BRAKE_POSITION.key;
-    const fromMeta = [...(lastMeta()?.inputs ?? []), ...(lastMeta()?.rules ?? []).flatMap((r) => r.vehicle ?? [])].find((p) => p.key === key)?.values;
-    const choices = fromMeta?.length ? fromMeta.map((v) => ({ iri: v.iri, label: v.label, data: true }))
-      : BRAKE_POSITION.choices.map((c) => ({ iri: c.iri, label: t(c.label), data: false }));
-    const sel = h('select', { id: 'train-brake-position', class: 'fld', 'aria-describedby': 'train-brake-position-help' },
-      h('option', { value: '' }, t('builder.serviceUnset')),
-      ...choices.map((c) => h('option', { value: c.iri, ...(c.data ? { translate: 'no' } : {}) }, c.label))) as HTMLSelectElement;
     const v = current!.values?.[key];
-    sel.value = ((Array.isArray(v) ? v[0] : v) as string) ?? '';
-    sel.addEventListener('change', () => {
-      const values = { ...(current!.values ?? {}) };
-      if (sel.value) values[key] = sel.value; else delete values[key];
-      current!.values = values;
-      changed();
+    return choiceField({
+      key, id: 'train-brake-position', label: t('builder.brakePosition'), help: t('builder.brakePositionHelp'),
+      fallback: BRAKE_POSITION.choices.map((c) => ({ iri: c.iri, label: t(c.label) })),
+      value: ((Array.isArray(v) ? v[0] : v) as string) ?? '',
+      onChange: (x) => {
+        const values = { ...(current!.values ?? {}) };
+        if (x) values[key] = x; else delete values[key];
+        current!.values = values;
+        changed();
+      },
     });
-    return h('div', { class: 'field' },
-      h('label', { class: 'lbl', for: 'train-brake-position' }, t('builder.brakePosition')), sel,
-      h('div', { class: 'help', id: 'train-brake-position-help' }, t('builder.brakePositionHelp')));
   }
 
   /** The braked mass percentage λ (rule brakedMassPercentage, #353): worked out by the planner from
