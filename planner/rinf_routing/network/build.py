@@ -54,7 +54,7 @@ ROUTING_DATASET = "routing"
 # What the build writes into net-{env}: bump it in every change to the materialised network
 # (edges, rule data, derived facts, networks), so the next refresh after a deploy rebuilds
 # a network that was built by the previous code even if the RINF data did not change (#171).
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4  # 2: #174 rr:unknownValue left out of the rule data; 3: #170 edge geometries; 4: #175 ETCS and radio rule data
 
 
 @dataclass
