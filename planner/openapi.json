@@ -26,6 +26,12 @@
    "CombinedValue": {
     "additionalProperties": false,
     "properties": {
+     "applicable": {
+      "default": true,
+      "description": "False when the rule's scope selects no vehicle of the train: the rule is not_applicable",
+      "title": "Applicable",
+      "type": "boolean"
+     },
      "key": {
       "title": "Key",
       "type": "string"
@@ -76,6 +82,95 @@
      "value"
     ],
     "title": "CombinedValue",
+    "type": "object"
+   },
+   "ConstraintCost": {
+    "additionalProperties": false,
+    "description": "What the via and avoid places cost a plan (#155): the best route without them.",
+    "properties": {
+     "length_km": {
+      "description": "Its length",
+      "title": "Length Km",
+      "type": "number"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level",
+      "description": "Level of the best route without via and avoid places"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "length_km",
+     "message"
+    ],
+    "title": "ConstraintCost",
+    "type": "object"
+   },
+   "Cut": {
+    "additionalProperties": false,
+    "description": "One rule cutting the network at one or more places.",
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/RuleCategory"
+     },
+     "derogable": {
+      "title": "Derogable",
+      "type": "boolean"
+     },
+     "edges": {
+      "description": "How many cut edges this rule leaves out",
+      "title": "Edges",
+      "type": "integer"
+     },
+     "elements": {
+      "description": "Tracks or sections the rule leaves out",
+      "items": {
+       "type": "string"
+      },
+      "title": "Elements",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "message": {
+      "description": "The rule's sentence for the first cut edge, with both values",
+      "title": "Message",
+      "type": "string"
+     },
+     "places": {
+      "description": "Operational points on the origin's side of the cut edges",
+      "items": {
+       "$ref": "#/components/schemas/Place"
+      },
+      "title": "Places",
+      "type": "array"
+     },
+     "result": {
+      "$ref": "#/components/schemas/RuleResult"
+     },
+     "rule": {
+      "description": "Rule IRI",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "key",
+     "result",
+     "category",
+     "derogable",
+     "message",
+     "places",
+     "edges"
+    ],
+    "title": "Cut",
     "type": "object"
    },
    "DatasetInfo": {
@@ -333,6 +428,92 @@
     ],
     "title": "DatasetUsed",
     "type": "object"
+   },
+   "Diagnosis": {
+    "additionalProperties": false,
+    "properties": {
+     "cuts": {
+      "description": "Grouped by rule, most cut edges first",
+      "items": {
+       "$ref": "#/components/schemas/Cut"
+      },
+      "title": "Cuts",
+      "type": "array"
+     },
+     "datasets": {
+      "description": "not-connected: the datasets of the origin and of the destination",
+      "items": {
+       "$ref": "#/components/schemas/DatasetUsed"
+      },
+      "title": "Datasets",
+      "type": "array"
+     },
+     "frontier": {
+      "description": "Where the origin's network ends: the points of every cut",
+      "items": {
+       "$ref": "#/components/schemas/Place"
+      },
+      "title": "Frontier",
+      "type": "array"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/DiagnosisKind"
+     },
+     "leg": {
+      "default": 0,
+      "description": "With via points: the leg (from 0) that is cut",
+      "title": "Leg",
+      "type": "integer"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "rule": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Key of the rule that leaves out the most cut edges",
+      "title": "Rule"
+     },
+     "tier": {
+      "description": "Search tier diagnosed: the one the options accept (ADR 0004)",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Tier",
+      "type": "integer"
+     },
+     "timings_ms": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Timings Ms",
+      "type": "object"
+     }
+    },
+    "required": [
+     "kind",
+     "tier",
+     "message"
+    ],
+    "title": "Diagnosis",
+    "type": "object"
+   },
+   "DiagnosisKind": {
+    "enum": [
+     "connected",
+     "not-connected",
+     "cut-by-rule",
+     "cut-by-avoid",
+     "cut-by-via"
+    ],
+    "title": "DiagnosisKind",
+    "type": "string"
    },
    "Environment": {
     "additionalProperties": false,
@@ -701,6 +882,17 @@
       "title": "Mitigation",
       "type": "array"
      },
+     "passes_with": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PassCondition"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "On a fail: the train values that would pass, when the rule can say"
+     },
      "result": {
       "$ref": "#/components/schemas/RuleResult"
      },
@@ -932,11 +1124,24 @@
     "additionalProperties": false,
     "properties": {
      "datasets": {
+      "description": "The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
       "items": {
        "$ref": "#/components/schemas/DatasetUsed"
       },
       "title": "Datasets",
       "type": "array"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC)",
+      "title": "Date"
      },
      "diagnosis_available": {
       "default": false,
@@ -1003,6 +1208,14 @@
      },
      "level": {
       "$ref": "#/components/schemas/Level"
+     },
+     "places": {
+      "description": "IRIs of the operational points the leg passes, in order, first to last",
+      "items": {
+       "type": "string"
+      },
+      "title": "Places",
+      "type": "array"
      },
      "segments": {
       "items": {
@@ -1151,6 +1364,39 @@
     "title": "ParamValue",
     "type": "object"
    },
+   "PassCondition": {
+    "additionalProperties": false,
+    "description": "What a train value must be to pass the track a rule failed on (issue #138).",
+    "properties": {
+     "constraint": {
+      "description": "one_of: any of values; all_of: every one of values; at_most/below/at_least/above: the number in values (track units); equipped: the equipment the track requires",
+      "enum": [
+       "one_of",
+       "all_of",
+       "at_most",
+       "below",
+       "at_least",
+       "above",
+       "equipped"
+      ],
+      "title": "Constraint",
+      "type": "string"
+     },
+     "values": {
+      "description": "IRIs, choice IRIs or a number, as strings",
+      "items": {
+       "type": "string"
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "constraint"
+    ],
+    "title": "PassCondition",
+    "type": "object"
+   },
    "Place": {
     "additionalProperties": false,
     "properties": {
@@ -1258,6 +1504,17 @@
    "Plan": {
     "additionalProperties": false,
     "properties": {
+     "constraint_cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ConstraintCost"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Set when the request's via or avoid places make this plan worse than the best without them"
+     },
      "countries": {
       "items": {
        "type": "string"
@@ -1478,6 +1735,18 @@
       ],
       "title": "From Place"
      },
+     "from_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "From Place Label"
+     },
      "index": {
       "title": "Index",
       "type": "integer"
@@ -1493,11 +1762,31 @@
       ],
       "title": "Infrastructure Manager"
      },
+     "infrastructure_manager_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The infrastructure manager's name",
+      "title": "Infrastructure Manager Label"
+     },
      "level": {
       "$ref": "#/components/schemas/Level"
      },
      "network_level": {
       "$ref": "#/components/schemas/NetworkLevel"
+     },
+     "suggestions": {
+      "description": "Best resulting level first",
+      "items": {
+       "$ref": "#/components/schemas/Suggestion"
+      },
+      "title": "Suggestions",
+      "type": "array"
      },
      "to_km": {
       "title": "To Km",
@@ -1513,6 +1802,18 @@
        }
       ],
       "title": "To Place"
+     },
+     "to_place_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The operational point's name (era:opName)",
+      "title": "To Place Label"
      }
     },
     "required": [
@@ -1523,6 +1824,54 @@
      "network_level"
     ],
     "title": "Segment",
+    "type": "object"
+   },
+   "Suggestion": {
+    "additionalProperties": false,
+    "description": "A change that would raise a segment's level (issue #138, ADR 0004).",
+    "properties": {
+     "key": {
+      "description": "The rule's key, also the vehicle parameter's (RuleInfo.vehicle)",
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "description": "vehicle: a vehicle value that passes (passes_with), or one to enter where the train has none; derogation: a derogable technical rule; data: RINF lacks the track's value",
+      "enum": [
+       "vehicle",
+       "derogation",
+       "data"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level",
+      "description": "The segment's level with this finding resolved, the others unchanged"
+     },
+     "passes_with": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PassCondition"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rule": {
+      "description": "Rule IRI",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule",
+     "key",
+     "kind",
+     "level"
+    ],
+    "title": "Suggestion",
     "type": "object"
    },
    "Train": {
@@ -1745,6 +2094,18 @@
       ],
       "title": "Datatype",
       "type": "string"
+     },
+     "era_factor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Multiply the ERA property's value (ERATV) by this to get the value in `unit` (axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143)",
+      "title": "Era Factor"
      },
      "group": {
       "description": "Editor section, e.g. Gauge and dimensions, Energy, Signalling",
@@ -2139,7 +2500,7 @@
   },
   "/api/journeys": {
    "post": {
-    "description": "Ranked plans from origin to destination (docs/api.md). Implemented in rinf_routing/journeys/.",
+    "description": "Ranked plans from origin to destination, best first, the shortest route always included\n(docs/api.md, ADR 0014).",
     "operationId": "journeys_api_journeys_post",
     "requestBody": {
      "content": {
@@ -2176,6 +2537,45 @@
     "summary": "Journeys"
    }
   },
+  "/api/journeys/diagnose": {
+   "post": {
+    "description": "Where and why the network is cut for the main train, at the search tier the options\naccept (docs/api.md). Stopgap until tripletrail#945.",
+    "operationId": "journeys_diagnose_api_journeys_diagnose_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JourneyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Diagnosis"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Journeys Diagnose"
+   }
+  },
   "/api/meta": {
    "get": {
     "description": "Environments and rules, with the vehicle parameters each rule reads (docs/api.md).\nServed with an ETag; the ERA code lists are added once TripleTrail answers.",
@@ -2197,7 +2597,7 @@
   },
   "/api/places": {
    "get": {
-    "description": "Operational points by name or code, best first; an exact code ranks first.",
+    "description": "Operational points by name or code valid on the date, best first; an exact code ranks first.",
     "operationId": "search_places_api_places_get",
     "parameters": [
      {
@@ -2234,6 +2634,24 @@
        "title": "Limit",
        "type": "integer"
       }
+     },
+     {
+      "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+       "title": "Date"
+      }
      }
     ],
     "responses": {
@@ -2267,7 +2685,7 @@
   },
   "/api/places/nearest": {
    "get": {
-    "description": "The operational point on the routing network nearest a map position (a map click).",
+    "description": "The operational point on the routing network nearest a map position (a map click), valid on the date.",
     "operationId": "nearest_place_api_places_nearest_get",
     "parameters": [
      {
@@ -2300,6 +2718,24 @@
        "default": "prod",
        "title": "Env",
        "type": "string"
+      }
+     },
+     {
+      "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "ISO date (YYYY-MM-DD): only places valid that day, as the journey's network (default today)",
+       "title": "Date"
       }
      }
     ],

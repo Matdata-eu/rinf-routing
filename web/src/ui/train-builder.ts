@@ -237,12 +237,16 @@ export function trainBuilder(): HTMLElement {
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Rule'), h('th', { scope: 'col' }, 'Train value'), h('th', { scope: 'col' }, 'Set by'))),
         h('tbody', {}, ...rows.map((r) => h('tr', {},
           h('th', { scope: 'row' }, ruleLabel(r.key)),
-          h('td', {}, r.value === null || r.value === undefined ? h('span', { class: 'muted' }, 'not checked: a vehicle has no value') : valueText(r.value)),
+          h('td', {}, r.applicable === false ? h('span', { class: 'muted' }, 'not applicable: no vehicle it is about')
+            : r.value === null || r.value === undefined ? h('span', { class: 'muted' }, 'not checked: a vehicle has no value') : valueText(r.value)),
           h('td', {}, r.set_by?.length ? r.set_by.map(name).join(', ') : h('span', { class: 'muted' }, '–')))))));
   }
 
   function draw() {
-    const active = (document.activeElement as HTMLElement | null)?.id;
+    const focused = document.activeElement as HTMLElement | null;
+    const active = focused?.id;
+    // Vehicle rows have no id: keep the focus on the row at the same place (a combine reply redraws).
+    const activeGroup = focused && root.contains(focused) && focused.matches('li[data-group]') ? focused.dataset.group : undefined;
     const scrollTop = root.querySelector('.groups')?.scrollTop;
     const parts: (HTMLElement | null)[] = [h('h3', { id: 'trains-title', class: 'lbl' }, `Your trains (${trains.length})`)];
     // The list of trains, and how to start one.
@@ -290,6 +294,7 @@ export function trainBuilder(): HTMLElement {
     const g = root.querySelector('.groups');
     if (g && scrollTop) g.scrollTop = scrollTop;
     if (active && root.contains(document.getElementById(active))) document.getElementById(active)!.focus(); // keep the place after a redraw
+    else if (activeGroup !== undefined) root.querySelector<HTMLElement>(`li[data-group="${activeGroup}"]`)?.focus();
   }
 
   draw();

@@ -29,7 +29,8 @@ OTHER_TEST_GRAPHS = ["9001", "9002", "9003"]  # test_network_tripletrail.py's mi
 FX = "http://example.org/fixtureland/"
 ERA = "http://data.europa.eu/949/"
 G1435 = ERA + "concepts/nominal-track-gauges/30"
-AC25 = ERA + "concepts/energy-supply-systems/AC25"
+AC25 = ERA + "concepts/energy-supply-systems/AC10"  # 25 kV 50 Hz, as Fixtureland states it (#182)
+NONE = ERA + "concepts/contact-line-systems/40"  # not electrified: the energy rule's none value
 
 pytestmark = pytest.mark.skipif(not URL, reason="RR_TEST_TRIPLETRAIL_URL not set")
 
@@ -124,3 +125,30 @@ async def test_a_planned_section_routes_only_from_its_start_date(tt):
     await profiles.ensure(tt, DS, p)
     assert (await route(tt, a, x, p.iri, network=after))[0] == cost
     assert (await route(tt, a, x, network=HYBRID))[0] == -1.0  # the build date's network
+
+
+async def test_an_electric_train_is_not_routed_where_rinf_says_not_electrified(tt):
+    # Bravo - Hotel states "not electrified" as RINF does: the contact line's type /40 and no
+    # energy supply system. The build writes the energy rule's implied value there (#126).
+    net, b, h = net_dataset(DS), await op(tt, "FXB"), await op(tt, "FXH")
+    derived = await tt.select(
+        net,
+        f"SELECT ?cls WHERE {{ GRAPH <{rule_data.DERIVED_GRAPH}> {{ ?cls <{ERA}energySupplySystem> <{NONE}> }} }}",
+    )
+    assert {r["cls"] for r in derived} >= {FX + "cls-B-H", FX + "cls-U1-U2"}
+    stated = await tt.select(net, f"SELECT * WHERE {{ <{FX}cls-B-H> <{ERA}energySupplySystem> <{NONE}> }}")
+    assert stated  # also in the default graph, where the filter reads it
+
+    paths = rule_data.vehicle_paths(rule_data.read_rules())
+    trains = {
+        "electric": {"wheelSetGauge": [G1435], "energySupplySystem": [AC25]},
+        "diesel": {"wheelSetGauge": [G1435], "energySupplySystem": [NONE]},
+        "bi-mode": {"wheelSetGauge": [G1435], "energySupplySystem": [AC25, NONE]},
+    }
+    reached = {}
+    for name, values in trains.items():
+        p = profiles.profile(values, paths)
+        await profiles.ensure(tt, DS, p)
+        _, nodes = await route(tt, b, h, p.iri)
+        reached[name] = h in nodes
+    assert reached == {"electric": False, "diesel": True, "bi-mode": True}
