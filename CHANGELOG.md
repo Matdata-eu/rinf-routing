@@ -14,6 +14,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Facilities for staged journeys (#205, ADR 0015): the `rr:Facility` vocabulary (`rr:kind`
+  transloading, traction change or gauge change, `rr:uopid`, `rr:handlesGauge`) and
+  `data/facilities.ttl`, curated from public sources (Zamość Bortatycze, Biłgoraj and Sławków on
+  the LHS, and the ports of Koper, Rijeka, Bakar and Trieste). Each network build matches them by
+  UOPID into `net-{env}` (`RR_FACILITIES_PATH`); all seven match on PROD.
 - `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
   level, and the rules whose result differs between them; places are snapped and the unfiltered
   tier routed once for all (#160).

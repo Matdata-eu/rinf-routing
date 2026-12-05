@@ -143,8 +143,17 @@ build's `SCHEMA_VERSION` (`network/build.py`, `rr:schemaVersion`): a network bui
 another one is rebuilt by the next refresh, so a deploy that changes what the build writes
 reaches a running server without new data (#171). **Bump `SCHEMA_VERSION` in every PR that
 changes what the build materialises** (edges and their attributes, the rule data, derived facts,
-the networks). Errors
+the networks, `data/facilities.ttl`). Errors
 reading the worker's records other than a missing dataset skip the cycle. By hand: `python -m rinf_routing.network build|refresh --env prod`.
+
+**Facilities (ADR 0015, #205).** The build reads the curated facilities from `RR_FACILITIES_PATH`
+(the image's `/app/data/facilities.ttl`, else the checkout's `data/facilities.ttl`), finds the
+operational points of the environment with each facility's `rr:uopid`, and writes the
+facilities with `rr:atOperationalPoint` (every version of the point) into the graph
+`http://w3id.org/rinf-routing/graph/facilities` of `net-{env}` (`network/facilities.py`). A
+missing or broken file and an unmatched UOPID are warnings in the log and in the build report
+(`facilities.unmatched`), never a failed build. The acceptance stack points the variable at
+Fixtureland's own file.
 
 **Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
 `pgr:rules <http://w3id.org/rinf-routing/graph/rules>` and `pgr:focus "c_track"`. The profile is
