@@ -3,6 +3,7 @@
 // as it would the original. Compact JSON, deflated, base64url, after a version byte. It sits in
 // the fragment, so it never reaches a server or its logs. Ids are left out: vehicles are named by
 // their position. Architect's decision on #32, 2026-12-04.
+import { migrateTrain } from './migrate';
 import type { Train } from '../api/types';
 import { cleanTrain } from './transfer';
 
@@ -51,6 +52,7 @@ export async function encodeTrain(t: Train): Promise<string> {
 
 /** The train a link value holds, labelled `label`; null when it cannot be read. */
 export async function decodeTrain(value: string, label: string, id: string): Promise<Train | null> {
+  if (value.length > MAX_TRAIN_CHARS) return null; // never longer when written here: refuse before decoding
   try {
     const bytes = unb64url(value);
     if (bytes[0] !== TRAIN_LINK_VERSION || bytes.length > 200_000) return null;
@@ -59,12 +61,13 @@ export async function decodeTrain(value: string, label: string, id: string): Pro
     const p = JSON.parse(json) as Packed;
     if (!p || !Array.isArray(p.v) || !Array.isArray(p.g)) return null;
     const vid = (i: number) => `v${i + 1}`;
-    return cleanTrain({
+    const t = cleanTrain({
       id, label: label || 'Shared train',
       vehicles: p.v.map((v, i) => ({ id: vid(i), label: v?.l, eratv: v?.e, values: v?.x })),
       groups: p.g.map((g) => ({ vehicle: typeof g?.v === 'number' ? vid(g.v) : '', count: g?.n ?? 1, kind: g?.k, roles: g?.r })),
       ...(p.x ? { values: p.x } : {}),
     });
+    return t && migrateTrain(t);
   } catch {
     return null;
   }
@@ -79,4 +82,47 @@ export async function readLinkTrain(value: string, label: string, id: string): P
   const k = keyOf(value, label);
   if (!value || cache.has(k)) return;
   cache.set(k, await decodeTrain(value, label, id));
+}
+
+// Several trains in one value (the comparison, #181): one deflated JSON list, version byte 2.
+export const TRAINS_LINK_VERSION = 2;
+export const MAX_TRAINS_CHARS = 12000;
+
+/** The link value for up to five trains, labels kept; empty when even without eratv ids it is too long. */
+export async function encodeTrains(ts: Train[]): Promise<string> {
+  for (const eratv of [true, false]) {
+    const json = JSON.stringify(ts.map((t) => ({ l: t.label, ...pack(t, eratv) })));
+    const z = await through(new TextEncoder().encode(json), new CompressionStream('deflate-raw'));
+    const out = new Uint8Array(z.length + 1);
+    out[0] = TRAINS_LINK_VERSION;
+    out.set(z, 1);
+    const s = b64url(out);
+    if (s.length <= MAX_TRAINS_CHARS) return s;
+  }
+  return '';
+}
+
+/** The trains a comparison link holds, with ids c1, c2, …; empty when it cannot be read. */
+export async function decodeTrains(value: string): Promise<Train[]> {
+  if (value.length > MAX_TRAINS_CHARS) return [];
+  try {
+    const bytes = unb64url(value);
+    if (bytes[0] !== TRAINS_LINK_VERSION || bytes.length > 400_000) return [];
+    const json = new TextDecoder().decode(await through(bytes.slice(1), new DecompressionStream('deflate-raw')));
+    if (json.length > 2_000_000) return [];
+    const list = JSON.parse(json) as (Packed & { l?: string })[];
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 5).map((p, n) => {
+      if (!p || !Array.isArray(p.v) || !Array.isArray(p.g)) return null;
+      const vid = (i: number) => `v${i + 1}`;
+      return cleanTrain({
+        id: `c${n + 1}`, label: typeof p.l === 'string' && p.l ? p.l : `Train ${n + 1}`,
+        vehicles: p.v.map((v, i) => ({ id: vid(i), label: v?.l, eratv: v?.e, values: v?.x })),
+        groups: p.g.map((g) => ({ vehicle: typeof g?.v === 'number' ? vid(g.v) : '', count: g?.n ?? 1, kind: g?.k, roles: g?.r })),
+        ...(p.x ? { values: p.x } : {}),
+      });
+    }).filter((t): t is Train => !!t);
+  } catch {
+    return [];
+  }
 }

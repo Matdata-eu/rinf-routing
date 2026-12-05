@@ -39,7 +39,17 @@ from rdflib.collection import Collection
 from rdflib.namespace import RDF, RDFS, SH
 from rdflib.paths import AlternativePath, InvPath, MulPath, Path, SequencePath, ZeroOrMore, ZeroOrOne
 
-from ...models import CombinedTrain, CombinedValue, Finding, NetworkLevel, PassCondition, RuleResult, Train
+from ...models import (
+    CombinedTrain,
+    CombinedValue,
+    Finding,
+    GroupKind,
+    Mitigation,
+    NetworkLevel,
+    PassCondition,
+    RuleResult,
+    Train,
+)
 from ...network import rule_data
 from ...network.queries import is_iri, net_dataset
 from ...rules import Rule, parse_rules
@@ -148,6 +158,20 @@ def _py(t) -> Any:
     return str(t)
 
 
+_HINTS = {
+    frozenset({GroupKind.TRACTION}): Mitigation.TRACTION_CHANGE,
+    frozenset({GroupKind.LOAD}): Mitigation.TRANSLOADING,
+}
+
+
+def group_kinds(train: Train) -> dict[str, frozenset[GroupKind]]:
+    """Per vehicle id the kinds of the train's groups it is in (traction, load)."""
+    out: dict[str, set[GroupKind]] = {}
+    for g in train.groups:
+        out.setdefault(g.vehicle, set()).add(g.kind)
+    return {v: frozenset(k) for v, k in out.items()}
+
+
 def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
 
@@ -171,6 +195,7 @@ class Evaluator:
         self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
         self._labels: Mapping[str, str] = {}
         self._vehicles: Mapping[str, str] = {}
+        self._kinds: Mapping[str, frozenset[GroupKind]] = {}
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -185,12 +210,15 @@ class Evaluator:
         train: CombinedTrain,
         labels: Mapping[str, str] | None = None,
         vehicles: Mapping[str, str] | None = None,
+        kinds: Mapping[str, frozenset[GroupKind]] | None = None,
     ) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``; ``labels``
         names the concepts in the sentences and values (IRI to English label), ``vehicles`` the
-        vehicles that set a value (id to label; ``set_by`` keeps the ids)."""
+        vehicles that set a value (id to label; ``set_by`` keeps the ids), ``kinds`` the kinds of
+        group each vehicle is in (``group_kinds``), for the mitigation hint."""
         self._labels = labels or {}
         self._vehicles = vehicles or {}
+        self._kinds = kinds or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
         return self._alternatives(
@@ -202,9 +230,10 @@ class Evaluator:
         train has a value for counts for each of them: a train is compatible when the track has one
         of the systems it carries. A rule whose rr:withoutValue the train picked (No ETCS installed)
         carries no system: it is no alternative for the others, and it passes only when another
-        passes, so a track listing only ETCS fails such a train (architect, #110)."""
+        passes, so a track listing only ETCS fails such a train (architect, #110). Rules with the
+        same rr:allOf make one alternative, the worst of them (ETCS level and ESC, #175)."""
         g = self.g
-        groups: dict[str, list[tuple[int, bool]]] = {}  # (finding, its withoutValue picked)
+        groups: dict[str, list[tuple[int, bool, str]]] = {}  # (finding, its withoutValue picked, alternative)
         for i, f in enumerate(findings):
             node = URIRef(f.rule)
             name = g.value(node, RR.anyOf)
@@ -213,15 +242,22 @@ class Evaluator:
             without = g.value(node, RR.withoutValue)
             cv = values.get(f.key)
             picked = without is not None and cv is not None and _py(without) in _list(cv.value)
-            groups.setdefault(str(name), []).append((i, picked))
+            alt = str(g.value(node, RR.allOf) or f.key)  # rr:allOf: rules that make one alternative
+            groups.setdefault(str(name), []).append((i, picked, alt))
         out = list(findings)
         for members in groups.values():
-            sources = [i for i, picked in members if not picked]
+            # an alternative counts as the worst of its rules, and is none when one of them is
+            # the train's withoutValue (no ETCS); the best alternative counts for every member
+            alts: dict[str, list[int]] = {}
+            for i, _, alt in members:
+                alts.setdefault(alt, []).append(i)
+            out_of = {alt for _, picked, alt in members if picked}
+            sources = [max(ids, key=lambda i: _RANK[findings[i].result]) for a, ids in alts.items() if a not in out_of]
             if not sources:
                 continue
             best = min(sources, key=lambda i: _RANK[findings[i].result])
             b = findings[best]
-            for i, picked in members:
+            for i, picked, _ in members:
                 f = findings[i]
                 if _RANK[b.result] < _RANK[f.result] and (b.result is PASS or not picked):
                     other = next(r.label for r in self.rules if r.iri == b.rule)
@@ -248,7 +284,7 @@ class Evaluator:
             result=out.result,
             category=rule.category,
             derogable=rule.derogable,
-            mitigation=list(rule.mitigation),
+            mitigation=self._mitigation(rule, out, cv),
             message=self._message(node, rule, out, train_value, cv),
             infra_value=_show(out.edge, self._labels) or None,
             train_value=_show(train_value, self._labels) or None,
@@ -256,6 +292,18 @@ class Evaluator:
             elements=[str(focus)],
             passes_with=self._passes_with(node, out) if out.result is FAIL else None,
         )
+
+    def _mitigation(self, rule: Rule, out: Outcome, cv: CombinedValue | None) -> list[Mitigation]:
+        """The rule's mitigations; on a fail set only by traction groups a traction change comes
+        first, on one set only by load groups transloading (ADR 0015, staged search). A value set
+        by both kinds, or by the whole train, gives no hint."""
+        own = list(rule.mitigation)
+        set_by = cv.set_by if cv is not None else []
+        if out.result is not FAIL or not set_by or any(v not in self._kinds for v in set_by):
+            return own
+        kinds = frozenset().union(*(self._kinds[v] for v in set_by))
+        hint = _HINTS.get(kinds)
+        return own if hint is None else [hint, *(m for m in own if m is not hint)]
 
     def _passes_with(self, node, out: Outcome) -> PassCondition | None:
         """The train values that would pass the track values a rule failed on (#138); None where
@@ -335,6 +383,9 @@ class Evaluator:
         train = _list(cv.value) if cv is not None else []
         if not train:
             return Outcome(NOT_CHECKED, [])
+        # rr:valueAlias: a vehicle value that stands for a track value (axle counters, wheel detector)
+        have = {str(v) for v in train}
+        train += [s for a, s in rule_data.value_aliases(g, node) if a in have and s not in have]
         if (braking := g.value(node, RR.brakingDistance)) is not None:
             return self._braking(braking, data, focus, path, train, values, fail_missing, key)
         if (link := g.value(node, RR.linked)) is not None and not self._linked(link, data, focus):
@@ -595,6 +646,18 @@ def _signature(data: Graph, focus: URIRef) -> tuple:
     return node(focus, frozenset({focus})), inverse
 
 
+def sections_query(values: str) -> str:
+    """The sections of line of the elements in ``values`` (IRIs), with their national line ids."""
+    return f"""PREFIX era: <http://data.europa.eu/949/>
+SELECT DISTINCT ?e ?sol ?line WHERE {{
+  {{ VALUES ?e {{ {values} }} ?sol era:hasPart ?e }}
+  UNION {{ VALUES ?e {{ {values} }} ?e era:isPartOf ?sol }}
+  UNION {{ VALUES ?sol {{ {values} }} BIND(?sol AS ?e) }}
+  ?sol a era:SectionOfLine .
+  OPTIONAL {{ ?sol era:nationalLine/era:lineId ?line }}
+}}"""
+
+
 def data_query(elements: Sequence[str], rule_chains: Sequence[Sequence[Any]]) -> str:
     """One CONSTRUCT of every triple the rules read from ``elements`` (``rule_data.chains``);
     each chain has its own variables, so a branch only fills its own triples."""
@@ -661,6 +724,7 @@ class StopgapReporter:
             data.parse(data=nt, format="nt")
         labels = await self._labels_of(env, data, combined)
         vehicles = {v.id: v.label for v in train.vehicles}
+        kinds = group_kinds(train)
         found: dict[str, list[Finding]] = {}
         same: dict[tuple, list[Finding]] = {}  # tracks with the same rule data get the same findings
         for t in focus:
@@ -668,7 +732,7 @@ class StopgapReporter:
             if sig in same:
                 found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
             else:
-                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles)
+                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles, kinds)
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
 
     async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:
@@ -694,6 +758,24 @@ class StopgapReporter:
         except Exception as e:  # TripleTrail down or no vocabulary: codes instead of labels
             log.warning("concept labels not read: %s", e)
         return {k: v for k, v in self.labels.items() if v and k in iris}
+
+    async def sections(self, env: str, elements: Sequence[str]) -> dict[str, tuple[list[str], list[str]]]:
+        """Per element its sections of line and their national line numbers, read from the
+        environment's RINF dataset. A track is part of a section by ``era:hasPart`` on the section
+        (every country) or ``era:isPartOf`` on the track (not all); a station track hangs off an
+        operational point only and has none. The line number is ``era:nationalLine/era:lineId``."""
+        named = [e for e in dict.fromkeys(elements) if is_iri(e)]
+        out: dict[str, tuple[list[str], list[str]]] = {}
+        for i in range(0, len(named), BATCH):
+            values = " ".join(f"<{e}>" for e in named[i : i + BATCH])
+            rows = await self.tt.select(env, sections_query(values))
+            for r in rows:
+                sols, lines = out.setdefault(r["e"], ([], []))
+                if r["sol"] not in sols:
+                    sols.append(r["sol"])
+                if r.get("line") and r["line"] not in lines:
+                    lines.append(r["line"])
+        return {e: (sorted(s), sorted(ln)) for e, (s, ln) in out.items()}
 
     async def _section_tracks(self, env: str, elements: list[str]) -> dict[str, list[str]]:
         """The running tracks of the section each section-of-line element is on: the tracks of

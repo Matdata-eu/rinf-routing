@@ -16,11 +16,13 @@ One row per provider graph (one infrastructure manager's RINF data):
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from collections import defaultdict
 
-from .models import DatasetInfo, DatasetList, DatasetRouting, DatasetUsed, NetworkLevel
+from .models import ChangeDate, ChangeDates, DatasetInfo, DatasetList, DatasetRouting, DatasetUsed, NetworkLevel
+from .network import validity
 from .network.queries import HYBRID, RR, is_iri, network_graph
 from .network.sync import ATLAS
 from .tripletrail import TripleTrail, TripleTrailError
@@ -31,6 +33,9 @@ PROVIDER = re.compile(r"^http://data\.europa\.eu/949/graph/[0-9A-Z]{4}$")
 ERA = "http://data.europa.eu/949/"
 DCT = "http://purl.org/dc/terms/"
 CACHE_S = 60.0
+CHANGES_TIMEOUT_S = 300.0
+
+log = logging.getLogger(__name__)
 
 _cache: dict[tuple, tuple[float, DatasetList]] = {}
 
@@ -198,10 +203,14 @@ async def used(tt: TripleTrail, env: str, atlas_dataset: str, places: list[str])
     if not iris:
         return []
     values = " ".join(f"<{p}>" for p in iris)
-    rows = await tt.select(
-        env,
-        f"SELECT DISTINCT ?g WHERE {{ VALUES ?op {{ {values} }} GRAPH ?g {{ ?op a <http://data.europa.eu/949/OperationalPoint> }} }}",
-    )
+    try:
+        rows = await tt.select(
+            env,
+            f"SELECT DISTINCT ?g WHERE {{ VALUES ?op {{ {values} }} GRAPH ?g {{ ?op a <http://data.europa.eu/949/OperationalPoint> }} }}",
+        )
+    except TripleTrailError as e:  # the plans stand without the list of datasets (PR 163 review)
+        log.warning("datasets used not read: %s", e)
+        return []
     graphs = sorted(g for g in {r["g"] for r in rows} if PROVIDER.match(g))
     if not graphs:
         return []
@@ -214,3 +223,25 @@ async def used(tt: TripleTrail, env: str, atlas_dataset: str, places: list[str])
         )
         for g in graphs
     ]
+
+
+_changes: dict[tuple, list] = {}
+
+
+async def change_dates(
+    tt: TripleTrail, env: str, routing_dataset: str, frm: str, until: str = validity.CHANGE_DATES_UNTIL
+) -> ChangeDates:
+    """The dates the network of ``env`` changes on from ``frm`` to ``until`` (#94): from the last
+    build's report, else (a network built before the report kept them) from RINF's validities,
+    kept per data version."""
+    report, _ = await _build_report(tt, routing_dataset, env)
+    changes = ((report or {}).get("validity") or {}).get("changes")
+    if changes is None:
+        key = (id(tt), env, (report or {}).get("data_version"))
+        if key not in _changes:
+            periods = await validity.load(tt, env, timeout=CHANGES_TIMEOUT_S)
+            _changes.clear()
+            _changes[key] = validity.change_dates(periods.values(), "0001-01-01", "9999-12-31")
+        changes = _changes[key]
+    dates = [ChangeDate(date=d, starts=s, ends=e) for d, s, e in changes if frm <= d <= until]
+    return ChangeDates.model_validate({"env": env, "from": frm, "until": until, "dates": dates})
