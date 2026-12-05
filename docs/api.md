@@ -202,6 +202,15 @@ leg by leg with via points, and returns a `Diagnosis` for the first leg that is 
 
 Avoided places are left out of every search and reach, also for `cut-by-rule`.
 
+For a map (#173), each cut has `geometry`, the GeoJSON line of its cut edges (`rr:geom`, a
+LineString or MultiLineString). `cut-by-rule` and `not-connected` also give `origin_area` and
+`destination_area`: GeoJSON outlines of the network the origin reaches and of the network joined
+to the destination, under the tier's rules (`cut-by-rule`) or for any train (`not-connected`).
+Each is the concave hull of the 0.05° grid cells (about 5 km) that the part's edges end in,
+simplified to the grid and rounded to 3 decimals, usually a Polygon; null when the part holds no edge (the train can use no track at
+that place). The outlines are left out (null, `timings_ms.areas_failed` counts them) when
+their query fails or takes more than 15 s; the rest of the diagnosis still comes.
+
 How (a stopgap until tripletrail#945, `engine/stopgap/diagnoser.py`): what the origin reaches
 under the tier's rules and what is joined to the destination are two parts of the network; the
 edges between them are the ones the rules left out (when the parts do not touch, the edges
