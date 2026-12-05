@@ -21,7 +21,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 Short = Annotated[str, Field(max_length=200)]  # ids, labels, keys, codes
 Iri = Annotated[str, Field(max_length=2000)]
 Value = Annotated[str, Field(max_length=2000)]
-MAX_TRAINS = 8  # trains in one journey request (#260)
 MAX_VIA = 10
 MAX_AVOID = 50
 MAX_FACILITIES = 100
