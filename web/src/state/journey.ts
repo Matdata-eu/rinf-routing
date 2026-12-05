@@ -48,23 +48,49 @@ function exampleFor(req: JourneyRequest): JourneyResponse {
   return res;
 }
 
-let cache: { key: string; p: Promise<Loaded> } | null = null;
+/** One request per journey, shared by every screen that asks for it. It has its own
+ *  AbortController: a caller's signal only stops that caller waiting, and the request itself is
+ *  cancelled when every caller still waiting has cancelled (#261 review). */
+let cache: { key: string; p: Promise<Loaded>; ctrl: AbortController; waiting: number; done: boolean } | null = null;
 
-/** `signal` cancels the request; a cancelled one is not kept, so the next call asks again. */
+const aborted = () => new DOMException('The request was cancelled.', 'AbortError');
+
+/** `signal` cancels this caller's wait; a cancelled request is not kept, so the next call asks again. */
 export function loadJourney(req: JourneyRequest, signal?: AbortSignal): Promise<Loaded> {
+  if (signal?.aborted) return Promise.reject(aborted());
   const key = `${getEnv()} ${JSON.stringify(req)}`;
-  if (cache?.key === key) return cache.p;
-  const p = api.journeys(req, signal).then(
-    (res) => ({ res: named(res), example: false }),
-    (e: unknown) => {
-      if (e instanceof PlannerError && e.status === 501) return { res: exampleFor(req), example: true };
-      throw e;
-    },
-  );
-  cache = { key, p };
-  // A failure is not kept: "Try again" asks again.
-  p.catch(() => { if (cache?.p === p) cache = null; });
-  return p;
+  if (cache?.key !== key) {
+    const ctrl = new AbortController();
+    const p = api.journeys(req, ctrl.signal).then(
+      (res) => ({ res: named(res), example: false }),
+      (e: unknown) => {
+        if (e instanceof PlannerError && e.status === 501) return { res: exampleFor(req), example: true };
+        throw e;
+      },
+    );
+    const entry = { key, p, ctrl, waiting: 0, done: false };
+    cache = entry;
+    p.then(() => { entry.done = true; }, () => {
+      entry.done = true;
+      // A failure is not kept: "Try again" asks again.
+      if (cache === entry) cache = null;
+    });
+  }
+  const entry = cache!;
+  entry.waiting += 1; // a caller without a signal waits to the end: the request is never cancelled under it
+  if (!signal) return entry.p;
+  return new Promise<Loaded>((resolve, reject) => {
+    const onAbort = () => {
+      reject(aborted());
+      entry.waiting -= 1;
+      if (entry.waiting === 0 && !entry.done) {
+        if (cache === entry) cache = null;
+        entry.ctrl.abort();
+      }
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    entry.p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
 }
 
 let diagCache: { key: string; p: Promise<Diagnosis> } | null = null;

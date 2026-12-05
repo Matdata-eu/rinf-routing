@@ -69,16 +69,24 @@ export function problemBox(p: Problem, onRetry?: () => void, extra: (Node | stri
   return box;
 }
 
-/** A long request in progress: what it is doing, for how long, and a Cancel button. */
+/** A long request in progress: what it is doing, for how long, and a Cancel button. Only the
+ *  words are in the live region; the seconds are not read out, so a screen reader announces the
+ *  request once and the slow note once, not every second (#261 review). */
 export function busyBox(text: string, onCancel: () => void, { slowAfter = 3, slowText = '' } = {}): { el: HTMLElement; stop(): void } {
   const started = Date.now();
-  const status = h('span', {}, `${text}…`);
+  const secs = h('span', { 'aria-hidden': 'true' });
+  const slow = h('span', {});
   const cancel = h('button', { type: 'button', class: 'btn small' }, 'Cancel');
   cancel.addEventListener('click', onCancel);
-  const el = h('div', { class: 'loading busy', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), status, cancel);
+  const el = h('div', { class: 'loading busy' },
+    h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+    h('span', { role: 'status' }, h('span', {}, `${text}…`), secs, slow),
+    cancel);
   const timer = setInterval(() => {
     const s = Math.round((Date.now() - started) / 1000);
-    if (s >= slowAfter) status.textContent = `${text}… ${s} s.${slowText ? ` ${slowText}` : ''}`;
+    if (s < slowAfter) return;
+    secs.textContent = ` ${s} s.`;
+    if (slowText && !slow.textContent) slow.textContent = ` ${slowText}`;
   }, 1000);
   return { el, stop: () => clearInterval(timer) };
 }
