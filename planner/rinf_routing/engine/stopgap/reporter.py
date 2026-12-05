@@ -160,6 +160,7 @@ def _list(v: Any) -> list:
 class Outcome:
     result: RuleResult
     edge: list[Any]  # the track values compared (records: the field values)
+    reason: str | None = None  # not applicable because of the track: its rr:missingReason ("No contact line")
 
 
 class Evaluator:
@@ -169,6 +170,7 @@ class Evaluator:
         self.g = rules_graph if isinstance(rules_graph, _RulesGraph) else _RulesGraph(rules_graph)
         self.rules = [r for r in rules if not r.is_input]  # inputs are read by rules, not checked
         self._labels: Mapping[str, str] = {}
+        self._vehicles: Mapping[str, str] = {}
         # rr:option choices by their label, per rule
         self.labels = {
             r.iri: {str(rules_graph.value(o, RR.choice)): _en(rules_graph, o, RDFS.label) for o in opts}
@@ -177,11 +179,18 @@ class Evaluator:
         }
 
     def evaluate(
-        self, data: Graph, element: str, train: CombinedTrain, labels: Mapping[str, str] | None = None
+        self,
+        data: Graph,
+        element: str,
+        train: CombinedTrain,
+        labels: Mapping[str, str] | None = None,
+        vehicles: Mapping[str, str] | None = None,
     ) -> list[Finding]:
         """Every rule's finding for one track (or section) ``element`` of ``data``; ``labels``
-        names the concepts in the sentences and values (IRI to English label)."""
+        names the concepts in the sentences and values (IRI to English label), ``vehicles`` the
+        vehicles that set a value (id to label; ``set_by`` keeps the ids)."""
         self._labels = labels or {}
+        self._vehicles = vehicles or {}
         values = {v.key: v for v in train.values}
         focus = URIRef(element)
         return self._alternatives(
@@ -284,10 +293,14 @@ class Evaluator:
     def _message(self, node, rule: Rule, out: Outcome, train_value: list, cv: CombinedValue | None) -> str:
         if out.result is NOT_CHECKED:
             return f"The train has no value for {rule.label.lower()}, so it is not checked."
+        if out.result is NOT_APPLICABLE and out.reason:
+            return f"{rule.label}: {out.reason.rstrip('.')}, so the rule does not apply."
         if out.result is NOT_APPLICABLE and cv is not None and not cv.applicable:
             return f"{rule.label}: the train has no vehicle this rule is about, so it does not apply."
         if out.result is NOT_APPLICABLE:
-            who = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
+            who = (
+                ", ".join(self._vehicles.get(v, v) for v in cv.set_by) if cv is not None and cv.set_by else "the train"
+            )
             return f"{rule.label}: {who} also runs without it, so the rule does not apply."
         if out.result is UNKNOWN:
             text = _en(self.g, node, RR.messageWhenMissing)
@@ -300,7 +313,9 @@ class Evaluator:
             "vehicle": _show(train_value, self._labels),
             "label": rule.label,
         }
-        fill["setBy"] = ", ".join(cv.set_by) if cv is not None and cv.set_by else "the train"
+        fill["setBy"] = (
+            ", ".join(self._vehicles.get(v, v) for v in cv.set_by) if cv is not None and cv.set_by else "the train"
+        )
         return text.format_map(fill)
 
     # --- one rule ---------------------------------------------------------------------
@@ -343,7 +358,7 @@ class Evaluator:
             return Outcome(NOT_APPLICABLE, [_py(t) for t in data.objects(focus, path)])
         edge = self._edge(node, data, focus, path)
         if not edge:
-            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
+            return self._missing(node, data, focus, fail_missing)
         ranks = [shacl_path(g, r) for r in g.objects(node, COMPAT.rank)]
         if ranks:
             return Outcome(self._ranked(node, ranks, kind, train, edge), edge)
@@ -383,23 +398,24 @@ class Evaluator:
             ok = m if ok is None else ok & m
             maybe = mm if maybe is None else maybe & mm
         if not edge:
-            return Outcome(self._missing(node, data, focus, values, fail_missing), [])
+            return self._missing(node, data, focus, fail_missing)
         vals = {str(e) for e in edge}
         return Outcome(PASS if vals <= (ok or set()) else UNKNOWN if vals <= (maybe or set()) else FAIL, edge)
 
-    def _missing(self, node, data: Graph, focus, values, fail_missing: bool) -> RuleResult:
-        """A track without a value: rr:noneFrom lets it pass where the track states that the system
-        is absent (the other rule's noneValue, "not electrified") and the train has that none
-        value too (it runs without one). A track that says nothing stays unknown."""
+    def _missing(self, node, data: Graph, focus, fail_missing: bool) -> Outcome:
+        """A track without a value: with rr:noneFrom, a track that states the system is absent (the
+        other rule's noneValue, "not electrified") makes the rule not applicable, for the reason
+        rr:missingReason ("No contact line"; architect, #142). A track that says nothing there
+        stays unknown, as missing data does."""
         g = self.g
         for other in g.objects(node, RR.noneFrom):
             nones = {_py(n) for n in g.objects(other, COMPAT.noneValue)}
-            cv = values.get(str(g.value(other, RR.key)))
-            if cv is not None and any(v in nones for v in _list(cv.value)):
-                there = {_py(t) for t in data.objects(focus, shacl_path(g, g.value(other, COMPAT.edgePath)))}
-                if there and there <= nones:  # explicitly not electrified; no data is unknown
-                    return PASS
-        return FAIL if fail_missing else UNKNOWN
+            # the other rule's track values, its rr:impliedValue too (contact line type /40)
+            there = set(self._edge(other, data, focus, shacl_path(g, g.value(other, COMPAT.edgePath))))
+            if there and there <= nones:  # explicitly not electrified; no data is unknown
+                reason = _en(g, node, RR.missingReason) or "The system is absent on this track"
+                return Outcome(NOT_APPLICABLE, [], reason)
+        return Outcome(FAIL if fail_missing else UNKNOWN, [])
 
     def _linked(self, link, data: Graph, focus) -> list:
         """rr:linked: the features of rr:featureClass linked to the track by rr:path (its tunnels)."""
@@ -639,6 +655,7 @@ class StopgapReporter:
         for nt in parts:
             data.parse(data=nt, format="nt")
         labels = await self._labels_of(env, data, combined)
+        vehicles = {v.id: v.label for v in train.vehicles}
         found: dict[str, list[Finding]] = {}
         same: dict[tuple, list[Finding]] = {}  # tracks with the same rule data get the same findings
         for t in focus:
@@ -646,7 +663,7 @@ class StopgapReporter:
             if sig in same:
                 found[t] = [f.model_copy(update={"elements": [t]}) for f in same[sig]]
             else:
-                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels)
+                found[t] = same[sig] = self.evaluator.evaluate(data, t, combined, labels, vehicles)
         return {e: {t: found[t] for t in tracks[e]} if e in tracks else {} for e in elements}
 
     async def _labels_of(self, env: str, data: Graph, combined: CombinedTrain) -> dict[str, str]:

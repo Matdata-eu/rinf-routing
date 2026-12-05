@@ -73,3 +73,13 @@ def test_fixtureland_is_generated():
     import sys
     r = subprocess.run([sys.executable, str(FIXTURE / "build.py"), "--check"], check=False, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("s", [s for s in SCENARIOS if s.get("milestone") == "M1"], ids=lambda s: s["id"])
+def test_m1_expectations_are_all_checked_by_the_runner(s):
+    """An M1 expectation the runner cannot check fails the scenario on the night it counts."""
+    from test_scenarios import CHECKS, cases
+
+    for _, _, exp in cases(s):
+        unknown = set(exp) - set(CHECKS)
+        assert not unknown, f"{s['id']}: the runner does not check {sorted(unknown)}"

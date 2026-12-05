@@ -35,11 +35,12 @@ PREFIX uom: <http://www.opengis.net/def/uom/OGC/1.0/>
 NEAREST_CANDIDATES = 10
 
 
-async def _valid_today(tt: TripleTrail, env: str, places: list[Place]) -> list[Place]:
-    """The places valid today: of a point RINF publishes in two versions (Germany, until and
-    from a timetable change), only today's, as the network holds it (issue #91)."""
+async def _valid_on(tt: TripleTrail, env: str, places: list[Place], day: str | None = None) -> list[Place]:
+    """The places valid on ``day`` (ISO, default today): of a point RINF publishes in two
+    versions (Germany, until and from a timetable change), only that day's, as the day's network
+    holds it (issues #91, #93)."""
     periods = await validity.load(tt, env, [p.iri for p in places])
-    day = validity.today()
+    day = validity.iso_day(day) if day else validity.today()
     return [p for p in places if periods.get(p.iri, validity.ALWAYS).contains(day)]
 
 
@@ -90,7 +91,7 @@ _DETAILS = """  OPTIONAL { ?op era:opName ?name }
 _AGG = "(SAMPLE(?name) AS ?label) (SAMPLE(?u) AS ?uopid) (SAMPLE(?c) AS ?country) (SAMPLE(?w) AS ?wkt)"
 
 
-async def search(tt: TripleTrail, env: str, q: str, limit: int = 10) -> list[Place]:
+async def search(tt: TripleTrail, env: str, q: str, limit: int = 10, day: str | None = None) -> list[Place]:
     words = _words(q)
     if not words:
         return []
@@ -106,7 +107,7 @@ SELECT ?op {_AGG} (MAX(?score) AS ?best) WHERE {{
 }} GROUP BY ?op ORDER BY DESC(?best) LIMIT {limit * 2}""",
     )
     code = q.strip().upper()
-    places = await _valid_today(tt, env, [_place(r) for r in rows])
+    places = await _valid_on(tt, env, [_place(r) for r in rows], day)
     # An exact code first, then names that start with the query, then the search's order.
     start = q.strip().casefold()
     places.sort(key=lambda p: (p.uopid != code, not p.label.casefold().startswith(start)))
@@ -129,8 +130,10 @@ async def details(tt: TripleTrail, env: str, op: str) -> Place | None:
     return _place(rows[0]) if rows else None
 
 
-async def nearest(tt: TripleTrail, env: str, lon: float, lat: float, k: int = NEAREST_CANDIDATES) -> list[Place]:
-    """The ``k`` operational points nearest a position, nearest first."""
+async def nearest(
+    tt: TripleTrail, env: str, lon: float, lat: float, k: int = NEAREST_CANDIDATES, day: str | None = None
+) -> list[Place]:
+    """The ``k`` operational points nearest a position valid on ``day`` (default today), nearest first."""
     point = f'"POINT({lon:.7f} {lat:.7f})"^^geo:wktLiteral'
     rows = await tt.select(
         env,
@@ -148,7 +151,7 @@ async def nearest(tt: TripleTrail, env: str, lon: float, lat: float, k: int = NE
             continue
         seen.add(r["op"])
         out.append(_place({"op": r["op"], "wkt": r["w"]}))
-    return (await _valid_today(tt, env, out))[:k]
+    return (await _valid_on(tt, env, out, day))[:k]
 
 
 async def _vertices(tt: TripleTrail, env: str, op: str) -> dict[str, list[str]]:
@@ -197,9 +200,9 @@ async def snap_point(tt: TripleTrail, env: str, op: str, place: Place | None = N
     raise NotSnappable(f"{place.label} ({op}) is not on the routing network of {env}")
 
 
-async def snap_position(tt: TripleTrail, env: str, lon: float, lat: float) -> Snap:
-    """The nearest operational point on the network to a map position."""
-    for place in await nearest(tt, env, lon, lat):
+async def snap_position(tt: TripleTrail, env: str, lon: float, lat: float, day: str | None = None) -> Snap:
+    """The nearest operational point on the network to a map position, valid on ``day``."""
+    for place in await nearest(tt, env, lon, lat, day=day):
         if not is_iri(place.iri):
             continue
         try:

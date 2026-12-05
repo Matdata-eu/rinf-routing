@@ -36,7 +36,7 @@ from ..models import (
     PlaceRef,
     Plan,
 )
-from ..network import places
+from ..network import places, validity
 from ..network.tiers import TIERS
 from . import report
 
@@ -97,7 +97,8 @@ def accepted_level(options: JourneyOptions) -> Level:
 
 
 def place_segments(leg: Leg, route: Route) -> None:
-    """Name each segment's first and last operational point, and the leg's points in order. A
+    """Name each segment's first and last operational point (with the names the router read), and
+    the leg's points in order. A
     segment that starts or ends inside a micro element takes the last point before it and the
     first point after it."""
     edges = route.edges
@@ -116,6 +117,9 @@ def place_segments(leg: Leg, route: Route) -> None:
         after = next((p for later in seen[n:] for p in later), None)
         seg.to_place = seen[n][-1] if seen[n] else after
         before = seg.to_place or before
+        seg.from_place_label = route.labels.get(seg.from_place or "")
+        seg.to_place_label = route.labels.get(seg.to_place or "")
+        seg.infrastructure_manager_label = route.labels.get(seg.infrastructure_manager or "")
     leg.places = list(signature(route))
 
 
@@ -155,13 +159,13 @@ def _ms(t0: float) -> float:
     return round((time.perf_counter() - t0) * 1000, 1)
 
 
-async def resolve_avoid(snapper: Snapper, env: str, refs: Sequence[PlaceRef]) -> Avoid:
+async def resolve_avoid(snapper: Snapper, env: str, refs: Sequence[PlaceRef], day: str | None = None) -> Avoid:
     """Avoided places: an operational point on the network by its point, anything else named by
     IRI (a section of line, a line, a track) by its tracks."""
     pts, tracks, labels = [], [], []
     for ref in refs:
         try:
-            s = await snapper.snap(env, ref)
+            s = await snapper.snap(env, ref, day)
         except places.NotSnappable:
             if not ref.iri:
                 raise
@@ -198,8 +202,8 @@ async def search(
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     snapped, avoid = await asyncio.gather(
-        asyncio.gather(*(snapper.snap(req.env, ref) for ref in [req.origin, req.destination, *req.via])),
-        resolve_avoid(snapper, req.env, req.avoid),
+        asyncio.gather(*(snapper.snap(req.env, ref, req.date) for ref in [req.origin, req.destination, *req.via])),
+        resolve_avoid(snapper, req.env, req.avoid, req.date),
     )
     origin, destination, via = snapped[0], snapped[1], snapped[2:]
     timings["snap"] = _ms(t0)
@@ -246,6 +250,7 @@ async def search(
     timings["total"] = _ms(t0)
     return JourneyResponse(
         request_id=str(uuid.uuid4()),
+        date=req.date or validity.today(),
         plans=plans,
         diagnosis_available=not any(_ORDER.index(p.level) <= accepted for p in plans),
         timings_ms=timings,
@@ -262,9 +267,9 @@ async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) 
     Raises places.NotSnappable when a place is not on the routing network."""
     t0 = time.perf_counter()
     stops: list[Snapped] = await asyncio.gather(
-        *(snapper.snap(req.env, ref) for ref in [req.origin, *req.via, req.destination])
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, *req.via, req.destination])
     )
-    avoid = await resolve_avoid(snapper, req.env, req.avoid)
+    avoid = await resolve_avoid(snapper, req.env, req.avoid, req.date)
     snap = _ms(t0)
     d = await diagnoser.diagnose(req.env, stops, req.trains[0], accepted_tier(req.options), req.date, avoid)
     d.timings_ms = {"snap": snap, **d.timings_ms, "total": _ms(t0)}

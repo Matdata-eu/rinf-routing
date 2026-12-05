@@ -45,6 +45,7 @@ class Route:
     tier: int
     geometry: dict | None = None
     meta: dict = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)  # operational points and IMs: IRI to name
 
 
 @dataclass
@@ -75,7 +76,7 @@ class Avoid:
 
 
 class Snapper(Protocol):
-    async def snap(self, env: str, ref: PlaceRef) -> Snapped: ...
+    async def snap(self, env: str, ref: PlaceRef, day: str | None = None) -> Snapped: ...
 
     async def tracks_of(self, env: str, iri: str) -> list[str]:
         """The tracks of a section of line or line given to avoid, itself included."""
