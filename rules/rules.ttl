@@ -730,8 +730,10 @@ rule:brakingDeceleration a compat:Rule ;
 
 # An input: not checked on its own, read by the braking distance (rr:declaredFrom, #316).
 # ERATV 4.7.5 declares a stopping distance per load condition from the vehicle type's maximum
-# design speed (TSI LOC&PAS 4.2.4.5.2); a unit with several takes its longest. Units in general
-# operation (locomotives, wagons) declare none, so a train with one keeps the estimate.
+# design speed (TSI LOC&PAS 4.2.4.5.2); a unit with several takes its longest. It counts only when
+# every vehicle declares one. Wagons rarely do, so a mixed freight train usually keeps the mean
+# deceleration, or is not checked without one; combining by braked-weight percentage (lambda)
+# is #349 (architect, PR 347).
 rule:emergencyStoppingDistance a rr:Input ;
     rdfs:label "Declared emergency stopping distance"@en ;
     rdfs:comment "The stopping distance (m) with the emergency brake from the train's maximum speed, as declared for its vehicle types (ERATV 4.7.5): the longest of its vehicles', counted only when every vehicle declares one, or entered for the train. Read by the braking distance before the mean deceleration."@en ;

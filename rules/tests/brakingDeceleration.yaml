@@ -72,7 +72,12 @@ cases:
       <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
     train: {"brakingDeceleration": 2.0, "emergencyStoppingDistance": 1100, "maxSpeed": 160}
   - expect: pass
-    why: declared 1100 m from 200 km/h gives 1.56 m/s² after 2 s; from the line's 120 km/h that is 67 + 356 m
+    why: declared 950 m from the train's 200 km/h; from the line's 120 km/h it stops sooner, a safe pass (#316)
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 120 .
+    train: {"emergencyStoppingDistance": 950, "maxSpeed": 200}
+  - expect: unknown
+    why: declared 1100 m from 200 km/h is over the track's 500 m, but proves nothing for the line's 120 km/h (#316, architect)
     track: |
       <urn:track> era:maximumBrakingDistance 500 ; era:maximumPermittedSpeed 120 .
     train: {"emergencyStoppingDistance": 1100, "maxSpeed": 200}

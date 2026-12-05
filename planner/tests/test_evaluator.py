@@ -589,28 +589,32 @@ def test_axle_load_alone_is_an_estimate(train, track, note):
 
 
 def test_the_declared_stopping_distance_comes_before_the_estimate():
-    """#316: the declared emergency stopping distance (ERATV 4.7.5) from the train's maximum
-    speed; the mean deceleration is the fallback."""
+    """#316 (architect): the declared emergency stopping distance (ERATV 4.7.5) is one point, at
+    the train's maximum speed. At that speed on the level it decides; from a lower speed a pass is
+    safe and a fail unproven (unknown); the mean deceleration is the fallback only without it."""
     track = "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ."
-    # at its own maximum speed on the level: the declared distance itself, whatever the deceleration
-    ok = _run(
-        "brakingDeceleration", track, {"emergencyStoppingDistance": 950, "maxSpeed": 160, "brakingDeceleration": 0.5}
-    )
+    train = {"maxSpeed": 160, "brakingDeceleration": 0.5}
+    ok = _run("brakingDeceleration", track, {**train, "emergencyStoppingDistance": 950})
     assert ok.result is RuleResult.PASS
     assert "Declared emergency stopping distance from 160 km/h: 950 m: compatible." in ok.message
-    bad = _run(
-        "brakingDeceleration", track, {"emergencyStoppingDistance": 1100, "maxSpeed": 160, "brakingDeceleration": 2}
-    )
-    assert (
-        bad.result is RuleResult.FAIL and "Declared emergency stopping distance from 160 km/h: 1100 m." in bad.message
-    )
-    # a faster train on a 120 km/h line: an estimate from the deceleration that gives 1100 m from
-    # 200 km/h after 2 s (a = 55.6² / 2(1100 - 111) = 1.56 m/s²)
-    slow = "<urn:track> era:maximumBrakingDistance 500 ; era:maximumPermittedSpeed 120 ."
-    est = _run("brakingDeceleration", slow, {"emergencyStoppingDistance": 1100, "maxSpeed": 200})
-    assert est.result is RuleResult.PASS
-    assert "from the declared emergency stopping distance (1100 m from 200 km/h): 423 m" in est.message
-    assert "compatible on this estimate" in est.message
+    bad = _run("brakingDeceleration", track, {**train, "brakingDeceleration": 2, "emergencyStoppingDistance": 1100})
+    assert bad.result is RuleResult.FAIL and "1100 m, over the track's 1000 m." in bad.message
+    # a 200 km/h train on a 120 km/h line: 950 m from 200 km/h is less from 120 km/h, a safe pass
+    slow = "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 120 ."
+    fast = {"maxSpeed": 200, "emergencyStoppingDistance": 950}
+    low = _run("brakingDeceleration", slow, fast)
+    assert low.result is RuleResult.PASS and "so less from 120 km/h: compatible." in low.message
+    # ... but over the track's distance it proves nothing: unknown, and it says why
+    short = "<urn:track> era:maximumBrakingDistance 500 ; era:maximumPermittedSpeed 120 ."
+    unk = _run("brakingDeceleration", short, fast)
+    assert unk.result is RuleResult.UNKNOWN
+    assert "no stopping distance is declared for that speed" in unk.message
+    # on a gradient: an estimate from the deceleration that gives D, a pass only
+    grad = '<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "-10.0(+1.0)" .'
+    est = _run("brakingDeceleration", grad, {"maxSpeed": 160, "emergencyStoppingDistance": 800})
+    assert est.result is RuleResult.PASS and "compatible on this estimate" in est.message
+    steep = _run("brakingDeceleration", grad, {"maxSpeed": 160, "emergencyStoppingDistance": 990})
+    assert steep.result is RuleResult.UNKNOWN and "10 mm/m gradient" in steep.message
     # without a maximum speed the declared distance says nothing: the deceleration counts
     dec = _run("brakingDeceleration", track, {"emergencyStoppingDistance": 950, "brakingDeceleration": 1.0})
     assert dec.result is RuleResult.FAIL and "at a mean deceleration of 1 m/s²" in dec.message
@@ -625,7 +629,7 @@ def test_a_declared_distance_shorter_than_the_response_is_the_trains_fault():
     with pytest.raises(TrainValueError):
         _run(
             "brakingDeceleration",
-            "<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .",
+            '<urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:gradientProfile "-5.0(+1.0)" .',
             {"emergencyStoppingDistance": 50, "maxSpeed": 160},
         )
 

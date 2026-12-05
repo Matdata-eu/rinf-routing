@@ -214,6 +214,54 @@ def _declared(g: Graph, b, values: Mapping) -> tuple[float, float] | None:
     return (max(dist), min(top)) if dist and top else None
 
 
+def _declared_outcome(
+    declared, speed: float, steepest: float, response: float, limit: float, edge, terms, key
+) -> Outcome:
+    """The braking distance from the declared emergency stopping distance D (rinf-routing#316,
+    architect). ERATV declares one point, from the vehicle type's maximum speed V; the train runs
+    at ``speed`` <= V here. At V on the level D decides. From a lower speed D is an upper bound:
+    a pass is safe, a fail is not proven (unknown). On a gradient D says nothing directly: the
+    deceleration that gives D after the response time (D = V·t + V²/2a), less g·i/1000, gives an
+    estimate that can pass; otherwise unknown."""
+    dist, top = declared
+    said = f"Declared emergency stopping distance from {top:g} km/h: {dist:g} m"
+    if not steepest:
+        if speed == top:
+            if dist <= limit:
+                return Outcome(PASS, edge, note=f"{said}: compatible.")
+            return Outcome(FAIL, edge, note=f"{said}, over the track's {limit:g} m.")
+        if dist <= limit:
+            return Outcome(PASS, edge, note=f"{said}, so less from {speed:g} km/h: compatible.")
+        return Outcome(
+            UNKNOWN,
+            edge,
+            note=f"{said}, over the track's {limit:g} m, but the train runs at most {speed:g} km/h here "
+            "and no stopping distance is declared for that speed.",
+        )
+    vt = top / 3.6
+    if dist <= vt * response:
+        raise TrainValueError(
+            f"{key}: the declared stopping distance ({dist:g} m) is shorter than the "
+            f"{vt * response:.0f} m the train runs in its {response:g} s response time"
+        )
+    dec = vt * vt / (2 * (dist - vt * response)) - 9.81 * steepest / 1000
+    v = speed / 3.6
+    need = v * response + v * v / (2 * dec) if dec > 0 else math.inf
+    if need <= limit:
+        return Outcome(
+            PASS,
+            edge,
+            note=f"Estimated braking distance from {speed:g} km/h from the declared emergency stopping "
+            f"distance ({dist:g} m from {top:g} km/h): {need:.0f} m ({terms}): compatible on this estimate.",
+        )
+    return Outcome(
+        UNKNOWN,
+        edge,
+        note=f"{said} on the level; on this track's {steepest:g} mm/m gradient it may exceed the track's "
+        f"{limit:g} m, and no stopping distance is declared for a gradient.",
+    )
+
+
 def _list(v: Any) -> list:
     return [] if v is None or v == "" else list(v) if isinstance(v, list | tuple) else [v]
 
@@ -431,6 +479,8 @@ class Evaluator:
             )
             return f"{rule.label}: {who} also runs without it, so the rule does not apply."
         if out.result is UNKNOWN:
+            if out.note:  # the train's declared value cannot decide (rinf-routing#316)
+                return f"{rule.label}: {out.note}"
             text = _en(self.g, node, RR.messageWhenMissing)
             return text or f"RINF has no value for {rule.label.lower()} on this track."
         if out.result is PASS:
@@ -654,40 +704,20 @@ class Evaluator:
         grad_node = g.value(b, RR.gradientPath)
         grads = [] if grad_node is None else _gradients(data.objects(focus, shacl_path(g, grad_node)))
         steepest = max(grads, default=0.0)
-        if declared:
-            # rinf-routing#316: the deceleration that gives the declared stopping distance from the
-            # train's maximum speed V after the response time: D = V·t + V²/2a. From a lower speed
-            # and on the level it gives less than D; on a gradient it is the estimate's a.
-            dist, top = declared
-            vt = top / 3.6
-            if dist <= vt * response:
-                raise TrainValueError(
-                    f"{key}: the declared stopping distance ({dist:g} m) is shorter than the "
-                    f"{vt * response:.0f} m the train runs in its {response:g} s response time"
-                )
-            base = vt * vt / (2 * (dist - vt * response))
-            source = f"from the declared emergency stopping distance ({dist:g} m from {top:g} km/h)"
-        else:
-            base = min(decs)
-            source = f"at a mean deceleration of {base:g} m/s²"
-        dec = base - 9.81 * steepest / 1000
         limit = min(dists)
         terms = f"{response:g} s response time" + (f", {steepest:g} mm/m gradient" if steepest else "")
+        if declared:
+            return _declared_outcome(declared, speed, steepest, response, limit, edge, terms, key)
+        dec = min(decs) - 9.81 * steepest / 1000
         if dec <= 0:
             return Outcome(
                 FAIL, edge, note=f"On a {steepest:g} mm/m gradient the train's deceleration does not stop it."
             )
         v = speed / 3.6
         need = v * response + v * v / (2 * dec)
-        if declared and not steepest and speed == declared[1]:
-            est = f"Declared emergency stopping distance from {speed:g} km/h: {declared[0]:g} m"
-            need = declared[0]
-            if need <= limit:
-                return Outcome(PASS, edge, note=f"{est}: compatible.")
-        else:
-            est = f"Estimated braking distance from {speed:g} km/h, {source}: {need:.0f} m ({terms})"
-            if need <= limit:
-                return Outcome(PASS, edge, note=f"{est}: compatible on this estimate.")
+        est = f"Estimated braking distance from {speed:g} km/h at a mean deceleration of {min(decs):g} m/s²: {need:.0f} m ({terms})"
+        if need <= limit:
+            return Outcome(PASS, edge, note=f"{est}: compatible on this estimate.")
         meets = math.floor(3.6 * dec * (math.sqrt(response * response + 2 * limit / dec) - response))
         return Outcome(FAIL, edge, note=f"{est}. It meets the {limit:g} m at up to {meets} km/h.")
 
