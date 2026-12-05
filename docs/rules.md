@@ -69,6 +69,12 @@ Shown in this order (`rr:rank` in the vocabulary), whatever order a rule lists t
 `rr:OtherRoute`, `rr:ReplanTrain`, `rr:TractionChange`, `rr:Transloading`,
 `rr:ExceptionalTransport`, `rr:CompleteData`.
 
+A finding's mitigations also say where the fail comes from (#212, ADR 0015). When the train
+value that fails was set only by vehicles in traction groups, `traction_change` comes first,
+even if the rule does not list it, so a staged search can change the locomotive there. When it
+was set only by vehicles in load groups, `transloading` comes first. A value set by both kinds
+of group, by a vehicle in both, or entered for the whole train keeps the rule's own order.
+
 ### Message templates
 
 Templates are plain sentences with placeholders in braces. Only these are allowed:
