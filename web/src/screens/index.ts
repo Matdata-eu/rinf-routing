@@ -6,6 +6,7 @@ import { planScreen } from './plan';
 import { plansScreen } from './plans';
 import { trainsScreen } from './trains';
 import { detailScreen } from './detail';
+import { driversScreen } from './drivers';
 import { compareScreen } from './compare';
 import { h } from '../ui/dom';
 
@@ -44,5 +45,5 @@ export const SCREEN_DEFS: ScreenDef[] = [
   compareScreen,
   placeholder('network', 'Network', 'Every section of line coloured by what it means for your train.'),
   trainsScreen,
-  placeholder('drivers', 'Drivers', 'Your drivers with their routes and vehicle types, kept in this browser.'),
+  driversScreen,
 ];

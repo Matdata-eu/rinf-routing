@@ -28,6 +28,7 @@ from ..engine import Avoid, Diagnoser, Reporter, Route, Router, Snapped, Snapper
 from ..models import (
     ConstraintCost,
     Diagnosis,
+    Handover,
     JourneyOptions,
     JourneyRequest,
     JourneyResponse,
@@ -124,23 +125,50 @@ def place_segments(leg: Leg, route: Route) -> None:
     leg.places = list(signature(route))
 
 
+def _plan_id(keys: Sequence[str]) -> str:
+    return "p-" + hashlib.sha256("\x1f".join(keys).encode()).hexdigest()[:12]
+
+
 def _plan(c: Candidate, findings, train_id: str) -> Plan:
     lg = report.leg(c.route, findings, train_id)
     place_segments(lg, c.route)
-    return Plan(
-        id="p-"
-        + hashlib.sha256("\x1f".join(c.signature or [e.edge_id for e in c.route.edges]).encode()).hexdigest()[:12],
-        rank=0,
-        level=lg.level,
-        is_shortest=c.is_shortest,
-        tier=c.tier,
-        length_km=c.route.length_km,
-        countries=list(dict.fromkeys(s.country for s in lg.segments if s.country)),
-        legs=[lg],
-        handovers=[],
-        finding_counts=report.finding_counts([lg]),
-        network_levels=list(dict.fromkeys(s.network_level for s in lg.segments)),
+    return report.plan(
+        _plan_id(c.signature or [e.edge_id for e in c.route.edges]), [lg], c.tier, is_shortest=c.is_shortest
     )
+
+
+async def with_sections(env: str, plans: Sequence[Plan], reporter: Reporter) -> None:
+    """Fill the segments' sections of line and national line numbers of ``plans``, in one call."""
+    legs = [lg for p in plans for lg in p.legs]
+    if legs:
+        report.fill_sections(legs, await reporter.sections(env, report.elements(legs)))
+
+
+async def report_legs(env: str, legs: Sequence[tuple[Route, Train]], reporter: Reporter) -> list[Leg]:
+    """Each leg of a staged journey reported with its own train (ADR 0015, #211), side by side."""
+    found = await asyncio.gather(*(reporter.report(env, route, train) for route, train in legs))
+    out = []
+    for (route, train), findings in zip(legs, found, strict=True):
+        lg = report.leg(route, findings, train.id)
+        place_segments(lg, route)
+        out.append(lg)
+    return out
+
+
+async def staged_plan(
+    env: str, legs: Sequence[tuple[Route, Train]], handovers: Sequence[Handover], tier: int, reporter: Reporter
+) -> Plan:
+    """A staged journey as one plan: each leg reported with its train, the level the worst leg's
+    (ADR 0015). ``handovers`` come from the staged search, ``after_leg`` counting from 0."""
+    reported = await report_legs(env, legs, reporter)
+    keys = [
+        x
+        for (route, train), lg in zip(legs, reported, strict=True)
+        for x in (train.id, *(lg.places or [e.edge_id for e in route.edges]))
+    ]
+    p = report.plan(_plan_id(keys), reported, tier, handovers)
+    await with_sections(env, [p], reporter)
+    return p
 
 
 def rank(plans: Sequence[Plan], max_plans: int) -> list[Plan]:
@@ -249,6 +277,7 @@ async def _plans(
     timings["report"] = _ms(t1)
 
     plans = rank([_plan(c, f, train.id) for c, f in zip(candidates, reports, strict=True)], req.options.max_plans)
+    await with_sections(req.env, plans, reporter)
     if free_best:
         level, length = free_best
         named = ", ".join([s.label for s in via] + [f"avoiding {x}" for x in avoid.labels])

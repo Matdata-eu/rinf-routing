@@ -105,6 +105,11 @@ class Reporter(Protocol):
         does not pick one (ADR 0014)."""
         ...
 
+    async def sections(self, env: str, elements: Sequence[str]) -> dict[str, tuple[list[str], list[str]]]:
+        """Per element the sections of line it is part of (a section of line: itself) and their
+        national line numbers (ADR 0015, for the driver cover). A station track has none."""
+        ...
+
 
 class Diagnoser(Protocol):
     async def diagnose(
