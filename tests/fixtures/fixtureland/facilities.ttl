@@ -11,4 +11,7 @@
 @prefix rr: <http://w3id.org/rinf-routing/ns#> .
 
 fx:facility-U2 a rr:Facility ; rdfs:label "Victor grain terminal"@en ;
-    rr:atOperationalPoint fx:op-U2 ; rr:kind rr:Transloading .
+    rr:atOperationalPoint fx:op-U2 ; rr:uopid "FXU2" ; rr:kind rr:Transloading .
+
+fx:facility-K a rr:Facility ; rdfs:label "Kilo border yard"@en ;
+    rr:atOperationalPoint fx:op-K ; rr:uopid "FXK" ; rr:kind rr:TractionChange .
