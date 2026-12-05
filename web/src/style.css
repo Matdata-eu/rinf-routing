@@ -370,3 +370,11 @@ button, input, select { font: inherit; color: inherit; }
 .route-pill.micro { background: var(--lv-A-bg); color: var(--lv-A-ink); }
 .route-pill.sol { background: var(--lv-B-bg); color: var(--lv-B-ink); }
 .route-pill.no { background: var(--lv-E-bg); color: var(--lv-E-ink); }
+
+/* The journey's date and the days the data changes (#94). */
+.date { display: grid; gap: 4px; }
+.date .fld { max-width: 12em; }
+.change-dates { display: grid; gap: 4px; }
+.change-dates .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.date-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; }
+.date-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

@@ -8,6 +8,7 @@ import { loadJourney } from '../state/journey';
 import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import { hm, km, NETWORK, titles, uniq } from '../ui/plan-text';
+import { dayText } from '../ui/date-field';
 import type { ScreenDef } from './index';
 import { currentRequest, currentTitle } from './plan';
 
@@ -204,7 +205,7 @@ export const detailScreen: ScreenDef = {
       }
       const label = (key: string) => ruleLabel({ key, rule: '' } as Finding);
       return h('div', { class: 'data' },
-        h('p', {}, h('b', {}, 'Computed for '), req.date ? req.date : 'today', ` on RINF ${env?.label ?? store.get().env.toUpperCase()}`, env?.data_version ? ` (data ${env.data_version})` : '', '.'),
+        h('p', {}, h('b', {}, 'Computed for '), ((d) => (d ? dayText(d) : 'today'))((res as JourneyResponse & { date?: string | null }).date ?? req.date), ` on RINF ${env?.label ?? store.get().env.toUpperCase()}`, env?.data_version ? ` (data ${env.data_version})` : '', '.'),
         h('div', {}, h('b', {}, 'Network used'),
           h('div', { class: 'share', 'aria-hidden': 'true' }, ...shares.map(([k, v]) => h('span', { class: `share-${k}`, style: `width:${(v / total) * 100}%` }))),
           h('ul', { class: 'plain' }, ...shares.map(([k, v]) => h('li', {}, `${NETWORK[k] ?? k}: ${Math.round((v / total) * 100)} %, ${km(v)} km`))),

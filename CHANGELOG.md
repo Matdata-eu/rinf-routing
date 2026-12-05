@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: the journey's date: today by default, any past or future date, and the days the RINF
+  data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
+  planner has it). The date goes into the request, the link and the journey's title; Plan
+  detail says which date the plan was computed for (#94).
 - Web: via and avoid in the journey form: via points in order, moved with buttons, Alt+arrow
   keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
   pin. Both go into the request, the link and the journey's title (also in the print view). A

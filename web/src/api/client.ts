@@ -45,6 +45,8 @@ export const lastMeta = () => meta;
 export const api = {
   // /api/meta lists the environments, so it is the one call made without one.
   meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => (meta = m)),
+  /** The dates on which RINF elements start or end in an environment (#94; shape in ui/date-field.ts). */
+  changeDates: (env: string) => call<unknown>('GET', `/datasets/${encodeURIComponent(env)}/change-dates`, undefined, { withEnv: false }),
   /** The environment's datasets with the routing column (docs/api.md). */
   datasets: () => call<DatasetList>('GET', '/datasets'),
   // ERATV, ported from RINF Atlas (docs/api.md, ERATV): not per environment.
