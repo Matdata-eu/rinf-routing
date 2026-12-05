@@ -11,6 +11,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Every rule is not applicable where the track or its contact line states `era:notApplicable`
+  for the property the rule reads; the network build copies those statements (ADR 0004).
+- Rule `contactForce` (`rr:checkOnly`): RINF's permitted contact force is text, so a value that
+  is not a placeholder asks for a specific check; the rule never fails (rinf-atlas#212).
+- Rule `standstillCurrent`: the contact line's maximum current at standstill per pantograph
+  (RINF 1.1.1.2.2.3) against the highest of the train's raised pantographs (ERATV 4.10.4)
+  (rinf-atlas#212).
 - Rule `hotAxleBox`: the train's axle bearing monitoring (ERATV 4.9.2) against the track's
   hot axle box detectors (RINF 1.1.1.1.7.4/5). It never fails: a detector that is not TSI
   compliant, or a specific case where there is a detector, asks for a check. New
