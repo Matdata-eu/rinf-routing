@@ -12,6 +12,7 @@ import { addRecentJourney, exampleTrains, recentJourneys, savedTrains, saveTrain
 import type { LinkState } from '../state/url';
 import { h } from '../ui/dom';
 import { LEVELS } from '../ui/levels';
+import { dateField, dayText } from '../ui/date-field';
 import { placeField, valueText, type PlaceValue } from '../ui/place-field';
 import type { ScreenDef } from './index';
 
@@ -22,7 +23,7 @@ interface Draft {
   train: string;
   /** Places the route keeps away from (#156). */
   avoid: PlaceValue[];
-  /** Kept from a link; the form has no field for it yet (#94). */
+  /** YYYY-MM-DD, or empty for today (#94). */
   date: string;
   options: Required<Pick<JourneyOptions, 'accept_missing_data' | 'accept_operational' | 'accept_exceptional_transport'>>;
 }
@@ -51,9 +52,9 @@ const fromRefValue = (r: PlaceRef): PlaceValue => (r.iri ? { place: placeByIri(r
 const isSet = (v: PlaceValue) => !!(v.place || v.point);
 const allTrains = (): Train[] => [...(shared ? [shared] : []), ...savedTrains(), ...exampleTrains];
 /** "A to B via C, avoiding D, with train": the journey in words, for the Plans screen and the print view. */
-const journeyTitle = (o: PlaceValue, d: PlaceValue, via: PlaceValue[], avoid: PlaceValue[], train: string) =>
-  `${valueText(o)} to ${valueText(d)}${via.length ? ` via ${via.map(valueText).join(', ')}` : ''}${avoid.length ? `, avoiding ${avoid.map(valueText).join(', ')}` : ''}, ${train}`;
-const titleOf = (r: JourneyRequest) => journeyTitle(fromRefValue(r.origin), fromRefValue(r.destination), (r.via ?? []).map(fromRefValue), (r.avoid ?? []).map(fromRefValue), r.trains[0]?.label ?? '');
+const journeyTitle = (o: PlaceValue, d: PlaceValue, via: PlaceValue[], avoid: PlaceValue[], train: string, date = '') =>
+  `${valueText(o)} to ${valueText(d)}${via.length ? ` via ${via.map(valueText).join(', ')}` : ''}${avoid.length ? `, avoiding ${avoid.map(valueText).join(', ')}` : ''}, ${train}${date ? `, on ${dayText(date)}` : ''}`;
+const titleOf = (r: JourneyRequest) => journeyTitle(fromRefValue(r.origin), fromRefValue(r.destination), (r.via ?? []).map(fromRefValue), (r.avoid ?? []).map(fromRefValue), r.trains[0]?.label ?? '', r.date ?? '');
 
 /** The train a link names: the train it carries (shared), else the user's train by that name. */
 let sharedKey = '';
@@ -257,12 +258,13 @@ export const planScreen: ScreenDef = {
           h('div', { id: `opt-${o.key}-help`, class: 'help' }, o.help));
       }));
 
+    const when = dateField({ value: draft.date, env: store.get().env, onChange: (v) => { draft.date = v; } });
     const submit = h('button', { type: 'submit', class: 'btn pri' }, 'Find routes');
     form.append(
       h('div', { class: 'endpoints' }, from.el, h('div', { class: 'row' }, addVia, h('span', { class: 'spacer' }), swap), boxes.via, to.el, status),
       h('div', { class: 'avoids' }, boxes.avoid, addBtn.avoid),
       h('div', { class: 'train' }, h('label', { class: 'lbl', for: 'train' }, 'With'), trainSel, trainHelp, sharedNote, trainErr),
-      options, errSummary, submit,
+      when.el, options, errSummary, submit,
     );
 
     form.addEventListener('submit', async (ev) => {
@@ -293,7 +295,7 @@ export const planScreen: ScreenDef = {
         ...(draft.date ? { date: draft.date } : {}),
         trains: [train!], options: { ...draft.options },
       };
-      lastTitle = journeyTitle(draft.origin, draft.destination, via, avoid, train!.label);
+      lastTitle = journeyTitle(draft.origin, draft.destination, via, avoid, train!.label, draft.date);
       const req = lastRequest;
       submit.disabled = true;
       const packed = await encodeTrain(train!).catch(() => '');
@@ -311,9 +313,9 @@ export const planScreen: ScreenDef = {
     });
 
     // Recent and example journeys fill the form.
-    const fill = (o: PlaceValue, d: PlaceValue, trainId: string, via: PlaceValue[] = [], avoid: PlaceValue[] = []) => {
-      Object.assign(draft, { origin: o, destination: d, via, train: trainId, avoid, date: '' });
-      from.set(o); to.set(d); renderVia(); trainSel.value = trainId; drawMarkers();
+    const fill = (o: PlaceValue, d: PlaceValue, trainId: string, via: PlaceValue[] = [], avoid: PlaceValue[] = [], date = '') => {
+      Object.assign(draft, { origin: o, destination: d, via, train: trainId, avoid, date });
+      from.set(o); to.set(d); renderVia(); trainSel.value = trainId; when.set(date); drawMarkers();
       from.input.focus();
     };
     const fromRef = (ref: PlaceRef, place: RecentJourney['places']['origin']): PlaceValue => (ref.iri ? { place } : { place: null, point: { lon: ref.lon!, lat: ref.lat! } });
@@ -330,6 +332,7 @@ export const planScreen: ScreenDef = {
             allTrains().some((t) => t.id === j.request.trains[0]?.id) ? j.request.trains[0].id : '',
             (j.request.via ?? []).map((r, i) => fromRef(r, j.places.via[i] ?? null)),
             (j.request.avoid ?? []).map((r, i) => fromRef(r, j.places.avoid?.[i] ?? null)),
+            j.request.date ?? '',
           ))))
         : h('p', { class: 'help' }, 'Your last journeys appear here.'),
       h('ul', { 'aria-label': 'Example journeys' }, ...EXAMPLES.map((e) => journeyLink(e.label, () => fill({ place: placeByCode(e.origin) ?? null }, { place: placeByCode(e.destination) ?? null }, e.train)))),

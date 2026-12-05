@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: the journey's date: today by default, any past or future date, and the days the RINF
+  data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
+  planner has it). The date goes into the request, the link and the journey's title; Plan
+  detail says which date the plan was computed for (#94).
 - Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
   horizontal curve radius, temperature range (T1, T2, T3, TRX) and automatic dropping device.
   `rr:unknownValue` drops a track value that says nothing (a radius of 0); the network build does

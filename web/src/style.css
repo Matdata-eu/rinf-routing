@@ -418,6 +418,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .strip-info p { margin: 0; }
 .strip-findings { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 3px; }
 @media (max-width: 720px) { .route-strip { left: 6px; right: 6px; bottom: 26px; padding: 8px; max-height: 40%; } }
+/* The journey's date and the days the data changes (#94). */
+.date { display: grid; gap: 4px; }
+.date .fld { max-width: 12em; }
+.change-dates { display: grid; gap: 4px; }
+.change-dates .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.date-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; }
+.date-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* Plan exports and the print view (#144). The sheet is only shown when printing, always in the
    light colours, on A4. */

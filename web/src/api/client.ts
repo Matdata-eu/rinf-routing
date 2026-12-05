@@ -50,6 +50,8 @@ export const api = {
   meta: () => call<Meta>('GET', '/meta', undefined, { withEnv: false }).then((m) => { meta = m; metaWaiters.splice(0).forEach((ok) => ok(m)); return m; }),
   /** Operational points by name or code (GET /api/places), in the current environment. */
   places: (q: string, limit = 8) => call<Place[]>('GET', `/places?q=${encodeURIComponent(q)}&limit=${limit}`),
+  /** The dates on which RINF elements start or end in an environment (#94; shape in ui/date-field.ts). */
+  changeDates: (env: string) => call<unknown>('GET', `/datasets/${encodeURIComponent(env)}/change-dates`, undefined, { withEnv: false }),
   /** The environment's datasets with the routing column (docs/api.md). */
   datasets: () => call<DatasetList>('GET', '/datasets'),
   // ERATV, ported from RINF Atlas (docs/api.md, ERATV): not per environment.
