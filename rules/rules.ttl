@@ -710,7 +710,8 @@ rule:safeConsistLength a compat:Rule ;
     rr:order 310 ;
     rr:paramGroup "Equipment the track may require"@en ;
     rr:group "equipment" ;
-    compat:vehiclePath rr:safeConsistLength ;
+    # ERATV 4.13.1.10 states it for a vehicle type with the same property and code list as the track.
+    compat:vehiclePath era:safeConsistLengthInformationNecessary ;
     compat:edgePath era:safeConsistLengthInformationNecessary ;
     compat:constraint sh:in ;
     # Only ETCS level 2 or 3 without trackside train detection needs it, as for train integrity
@@ -720,11 +721,11 @@ rule:safeConsistLength a compat:Rule ;
         [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:50 ; rr:value scl:00 ] ,
         [ rr:path ( era:etcs era:etcsLevelType ) ; rr:when etcsl:60 ; rr:value scl:00 ] ,
         [ rr:path era:notApplicable ; rr:when era:etcs ; rr:value scl:00 ] ;
-    rr:option [ rr:choice rr:SafeConsistLengthNone ; rdfs:label "Not available"@en ; sh:order 1 ;
+    rr:option [ rr:choice scl:00 ; rdfs:label "Not available"@en ; sh:order 1 ;
             rr:matches scl:00 ] ,
-        [ rr:choice rr:SafeConsistLengthSil2 ; rdfs:label "SIL 2"@en ; sh:order 2 ;
+        [ rr:choice scl:02 ; rdfs:label "SIL 2"@en ; sh:order 2 ;
             rr:matches scl:00, scl:02 ] ,
-        [ rr:choice rr:SafeConsistLengthSil4 ; rdfs:label "SIL 4"@en ; sh:order 3 ;
+        [ rr:choice scl:04 ; rdfs:label "SIL 4"@en ; sh:order 3 ;
             rr:matches scl:00, scl:02, scl:04 ] ;
     rr:combineBy rr:Union ;
     rr:category rr:Operational ;

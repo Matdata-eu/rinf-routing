@@ -96,7 +96,7 @@ CAB_FULL = {  # rr:scope LeadingCab: the locomotives
     "etcsLevel": [ETCS_L1],
     "protectionLegacySystem": [TBL1],
     "trainIntegrity": True,
-    "safeConsistLength": [RR + "SafeConsistLengthSil4"],
+    "safeConsistLength": [f"{ERA}concepts/safe-consist-length/04"],
     "etcsSystemCompatibility": [ESC_20],
     "voiceRadioCompatible": [VOICE_20],
     "dataRadioCompatible": [DATA_20],

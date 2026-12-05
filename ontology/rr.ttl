@@ -238,13 +238,8 @@ rr:valuePath a owl:ObjectProperty ; rdfs:label "value path" ; rdfs:comment "A SH
 rr:BrakeNotFitted a rr:Choice ; rdfs:label "Not fitted"@en .
 rr:BrakeEmergencyOnly a rr:Choice ; rdfs:label "Emergency brake only"@en .
 rr:BrakeService a rr:Choice ; rdfs:label "Service and emergency brake"@en .
-rr:SafeConsistLengthNone a rr:Choice ; rdfs:label "Not available"@en .
-rr:SafeConsistLengthSil2 a rr:Choice ; rdfs:label "SIL 2"@en .
-rr:SafeConsistLengthSil4 a rr:Choice ; rdfs:label "SIL 4"@en .
 rr:Choice a owl:Class ; rdfs:label "Choice" ; rdfs:comment "A value a vehicle carries for a rule with rr:option." .
 
-rr:safeConsistLength a owl:ObjectProperty ; rdfs:label "safe consist length information on board" ;
-    rdfs:comment "The track values the leading cab's safe consist length information is good for (rule safeConsistLength; ERA has no vehicle type property for it). Written by the train profile from the rr:option picked." .
 rr:pathValue a owl:AnnotationProperty ;
     rdfs:label "path value" ;
     rdfs:comment "The value a vehicle type states on the rule's compat:vehiclePath for this rr:option (era:hasMagneticBrake true or false), so that a consumer storing the vehicle path's own value (RINF Atlas) maps it to the option. The train profile still writes the option's rr:matches and rr:maybe (architect, rinf-atlas#176)." .
