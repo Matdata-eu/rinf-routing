@@ -26,6 +26,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Fixtureland: an overhead contact line type on every electrified track and the electric
+  locomotive, so the contact line type rule (#334) passes and plain journeys reach level A again.
+- Acceptance: the fixture stack runs without the per-client rate limit, which the scenarios and
+  their warm-ups exceeded (429).
 - Acceptance: warm-ups go on new connections and staging sends six, so every planner worker's
   cache is warm before the timed request (#365).
 - Acceptance: on staging the time budget gates on the time measured on the server, not through
