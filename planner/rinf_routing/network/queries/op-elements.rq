@@ -1,0 +1,5 @@
+# The linear elements each operational point is placed on, in the graphs routed on micro topology:
+# the build writes them on the micro edges (rr:op), so a route can name the points it passes.
+SELECT ?op ?e WHERE {
+  {{op_elements}}
+}

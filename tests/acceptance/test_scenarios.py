@@ -92,9 +92,10 @@ def check(ans: Answer, exp: dict, elapsed: float) -> None:
 
 
 def best(ans: Answer):
-    ranked = [p for p in ans.plans if not p.reference] or ans.plans
-    assert ranked, f"no plan; diagnosis: {ans.diagnosis}"
-    return ranked[0]
+    """The first plan: plans come best first, and the shortest route is the best plan when it
+    ranks first (ADR 0014)."""
+    assert ans.plans, f"no plan; diagnosis: {ans.diagnosis}"
+    return ans.plans[0]
 
 
 def in_range(actual: float, want) -> bool:
