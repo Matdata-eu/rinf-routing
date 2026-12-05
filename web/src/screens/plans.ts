@@ -7,7 +7,7 @@ import type { Train } from '../api/types';
 import { isStagedPlan, legTimeline } from '../ui/legs';
 import { loadDiagnosis, loadJourney } from '../state/journey';
 import { diagnosisBox, showCuts } from '../ui/diagnosis';
-import { hm, km, networkShare, titles, uniq } from '../ui/plan-text';
+import { checkedOnlyNote, hm, km, networkShare, titles, uniq } from '../ui/plan-text';
 import { showPlans } from '../map/routes';
 import { h } from '../ui/dom';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
@@ -15,9 +15,9 @@ import type { ScreenDef } from './index';
 import { currentRequest, currentTitle, missingTrain } from './plan';
 import { helpLink } from './help';
 import { shareButton } from '../ui/share';
-import { rich, t } from '../i18n';
+import { list, rich, t } from '../i18n';
 
-function card(p: Plan, name: string, selected: boolean, onPick: () => void, detail: HTMLElement, trains: Train[]): HTMLElement {
+function card(p: Plan, name: string, selected: boolean, onPick: () => void, detail: HTMLElement, trains: Train[], notSearched?: string[]): HTMLElement {
   const segs = p.legs.flatMap((l) => l.segments);
   const findings = segs.flatMap((s) => s.findings ?? []);
   const ims = uniq(segs.map((s) => s.infrastructure_manager).filter(Boolean));
@@ -36,6 +36,7 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
       h('span', {}, t('plans.handovers', { n: p.handovers?.length ?? 0 })),
       h('span', { class: 'muted', translate: 'no' }, (p.countries ?? []).join(' · '))),
     isStagedPlan(p) ? legTimeline(p, trains) : null,
+    checkedOnlyNote(p, notSearched, trains),
     ims.length ? h('div', { class: 'muted small' }, t('plans.ims', { names: ims.join(', ') })) : null,
     worst ? h('div', { class: 'why', translate: 'no' }, worst.message) : null,
     // What the via and avoid places cost this plan (#155): the best route without them.
@@ -47,6 +48,14 @@ function card(p: Plan, name: string, selected: boolean, onPick: () => void, deta
     h('div', { class: 'muted small' }, t('plans.network', { share: networkShare(p) })),
     detail,
   );
+}
+
+/** Which trains the planner only checked along the main train's routes (#260). */
+function notSearchedNote(res: JourneyResponse, trains: Train[]): HTMLElement | null {
+  const ids = res.trains_not_searched ?? [];
+  if (!ids.length) return null;
+  const names = h('b', { translate: 'no' }, list(ids.map((id) => trains.find((x) => x.id === id)?.label ?? id)));
+  return h('p', { class: 'not-searched small', id: 'not-searched' }, ...rich('plans.notSearched', { trains: names, n: ids.length }));
 }
 
 export const plansScreen: ScreenDef = {
@@ -97,7 +106,8 @@ export const plansScreen: ScreenDef = {
           why,
           h('h3', {}, t('plans.found', { n: res.plans.length })),
           res.diagnosis_available ? h('p', { class: 'muted small' }, t('plans.noneAccepted')) : null,
-          ...res.plans.map((p) => card(p, names.get(p.id)!, p.id === selected, () => { selected = p.id; routes.select(selected); render(); }, detailLink(p), req!.trains)),
+          notSearchedNote(res, req!.trains),
+          ...res.plans.map((p) => card(p, names.get(p.id)!, p.id === selected, () => { selected = p.id; routes.select(selected); render(); }, detailLink(p), req!.trains, res.trains_not_searched)),
         ].filter((x): x is HTMLElement => !!x));
       };
       // No plan at the accepted levels: ask the planner where and why the network is cut (#157).

@@ -5,6 +5,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
+  minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
+  `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`
+  (4.10.14). The braking distance no longer takes ERATV's peak deceleration as its mean
+  deceleration (`rr:meanBrakingDeceleration`, entered). Values a train already has keep their
+  keys. Network schema 10.
+- Fixtureland: passing values for the curve radius, temperature range, ETCS system compatibility,
+  GSM-R voice and data, class B radio and automatic dropping device rules, so a plain track and a
+  complete train reach level A again. New versioned track Quebec - Romeo with scenarios FX-22 and
+  FX-23 for `changed` on a future date (#298).
 - Journeys: a section of line takes only the tracks valid on the plan's date. Another version
   of the same section (Germany publishes 2026 and 2027 in full) no longer counts as a parallel
   track whose values can make the section pass (#303).
@@ -70,6 +80,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: the journey form takes at most 8 trains, the planner's limit: after the main train and 7
+  others the rest can't be ticked, and a note says why. Plans of a train the planner only checked
+  along the main train's routes (`trains_not_searched`) say so on the Plans and plan screens (#287).
 - Journeys: a plan for a date other than today lists what along it differs from today (#294).
   `new` covers elements not valid today. `changed` covers a version valid today on which a rule
   reads another value, with both values. The response's `closed_today` lists the elements of

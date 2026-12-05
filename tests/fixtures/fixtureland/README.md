@@ -34,6 +34,8 @@ and run it. CI runs `build.py --check`.
 
  Juliett --25 kV AC--20-- Kilo [traction change] --3 kV DC--20-- Lima
  November ==1520==20== Oscar [no facility] --1435--20-- Papa
+
+ Quebec --10-- Romeo (two versions: 750 m until 2098-12-31, 400 m from 2099-01-01)
 ```
 
 A plain track is 1435 mm, AC 25 kV, gauging GA/GB/GC, maximum train length 750 m. The Uniform
@@ -41,6 +43,10 @@ corner is declared not electrified as RINF says it: a contact line whose
 `era:contactLineSystemType` is contact-line-systems/40, with no energy supply system. The
 network build turns that into the energy rule's none value (rr:impliedValue, #126). Its 1520 mm
 tracks allow 1050 m.
+Quebec - Romeo is published twice, as RINF republishes a network (Germany's 2026 and 2027
+versions): `sol-Q-R`/`track-Q-R` valid until 2098-12-31 and `sol-Q-R-2099`/`track-Q-R-2099`
+valid from 2099-01-01, each pair sharing `era:canonicalURI`. Only the maximum train length
+differs (#298).
 Alpha to India is the only track with no contact line data at all: unknown, never "not
 electrified" (ADR 0004).
 
@@ -64,6 +70,8 @@ The scenarios in `tests/acceptance/scenarios/fixture/` hold the answers; the tab
 | Juliett to Lima | 25 kV then 3 kV locomotive, same wagons | A, traction change at Kilo | each locomotive alone fails the other side's power supply (E) |
 | Juliett to Lima | the same, max_handovers 0 | E, no staged plan | handovers not allowed |
 | November to Papa | 1520 then 1435 grain | E, no staged plan, diagnosis | Oscar breaks the gauge but has no facility |
+| Quebec to Romeo | electric 600 m | A | today's version allows 750 m |
+| Quebec to Romeo on 2099-06-01 | electric 600 m | C, `changed` 750 m to 400 m | the 2099 version of the same track |
 
 ## Checked against TripleTrail 0.3.4
 

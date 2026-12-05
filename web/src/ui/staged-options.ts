@@ -9,6 +9,10 @@ import { h } from './dom';
 import { placeField, type PlaceValue } from './place-field';
 import { t } from '../i18n';
 
+/** The most trains one journey request may carry, the main train included (#260, planner MAX_TRAINS). */
+export const MAX_TRAINS = 8;
+export const MAX_ALTERNATIVES = MAX_TRAINS - 1;
+
 export interface Staged {
   /** Train ids besides the main train. */
   alternatives: string[];
@@ -29,15 +33,28 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
   function redraw() {
     const focused = document.activeElement?.id;
     const others = opts.trains().filter((t) => t.id !== opts.main());
-    st.alternatives = st.alternatives.filter((id) => others.some((t) => t.id === id));
+    st.alternatives = st.alternatives.filter((id) => others.some((t) => t.id === id)).slice(0, MAX_ALTERNATIVES);
+    // The planner takes at most MAX_TRAINS trains (#260): once the main train and
+    // MAX_ALTERNATIVES others are picked, the rest can't be ticked, and the note says why.
+    const limit = h('p', { class: 'help', id: 'alt-max', 'aria-live': 'polite' });
+    const boxes: HTMLInputElement[] = [];
+    const sync = () => {
+      const full = st.alternatives.length >= MAX_ALTERNATIVES;
+      for (const b of boxes) b.disabled = full && !b.checked;
+      limit.textContent = full ? t('staged.othersFull', { n: MAX_ALTERNATIVES, max: MAX_TRAINS }) : t('staged.othersMax', { n: MAX_ALTERNATIVES, max: MAX_TRAINS });
+      limit.classList.toggle('warn', full);
+    };
     const alts = h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, t('staged.others')),
       h('p', { class: 'help', id: 'alt-help' }, t('staged.othersHelp')),
       ...(others.length ? others.map((tr, i) => {
-        const box = h('input', { type: 'checkbox', id: `alt-${i}`, 'aria-describedby': 'alt-help' }) as HTMLInputElement;
+        const box = h('input', { type: 'checkbox', id: `alt-${i}`, 'aria-describedby': 'alt-help alt-max' }) as HTMLInputElement;
         box.checked = st.alternatives.includes(tr.id);
-        box.addEventListener('change', () => { st.alternatives = box.checked ? [...st.alternatives, tr.id] : st.alternatives.filter((x) => x !== tr.id); });
+        box.addEventListener('change', () => { st.alternatives = box.checked ? [...st.alternatives, tr.id] : st.alternatives.filter((x) => x !== tr.id); sync(); });
+        boxes.push(box);
         return h('div', { class: 'opt' }, box, h('label', { for: `alt-${i}`, translate: 'no' }, tr.label));
-      }) : [h('p', { class: 'muted small' }, t('staged.noOthers'))]));
+      }) : [h('p', { class: 'muted small' }, t('staged.noOthers'))]),
+      others.length > MAX_ALTERNATIVES ? limit : null);
+    sync();
 
     const check = (id: string, key: 'allow_traction_change' | 'allow_transloading' | 'handover_at_stations', label: string, help: string) => {
       const box = h('input', { type: 'checkbox', id, 'aria-describedby': `${id}-help` }) as HTMLInputElement;

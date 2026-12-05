@@ -35,6 +35,10 @@
       "fireCategory": [
         "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
+      "minimumHorizontalRadius": 150,
+      "temperatureRange": [
+        "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
@@ -44,6 +48,18 @@
       "trainIntegrity": true,
       "safeConsistLength": [
         "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ],
+      "etcsSystemCompatibility": [
+        "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
+      ],
+      "voiceRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20"
+      ],
+      "dataRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20"
+      ],
+      "legacyRadioSystem": [
+        "http://data.europa.eu/949/concepts/legacy-radio-systems/30"
       ],
       "pantographHead": [
         "http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"
@@ -56,7 +72,8 @@
         "http://w3id.org/rinf-routing/ns#BrakeService"
       ],
       "raisedPantographs": 1,
-      "pantographSpacing": 40
+      "pantographSpacing": 40,
+      "automaticDroppingDevice": true
     }
   },
   "loco-e3dc": {
@@ -95,6 +112,10 @@
       "fireCategory": [
         "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
+      "minimumHorizontalRadius": 150,
+      "temperatureRange": [
+        "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
@@ -104,6 +125,18 @@
       "trainIntegrity": true,
       "safeConsistLength": [
         "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ],
+      "etcsSystemCompatibility": [
+        "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
+      ],
+      "voiceRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20"
+      ],
+      "dataRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20"
+      ],
+      "legacyRadioSystem": [
+        "http://data.europa.eu/949/concepts/legacy-radio-systems/30"
       ],
       "pantographHead": [
         "http://data.europa.eu/949/concepts/pantograph-heads/rinf/1600"
@@ -116,7 +149,8 @@
         "http://w3id.org/rinf-routing/ns#BrakeService"
       ],
       "raisedPantographs": 1,
-      "pantographSpacing": 40
+      "pantographSpacing": 40,
+      "automaticDroppingDevice": true
     }
   },
   "loco-diesel-1435": {
@@ -155,6 +189,10 @@
       "fireCategory": [
         "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
+      "minimumHorizontalRadius": 150,
+      "temperatureRange": [
+        "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
@@ -164,6 +202,18 @@
       "trainIntegrity": true,
       "safeConsistLength": [
         "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ],
+      "etcsSystemCompatibility": [
+        "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
+      ],
+      "voiceRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20"
+      ],
+      "dataRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20"
+      ],
+      "legacyRadioSystem": [
+        "http://data.europa.eu/949/concepts/legacy-radio-systems/30"
       ]
     }
   },
@@ -199,6 +249,10 @@
       "massPerMetre": 5.0,
       "fireCategory": [
         "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
+      ],
+      "minimumHorizontalRadius": 150,
+      "temperatureRange": [
+        "http://data.europa.eu/949/concepts/temperature-ranges/40"
       ]
     }
   },
@@ -248,6 +302,10 @@
       "fireCategory": [
         "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
       ],
+      "minimumHorizontalRadius": 150,
+      "temperatureRange": [
+        "http://data.europa.eu/949/concepts/temperature-ranges/40"
+      ],
       "etcsLevel": [
         "http://data.europa.eu/949/concepts/etcs-levels/20"
       ],
@@ -257,6 +315,18 @@
       "trainIntegrity": true,
       "safeConsistLength": [
         "http://w3id.org/rinf-routing/ns#SafeConsistLengthSil4"
+      ],
+      "etcsSystemCompatibility": [
+        "http://data.europa.eu/949/concepts/etcs-system-compatibilities/20"
+      ],
+      "voiceRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-voice/20"
+      ],
+      "dataRadioCompatible": [
+        "http://data.europa.eu/949/concepts/radio-system-compatibilities-data/20"
+      ],
+      "legacyRadioSystem": [
+        "http://data.europa.eu/949/concepts/legacy-radio-systems/30"
       ]
     }
   },
@@ -292,6 +362,10 @@
       "massPerMetre": 5.0,
       "fireCategory": [
         "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
+      ],
+      "minimumHorizontalRadius": 150,
+      "temperatureRange": [
+        "http://data.europa.eu/949/concepts/temperature-ranges/40"
       ]
     }
   },
@@ -329,6 +403,10 @@
       "massPerMetre": 5.0,
       "fireCategory": [
         "http://data.europa.eu/949/concepts/rolling-stock-fire/eratv/20"
+      ],
+      "minimumHorizontalRadius": 150,
+      "temperatureRange": [
+        "http://data.europa.eu/949/concepts/temperature-ranges/40"
       ]
     }
   }
