@@ -209,7 +209,10 @@ async def meta(request: Request, response: Response) -> Meta | Response:
         await builder.load_vocabulary(app.state.tt, s.environments[0])
     out = Meta(
         version=__version__,
-        environments=[Environment(id=e, label=e.upper(), describe_url=s.describe_url(e), routebook_url=s.routebook_url(e)) for e in s.environments],
+        environments=[
+            Environment(id=e, label=e.upper(), describe_url=s.describe_url(e), routebook_url=s.routebook_url(e))
+            for e in s.environments
+        ],
         rules=builder.rule_infos(),
         inputs=builder.input_infos(),
     )
