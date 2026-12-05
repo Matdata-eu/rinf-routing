@@ -188,6 +188,10 @@ export function vehicleEditor(id: string, onDone: () => void): HTMLElement {
     const input = p.datatype === 'decimal' || p.datatype === 'integer' ? numberInput(f, cur, fid)
       : p.datatype === 'string' ? textInput(f, cur, fid)
         : choiceList(f, cur, fid);
+    if (estimates.length) {
+      const field = input.matches('[aria-describedby]') ? input : input.querySelector('[aria-describedby]');
+      field?.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), ...estimates.map((r) => `${fid}-estimate-${r.key}`)].join(' '));
+    }
     det.append(
       h('summary', {}, h('span', { id: `${fid}-name`, class: 'vcard-name', translate: 'no' }, p.label),
         h('span', { class: `vcard-state${filled ? '' : ' muted'}` }, summary(p, cur), fromEratv ? h('span', { class: 'tag eratv-tag', title: t('veh.fromEratvTitle'), translate: 'no' }, 'ERATV') : null,

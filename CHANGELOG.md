@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: without WebGL, printing a plan no longer waits for a map picture, and the stand-in map
+  is not a thenable; the print sheet says "Check needed" on a segment whose only open findings
+  ask for a specific check; the estimate note describes its vehicle field (review follow-ups
+  of PRs 332, 335, 336).
 - nginx refuses a `timeout` argument on the public TripleTrail paths, so outside callers can't raise TripleTrail's timeout (#342).
 - Network build: TripleTrail cut every request at 120 s, so a PROD rebuild on staging failed at
   its final MOVE (about 7M triples, minutes long) and started again, for ever. Each planner call

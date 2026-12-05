@@ -29,6 +29,7 @@ test('an axle load without mass per metre is marked an estimate until that value
   await axle.getByLabel('Axle load').press('Enter');
   await expect(axle.locator('.estimate-note')).toHaveText(`Estimate: ${NOTE}`);
   await expect(axle.locator('summary .estimate-tag')).toHaveText('Estimate');
+  await expect(axle.getByLabel('Axle load')).toHaveAccessibleDescription(new RegExp(`Estimate: ${NOTE.slice(0, 20)}`));
 
   const mass = page.locator('details.vcard[data-key="massPerMetre"]');
   await mass.locator('summary').first().click();

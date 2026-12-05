@@ -10,6 +10,7 @@ import { problemBox, problemOf } from '../ui/problem';
 import { LEVEL_ORDER, levelBadge, levelLegend } from '../ui/levels';
 import { changesPanel } from '../ui/changes';
 import { showClosed } from '../map/closed-layer';
+import { isNoMap } from '../map/no-map';
 import { checkedOnlyNote, findingLevel, needsCheck, hm, km, NETWORK, placeOf, segFacts, titles, uniq } from '../ui/plan-text';
 import { routeStrip } from '../ui/route-strip';
 import { driverCoverPanel } from '../ui/driver-cover';
@@ -208,7 +209,7 @@ export const detailScreen: ScreenDef = {
         printBtn.disabled = true;
         routes.highlight(null, 0, 0, { zoom: false });
         routes.fit([plan]);
-        lastImage = await mapPicture();
+        lastImage = isNoMap(map) ? null : await mapPicture();
         printBtn.disabled = false;
         if (!alive) return;
         afterPrint();

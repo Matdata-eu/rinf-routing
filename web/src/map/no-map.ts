@@ -44,7 +44,8 @@ export function noMap(container: HTMLElement): RRMap {
   };
   // Every other method (on, once, addLayer, fitBounds, setEnv, ...) does nothing; events never fire.
   const proxy: RRMap = new Proxy({} as RRMap, {
-    get: (_, key) => (key in fixed ? fixed[key] : () => proxy),
+    // Not a thenable (`await map` would never settle) and no symbol methods (iterator, toPrimitive).
+    get: (_, key) => (key in fixed ? fixed[key] : key === 'then' || typeof key === 'symbol' ? undefined : () => proxy),
   });
   return proxy;
 }
