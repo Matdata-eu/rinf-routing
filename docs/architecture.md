@@ -154,6 +154,12 @@ facilities with `rr:atOperationalPoint` (every version of the point) into the gr
 missing or broken file and an unmatched UOPID are warnings in the log and in the build report
 (`facilities.unmatched`), never a failed build. The acceptance stack points the variable at
 Fixtureland's own file.
+**IM operating languages (ADR 0016, #234).** `data/im-languages.ttl` (`RR_IM_LANGUAGES_PATH`)
+lists per country, or per IM where one differs, the languages a driver needs for safety
+communication: any one of them at CEFR B1 unless the entry says otherwise (Directive
+2007/59/EC Annex VI as amended by (EU) 2016/882). `rinf_routing.im_languages.required(im,
+country)` reads it for the driver cover. Each entry carries `rr:checked`, false until it was
+checked against the IM's Network Statement.
 
 **Vehicle filtering.** The Router routes on `net-{env}` with `pgr:vehicle <urn:rr:profile:…>`,
 `pgr:rules <http://w3id.org/rinf-routing/graph/rules>` and `pgr:focus "c_track"`. The profile is
@@ -241,6 +247,18 @@ a routed track never shows a failure the router did not see. Each rule's four ca
 `rules/tests/` run against it (`planner/tests/test_evaluator.py`). The Atlas constructs beyond
 `compat:` (#58) are added to it, and to TripleTrail, together. When TripleTrail's report ships,
 a `tt_reporter.py` asks for it and the stopgap module is deleted; the cases stay as the test.
+
+### Staged journeys until TripleTrail searches layers
+
+TripleTrail has no layered search yet (tripletrail#947). Until it does,
+`engine/stopgap/staged.py` is the StagedSearch (ADR 0015). It makes one
+`pgr_dijkstraCostMatrix` call per train, under that train's vehicle profile and the tier's
+rules, between the origin, the destination and the handover places. Spike #201 measured about
+3 ms warm on PROD for 40 places. A label-setting Dijkstra then runs in memory over
+(place, train, handovers used). The handover kind comes from the trains' groups, and its fixed
+cost from `RR_COST_*_KM`. The search keeps the cheapest sequence for each handover count and
+each set of handover places. A sequence alternates one matrix hop and one handover, because a
+matrix entry is already a shortest path. The Router then fetches each leg in full.
 
 ## Workstreams for parallel builders
 

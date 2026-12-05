@@ -9,9 +9,19 @@ import pytest
 import yaml
 from rdflib import Graph
 
-from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError
+from rinf_routing.engine.stopgap.reporter import Evaluator, EvaluatorError, group_kinds
 from rinf_routing.levels import level_of
-from rinf_routing.models import CombinedTrain, CombinedValue, Level, RuleResult, Train, Vehicle, VehicleGroup
+from rinf_routing.models import (
+    CombinedTrain,
+    CombinedValue,
+    GroupKind,
+    Level,
+    Mitigation,
+    RuleResult,
+    Train,
+    Vehicle,
+    VehicleGroup,
+)
 from rinf_routing.rules import parse_rules
 from rinf_routing.train import combine
 
@@ -343,3 +353,61 @@ def test_messages_name_the_vehicles_by_label_and_set_by_keeps_the_ids():
     ]
     assert f.set_by == ["loco-e25"]
     assert "Electric locomotive 25 kV" in f.message and "loco-e25" not in f.message
+
+
+def _gauge_fail(set_by: list[str], kinds: dict) -> list:
+    """The wheelSetGauge fail case, its train value set by ``set_by``; its mitigations."""
+    data = Graph().parse(
+        data=PREFIXES + "<urn:track> era:wheelSetGauge <http://data.europa.eu/949/concepts/nominal-track-gauges/30> .",
+        format="turtle",
+    )
+    train = CombinedTrain(
+        train="t",
+        values=[
+            CombinedValue(
+                key="wheelSetGauge", value=["http://data.europa.eu/949/concepts/nominal-track-gauges/40"], set_by=set_by
+            )
+        ],
+    )
+    rules = [r for r in ALL if r.key == "wheelSetGauge"]
+    (f,) = Evaluator(RULES, rules).evaluate(data, "urn:track", train, kinds=kinds)
+    assert f.result is RuleResult.FAIL
+    return f.mitigation
+
+
+def test_a_fail_set_only_by_traction_suggests_a_traction_change_first():
+    """#212: a value set only by traction groups points to a traction change (staged search)."""
+    traction, load = frozenset({GroupKind.TRACTION}), frozenset({GroupKind.LOAD})
+    assert _gauge_fail(["loco"], {"loco": traction, "wagon": load}) == [
+        Mitigation.TRACTION_CHANGE,
+        Mitigation.OTHER_ROUTE,
+        Mitigation.TRANSLOADING,
+    ]
+    # set only by load groups: transloading first (the rule lists it second)
+    assert _gauge_fail(["wagon"], {"loco": traction, "wagon": load}) == [
+        Mitigation.TRANSLOADING,
+        Mitigation.OTHER_ROUTE,
+    ]
+    # both kinds, a vehicle in both, or no group known: the rule's own mitigations
+    own = [Mitigation.OTHER_ROUTE, Mitigation.TRANSLOADING]
+    assert _gauge_fail(["loco", "wagon"], {"loco": traction, "wagon": load}) == own
+    assert _gauge_fail(["loco"], {"loco": traction | load}) == own
+    assert _gauge_fail(["loco"], {}) == own
+    assert _gauge_fail([], {"loco": traction}) == own
+
+
+def test_group_kinds_per_vehicle():
+    train = Train(
+        id="t",
+        label="t",
+        vehicles=[],
+        groups=[
+            VehicleGroup(vehicle="loco", kind=GroupKind.TRACTION),
+            VehicleGroup(vehicle="wagon", count=10),
+            VehicleGroup(vehicle="loco", kind=GroupKind.LOAD),
+        ],
+    )
+    assert group_kinds(train) == {
+        "loco": frozenset({GroupKind.TRACTION, GroupKind.LOAD}),
+        "wagon": frozenset({GroupKind.LOAD}),
+    }

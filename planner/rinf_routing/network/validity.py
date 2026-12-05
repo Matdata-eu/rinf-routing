@@ -185,3 +185,20 @@ def next_change(periods: Iterable[Period], day: str) -> str | None:
             except (ValueError, OverflowError):  # 9999-12-31, or no such day
                 continue
     return min(after, default=None)
+
+
+CHANGE_DATES_UNTIL = "2032-12-31"
+
+
+def change_dates(periods: Iterable[Period], frm: str, until: str = CHANGE_DATES_UNTIL) -> list[tuple[str, int, int]]:
+    """The dates from ``frm`` to ``until`` (inclusive) on which the network changes, each with how
+    many RINF entities become valid that day (``starts``) and how many no longer are (``ends``:
+    their last day was the day before). A date picker marks them (#94)."""
+    starts: dict[str, int] = {}
+    ends: dict[str, int] = {}
+    for p in periods:
+        if p.start and frm <= p.start <= until:
+            starts[p.start] = starts.get(p.start, 0) + 1
+        if p.end and (after := _day_after(p.end)) and frm <= after <= until:
+            ends[after] = ends.get(after, 0) + 1
+    return [(d, starts.get(d, 0), ends.get(d, 0)) for d in sorted(starts.keys() | ends.keys())]
