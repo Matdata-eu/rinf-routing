@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- API contract 1.0.0: `/api/meta` reports `api_version`, the OpenAPI document carries it and
+  marks each endpoint stable, experimental or internal (`x-stability-level`), docs/api.md states
+  the stability promise and deprecation rules, and CI fails on a breaking change to a stable
+  endpoint without a major version bump (#404).
 - Acceptance: driver cover in the scenario runner (FX-13, M4): the drivers go to
   /api/drivers/cover for the best plan; checks for the cover, unqualified drivers and privacy (no
   driver data in errors or in the planner log, `RR_LOG_CMD`) (#237). RINF-08 does the same on
