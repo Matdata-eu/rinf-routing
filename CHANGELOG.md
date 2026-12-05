@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Acceptance: driver cover in the scenario runner (FX-13, M4): the drivers go to
+  /api/drivers/cover for the best plan; checks for the cover, unqualified drivers and privacy (no
+  driver data in errors or in the planner log, `RR_LOG_CMD`) (#237).
 - Load test: a Locust script for the planner on PROD (place search, tiles, journeys, a compare
   and a staged journey) at 1, 5, 10 and 25 users, also in the staging workflow on request
   (`load_test`). See docs/operations.md (#323).
