@@ -799,26 +799,28 @@ class Evaluator:
 
         selects = list(self.g.objects(node, COMPAT.selectBy))
         records = list(data.objects(focus, path))
-        results, shown = [], []
+        results, shown, skipped = [], [], []
         for rec in records:
             outs = [self._rule(f, data, rec, values, sub_key(f)) for f in fields]
             checked = [o for o in outs if o.result is not NOT_CHECKED]
             if not checked:
                 return Outcome(NOT_CHECKED, [])
-            shown += [v for o in checked for v in o.edge]
+            edge = [v for o in checked for v in o.edge]
             sel = [
                 self._rule(s, data, rec, self._capped(s, data, focus, values, sub_key(s)), sub_key(s)).result
                 for s in selects
             ]
             if FAIL in sel:
-                continue  # the record does not apply to this train (a lower speed)
+                skipped += edge  # the record does not apply to this train (a lower speed)
+                continue
+            shown += edge  # only the records that apply are named in the finding
             results.append(max((o.result for o in checked), key=_WORST.index))
         if not records:
             if not any(_list(getattr(values.get(sub_key(f) or ""), "value", None)) for f in fields):
                 return Outcome(NOT_CHECKED, [])
             return Outcome(FAIL if fail_missing else UNKNOWN, [])
         if not results:
-            return Outcome(FAIL, shown)  # records, none at the train's speed
+            return Outcome(FAIL, skipped)  # records, none at the train's speed
         pick = min if kind == "hasValue" else max
         return Outcome(pick(results, key=_WORST.index), shown)
 
