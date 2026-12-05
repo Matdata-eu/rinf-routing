@@ -1,0 +1,9 @@
+id: FX-23
+title: Today the same versioned track allows the train, level A
+milestone: M2
+# FX-22 asks the same journey for 2099. Today's version allows 750 m, so the 600 m train passes
+# and the 400 m version of 2099 is not used.
+request: {origin: FXQ, destination: FXR, train: e-freight-600}
+expect:
+  best: {level: A, route: [FXQ, FXR], length_km: 10}
+  max_seconds: 2

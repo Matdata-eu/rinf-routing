@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Fixtureland: passing values for the curve radius, temperature range, ETCS system compatibility,
+  GSM-R voice and data, class B radio and automatic dropping device rules, so a plain track and a
+  complete train reach level A again. New versioned track Quebec - Romeo with scenarios FX-22 and
+  FX-23 for `changed` on a future date (#298).
 - Rules: a track whose ETCS is level N, 0, 1 or NTC, or that declares ETCS not applicable, no
   longer leaves train integrity and safe consist length unknown: only ETCS level 2 or 3 can
   require them (rinf-atlas#158). Network schema 9.
