@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
+  rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
+  "How is this checked?" from the rule, validation per field, code lists with a filter, and how
+  many rules can check the vehicle. An empty value is not checked.
 - Web: via and avoid in the journey form: via points in order, moved with buttons, Alt+arrow
   keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
   pin. Both go into the request, the link and the journey's title (also in the print view). A
