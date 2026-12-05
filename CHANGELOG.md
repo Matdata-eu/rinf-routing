@@ -7,6 +7,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Added
 - `GET /api/meta`: `VehicleParam.era_factor` converts an ERATV value to the rule's unit (axle
   load: kg to t), for the vehicle editor's ERATV import (#143).
+- `GET /api/meta`: a rule that reads an input lists it as a vehicle parameter too, so the vehicle
+  editor asks for the maximum speed (km/h) of the load capability rules (#124).
 - Rules: fire safety category against the track's tunnels (TSI SRT), ported from RINF Atlas
   with `rr:linked`: a track without a tunnel passes, a tunnel that declares the parameter not
   applicable requires no category.
@@ -20,6 +22,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Planner: the stopgap Reporter is about 3 to 10 times faster on long routes. It evaluates the
+  tracks that carry the same rule data once, remembers its rules-graph lookups, and reads the
+  batches of tracks side by side (#25's under-2 s target).
+- Rules: the power supply cases name the systems as RINF tracks and ERATV vehicle types both
+  publish them (`energy-supply-systems/AC10`, `DC30`), not an invented `rinf/AC25000` form (#125).
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.

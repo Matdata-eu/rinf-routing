@@ -92,22 +92,34 @@ def _params(g: Graph, rules: list[Rule]) -> dict[str, _Param]:
     return out
 
 
+def _inputs(g: Graph, rule: URIRef, inputs: set[str]) -> list[str]:
+    """The rr:Input keys a rule reads: an rr:key on its compat:selectBy or compat:field nodes
+    (maximum speed for the load capabilities, pantograph spacing for raised pantographs)."""
+    subs = [*g.objects(rule, COMPAT.field), *g.objects(rule, COMPAT.selectBy)]
+    subs += [s for f in list(subs) for s in g.objects(f, COMPAT.selectBy)]
+    keys = [str(k) for s in subs if (k := g.value(s, RR.key)) is not None and str(k) in inputs]
+    return list(dict.fromkeys(keys))
+
+
 class MetaBuilder:
     """Builds the rules part of /api/meta once, and adds the ERA vocabulary when it can."""
 
     def __init__(self, rules_ttl: str):
         self.graph = Graph().parse(data=rules_ttl, format="turtle")
-        self.rules = [r for r in parse_rules(self.graph) if not getattr(r, "is_input", False)]
-        self.params = _params(self.graph, self.rules)
+        every = parse_rules(self.graph)
+        self.rules = [r for r in every if not r.is_input]
+        self.params = _params(self.graph, every)
+        self.inputs = {
+            r.key: _inputs(self.graph, URIRef(r.iri), {i.key for i in every if i.is_input}) for r in self.rules
+        }
         self.vocabulary: dict[str, dict] | None = None
 
     def rule_infos(self) -> list[RuleInfo]:
         voc = self.vocabulary or {}
         out = []
         for r in self.rules:
-            p = self.params.get(r.key)
             vehicle = []
-            if p is not None:
+            for p in filter(None, [self.params.get(k) for k in (r.key, *self.inputs[r.key])]):
                 param = p.param.model_copy(deep=True)
                 info = voc.get(param.path) or {}
                 param.comment = info.get("comment") or param.comment
