@@ -5,6 +5,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Rules: an axle load given without a mass per metre is called an estimate in the finding, and
+  `/api/meta` names the pair (`estimate_without`, `estimate_note`) so the vehicle editor can warn
+  (EN 15528, rinf-atlas#166).
 - Rules: the contact line type (overhead line, third rail, fourth rail) is compared with the
   types the vehicle collects current from, so a 750 V DC overhead vehicle no longer matches a
   750 V DC third rail (rinf-atlas#155). Network schema 18.

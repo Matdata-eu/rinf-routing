@@ -280,6 +280,16 @@ era:contactLineSystemType` on its contact line. A contact line of another type w
 voltage, and `era:notYetAvailable`, stay unknown. The contact line type rule leaves "Not
 electrified" to the power supply (`rr:unknownValue`), so one track does not fail twice.
 
+### Estimates
+
+`rr:estimateWithout rule:massPerMetre` on the axle load rule names a rule whose vehicle value the
+rule needs to be more than an estimate. EN 15528 places a vehicle in a line category by its axle
+load, its mass per metre and its axle spacing, and does not apply to axle load alone
+(rinf-atlas#166). When the train has an axle load and no mass per metre, a pass or a failure of
+the axle load rule ends with `rr:estimateNote`. `/api/meta` gives both as `estimate_without` and
+`estimate_note`, so the vehicle editor can warn while the values are entered. Only the planner
+reads them; the network build does not change.
+
 ### Linked features
 
 `rule:fireCategory` compares the train with the track's tunnels, not with the track itself.

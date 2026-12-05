@@ -249,6 +249,14 @@ rr:technicalUnless a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range r
     rdfs:label "technical unless" ;
     rdfs:comment "A boolean rr:Input (rinf-atlas#156): a failure of the rule is rr:Technical and not derogable unless the train's value for the input is true; with no value the rule keeps its rr:category and its finding says the value is not stated. Only the vehicles fitted with what the rule is about count for the input (a value of the rule other than its rr:anyTrack choices); the train cannot prevent it when one of them says false, and that vehicle sets the finding. Read by the planner's evaluator; TripleTrail's tier filters keep the rule's declared category." .
 
+rr:estimateWithout a owl:ObjectProperty ; rdfs:domain compat:Rule ; rdfs:range compat:Rule ;
+    rdfs:label "estimate without" ;
+    rdfs:comment "Another rule whose vehicle value the rule needs to be more than an estimate (rinf-atlas#166: axle load without mass per metre). When the train has a value for the rule but none for the other one, the finding's message ends with rr:estimateNote, and /api/meta gives both so the vehicle editor can warn. Read by the planner only." .
+
+rr:estimateNote a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "estimate note" ;
+    rdfs:comment "What rr:estimateWithout warns: why the rule's result is only an estimate and what to enter instead." .
+
 rr:missingReason a owl:AnnotationProperty ; rdfs:domain compat:Rule ;
     rdfs:label "missing reason" ;
     rdfs:comment "Why a rule with rr:noneFrom does not apply where the track states the system is absent (No contact line), or why a rule with rr:whenMissing rr:NotApplicable does not apply where the track has no value: the finding is not applicable, with this reason (architect, #142, rinf-atlas#161). Ported from RINF Atlas (atlas:missingReason)." .

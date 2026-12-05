@@ -568,6 +568,10 @@ rule:axleLoad a compat:Rule ;
         compat:constraint sh:minInclusive ;
         rr:capPath era:maximumPermittedSpeed ;
     ] ;
+    # EN 15528 places a vehicle by its axle load, mass per metre and axle spacing, and does not
+    # apply to an assessment on axle load alone (rinf-atlas#166)
+    rr:estimateWithout rule:massPerMetre ;
+    rr:estimateNote "Axle load alone is only an estimate: EN 15528 also takes the mass per metre and the axle spacing. Enter the mass per metre too for a wagon; for a locomotive or multiple unit, use the line category ERATV gives."@en ;
     rr:category rr:Technical ; rr:derogable true ;
     rr:scope rr:AllVehicles ;
     rr:mitigation rr:OtherRoute, rr:ReplanTrain, rr:ExceptionalTransport ;
