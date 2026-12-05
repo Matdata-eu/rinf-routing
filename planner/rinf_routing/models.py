@@ -109,6 +109,9 @@ class CombinedValue(_Model):
     key: str
     value: str | float | int | bool | list[str] | list[float] | None
     set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the value")
+    applicable: bool = Field(
+        True, description="False when the rule's scope selects no vehicle of the train: the rule is not_applicable"
+    )
 
 
 class CombinedTrain(_Model):
@@ -136,6 +139,24 @@ class PlaceRef(_Model):
     lat: float | None = None
 
 
+class FacilityKind(StrEnum):
+    TRANSLOADING = "transloading"
+    TRACTION_CHANGE = "traction_change"
+    GAUGE_CHANGE = "gauge_change"
+
+
+class Facility(_Model):
+    """A place where a handover can happen (ADR 0015): curated, or the user's own."""
+
+    iri: str | None = Field(default=None, description="rr:Facility IRI; empty for a user facility")
+    label: str
+    uopid: str | None = Field(default=None, description="Primary location code of its operational point")
+    place: PlaceRef | None = Field(default=None, description="The operational point, when known")
+    kinds: list[FacilityKind] = Field(min_length=1)
+    gauges: list[str] = Field(default_factory=list, description="Track gauge concept IRIs it serves")
+    source: Literal["curated", "user"] = "user"
+
+
 class JourneyOptions(_Model):
     accept_missing_data: bool = True
     accept_operational: bool = False
@@ -143,6 +164,9 @@ class JourneyOptions(_Model):
     allow_traction_change: bool = False
     allow_transloading: bool = False
     max_handovers: Annotated[int, Field(ge=0, le=4)] = 2
+    handover_at_stations: bool = Field(
+        default=True, description="Allow a traction change at any station, freight terminal or border point (ADR 0015)"
+    )
     max_plans: Annotated[int, Field(ge=1, le=8)] = 5
 
 
@@ -167,9 +191,20 @@ class JourneyRequest(_Model):
 
     trains: list[Train] = Field(min_length=1, description="trains[0] is the main train; others are alternatives")
     options: JourneyOptions = Field(default_factory=JourneyOptions)
+    facilities: list[Facility] = Field(default_factory=list, description="The user's own facilities (ADR 0015)")
 
 
 # --- Plans ------------------------------------------------------------------------------
+
+
+class PassCondition(_Model):
+    """What a train value must be to pass the track a rule failed on (issue #138)."""
+
+    constraint: Literal["one_of", "all_of", "at_most", "below", "at_least", "above", "equipped"] = Field(
+        description="one_of: any of values; all_of: every one of values; at_most/below/at_least/above: "
+        "the number in values (track units); equipped: the equipment the track requires"
+    )
+    values: list[str] = Field(default_factory=list, description="IRIs, choice IRIs or a number, as strings")
 
 
 class Finding(_Model):
@@ -187,6 +222,22 @@ class Finding(_Model):
     set_by: list[str] = Field(default_factory=list, description="Vehicle ids that set the train value")
     elements: list[str] = Field(default_factory=list, description="IRIs of the tracks or sections concerned")
     dataset: str | None = None
+    passes_with: PassCondition | None = Field(
+        default=None, description="On a fail: the train values that would pass, when the rule can say"
+    )
+
+
+class Suggestion(_Model):
+    """A change that would raise a segment's level (issue #138, ADR 0004)."""
+
+    rule: str = Field(description="Rule IRI")
+    key: str = Field(description="The rule's key, also the vehicle parameter's (RuleInfo.vehicle)")
+    kind: Literal["vehicle", "derogation", "data"] = Field(
+        description="vehicle: a vehicle value that passes (passes_with), or one to enter where the train has "
+        "none; derogation: a derogable technical rule; data: RINF lacks the track's value"
+    )
+    passes_with: PassCondition | None = None
+    level: Level = Field(description="The segment's level with this finding resolved, the others unchanged")
 
 
 class Segment(_Model):
@@ -198,11 +249,17 @@ class Segment(_Model):
     level: Level
     network_level: NetworkLevel
     from_place: str | None = None
+    from_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     to_place: str | None = None
+    to_place_label: str | None = Field(default=None, description="The operational point's name (era:opName)")
     country: str | None = None
     infrastructure_manager: str | None = None
+    infrastructure_manager_label: str | None = Field(default=None, description="The infrastructure manager's name")
+    sections: list[str] = Field(default_factory=list, description="Section of line IRIs the segment runs over")
+    line_ids: list[str] = Field(default_factory=list, description="National line numbers the segment runs over")
     elements: list[str] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
+    suggestions: list[Suggestion] = Field(default_factory=list, description="Best resulting level first")
 
 
 class Leg(_Model):
@@ -211,6 +268,9 @@ class Leg(_Model):
     length_km: float
     est_minutes: float | None = None
     segments: list[Segment]
+    places: list[str] = Field(
+        default_factory=list, description="IRIs of the operational points the leg passes, in order, first to last"
+    )
     geometry: dict | None = Field(default=None, description="GeoJSON LineString or MultiLineString")
 
 
@@ -224,11 +284,23 @@ class Handover(_Model):
     place: Place
     kind: HandoverKind
     after_leg: int
+    from_train: str | None = Field(default=None, description="Train.id before the handover")
+    to_train: str | None = Field(default=None, description="Train.id after the handover")
+    facility: str | None = Field(default=None, description="Facility IRI or label used, if any")
+    cost_km: float | None = Field(default=None, description="Planning weight added by the handover (km-equivalent)")
 
 
 class LevelCount(_Model):
     level: Level
     count: int
+
+
+class ConstraintCost(_Model):
+    """What the via and avoid places cost a plan (#155): the best route without them."""
+
+    level: Level = Field(description="Level of the best route without via and avoid places")
+    length_km: float = Field(description="Its length")
+    message: str
 
 
 class Plan(_Model):
@@ -244,6 +316,10 @@ class Plan(_Model):
     handovers: list[Handover] = Field(default_factory=list)
     finding_counts: list[LevelCount] = Field(default_factory=list)
     network_levels: list[NetworkLevel] = Field(default_factory=list)
+    constraint_cost: ConstraintCost | None = Field(
+        default=None,
+        description="Set when the request's via or avoid places make this plan worse than the best without them",
+    )
 
 
 class DatasetUsed(_Model):
@@ -254,11 +330,110 @@ class DatasetUsed(_Model):
 
 class JourneyResponse(_Model):
     request_id: str
+    date: str | None = Field(
+        default=None, description="The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC)"
+    )
     plans: list[Plan]
-    datasets: list[DatasetUsed] = Field(default_factory=list)
+    datasets: list[DatasetUsed] = Field(
+        default_factory=list,
+        description="The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it",
+    )
     diagnosis_available: bool = Field(
         default=False, description="True when no plan reaches the requested level; call /api/journeys/diagnose"
     )
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+# --- Vehicle alternatives (POST /api/journeys/compare, #160) ------------------------------
+
+
+class CompareRequest(JourneyRequest):
+    trains: list[Train] = Field(min_length=1, max_length=5, description="The trains to compare, up to 5")
+
+    @field_validator("trains")
+    @classmethod
+    def _distinct_ids(cls, v: list[Train]) -> list[Train]:
+        if len({t.id for t in v}) != len(v):
+            raise ValueError("each train needs its own id")
+        return v
+
+
+class CompareTrain(_Model):
+    train: str = Field(description="Train.id")
+    level: Level | None = Field(description="The best plan's level; null when no route was found")
+    plan: Plan | None = Field(default=None, description="The train's best plan (rank 1 of its search)")
+    diagnosis_available: bool = Field(
+        default=False, description="True when no plan reaches the accepted level; diagnose with this train first"
+    )
+
+
+class CompareRule(_Model):
+    rule: str = Field(description="Rule IRI")
+    key: str = Field(description="Rule characteristic key; the web names it from RuleInfo")
+    results: dict[str, RuleResult] = Field(
+        description="Per Train.id, the rule's worst result on that train's best plan (pass when it found nothing)"
+    )
+
+
+class CompareResponse(_Model):
+    request_id: str
+    trains: list[CompareTrain] = Field(description="In the order of the request")
+    rules: list[CompareRule] = Field(
+        description="Only the rules whose result differs between the trains, in rules order of first appearance"
+    )
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+# --- Diagnosis (POST /api/journeys/diagnose, ADR 0014; stopgap until tripletrail#945) ------
+
+
+class DiagnosisKind(StrEnum):
+    CONNECTED = "connected"  # a route reaches the accepted level: nothing to explain
+    NOT_CONNECTED = "not-connected"  # no track joins the two places at all, whatever the train
+    CUT_BY_RULE = "cut-by-rule"  # the network joins them, but rules leave out the joining edges
+    CUT_BY_AVOID = "cut-by-avoid"  # the avoided places or tracks leave no way (#155)
+    CUT_BY_VIA = "cut-by-via"  # no way through the via points, but one without them (#155)
+
+
+class Cut(_Model):
+    """One rule cutting the network at one or more places."""
+
+    rule: str = Field(description="Rule IRI")
+    key: str
+    result: RuleResult
+    category: RuleCategory
+    derogable: bool
+    message: str = Field(description="The rule's sentence for the first cut edge, with both values")
+    places: list[Place] = Field(description="Operational points on the origin's side of the cut edges")
+    elements: list[str] = Field(default_factory=list, description="Tracks or sections the rule leaves out")
+    edges: int = Field(description="How many cut edges this rule leaves out")
+    geometry: dict | None = Field(
+        default=None, description="GeoJSON LineString or MultiLineString of the cut edges (rr:geom)"
+    )
+
+
+class Diagnosis(_Model):
+    kind: DiagnosisKind
+    tier: int = Field(ge=1, le=5, description="Search tier diagnosed: the one the options accept (ADR 0004)")
+    message: str
+    rule: str | None = Field(default=None, description="Key of the rule that leaves out the most cut edges")
+    frontier: list[Place] = Field(
+        default_factory=list, description="Where the origin's network ends: the points of every cut"
+    )
+    cuts: list[Cut] = Field(default_factory=list, description="Grouped by rule, most cut edges first")
+    datasets: list[DatasetUsed] = Field(
+        default_factory=list, description="not-connected: the datasets of the origin and of the destination"
+    )
+    origin_area: dict | None = Field(
+        default=None,
+        description="cut-by-rule and not-connected: GeoJSON outline (concave hull on a 5 km grid, "
+        "usually a Polygon) of the network the origin reaches under the tier's rules (any train when not "
+        "connected)",
+    )
+    destination_area: dict | None = Field(
+        default=None, description="The same outline for the network joined to the destination"
+    )
+    leg: int = Field(default=0, description="With via points: the leg (from 0) that is cut")
     timings_ms: dict[str, float] = Field(default_factory=dict)
 
 
@@ -369,6 +544,11 @@ class VehicleParam(_Model):
     label: str
     datatype: Literal["concept", "decimal", "integer", "boolean", "string"]
     unit: str | None = Field(default=None, description="Display symbol, e.g. m, t, A")
+    era_factor: float | None = Field(
+        default=None,
+        description="Multiply the ERA property's value (ERATV) by this to get the value in `unit` "
+        "(axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143)",
+    )
     multiple: bool = Field(description="The vehicle may list several values")
     values: list[ParamValue] = Field(default_factory=list, description="For concepts: the code list, English labels")
     comment: str | None = Field(default=None, description="The ERA property's rdfs:comment")
@@ -408,3 +588,97 @@ class Meta(_Model):
 class Health(_Model):
     status: Literal["ok", "degraded"]
     tripletrail: bool
+
+
+# --- Drivers (ADR 0016) -----------------------------------------------------------------
+# Personal data: browser only, sent for one analysis, never stored, logged or linked.
+
+
+class VehicleCompetence(_Model):
+    vehicle: str | None = Field(default=None, description="Vehicle.id from the user's vehicles")
+    eratv: str | None = Field(default=None, description="ERATV type id")
+    series: str | None = Field(default=None, description="Free text, matched against Vehicle.label")
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class RouteKnowledge(_Model):
+    kind: Literal["section", "line", "between"]
+    section: str | None = Field(default=None, description="sectionOfLine IRI (kind section)")
+    line_id: str | None = Field(default=None, description="National line number (kind line)")
+    country: str | None = Field(default=None, description="ISO 3166 alpha-2 (kind line)")
+    from_op: str | None = Field(default=None, description="Operational point IRI (kind between)")
+    to_op: str | None = Field(default=None, description="Operational point IRI (kind between)")
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class SystemCompetence(_Model):
+    system: str = Field(description="Train protection or signalling system IRI (an option of the rule's values)")
+    valid_until: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class LanguageSkill(_Model):
+    lang: str = Field(description="ISO 639-1")
+    level: Literal["A1", "A2", "B1", "B2", "C1", "C2", "native"]
+
+
+class Driver(_Model):
+    id: str
+    code: str
+    name: str | None = None
+    category: Literal["A", "B"] = "B"
+    pool: str | None = None
+    vehicles: list[VehicleCompetence] = Field(default_factory=list)
+    routes: list[RouteKnowledge] = Field(default_factory=list)
+    systems: list[SystemCompetence] = Field(default_factory=list)
+    languages: list[LanguageSkill] = Field(default_factory=list)
+
+
+class CoverRequest(_Model):
+    env: Literal["prod", "uat"] = "prod"
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    plan: Plan
+    trains: list[Train] = Field(min_length=1)
+    drivers: list[Driver]
+
+
+class Stretch(_Model):
+    from_place: str
+    to_place: str
+    length_km: float
+    sections: list[str] = Field(default_factory=list)
+    line_ids: list[str] = Field(default_factory=list)
+    im: str | None = None
+    language: str | None = None
+
+
+DriverReason = Literal["route_knowledge", "vehicle", "system", "language", "category", "expired"]
+
+
+class StretchCoverage(_Model):
+    stretch: int
+    ok: bool
+    reasons: list[DriverReason] = Field(default_factory=list)
+
+
+class DriverCoverage(_Model):
+    driver: str
+    parts: list[StretchCoverage]
+
+
+class CoverPart(_Model):
+    driver: str
+    from_place: str
+    to_place: str
+
+
+class LegCover(_Model):
+    leg: int
+    required_vehicle: str | None = None
+    stretches: list[Stretch]
+    coverage: list[DriverCoverage]
+    cover: list[CoverPart]
+    gaps: list[Stretch] = Field(default_factory=list)
+
+
+class CoverResponse(_Model):
+    legs: list[LegCover]

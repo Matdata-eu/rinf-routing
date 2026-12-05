@@ -11,6 +11,100 @@ export interface CombinedValue {
   value: string | number | boolean | string[] | number[] | null;
   /** Vehicle ids that set the value */
   set_by?: string[];
+  /** False when the rule's scope selects no vehicle of the train: the rule is not_applicable */
+  applicable?: boolean;
+}
+
+export interface CompareRequest {
+  /** RINF environment (ADR 0011) */
+  env?: "prod" | "uat";
+  origin: PlaceRef;
+  destination: PlaceRef;
+  via?: PlaceRef[];
+  avoid?: PlaceRef[];
+  /** ISO date (YYYY-MM-DD) the journey runs on, past or future; empty means today (ADR 0011) */
+  date?: string | null;
+  /** The trains to compare, up to 5 */
+  trains: Train[];
+  options?: JourneyOptions;
+  /** The user's own facilities (ADR 0015) */
+  facilities?: Facility[];
+}
+
+export interface CompareResponse {
+  request_id: string;
+  /** In the order of the request */
+  trains: CompareTrain[];
+  /** Only the rules whose result differs between the trains, in rules order of first appearance */
+  rules: CompareRule[];
+  timings_ms?: Record<string, number>;
+}
+
+export interface CompareRule {
+  /** Rule IRI */
+  rule: string;
+  /** Rule characteristic key; the web names it from RuleInfo */
+  key: string;
+  /** Per Train.id, the rule's worst result on that train's best plan (pass when it found nothing) */
+  results: Record<string, RuleResult>;
+}
+
+export interface CompareTrain {
+  /** Train.id */
+  train: string;
+  /** The best plan's level; null when no route was found */
+  level: Level | null;
+  /** The train's best plan (rank 1 of its search) */
+  plan?: Plan | null;
+  /** True when no plan reaches the accepted level; diagnose with this train first */
+  diagnosis_available?: boolean;
+}
+
+/** What the via and avoid places cost a plan (#155): the best route without them. */
+export interface ConstraintCost {
+  /** Level of the best route without via and avoid places */
+  level: Level;
+  /** Its length */
+  length_km: number;
+  message: string;
+}
+
+export interface CoverPart {
+  driver: string;
+  from_place: string;
+  to_place: string;
+}
+
+export interface CoverRequest {
+  env?: "prod" | "uat";
+  date?: string | null;
+  plan: Plan;
+  trains: Train[];
+  drivers: Driver[];
+}
+
+export interface CoverResponse {
+  legs: LegCover[];
+}
+
+/** One rule cutting the network at one or more places. */
+export interface Cut {
+  /** Rule IRI */
+  rule: string;
+  key: string;
+  result: RuleResult;
+  category: RuleCategory;
+  derogable: boolean;
+  /** The rule's sentence for the first cut edge, with both values */
+  message: string;
+  /** Operational points on the origin's side of the cut edges */
+  places: Place[];
+  /** Tracks or sections the rule leaves out */
+  elements?: string[];
+  /** How many cut edges this rule leaves out */
+  edges: number;
+  /** GeoJSON LineString or MultiLineString of the cut edges (rr:geom) */
+  geometry?: Record<string, unknown> | null;
 }
 
 export interface DatasetInfo {
@@ -58,6 +152,47 @@ export interface DatasetUsed {
   graph: string;
   label: string;
   published?: string | null;
+}
+
+export interface Diagnosis {
+  kind: DiagnosisKind;
+  /** Search tier diagnosed: the one the options accept (ADR 0004) */
+  tier: number;
+  message: string;
+  /** Key of the rule that leaves out the most cut edges */
+  rule?: string | null;
+  /** Where the origin's network ends: the points of every cut */
+  frontier?: Place[];
+  /** Grouped by rule, most cut edges first */
+  cuts?: Cut[];
+  /** not-connected: the datasets of the origin and of the destination */
+  datasets?: DatasetUsed[];
+  /** cut-by-rule and not-connected: GeoJSON outline (concave hull on a 5 km grid, usually a Polygon) of the network the origin reaches under the tier's rules (any train when not connected) */
+  origin_area?: Record<string, unknown> | null;
+  /** The same outline for the network joined to the destination */
+  destination_area?: Record<string, unknown> | null;
+  /** With via points: the leg (from 0) that is cut */
+  leg?: number;
+  timings_ms?: Record<string, number>;
+}
+
+export type DiagnosisKind = "connected" | "not-connected" | "cut-by-rule" | "cut-by-avoid" | "cut-by-via";
+
+export interface Driver {
+  id: string;
+  code: string;
+  name?: string | null;
+  category?: "A" | "B";
+  pool?: string | null;
+  vehicles?: VehicleCompetence[];
+  routes?: RouteKnowledge[];
+  systems?: SystemCompetence[];
+  languages?: LanguageSkill[];
+}
+
+export interface DriverCoverage {
+  driver: string;
+  parts: StretchCoverage[];
 }
 
 export interface Environment {
@@ -114,6 +249,23 @@ export interface EratvTypeItem {
   fetchedAt?: string | null;
 }
 
+/** A place where a handover can happen (ADR 0015): curated, or the user's own. */
+export interface Facility {
+  /** rr:Facility IRI; empty for a user facility */
+  iri?: string | null;
+  label: string;
+  /** Primary location code of its operational point */
+  uopid?: string | null;
+  /** The operational point, when known */
+  place?: PlaceRef | null;
+  kinds: FacilityKind[];
+  /** Track gauge concept IRIs it serves */
+  gauges?: string[];
+  source?: "curated" | "user";
+}
+
+export type FacilityKind = "transloading" | "traction_change" | "gauge_change";
+
 /** One rule's result on one segment. Also expressible as a sh:ValidationResult. */
 export interface Finding {
   /** Rule IRI */
@@ -133,6 +285,8 @@ export interface Finding {
   /** IRIs of the tracks or sections concerned */
   elements?: string[];
   dataset?: string | null;
+  /** On a fail: the train values that would pass, when the rule can say */
+  passes_with?: PassCondition | null;
 }
 
 export type GroupKind = "traction" | "load";
@@ -145,6 +299,14 @@ export interface Handover {
   place: Place;
   kind: HandoverKind;
   after_leg: number;
+  /** Train.id before the handover */
+  from_train?: string | null;
+  /** Train.id after the handover */
+  to_train?: string | null;
+  /** Facility IRI or label used, if any */
+  facility?: string | null;
+  /** Planning weight added by the handover (km-equivalent) */
+  cost_km?: number | null;
 }
 
 export type HandoverKind = "traction_change" | "transloading" | "change_of_trains";
@@ -161,6 +323,8 @@ export interface JourneyOptions {
   allow_traction_change?: boolean;
   allow_transloading?: boolean;
   max_handovers?: number;
+  /** Allow a traction change at any station, freight terminal or border point (ADR 0015) */
+  handover_at_stations?: boolean;
   max_plans?: number;
 }
 
@@ -176,15 +340,26 @@ export interface JourneyRequest {
   /** trains[0] is the main train; others are alternatives */
   trains: Train[];
   options?: JourneyOptions;
+  /** The user's own facilities (ADR 0015) */
+  facilities?: Facility[];
 }
 
 export interface JourneyResponse {
   request_id: string;
+  /** The date (YYYY-MM-DD) the plans were computed for: the request's, else today (UTC) */
+  date?: string | null;
   plans: Plan[];
+  /** The RINF datasets the plans pass through, with ERA's publication date where RINF Atlas records it */
   datasets?: DatasetUsed[];
   /** True when no plan reaches the requested level; call /api/journeys/diagnose */
   diagnosis_available?: boolean;
   timings_ms?: Record<string, number>;
+}
+
+export interface LanguageSkill {
+  /** ISO 639-1 */
+  lang: string;
+  level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | "native";
 }
 
 export interface Leg {
@@ -194,8 +369,19 @@ export interface Leg {
   length_km: number;
   est_minutes?: number | null;
   segments: Segment[];
+  /** IRIs of the operational points the leg passes, in order, first to last */
+  places?: string[];
   /** GeoJSON LineString or MultiLineString */
   geometry?: Record<string, unknown> | null;
+}
+
+export interface LegCover {
+  leg: number;
+  required_vehicle?: string | null;
+  stretches: Stretch[];
+  coverage: DriverCoverage[];
+  cover: CoverPart[];
+  gaps?: Stretch[];
 }
 
 /** The five outcome levels, best first. Computed, never assigned (levels.py). */
@@ -225,6 +411,14 @@ export interface ParamValue {
   /** The 'without' choice (no ETCS installed) */
   without?: boolean;
   without_label?: string | null;
+}
+
+/** What a train value must be to pass the track a rule failed on (issue #138). */
+export interface PassCondition {
+  /** one_of: any of values; all_of: every one of values; at_most/below/at_least/above: the number in values (track units); equipped: the equipment the track requires */
+  constraint: "one_of" | "all_of" | "at_most" | "below" | "at_least" | "above" | "equipped";
+  /** IRIs, choice IRIs or a number, as strings */
+  values?: string[];
 }
 
 export interface Place {
@@ -258,6 +452,23 @@ export interface Plan {
   handovers?: Handover[];
   finding_counts?: LevelCount[];
   network_levels?: NetworkLevel[];
+  /** Set when the request's via or avoid places make this plan worse than the best without them */
+  constraint_cost?: ConstraintCost | null;
+}
+
+export interface RouteKnowledge {
+  kind: "section" | "line" | "between";
+  /** sectionOfLine IRI (kind section) */
+  section?: string | null;
+  /** National line number (kind line) */
+  line_id?: string | null;
+  /** ISO 3166 alpha-2 (kind line) */
+  country?: string | null;
+  /** Operational point IRI (kind between) */
+  from_op?: string | null;
+  /** Operational point IRI (kind between) */
+  to_op?: string | null;
+  valid_until?: string | null;
 }
 
 export type RuleCategory = "technical" | "operational";
@@ -286,11 +497,58 @@ export interface Segment {
   level: Level;
   network_level: NetworkLevel;
   from_place?: string | null;
+  /** The operational point's name (era:opName) */
+  from_place_label?: string | null;
   to_place?: string | null;
+  /** The operational point's name (era:opName) */
+  to_place_label?: string | null;
   country?: string | null;
   infrastructure_manager?: string | null;
+  /** The infrastructure manager's name */
+  infrastructure_manager_label?: string | null;
+  /** Section of line IRIs the segment runs over */
+  sections?: string[];
+  /** National line numbers the segment runs over */
+  line_ids?: string[];
   elements?: string[];
   findings?: Finding[];
+  /** Best resulting level first */
+  suggestions?: Suggestion[];
+}
+
+export interface Stretch {
+  from_place: string;
+  to_place: string;
+  length_km: number;
+  sections?: string[];
+  line_ids?: string[];
+  im?: string | null;
+  language?: string | null;
+}
+
+export interface StretchCoverage {
+  stretch: number;
+  ok: boolean;
+  reasons?: ("route_knowledge" | "vehicle" | "system" | "language" | "category" | "expired")[];
+}
+
+/** A change that would raise a segment's level (issue #138, ADR 0004). */
+export interface Suggestion {
+  /** Rule IRI */
+  rule: string;
+  /** The rule's key, also the vehicle parameter's (RuleInfo.vehicle) */
+  key: string;
+  /** vehicle: a vehicle value that passes (passes_with), or one to enter where the train has none; derogation: a derogable technical rule; data: RINF lacks the track's value */
+  kind: "vehicle" | "derogation" | "data";
+  passes_with?: PassCondition | null;
+  /** The segment's level with this finding resolved, the others unchanged */
+  level: Level;
+}
+
+export interface SystemCompetence {
+  /** Train protection or signalling system IRI (an option of the rule's values) */
+  system: string;
+  valid_until?: string | null;
 }
 
 export interface Train {
@@ -321,6 +579,16 @@ export interface Vehicle {
   values?: Record<string, string | number | boolean | string[] | number[]>;
 }
 
+export interface VehicleCompetence {
+  /** Vehicle.id from the user's vehicles */
+  vehicle?: string | null;
+  /** ERATV type id */
+  eratv?: string | null;
+  /** Free text, matched against Vehicle.label */
+  series?: string | null;
+  valid_until?: string | null;
+}
+
 export interface VehicleGroup {
   /** Vehicle.id */
   vehicle: string;
@@ -339,6 +607,8 @@ export interface VehicleParam {
   datatype: "concept" | "decimal" | "integer" | "boolean" | "string";
   /** Display symbol, e.g. m, t, A */
   unit?: string | null;
+  /** Multiply the ERA property's value (ERATV) by this to get the value in `unit` (axle load: kg to t, 0.001); none when the units are the same (compat:factor, #143) */
+  era_factor?: number | null;
   /** The vehicle may list several values */
   multiple: boolean;
   /** For concepts: the code list, English labels */

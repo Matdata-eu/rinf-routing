@@ -28,6 +28,9 @@ era:wheelSetGauge era:inSkosConceptScheme <urn:gauges> ; rdfs:comment "Nominal t
 <{ERA}concepts/nominal-track-gauges/99> skos:inScheme <urn:gauges> ; owl:deprecated true .
 era:contactLineSystem era:inSkosConceptScheme <urn:none> .
 <{ERA}concepts/contact-line-systems/40> skos:prefLabel "Not electrified"@en .
+era:etcsLevelType era:inSkosConceptScheme <urn:etcs> .
+<{ERA}concepts/etcs-levels/10> skos:inScheme <urn:etcs> ; skos:prefLabel "N"@en .
+<{ERA}concepts/etcs-levels/30> skos:inScheme <urn:etcs> ; skos:prefLabel "2"@en .
 """
 
 
@@ -58,6 +61,26 @@ async def test_every_rule_with_a_vehicle_input_has_a_parameter():
             (f, COMPAT.vehiclePath, None) in g for f in g.objects(rule, COMPAT.field)
         )
         assert bool(infos[key].vehicle) == reads, key
+        # an rr:Input the rule reads (compat:selectBy or compat:field with its rr:key) is a parameter too (#124)
+        subs = [*g.objects(rule, COMPAT.field), *g.objects(rule, COMPAT.selectBy)]
+        subs += [s for f in list(subs) for s in g.objects(f, COMPAT.selectBy)]
+        inputs = {str(k) for s in subs if (k := g.value(s, RR.key)) is not None}
+        assert inputs <= {p.key for p in infos[key].vehicle}, key
+
+
+async def test_an_input_is_a_parameter_of_the_rules_that_read_it():
+    _, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))
+    assert "maxSpeed" not in infos  # an input is no rule of its own
+    speed = next(p for p in infos["lineCategory"].vehicle if p.key == "maxSpeed")
+    assert (speed.path, speed.datatype, speed.unit, speed.group) == (
+        ERA + "vehicleTypeMaximumSpeed",
+        "integer",
+        "km/h",
+        "Speed and braking",
+    )
+    assert [p.key for p in infos["axleLoad"].vehicle] == ["axleLoad", "maxSpeed"]
+    # the braking distance takes the train's own maximum speed (rr:speedFrom)
+    assert [p.key for p in infos["brakingDeceleration"].vehicle] == ["brakingDeceleration", "maxSpeed"]
 
 
 async def test_parameters_carry_datatype_unit_group_and_code_list():
@@ -74,17 +97,30 @@ async def test_parameters_carry_datatype_unit_group_and_code_list():
     assert gauge.comment == "Nominal track gauge of the wheelset." and gauge.group == "Gauge and dimensions"
     (current,) = infos["maxTrainCurrent"].vehicle
     assert (current.datatype, current.unit, current.multiple, current.values) == ("integer", "A", False, [])
-    (axle,) = infos["axleLoad"].vehicle
+    axle, _speed = infos["axleLoad"].vehicle
     assert (axle.path, axle.datatype, axle.unit, axle.group) == (
         ERA + "staticAxleLoadNormalPayload",
         "decimal",
         "t",
         "Load",
     )
+    assert axle.era_factor == 0.001 and current.era_factor is None  # ERATV gives kg, the rule t (#143)
     (supply,) = infos["energySupplySystem"].vehicle
     assert supply.values[0].none and supply.values[0].label == "Not electrified"
     (head,) = infos["pantographHead"].vehicle
     assert head.path == ERA + "vehiclePantographHead"  # the last step of the vehicle path
+
+
+async def test_the_without_choice_comes_first_and_once():
+    """#110: "No ETCS installed" is the rule's rr:withoutValue (level N), not a level of its own."""
+    _, infos = await _infos(Graph().parse(data=VOCAB, format="turtle"))
+    (etcs,) = infos["etcsLevel"].vehicle
+    assert [(v.iri.rsplit("/", 1)[-1], v.label, v.without) for v in etcs.values] == [
+        ("10", "No ETCS installed", True),
+        ("30", "2", False),
+    ]
+    _, bare = await _infos(None)
+    assert [v.label for v in bare["etcsLevel"].vehicle[0].values] == ["No ETCS installed"]
 
 
 async def test_without_tripletrail_the_parameters_come_without_code_lists():

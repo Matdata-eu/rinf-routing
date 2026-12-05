@@ -1,0 +1,17 @@
+{
+ "request_id": "0c91285c-6781-4c2b-bacc-455392b5c07f",
+ "plans": [],
+ "datasets": [],
+ "diagnosis_available": true,
+ "timings_ms": {
+  "snap": 7.3,
+  "tier_5": 21.3,
+  "tier_1": 25.3,
+  "tier_2": 28.2,
+  "tier_4": 28.9,
+  "tier_3": 29.9,
+  "route": 30.7,
+  "report": 0.0,
+  "total": 38.0
+ }
+}

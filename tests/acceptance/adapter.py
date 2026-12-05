@@ -38,6 +38,18 @@ class Finding:
     element: str | None = None
     dataset: str | None = None
     mitigation: list[str] = field(default_factory=list)
+    passes_with: dict | None = None  # {constraint, values}: the train values that would pass
+
+
+@dataclass
+class Suggestion:
+    """A change that would raise a segment's level (segment.suggestions, #138)."""
+
+    rule: str  # the rule's rr:key
+    kind: str  # vehicle | derogation | data
+    level: str  # the segment's level with this finding resolved
+    at: tuple[str, str] | None = None
+    passes_with: dict | None = None
 
 
 @dataclass
@@ -51,7 +63,8 @@ class Plan:
     findings: list[Finding] = field(default_factory=list)
     network_levels: set[str] = field(default_factory=set)
     countries: set[str] = field(default_factory=set)
-    suggestions: list[str] = field(default_factory=list)
+    suggestions: list[str] = field(default_factory=list)  # the findings' mitigations
+    segment_suggestions: list[Suggestion] = field(default_factory=list)
 
 
 @dataclass
@@ -78,13 +91,44 @@ def short(place: str | dict | None) -> str | None:
     return place
 
 
+# Inline vehicle values in trains.yaml, by short name, as the planner's Vehicle.values (rule keys,
+# ERA concept IRIs). Energy codes as RINF and ERATV publish them (#125).
+CONCEPTS = "http://data.europa.eu/949/concepts/"
+INLINE = {
+    "gauge": ("wheelSetGauge", {"1435": "nominal-track-gauges/30", "1520": "nominal-track-gauges/40"}),
+    "energy": (
+        "energySupplySystem",
+        {"AC25": "energy-supply-systems/AC10", "AC15": "energy-supply-systems/AC20",
+         "DC30": "energy-supply-systems/DC30", "DC15": "energy-supply-systems/DC40",
+         "none": "contact-line-systems/40"},
+    ),
+    "gauging": ("gaugingProfile", {"GA": "gaugings/10", "GB": "gaugings/20", "GC": "gaugings/30"}),
+}
+
+
+def inline_values(ref: dict) -> dict:
+    """trains.yaml's short inline values (gauge: "1435", energy: [AC15, ...], length: 19) as
+    Vehicle.values; any other key is passed as it is."""
+    out = {}
+    for k, v in ref.items():
+        if k == "label":
+            continue
+        if k == "length":
+            out["trainLength"] = float(v)
+        elif k in INLINE:
+            key, codes = INLINE[k]
+            out[key] = [CONCEPTS + codes[str(x)] for x in (v if isinstance(v, list) else [v])]
+        else:
+            out[k] = v
+    return out
+
+
 def vehicle(ref, data: str, n: int) -> dict:
     if isinstance(ref, str):
         if data == "fixture":
             return json.loads(FIXTURE_VEHICLES.read_text())[ref]
         return {"id": ref, "label": ref, "eratv": ref}
-    values = {k: v for k, v in ref.items() if k != "label"}
-    return {"id": f"v{n}", "label": ref.get("label", f"v{n}"), "values": values}
+    return {"id": f"v{n}", "label": ref.get("label", f"v{n}"), "values": inline_values(ref)}
 
 
 def train(train_id: str, trains: dict, data: str) -> dict:
@@ -97,10 +141,18 @@ def train(train_id: str, trains: dict, data: str) -> dict:
                 "vehicle": v["id"],
                 "count": g.get("count", 1),
                 "kind": g.get("role", "load"),
-                "roles": ["leading_cab"] if g.get("cab") else [],
+                "roles": (["leading_cab"] if g.get("cab") else [])
+                + (["pantograph_raised"] if g.get("pantograph") else []),
             }
         )
-    return {"id": train_id, "label": train_id, "vehicles": list(vehicles.values()), "groups": groups}
+    return {
+        "id": train_id,
+        "label": train_id,
+        "vehicles": list(vehicles.values()),
+        "groups": groups,
+        # Whole-train values the user enters (ERA has no vehicle type property for them).
+        "values": dict(trains[train_id].get("values", {})),
+    }
 
 
 def to_request(req: dict, trains: dict, data: str, resolve=None) -> dict:
@@ -119,6 +171,8 @@ def to_request(req: dict, trains: dict, data: str, resolve=None) -> dict:
         "trains": [train(i, trains, data) for i in ids],
         "options": {OPTIONS.get(k, k): v for k, v in req.get("options", {}).items()},
     }
+    if req.get("date"):
+        body["date"] = req["date"]
     if data == "rinf-uat":
         body["env"] = "uat"
     return body
@@ -129,6 +183,7 @@ def from_response(body: dict, diagnosis: dict | None = None) -> Answer:
     for p in body.get("plans", []):
         route: list[str] = []
         findings: list[Finding] = []
+        seg_suggestions: list[Suggestion] = []
         legs = []
         for leg in p.get("legs", []):
             leg_route: list[str] = []
@@ -149,8 +204,21 @@ def from_response(body: dict, diagnosis: dict | None = None) -> Answer:
                             element=(f.get("elements") or [None])[0],
                             dataset=f.get("dataset"),
                             mitigation=f.get("mitigation", []),
+                            passes_with=f.get("passes_with"),
                         )
                     )
+                for g in seg.get("suggestions", []):
+                    seg_suggestions.append(
+                        Suggestion(
+                            rule=g.get("key") or g["rule"].rsplit("#", 1)[-1],
+                            kind=g["kind"],
+                            level=g["level"],
+                            at=(a, b) if a and b else None,
+                            passes_with=g.get("passes_with"),
+                        )
+                    )
+            if leg.get("places"):  # the points the leg passes, segments merged or not
+                leg_route = [short(x) for x in leg["places"]]
             legs.append({"train": leg.get("train"), "route": leg_route})
             for x in leg_route:
                 if not route or route[-1] != x:
@@ -167,6 +235,7 @@ def from_response(body: dict, diagnosis: dict | None = None) -> Answer:
                 network_levels=set(p.get("network_levels", [])),
                 countries=set(p.get("countries", [])),
                 suggestions=sorted({m for f in findings for m in f.mitigation}),
+                segment_suggestions=seg_suggestions,
             )
         )
     return Answer(plans=plans, diagnosis=diagnosis, raw=body)

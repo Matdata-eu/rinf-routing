@@ -1,0 +1,307 @@
+"""Tiered search: ranked plans for a journey request (ADR 0014, issue #25).
+
+- The five search tiers (ADR 0004) run concurrently, each a Router call for ``k`` routes. Tier 5
+  has no rule filter: its first route is the shortest route, always shown as reference.
+- Candidates with the same **signature**, the operational points they pass in order, differ only
+  inside stations: the shorter is kept (the stricter tier on a tie).
+- Every distinct candidate is reported (journeys/report.py), then ranked by level, handovers,
+  length and tier. Up to ``max_plans`` are returned, the reference always among them.
+
+Via points split the route into legs; avoided places and tracks are left out of every tier's
+network (#155). With either, the best route without them is found too, and a plan that is worse
+than it says so (``Plan.constraint_cost``).
+
+Only the main train (``trains[0]``) is routed: staged journeys with the alternative trains, and
+so handovers, come in release 0.3.0.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import time
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from ..engine import Avoid, Diagnoser, Reporter, Route, Router, Snapped, Snapper
+from ..models import (
+    ConstraintCost,
+    Diagnosis,
+    JourneyOptions,
+    JourneyRequest,
+    JourneyResponse,
+    Leg,
+    Level,
+    PlaceRef,
+    Plan,
+    Train,
+)
+from ..network import places, validity
+from ..network.tiers import TIERS
+from . import report
+
+DEFAULT_K = 3
+_ORDER = list(Level)
+
+
+@dataclass
+class Candidate:
+    route: Route
+    signature: tuple[str, ...]
+    tier: int
+    is_shortest: bool = False
+
+
+def signature(route: Route) -> tuple[str, ...]:
+    """The operational points a route passes, in order; a run of edges inside one point counts once."""
+    out: list[str] = []
+    edges = route.edges
+    for i, e in enumerate(edges):
+        places = e.places
+        if len(places) > 1:  # several points on one element: the one the route comes from first,
+            ahead = next((x.places for x in edges[i + 1 :] if x.places), [])  # the one it goes to last
+            places = sorted(places, key=lambda p: 0 if out and p == out[-1] else 2 if p in ahead else 1)
+        for p in places:
+            if not out or out[-1] != p:
+                out.append(p)
+    return tuple(out)
+
+
+def distinct(found: dict[int, list[Route]]) -> list[Candidate]:
+    """One candidate per signature: the shorter route, then the stricter tier. The first route of
+    tier 5 is the shortest route; the candidate standing for its signature is marked."""
+    best: dict[tuple[str, ...], Candidate] = {}
+    for tier in sorted(found):
+        for route in found[tier]:
+            c = Candidate(route, signature(route), tier)
+            kept = best.get(c.signature)
+            if kept is None or route.length_km < kept.route.length_km - 1e-9:
+                best[c.signature] = c
+    shortest = found.get(5) or []
+    if shortest:
+        best[signature(shortest[0])].is_shortest = True
+    return list(best.values())
+
+
+def accepted_level(options: JourneyOptions) -> Level:
+    """The worst level the options accept (docs/api.md): A, or B, C, D when admitted."""
+    out = Level.A
+    for flag, lvl in (
+        (options.accept_missing_data, Level.B),
+        (options.accept_operational, Level.C),
+        (options.accept_exceptional_transport, Level.D),
+    ):
+        if flag:
+            out = lvl
+    return out
+
+
+def place_segments(leg: Leg, route: Route) -> None:
+    """Name each segment's first and last operational point (with the names the router read), and
+    the leg's points in order. A
+    segment that starts or ends inside a micro element takes the last point before it and the
+    first point after it."""
+    edges = route.edges
+    seen: list[list[str]] = []  # places of the edges of each segment
+    i = 0
+    for n, seg in enumerate(leg.segments):
+        last = n == len(leg.segments) - 1
+        here: list[str] = []
+        while i < len(edges) and (last or edges[i].to_km <= seg.to_km + 1e-6):
+            here.extend(edges[i].places)
+            i += 1
+        seen.append(here)
+    before: str | None = None
+    for n, seg in enumerate(leg.segments):
+        seg.from_place = seen[n][0] if seen[n] else before
+        after = next((p for later in seen[n:] for p in later), None)
+        seg.to_place = seen[n][-1] if seen[n] else after
+        before = seg.to_place or before
+        seg.from_place_label = route.labels.get(seg.from_place or "")
+        seg.to_place_label = route.labels.get(seg.to_place or "")
+        seg.infrastructure_manager_label = route.labels.get(seg.infrastructure_manager or "")
+    leg.places = list(signature(route))
+
+
+def _plan(c: Candidate, findings, train_id: str) -> Plan:
+    lg = report.leg(c.route, findings, train_id)
+    place_segments(lg, c.route)
+    return Plan(
+        id="p-"
+        + hashlib.sha256("\x1f".join(c.signature or [e.edge_id for e in c.route.edges]).encode()).hexdigest()[:12],
+        rank=0,
+        level=lg.level,
+        is_shortest=c.is_shortest,
+        tier=c.tier,
+        length_km=c.route.length_km,
+        countries=list(dict.fromkeys(s.country for s in lg.segments if s.country)),
+        legs=[lg],
+        handovers=[],
+        finding_counts=report.finding_counts([lg]),
+        network_levels=list(dict.fromkeys(s.network_level for s in lg.segments)),
+    )
+
+
+def rank(plans: Sequence[Plan], max_plans: int) -> list[Plan]:
+    """Best first by level, handovers, length and tier; the shortest route stays in."""
+    ordered = sorted(plans, key=lambda p: (_ORDER.index(p.level), len(p.handovers), p.length_km, p.tier))
+    out = ordered[:max_plans]
+    if not any(p.is_shortest for p in out):
+        ref = next((p for p in ordered if p.is_shortest), None)
+        if ref is not None:
+            out[-1] = ref
+    for n, p in enumerate(out, 1):
+        p.rank = n
+    return out
+
+
+def _ms(t0: float) -> float:
+    return round((time.perf_counter() - t0) * 1000, 1)
+
+
+async def resolve_avoid(snapper: Snapper, env: str, refs: Sequence[PlaceRef], day: str | None = None) -> Avoid:
+    """Avoided places: an operational point on the network by its point, anything else named by
+    IRI (a section of line, a line, a track) by its tracks."""
+    pts, tracks, labels = [], [], []
+    for ref in refs:
+        try:
+            s = await snapper.snap(env, ref, day)
+        except places.NotSnappable:
+            if not ref.iri:
+                raise
+            tracks += await snapper.tracks_of(env, ref.iri)
+            labels.append(ref.iri)
+            continue
+        pts.append(s.place_iri or s.ref.iri or "")
+        labels.append(s.label)
+    return Avoid(tuple(p for p in pts if p), tuple(dict.fromkeys(tracks)), tuple(labels))
+
+
+def _worse(p: Plan, level: Level, length_km: float) -> bool:
+    return _ORDER.index(p.level) > _ORDER.index(level) or (p.level is level and p.length_km > length_km + 0.05)
+
+
+async def _free_best(req, origin, destination, train, router: Router, reporter: Reporter, k: int):
+    """The best route without via and avoid: the first route of the strictest tier with one,
+    reported for its level."""
+    found = await asyncio.gather(
+        *(router.routes(req.env, origin, destination, [], train, t, 1, req.date) for t in TIERS)
+    )
+    for t, routes in zip(TIERS, found, strict=True):
+        if routes:
+            r = routes[0]
+            lg = report.leg(r, await reporter.report(req.env, r, train), train.id)
+            return lg.level, r.length_km
+    return None
+
+
+async def _snap(req: JourneyRequest, snapper: Snapper) -> tuple[list[Snapped], Avoid]:
+    """Origin, destination, then the via points; and the avoided places."""
+    snapped, avoid = await asyncio.gather(
+        asyncio.gather(*(snapper.snap(req.env, ref, req.date) for ref in [req.origin, req.destination, *req.via])),
+        resolve_avoid(snapper, req.env, req.avoid, req.date),
+    )
+    return list(snapped), avoid
+
+
+async def _plans(
+    req: JourneyRequest,
+    train: Train,
+    snapped: Sequence[Snapped],
+    avoid: Avoid,
+    router: Router,
+    reporter: Reporter,
+    k: int,
+    timings: dict[str, float],
+    shared: dict[int, list[Route]] | None = None,
+) -> list[Plan]:
+    """The ranked plans of one train. ``shared`` holds tiers already routed (tier 5 does not
+    depend on the train); ``timings`` gets the route and report times."""
+    origin, destination, via = snapped[0], snapped[1], snapped[2:]
+    shared = shared or {}
+
+    async def tier(t: int) -> list[Route]:
+        if t in shared:
+            return shared[t]
+        t1 = time.perf_counter()
+        routes = await router.routes(req.env, origin, destination, via, train, t, k, req.date, avoid)
+        timings[f"tier_{t}"] = _ms(t1)
+        return routes
+
+    async def free():
+        t1 = time.perf_counter()
+        out = await _free_best(req, origin, destination, train, router, reporter, k)
+        timings["without_via_avoid"] = _ms(t1)
+        return out
+
+    t1 = time.perf_counter()
+    constrained = bool(via) or bool(avoid)
+    tiers_found, free_best = await asyncio.gather(
+        asyncio.gather(*(tier(t) for t in TIERS)), free() if constrained else asyncio.sleep(0)
+    )
+    found = dict(zip(TIERS, tiers_found, strict=True))
+    timings["route"] = _ms(t1)
+    candidates = distinct(found)
+
+    t1 = time.perf_counter()
+    reports = await asyncio.gather(*(reporter.report(req.env, c.route, train) for c in candidates))
+    timings["report"] = _ms(t1)
+
+    plans = rank([_plan(c, f, train.id) for c, f in zip(candidates, reports, strict=True)], req.options.max_plans)
+    if free_best:
+        level, length = free_best
+        named = ", ".join([s.label for s in via] + [f"avoiding {x}" for x in avoid.labels])
+        for p in plans:
+            if _worse(p, level, length):
+                p.constraint_cost = ConstraintCost(
+                    level=level,
+                    length_km=length,
+                    message=f"Without the via and avoid places ({named}) the best route is level {level} "
+                    f"and {length:g} km; this plan is level {p.level} and {p.length_km:g} km.",
+                )
+    return plans
+
+
+def _below(plans: Sequence[Plan], options: JourneyOptions) -> bool:
+    """No plan reaches the level the options accept."""
+    accepted = _ORDER.index(accepted_level(options))
+    return not any(_ORDER.index(p.level) <= accepted for p in plans)
+
+
+async def search(
+    req: JourneyRequest, snapper: Snapper, router: Router, reporter: Reporter, k: int = DEFAULT_K
+) -> JourneyResponse:
+    """Raises places.NotSnappable when a place is not on the routing network."""
+    timings: dict[str, float] = {}
+    t0 = time.perf_counter()
+    snapped, avoid = await _snap(req, snapper)
+    timings["snap"] = _ms(t0)
+    plans = await _plans(req, req.trains[0], snapped, avoid, router, reporter, k, timings)
+    timings["total"] = _ms(t0)
+    return JourneyResponse(
+        request_id=str(uuid.uuid4()),
+        date=req.date or validity.today(),
+        plans=plans,
+        diagnosis_available=_below(plans, req.options),
+        timings_ms=timings,
+    )
+
+
+def accepted_tier(options: JourneyOptions) -> int:
+    """The search tier whose network admits exactly the levels the options accept (ADR 0004)."""
+    return _ORDER.index(accepted_level(options)) + 1
+
+
+async def diagnose(req: JourneyRequest, snapper: Snapper, diagnoser: Diagnoser) -> Diagnosis:
+    """Where and why the network is cut for the main train, at the tier the options accept.
+    Raises places.NotSnappable when a place is not on the routing network."""
+    t0 = time.perf_counter()
+    stops: list[Snapped] = await asyncio.gather(
+        *(snapper.snap(req.env, ref, req.date) for ref in [req.origin, *req.via, req.destination])
+    )
+    avoid = await resolve_avoid(snapper, req.env, req.avoid, req.date)
+    snap = _ms(t0)
+    d = await diagnoser.diagnose(req.env, stops, req.trains[0], accepted_tier(req.options), req.date, avoid)
+    d.timings_ms = {"snap": snap, **d.timings_ms, "total": _ms(t0)}
+    return d

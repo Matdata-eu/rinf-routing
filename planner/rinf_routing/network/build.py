@@ -9,8 +9,9 @@ writes there:
 2. derive the links between infrastructure managers; keep them in ``routing`` (``urn:rr:links:{env}``);
    every version of each element is kept, each edge with its validity (validity.py);
 3. assign the track behind each micro element; keep it in ``routing`` (``urn:rr:element-tracks:{env}``);
-4. copy what the rules read from every track (rule_data.py) and load the rules as the named
-   graph ``rule_data.RULES_GRAPH`` of ``net-{env}``;
+4. copy what the rules read from every track (rule_data.py), with the rules' implied values
+   where RINF states none (derived facts, also recorded in ``rule_data.DERIVED_GRAPH``), and load
+   the rules as the named graph ``rule_data.RULES_GRAPH`` of ``net-{env}``;
 5. add tracks and link arcs to the kept rows, and materialise the edges, the copied rule data,
    the ``pgr:Network`` ``rr:net-hybrid`` (the build date) and one network per validity window
    (``network_for``) into the default graph of ``net-{env}`` in one step (materialise.py);
@@ -50,6 +51,10 @@ log = logging.getLogger(__name__)
 
 BUILD_TIMEOUT_S = 900.0
 ROUTING_DATASET = "routing"
+# What the build writes into net-{env}: bump it in every change to the materialised network
+# (edges, rule data, derived facts, networks), so the next refresh after a deploy rebuilds
+# a network that was built by the previous code even if the RINF data did not change (#171).
+SCHEMA_VERSION = 2
 
 
 @dataclass
@@ -65,6 +70,7 @@ class BuildReport:
     tracks: dict = field(default_factory=dict)
     rule_data: dict = field(default_factory=dict)  # what the rules read, copied into net-{env}
     network: dict = field(default_factory=dict)  # pgr:networkInfo
+    schema_version: int = SCHEMA_VERSION
 
 
 def _lit(value: str) -> str:
@@ -116,6 +122,7 @@ def report_turtle(report: BuildReport) -> str:
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 <{HYBRID}> rr:dataVersion {_lit(report.data_version)} ;
+    rr:schemaVersion {report.schema_version} ;
     rr:builtAt "{report.started_at}"^^xsd:dateTime ;
     rr:buildReport {_lit(json.dumps(asdict(report), sort_keys=True))} .
 """
@@ -189,18 +196,28 @@ async def build(
 
     geoms = await materialise.geometries(tt, env, micro, timeout=BUILD_TIMEOUT_S)
     op_coords = {o.iri: (o.lon, o.lat) for o in ops if o.lon is not None and o.lat is not None}
-    edges = materialise.edges_from_rows(rows, assignment, track_attrs, geoms, op_coords, periods)
+    element_ops = await materialise.op_elements(tt, env, micro, timeout=BUILD_TIMEOUT_S)
+    edges = materialise.edges_from_rows(
+        rows, assignment, track_attrs, geoms, op_coords, periods, element_ops=element_ops
+    )
     edges += materialise.edges_from_links(
         found, {i: links.link_node(env, i) for i in range(len(found))}, dict(enumerate(link_periods))
     )
     rules_ttl = rule_data.read_rules()
-    copied = await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S)
-    report.rule_data = copied.stats
-    await tt.put_graph(net, rule_data.RULES_GRAPH, rules_ttl, timeout=BUILD_TIMEOUT_S)
+    copied: list[rule_data.RuleData] = []
+
+    async def fill(add) -> None:  # the rule data goes straight into the build graph (#136)
+        copied.append(await rule_data.load(tt, env, rules_ttl, timeout=BUILD_TIMEOUT_S, sink=add))
+
+    await tt.put_graph(net, rule_data.RULES_GRAPH, tiers.tripletrail_rules(rules_ttl), timeout=BUILD_TIMEOUT_S)
     for name, ttl in tiers.derived_graphs(rules_ttl).items():  # the search tiers' rules (ADR 0004)
         await tt.put_graph(net, name, ttl, timeout=BUILD_TIMEOUT_S)
     nets = network_turtle(report) + windows_turtle(windows)
-    await materialise.publish(tt, net, materialise.subgraph(edges, nets, copied.ntriples), timeout=BUILD_TIMEOUT_S)
+    await materialise.publish(tt, net, materialise.subgraph(edges, nets), timeout=BUILD_TIMEOUT_S, fill=fill)
+    report.rule_data = copied[0].stats
+    # The record of the implied values the build added (#126); they also go to the default graph.
+    if copied[0].derived:
+        await tt.put_graph(net, rule_data.DERIVED_GRAPH, copied[0].derived, timeout=BUILD_TIMEOUT_S)
     info = await tt.select(net, NETWORK_INFO, timeout=BUILD_TIMEOUT_S)
     report.network = {"materialised_edges": len(edges)} | {k: _number(v) for k, v in (info[0] if info else {}).items()}
 
@@ -211,9 +228,16 @@ async def build(
 
 
 async def built_version(tt: TripleTrail, env: str, routing_dataset: str = ROUTING_DATASET) -> str | None:
-    """The data version the environment's network was last built from, if any."""
+    """The data version the environment's network was last built from, if any. A network built
+    by code with another SCHEMA_VERSION (or none: before #171) answers its data version marked
+    with that schema, which matches no data version, so the next refresh rebuilds it."""
     rows = await tt.select(
         routing_dataset,
-        f"PREFIX rr: <{RR}>\nSELECT ?v WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> rr:dataVersion ?v }} }}",
+        f"""PREFIX rr: <{RR}>
+SELECT ?v ?s WHERE {{ GRAPH <{network_graph(env)}> {{
+  <{HYBRID}> rr:dataVersion ?v OPTIONAL {{ <{HYBRID}> rr:schemaVersion ?s }} }} }}""",
     )
-    return rows[0]["v"] if rows else None
+    if not rows:
+        return None
+    schema = rows[0].get("s")
+    return rows[0]["v"] if schema == str(SCHEMA_VERSION) else f"{rows[0]['v']} (schema {schema or 0})"

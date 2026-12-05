@@ -56,6 +56,11 @@ The map, facets, search and OGC API need the union default graph; routing needs 
 - One TripleTrail serves all four datasets; with an external RINF Atlas TripleTrail
   (`RR_TRIPLETRAIL_URL`), the `net-*` datasets must be added to it.
 - Fixtureland loads into `prod` as named graphs, exactly like RINF, so FX-06 tests the real path.
+- `net-{env}` is not only a copy of RINF: the build also writes the rules' implied values where
+  RINF states none (#126), such as `era:energySupplySystem` "not electrified" on a contact line
+  whose type says so. They are recorded in the named graph
+  `http://w3id.org/rinf-routing/graph/derived` as well; see "Derived facts" in
+  docs/architecture.md. Stopgap until TripleTrail reads `rr:impliedValue` (tripletrail#979).
 
 ## Alternatives
 - `pgr:data_graph` on one of the existing named graphs: RINF has one graph per IM, and a journey

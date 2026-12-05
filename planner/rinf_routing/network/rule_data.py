@@ -18,6 +18,7 @@ nothing.
 from __future__ import annotations
 
 import itertools
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -36,6 +37,9 @@ TRACK_CLASSES = tuple("http://data.europa.eu/949/" + c for c in ("Track", "Runni
 
 # The named graph of net-{env} holding rules/rules.ttl; pgr:rules names it.
 RULES_GRAPH = "http://w3id.org/rinf-routing/graph/rules"
+# The named graph of net-{env} recording the facts the build derived (rr:impliedValue, #126): the
+# same triples are in the default graph, where TripleTrail's filter reads them.
+DERIVED_GRAPH = "http://w3id.org/rinf-routing/graph/derived"
 
 # rules/rules.ttl in a checkout (planner/rinf_routing/network -> repository root).
 _REPO_RULES = Path(__file__).resolve().parents[3] / "rules" / "rules.ttl"
@@ -85,21 +89,66 @@ def _alternatives(g: Graph, node) -> list[Chain]:
 def chains(rules_ttl: str) -> list[Chain]:
     """Every chain of steps a rule (or a sub-rule, after its rule's path) reads from a track, and the
     rr:impliedValue paths, which the evaluator reads from the same node as the rule's own path."""
+    plain, implied = _walk(rules_ttl)
+    return sorted(plain | set(implied))
+
+
+def implied_only(rules_ttl: str) -> dict[Chain, frozenset[str]]:
+    """The chains read only for an rr:impliedValue, with the rr:when values (N3) it looks for.
+    Copying such a chain needs only the triples that end in one of them: a track's
+    era:notApplicable names dozens of parameters (6.5 M triples on PROD), the rules look for a few
+    (issue #136)."""
+    plain, implied = _walk(rules_ttl)
+    every = plain | set(implied)
+    needed = {c[:n] for c in every for n in range(1, len(c))} | plain  # read in full by another chain
+    return {c: frozenset(v) for c, v in implied.items() if c not in needed and None not in v}
+
+
+def unknown_values(rules_ttl: str) -> dict[Chain, frozenset[str]]:
+    """The chains whose last values say nothing (rr:unknownValue, N3), left out of the copy so
+    TripleTrail's filter never excludes an edge for them: a curve radius of 0. A chain another
+    rule reads too keeps the values that rule does not declare unknown."""
+    g = Graph().parse(data=rules_ttl, format="turtle")
+    subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
+    per: dict[Chain, frozenset[str]] = {}
+    for rule in [*g.subjects(RDF.type, COMPAT.Rule), *g.subjects(RDF.type, RR.Input)]:
+        path = g.value(rule, COMPAT.edgePath)
+        if rule in subs or path is None:
+            continue
+        void = frozenset(v.n3() for v in g.objects(rule, RR.unknownValue))
+        for c in _alternatives(g, path):
+            per[c] = per[c] & void if c in per else void
+    return {c: v for c, v in per.items() if v}
+
+
+def _walk(rules_ttl: str) -> tuple[set[Chain], dict[Chain, set[str | None]]]:
+    """The chains of the rules' own paths, and those of their implied values with the values."""
     g = Graph().parse(data=rules_ttl, format="turtle")
     subs = set(g.objects(None, COMPAT.field)) | set(g.objects(None, COMPAT.selectBy))
     out: set[Chain] = set()
+    implied: dict[Chain, set[str | None]] = {}
+
+    def imply(chains, imp) -> None:
+        when = g.value(imp, RR.when)
+        for c in chains:
+            if c:
+                implied.setdefault(c, set()).add(when.n3() if when is not None else None)
 
     def walk(rule, prefix: Chain) -> None:
         path = g.value(rule, COMPAT.edgePath)
         here = [prefix + c for c in _alternatives(g, path)] if path is not None else [prefix]
         out.update(c for c in here if c)
+        for b in g.objects(rule, RR.brakingDistance):  # speed and caveat, read beside the rule's path
+            for p in (RR.speedPath, RR.caveatPath):
+                if (extra := g.value(b, p)) is not None:
+                    out.update(prefix + c for c in _alternatives(g, extra))
         for imp in g.objects(rule, RR.impliedValue):
-            out.update(prefix + c for c in _alternatives(g, g.value(imp, RR.path)))
+            imply([prefix + c for c in _alternatives(g, g.value(imp, RR.path))], imp)
         for link in g.objects(rule, RR.linked):  # linked features: their type, their implied values
             reach = [prefix + c for c in _alternatives(g, g.value(link, RR.path))]
             out.update(c + (Step(str(RDF.type)),) for c in reach)
             for imp in g.objects(rule, RR.impliedValue):
-                out.update(c + a for c in reach for a in _alternatives(g, g.value(imp, RR.path)))
+                imply([c + a for c in reach for a in _alternatives(g, g.value(imp, RR.path))], imp)
         for sub in itertools.chain(g.objects(rule, COMPAT.field), g.objects(rule, COMPAT.selectBy)):
             for c in here:
                 walk(sub, c)
@@ -108,23 +157,74 @@ def chains(rules_ttl: str) -> list[Chain]:
     for rule in rules:
         if rule not in subs:
             walk(rule, ())
-    return sorted(out)
+    return out, implied
 
 
 def _triple(step: Step, a: str, b: str) -> str:
     return f"?{b} <{step.predicate}> ?{a} ." if step.inverse else f"?{a} <{step.predicate}> ?{b} ."
 
 
-def queries(rule_chains: list[Chain], focus_classes: tuple[str, ...] = TRACK_CLASSES) -> list[str]:
-    """One CONSTRUCT per distinct chain prefix, copying its last step for every focus node."""
+def queries(
+    rule_chains: list[Chain],
+    focus_classes: tuple[str, ...] = TRACK_CLASSES,
+    only: dict[Chain, frozenset[str]] | None = None,
+    skip: dict[Chain, frozenset[str]] | None = None,
+) -> list[str]:
+    """One CONSTRUCT per distinct chain prefix, copying its last step for every focus node. A
+    chain in ``only`` is copied only where its last node is one of the given values (N3), a chain
+    in ``skip`` without the given values (rr:unknownValue)."""
     prefixes = sorted({c[:n] for c in rule_chains for n in range(1, len(c) + 1)})
     kinds = " ".join(f"<{c}>" for c in focus_classes)
     out = []
     for p in prefixes:
         pattern = [f"VALUES ?kind {{ {kinds} }} ?x0 a ?kind ."]
         pattern += [_triple(s, f"x{i}", f"x{i + 1}") for i, s in enumerate(p)]
-        out.append(f"CONSTRUCT {{ {pattern[-1]} }} WHERE {{ {' '.join(pattern)} }}")
+        last = pattern[-1]
+        if only and p in only:
+            pattern.insert(0, f"VALUES ?x{len(p)} {{ {' '.join(sorted(only[p]))} }}")
+        if skip and p in skip:
+            pattern.append(f"FILTER(?x{len(p)} NOT IN ({', '.join(sorted(skip[p]))}))")
+        out.append(f"CONSTRUCT {{ {last} }} WHERE {{ {' '.join(pattern)} }}")
     return out
+
+
+def implied_queries(rules_ttl: str, focus_classes: tuple[str, ...] = TRACK_CLASSES) -> list[str]:
+    """One CONSTRUCT per rr:impliedValue whose rr:path ends at a node the rule's edge path passes
+    (all steps but the last are a prefix of the edge path): where a track has rr:when at the end of
+    rr:path and nothing on the edge path from that node, the rest of the edge path is written with
+    rr:value at its end (issue #126). A node the edge path still has to reach is minted as
+    ``urn:rr:derived:<md5>`` from the node and the predicates leading to it, so the same track
+    always gets the same one (renaming a predicate on that path renames the node). So TripleTrail sees "not electrified" as the energy rule's noneValue,
+    red tail lights' notApplicable as false and ETCS's as level N, like the evaluator. Never over
+    a stated value. Other shapes are left to the evaluator."""
+    g = Graph().parse(data=rules_ttl, format="turtle")
+    kinds = " ".join(f"<{c}>" for c in focus_classes)
+    out = set()
+    for rule, imp in g.subject_objects(RR.impliedValue):
+        edge, path = g.value(rule, COMPAT.edgePath), g.value(imp, RR.path)
+        when, value = g.value(imp, RR.when), g.value(imp, RR.value)
+        if edge is None or path is None or when is None or value is None:
+            continue
+        for e in _alternatives(g, edge):
+            for p in _alternatives(g, path):
+                k = len(p) - 1  # the node rr:path's last step leaves from
+                rest = e[k:]
+                if e[:k] != p[:k] or not rest or p[-1].inverse or any(s.inverse for s in rest):
+                    continue
+                pattern = [f"VALUES ?kind {{ {kinds} }} ?x0 a ?kind ."]
+                pattern += [_triple(s, f"x{i}", f"x{i + 1}") for i, s in enumerate(p[:-1])]
+                n = f"?x{k}"
+                pattern.append(f"{n} <{p[-1].predicate}> {when.n3()} .")
+                pattern.append(f"FILTER NOT EXISTS {{ {n} <{rest[0].predicate}> ?stated }}")
+                nodes = [n]
+                for i in range(1, len(rest)):
+                    key = "|".join(s.predicate for s in rest[:i])
+                    pattern.append(f'BIND(IRI(CONCAT("urn:rr:derived:", MD5(CONCAT(STR({n}), "|{key}")))) AS ?d{i})')
+                    nodes.append(f"?d{i}")
+                objects = [*nodes[1:], value.n3()]
+                template = " ".join(f"{a} <{s.predicate}> {b} ." for a, s, b in zip(nodes, rest, objects))
+                out.add(f"CONSTRUCT {{ {template} }} WHERE {{ {' '.join(pattern)} }}")
+    return sorted(out)
 
 
 @dataclass(frozen=True)
@@ -144,6 +244,19 @@ class VehiclePath:
     # compat:noneValue: a train whose values include one makes the rule not applicable (#103), so
     # the profile writes nothing for it and TripleTrail does not check it.
     none_values: frozenset[str] = frozenset()
+    # rr:withoutValue (No ETCS installed): a train whose values include it also runs where the
+    # track has one of the rr:withoutMatches values (levels N, 0 and NTC), so the profile writes them.
+    without: str | None = None
+    without_matches: frozenset[str] = frozenset()
+    # rr:anyOf (ETCS or class B): the group's name; the profile writes the values of all the
+    # group's rules at the group's predicate (network/tiers.py), with a withoutValue's matches too.
+    any_of: str | None = None
+
+    def with_without(self, values: list) -> list:
+        """The train's values plus rr:withoutMatches when they include the rule's withoutValue."""
+        if self.without is None or self.without not in {str(v) for v in values}:
+            return values
+        return values + sorted(self.without_matches - {str(v) for v in values})
 
     def option_values(self, choices: list) -> list[str]:
         """The track values every picked choice accepts: the intersection of their sets, none
@@ -213,22 +326,52 @@ def vehicle_paths(rules_ttl: str) -> dict[str, VehiclePath]:
                 requires=bool(requires is not None and requires.toPython() is True),
                 options=_options(g, rule),
                 none_values=frozenset(str(v) for v in g.objects(rule, COMPAT.noneValue)),
+                without=str(w) if (w := g.value(rule, RR.withoutValue)) is not None else None,
+                without_matches=frozenset(str(v) for v in g.objects(rule, RR.withoutMatches)),
+                any_of=str(a) if (a := g.value(rule, RR.anyOf)) is not None else None,
             )
     return out
 
 
 @dataclass
 class RuleData:
-    ntriples: str
+    ntriples: str  # empty when the triples went to a sink
     stats: dict
+    derived: str = ""  # implied values (N-Triples), also in ntriples or the sink
 
 
-async def load(tt: TripleTrail, env: str, rules_ttl: str, timeout: float | None = None) -> RuleData:
-    """The triples the rules read from every track of ``env``, as N-Triples."""
+async def load(
+    tt: TripleTrail,
+    env: str,
+    rules_ttl: str,
+    timeout: float | None = None,
+    sink: Callable[[str], Awaitable[None]] | None = None,
+) -> RuleData:
+    """The triples the rules read from every track of ``env``, as N-Triples. With ``sink``, each
+    query's triples go to it as they come and are not kept: on PROD they are millions (#136)."""
     rule_chains = chains(rules_ttl)
-    parts = [await tt.construct(env, q, timeout=timeout) for q in queries(rule_chains)]
-    text = "".join(p if p.endswith("\n") or not p else p + "\n" for p in parts)
-    lines = {line for line in text.splitlines() if line.strip()}
-    return RuleData(
-        "\n".join(sorted(lines)) + "\n", {"paths": len(rule_chains), "queries": len(parts), "triples": len(lines)}
-    )
+    qs = queries(rule_chains, only=implied_only(rules_ttl), skip=unknown_values(rules_ttl))
+    seen: set[int] = set()  # hashes, for the count of distinct triples
+    kept: list[str] = []
+    derived: set[str] = set()
+
+    async def take(text: str, implied: bool) -> None:
+        lines = [line for line in text.splitlines() if line.strip()]
+        seen.update(hash(line) for line in lines)
+        if implied:
+            derived.update(lines)
+        if not lines:
+            return
+        if sink is not None:
+            await sink("\n".join(lines) + "\n")
+        else:
+            kept.extend(lines)
+
+    for q in qs:
+        await take(await tt.construct(env, q, timeout=timeout), False)
+    copied = len(seen)
+    for q in implied_queries(rules_ttl):
+        await take(await tt.construct(env, q, timeout=timeout), True)
+    stats = {"paths": len(rule_chains), "queries": len(qs), "triples": copied, "derived": len(derived)}
+    ntriples = "\n".join(sorted(set(kept))) + "\n" if sink is None else ""
+    return RuleData(ntriples, stats, "\n".join(sorted(derived)) + "\n" if derived else "")

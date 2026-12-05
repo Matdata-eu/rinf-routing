@@ -126,6 +126,9 @@ def fake_tripletrail(state: dict) -> TripleTrail:
         if request.method == "PUT":
             state.setdefault("puts", []).append((path.split("/")[1], request.url.params["graph"]))
             return httpx.Response(204)
+        if request.method == "POST" and "graph" in request.url.params:
+            state.setdefault("posts", []).append((path.split("/")[1], request.url.params["graph"]))
+            return httpx.Response(204)
         form = dict(httpx.QueryParams(request.content.decode()))
         if "update" in form:
             state.setdefault("updates", []).append((path.split("/")[1], form["update"]))
@@ -139,7 +142,13 @@ def fake_tripletrail(state: dict) -> TripleTrail:
         elif "COUNT(*) AS ?n" in q:
             rows = [{"g": {"value": g}, "n": {"value": str(n)}} for g, n in state.get("graphs", [])]
         elif "rr:dataVersion" in q:
-            rows = [{"v": {"value": state["built"]}}] if state.get("built") else []
+            schema = state.get("schema", build.SCHEMA_VERSION)
+            built = state.get("built")
+            rows = (
+                [{"v": {"value": built}} | ({"s": {"value": str(schema)}} if schema is not None else {})]
+                if built
+                else []
+            )
         elif "pgr:networkInfo" in q:
             rows = [{"vertices": {"value": "21"}, "edges": {"value": "40"}, "build_time": {"value": "0.01"}}]
         return httpx.Response(200, json={"results": {"bindings": rows}})
@@ -158,6 +167,7 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
         ("routing", "urn:rr:links:prod"),
         ("routing", "urn:rr:element-tracks:prod"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules"),
+        ("net-prod", "http://w3id.org/rinf-routing/graph/derived"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-1"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-3"),
         ("net-prod", "http://w3id.org/rinf-routing/graph/rules/tier-4"),
@@ -165,6 +175,8 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
         ("routing", "urn:rr:network:prod"),
     }
     assert state["puts"][-1] == ("routing", "urn:rr:network:prod")
+    # The rule data is added to the build graph per query, not held whole (#136).
+    assert state["posts"] and set(state["posts"]) == {("net-prod", "urn:rr:build")}
     assert state["updates"] == [("net-prod", "MOVE <urn:rr:build> TO DEFAULT")]
 
     state["built"] = report.data_version
@@ -174,9 +186,23 @@ async def test_refresh_builds_when_the_data_changed_and_not_otherwise():
     assert await sync.refresh(tt, "atlas", "prod") is not None
 
 
+async def test_a_network_built_by_other_build_code_is_rebuilt_on_the_same_data():
+    # A deploy that changes what the build writes bumps SCHEMA_VERSION (#171).
+    state = {"loaded": [("http://data.europa.eu/949/graph/0082", "fp1")]}
+    tt = fake_tripletrail(state)
+    state["built"] = sync.version_of(state["loaded"])
+    assert await sync.refresh(tt, "atlas", "prod") is None
+    for old in (build.SCHEMA_VERSION - 1, None):  # older code, or code before the version existed
+        state["schema"] = old
+        assert await build.built_version(tt, "prod") != state["built"]
+        report = await sync.refresh(tt, "atlas", "prod")
+        assert report is not None and report.schema_version == build.SCHEMA_VERSION
+
+
 def test_the_report_keeps_the_build_time_and_the_network_its_edge_query():
     report = build.BuildReport(env="prod", data_version="sha256:x", started_at="2026-12-04T20:00:00+00:00", seconds=1.5)
     ttl = build.report_turtle(report)
+    assert f"rr:schemaVersion {build.SCHEMA_VERSION} ;" in ttl
     assert json.loads(json.loads(ttl.split("rr:buildReport ", 1)[1].rsplit(" .", 1)[0]))["seconds"] == 1.5
     net = build.network_turtle(report)
     assert f"<{HYBRID}> a pgr:Network" in net and "rr:Edge" in net

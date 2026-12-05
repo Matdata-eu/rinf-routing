@@ -47,6 +47,8 @@ jobs:
       RR_TRIPLETRAIL_TOKEN: ci-only-token
       RR_IMAGE: local/rinf-routing
       RR_ENVS: prod
+      # Fixtureland's facilities replace the curated list (tests/acceptance/compose.fixture.yml).
+      COMPOSE_FILE: docker-compose.yml:tests/acceptance/compose.fixture.yml
     steps:
       - uses: actions/checkout@v7
       - id: stack
@@ -71,6 +73,11 @@ jobs:
           TT: http://localhost:7879/prod
           TT_TOKEN: ci-only-token
         run: tests/acceptance/load-fixtureland.sh
+      # The planner routes on net-prod, which the build fills from prod (ADR 0013); without the
+      # worker nothing triggers it, so build it by hand.
+      - name: Build the routing network
+        if: steps.stack.outputs.present == 'true'
+        run: docker compose exec -T planner python -m rinf_routing.network build --env prod
       - name: Fixture scenarios
         if: steps.stack.outputs.present == 'true'
         env:

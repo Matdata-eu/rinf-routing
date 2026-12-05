@@ -12,7 +12,9 @@ Vertices, shared by every block so links and endpoints work across levels:
 - an operational point on the section-of-line level: the point's IRI as a string.
 
 Columns besides pgRouting's: ``?c_track`` (the rules' focus node, ``pgr:focus "c_track"``),
-``?c_country``, ``?c_im``, ``?c_level`` (a ``NetworkLevel`` value) and ``?c_speed`` (km/h).
+``?c_country``, ``?c_im``, ``?c_level`` (a ``NetworkLevel`` value) and ``?c_speed`` (km/h); the
+network's edge query adds ``?c_at``, the operational points an edge passes (" a b "), for the
+constraints that keep a route away from places (#155).
 """
 
 from __future__ import annotations
@@ -31,7 +33,9 @@ HYBRID = RR + "net-hybrid"
 # An absolute IRI as SPARQL's IRIREF allows it, restricted to http(s) and urn: the only IRIs the
 # planner writes into a query as <...>. Anything from a request must pass ``is_iri`` first, so it
 # cannot close the IRI and add patterns (a SERVICE clause, for example).
-IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\]+")
+# At most one "#": a fragment cannot hold another (RFC 3987), and the ids of connector edges
+# ("<op>#dep#<element>#fwd") are not IRIs, so they never reach a query as one.
+IRI = re.compile(r"(?:https?|urn):[^\x00-\x20<>\"{}|^`\\#]+(?:#[^\x00-\x20<>\"{}|^`\\#]*)?")
 
 
 def is_iri(value: str | None) -> bool:
@@ -119,7 +123,7 @@ def source_edge_query(
 # The pgr:Network's edge query: the materialised edges in net-{env}'s default graph.
 NET_EDGE_QUERY = (
     PREFIXES
-    + f"""SELECT {COLUMNS} ?geom WHERE {{
+    + f"""SELECT {COLUMNS} ?c_at ?geom WHERE {{
   ?e a rr:Edge ; rr:edgeId ?id ; rr:source ?source ; rr:target ?target ; rr:cost ?cost ;
      rr:level ?c_level .
   OPTIONAL {{ ?e rr:reverseCost ?rc }}
@@ -129,6 +133,7 @@ NET_EDGE_QUERY = (
   OPTIONAL {{ ?e rr:im ?c_im }}
   OPTIONAL {{ ?e rr:speed ?c_speed }}
   OPTIONAL {{ ?e rr:geom ?geom }}
+  OPTIONAL {{ ?e rr:at ?c_at }}
 }}"""
 )
 

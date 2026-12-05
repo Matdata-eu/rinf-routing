@@ -13,7 +13,7 @@ and run it. CI runs `build.py --check`.
 | `network.ttl` | `<http://example.org/fixtureland/graph>` | operational points, sections of line, one running track each, contact line systems, labels of the concepts used |
 | `vehicles.ttl` | the app dataset (or the request) | seven `era:VehicleType`s: locomotives and wagons in 1435 and 1520 mm. The diesel locomotives declare "not electrified" as their only energy supply, so the energy rule is not applicable to them (ADR 0004) |
 | `vehicles.json` | sent in each request | the same vehicles as the planner's `Vehicle` model, values keyed by rule `rr:key` |
-| `facilities.ttl` | the facilities graph | one transloading facility at Victor (`rr:` terms to align with the architect) |
+| `facilities.ttl` | the facilities graph | a transloading facility at Victor and a traction change yard at Kilo, linked by `rr:uopid` as ADR 0015 matches curated facilities (`rr:` terms to align with `ontology/rr.ttl`) |
 
 ## The map
 
@@ -31,10 +31,16 @@ and run it. CI runs `build.py --check`.
 
  Uniform ==1520==30== Victor [transloading] --1435--50-- Whiskey (port)
     \======1520==10== Yankee [no facility] --1435--10----/
+
+ Juliett --25 kV AC--20-- Kilo [traction change] --3 kV DC--20-- Lima
+ November ==1520==20== Oscar [no facility] --1435--20-- Papa
 ```
 
 A plain track is 1435 mm, AC 25 kV, gauging GA/GB/GC, maximum train length 750 m. The Uniform
-corner is declared not electrified (contact-line-systems/40); its 1520 mm tracks allow 1050 m.
+corner is declared not electrified as RINF says it: a contact line whose
+`era:contactLineSystemType` is contact-line-systems/40, with no energy supply system. The
+network build turns that into the energy rule's none value (rr:impliedValue, #126). Its 1520 mm
+tracks allow 1050 m.
 Alpha to India is the only track with no contact line data at all: unknown, never "not
 electrified" (ADR 0004).
 
@@ -55,6 +61,9 @@ The scenarios in `tests/acceptance/scenarios/fixture/` hold the answers; the tab
 | Alpha to Xray | any | no plan | the networks do not touch today: Charlie - Xray is valid only from 2099-01-01 |
 | Uniform to Whiskey | 1520 grain | E, cut by gauge at Victor and Yankee | no handover allowed |
 | Uniform to Whiskey | 1520 then 1435 grain | A, transload at Victor | Yankee is shorter but has no facility |
+| Juliett to Lima | 25 kV then 3 kV locomotive, same wagons | A, traction change at Kilo | each locomotive alone fails the other side's power supply (E) |
+| Juliett to Lima | the same, max_handovers 0 | E, no staged plan | handovers not allowed |
+| November to Papa | 1520 then 1435 grain | E, no staged plan, diagnosis | Oscar breaks the gauge but has no facility |
 
 ## Checked against TripleTrail 0.3.4
 
@@ -72,6 +81,12 @@ On 2026-12-04 the network was loaded into `tripletrail serve` 0.3.4 with
   not electrified (E) is the planner's job and is what FX-07 and FX-14 check.
 
 Re-checked on 2026-12-04 after Hotel got an explicit "not electrified" contact line.
+
+"Not electrified" has the shape RINF publishes (checked on ERA's rinf-plus repository on
+2026-12-04): the track's `era:contactLineSystem` is a node with `era:contactLineSystemType`
+contact-line-systems/40 and no `era:energySupplySystem` (24,870 such nodes; 108 also carry an
+energy supply system). Every plain track and vehicle also carries a passing value for every
+rule in `rules/rules.ttl`, so a route with nothing wrong reaches level A.
 
 One trap: the compatibility filter reads the track values and the vehicle from the default
 graph or from one `pgr:data_graph`. With the network and the trains in named graphs, the
