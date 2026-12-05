@@ -14,6 +14,18 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: when no plan reaches the levels the user accepts, the Plans screen says why
+  (`/api/journeys/diagnose`): "These networks don't touch" with the datasets, or one card per
+  rule that cuts the network, with its sentence, the places, how many tracks it leaves out and
+  what would help. The cut places are marked on the map (#157).
+- Web: the journey's date: today by default, any past or future date, and the days the RINF
+  data changes as one-click choices (`GET /api/datasets/{env}/change-dates`, hidden until the
+  planner has it). The date goes into the request, the link and the journey's title; Plan
+  detail says which date the plan was computed for (#94).
+- Rules from RINF Atlas, towards one rule file for both apps (rinf-atlas#176): minimum
+  horizontal curve radius, temperature range (T1, T2, T3, TRX) and automatic dropping device.
+  `rr:unknownValue` drops a track value that says nothing (a radius of 0); the network build does
+  not copy it, so TripleTrail never excludes a siding for it.
 - `POST /api/journeys/compare`: one journey for up to five trains, each with its best plan and
   level, and the rules whose result differs between them; places are snapped and the unfiltered
   tier routed once for all (#160).
@@ -21,6 +33,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   route by level, findings by segment, train, date and dataset versions, always light), a CSV
   of segments and findings, one row per finding, and the route as GeoJSON with the level per
   segment. No driver data in any of them. See docs/exports.md.
+- Web: adding a vehicle from ERATV fills the values the rules read from the type's Turtle, per
+  configuration (as RINF Atlas). Filled values are marked ERATV in the editor until changed.
 - Web: vehicle editor on the Trains screen, as RINF Atlas's vehicle form. One card per value the
   rules read, grouped by meaning (from `RuleInfo.vehicle` in `/api/meta`), with ERA's description,
   "How is this checked?" from the rule, validation per field, code lists with a filter, and how
@@ -29,6 +43,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   keys or by dragging; places to avoid, typed or clicked on the map and shown with their own
   pin. Both go into the request, the link and the journey's title (also in the print view). A
   plan says what they cost it when the planner sends `constraint_cost` (#156).
+- Diagnose gives geometry for a map (#173): each cut's line (`Cut.geometry`) and, for
+  `cut-by-rule` and `not-connected`, the outline of what the origin reaches and of what is
+  joined to the destination (`origin_area`, `destination_area`).
 - Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
   and away from avoided points, sections of line, lines or tracks; a plan worse than the best
   route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
@@ -108,6 +125,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 - Rules: a rule whose scope selects no vehicle of the train (the contact line rules for a train
   without a raised pantograph) is not applicable, not "not checked" (#115, ADR 0004). The
   combined train says so with `CombinedValue.applicable`; the train builder shows it.
+- Web: a saved vehicle's note no longer goes along when it is put in a train; the planner
+  refused such a train (its `Vehicle` takes no other fields).
 - Rules: the power supply rule sees "not electrified" as RINF publishes it, the contact line's
   type `contact-line-systems/40` without an energy supply system: an electric-only train now
   fails there (level E) instead of unknown.

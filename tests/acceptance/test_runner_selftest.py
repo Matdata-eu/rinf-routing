@@ -127,3 +127,11 @@ def test_not_applicable_findings_are_reported():
     with pytest.raises(AssertionError):
         check(from_response(body), {"no_not_applicable_findings": True}, elapsed=0.1)
     check(from_response(GOOD), {"no_not_applicable_findings": True}, elapsed=0.1)
+
+
+def test_handover_cap_is_checked():
+    staged = plan(1, "A", False, 40, [seg(0, "A", "G"), seg(1, "G", "F")])
+    staged["handovers"] = [{"place": f"{FX}op-G", "kind": "traction_change"}]
+    with pytest.raises(AssertionError):
+        check(from_response({"request_id": "t", "plans": [staged]}), {"max_handovers_in_any_plan": 0}, 0.1)
+    check(from_response(GOOD), {"max_handovers_in_any_plan": 0}, elapsed=0.1)

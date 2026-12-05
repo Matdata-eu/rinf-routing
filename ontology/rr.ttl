@@ -168,6 +168,10 @@ rr:withoutMatches a owl:ObjectProperty ; rdfs:domain compat:Rule ;
 
 # ---- equipment the track may require (RINF Atlas atlas:requires, atlas:impliedValue) ----
 
+rr:unknownValue a owl:DatatypeProperty ; rdfs:domain compat:Rule ;
+    rdfs:label "unknown value" ;
+    rdfs:comment "A track value that says nothing (a curve radius of 0, ESC \"Not Defined\"): the evaluator drops it, so a track with only such values is unknown, and a vehicle cannot pick it. The network build leaves it out of the rule data it copies into net-{env}, so TripleTrail's filter never excludes an edge for it. Ported from RINF Atlas (atlas:unknownValue)." .
+
 rr:requires a owl:DatatypeProperty ; rdfs:domain compat:Rule ; rdfs:range xsd:boolean ;
     rdfs:label "requires" ;
     rdfs:comment "true: the rule compares a piece of equipment the track may require. The train says true or false, the track true where it requires it. With compat:constraint sh:in the train's true means the values (true false) and its false (false), so TripleTrail leaves out a track that requires the equipment for a train without it, and a train with it runs everywhere." .

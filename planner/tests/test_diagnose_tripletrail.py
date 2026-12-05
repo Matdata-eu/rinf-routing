@@ -41,12 +41,16 @@ async def test_the_gauge_cut_is_named_by_rule_and_place(tt):  # noqa: F811
     assert sorted(p.uopid for p in d.frontier) == ["FXU2", "FXU4"]
     assert d.cuts[0].edges == 2 and d.cuts[0].result.value == "fail"
     assert "Victor" in d.message and "Yankee" in d.message
+    assert d.cuts[0].geometry["type"] in ("LineString", "MultiLineString")
+    assert d.origin_area["type"] == "Polygon"  # #173: what the 1520 mm train reaches, for the map
+    assert d.destination_area is None  # it can use no track at Uniform 3: nothing to outline
 
 
 async def test_xray_is_not_connected_today_but_is_in_2099(tt):  # noqa: F811
     d = await diagnose(tt, "A", "X", electric_1435(), date="2026-12-05")
     assert d.kind is DiagnosisKind.NOT_CONNECTED and "not connected" in d.message
     assert [x.graph for x in d.datasets] == ["http://data.europa.eu/949/graph/9100"]
+    assert d.origin_area and d.origin_area["type"] == "Polygon"  # the main network around A
     later = await diagnose(tt, "A", "X", electric_1435(), tier=5, date="2099-06-01")
     assert later.kind is DiagnosisKind.CONNECTED
 
