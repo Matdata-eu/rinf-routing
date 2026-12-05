@@ -109,8 +109,9 @@ async def healthz() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
 
 
-async def _networks() -> list[NetworkReady]:
-    """Each environment's network build, read from the routing dataset; sets the network gauges."""
+async def _networks(fresh: bool = False) -> list[NetworkReady]:
+    """Each environment's network build, read from the routing dataset; sets the network gauges.
+    With ``fresh``, also whether it was built from the data TripleTrail holds now (#299)."""
     s = app.state.settings
     out = []
     for env in s.environments:
@@ -130,6 +131,11 @@ async def _networks() -> list[NetworkReady]:
             seconds = None
         schema = int(r["s"]) if (r.get("s") or "").isdigit() else None
         ops.observe_network(env, seconds, r.get("at"))
+        up_to_date = None
+        if fresh:
+            up_to_date = schema == SCHEMA_VERSION and r["v"] == await sync.data_version(
+                app.state.tt, s.atlas_dataset, env
+            )
         out.append(
             NetworkReady(
                 env=env,
@@ -139,23 +145,32 @@ async def _networks() -> list[NetworkReady]:
                 current_schema=schema == SCHEMA_VERSION,
                 built_at=r.get("at"),
                 build_seconds=seconds,
+                up_to_date=up_to_date,
             )
         )
     return out
 
 
 @app.get("/readyz", response_model=Ready, tags=["operations"], responses={503: {"model": Ready}})
-async def readyz(response: Response) -> Ready:
+async def readyz(
+    response: Response,
+    fresh: bool = Query(
+        False,
+        description="Also require every network to be built by this planner's code from the data "
+        "TripleTrail holds now, i.e. no rebuild is due or running (#299). Costs a data version "
+        "query per environment, so leave it off for frequent health checks.",
+    ),
+) -> Ready:
     """Readiness (#288): TripleTrail answers and every environment has a routing network, with
     the versions it was built from. 503 when not ready."""
     ok = await app.state.tt.healthy()
     networks: list[NetworkReady] = []
     if ok:
         try:
-            networks = await _networks()
+            networks = await _networks(fresh)
         except (TripleTrailError, httpx.HTTPError):
             ok = False
-    ready = ok and all(n.built for n in networks)
+    ready = ok and all(n.built and (not fresh or n.up_to_date) for n in networks)
     if not ready:
         response.status_code = 503
     return Ready(status="ready" if ready else "not_ready", version=__version__, tripletrail=ok, networks=networks)
@@ -253,7 +268,7 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
     try:
-        resp = await search.search(req, *_engine(), staging=_staging())
+        resp = await search.search(req, *_engine(), staging=_staging(), changes=search.Changes(app.state.tt))
         ops.observe_search(resp.timings_ms)
         stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
         found = [f for plan in resp.plans for leg in plan.legs for seg in leg.segments for f in seg.findings]

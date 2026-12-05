@@ -15,7 +15,7 @@ import re
 import time
 
 import pytest
-from adapter import Answer, from_response, to_request
+from adapter import FX, Answer, from_response, to_request
 from loader import load_scenarios, load_trains
 
 URL = os.environ.get("RR_URL", "").rstrip("/")
@@ -286,6 +286,14 @@ def _matrix(ans, want, _):
         assert got.get(train_id) == level, f"{train_id}: {got.get(train_id)}, expected {level}"
 
 
+def _changes(ans, want, _):
+    """#294: the best plan lists these differences from today ({kind, element}, the element as a
+    Fixtureland local name such as sol-C-X)."""
+    got = {(c["kind"], c["element"]) for c in (ans.raw.get("plans") or [{}])[0].get("changes", [])}
+    for w in want:
+        assert (w["kind"], FX + w["element"]) in got, f"no {w} among the changes {sorted(got)}"
+
+
 CHECKS = {
     "best": lambda ans, w, _: check_plan(best(ans), w),
     "findings": lambda ans, w, _: check_findings(best(ans), w),
@@ -304,4 +312,5 @@ CHECKS = {
     "findings_rules_not_failed": _rules_not_failed,
     "failed_rules_only": _failed_rules_only,
     "matrix": _matrix,
+    "changes": _changes,
 }

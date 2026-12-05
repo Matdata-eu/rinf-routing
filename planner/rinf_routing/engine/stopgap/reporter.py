@@ -810,6 +810,11 @@ class StopgapReporter:
             for elements, tracks in per_route
         ]
 
+    async def findings(self, env: str, tracks: Sequence[str], train: Train) -> dict[str, list[Finding]]:
+        """Every rule's findings on each of ``tracks`` (#294: two versions of a track compared)."""
+        focus = [t for t in dict.fromkeys(tracks) if is_iri(t)]
+        return await self._findings(env, focus, train) if focus else {}
+
     async def _findings(self, env: str, focus: list[str], train: Train) -> dict[str, list[Finding]]:
         """Every rule's findings on each track of ``focus``."""
         combined = combine(self.rules, train)

@@ -9,7 +9,7 @@ probe the planner directly (compose publishes it on `127.0.0.1:${RR_PLANNER_PORT
 | Endpoint | Use | Answer |
 |---|---|---|
 | `GET /healthz` | Liveness. Restart the container when it fails. | `200 {"status": "ok", "version": …}` while the process answers. It does not ask TripleTrail. |
-| `GET /readyz` | Readiness. Send traffic only when it is 200. | `200` when TripleTrail answers and every environment in `RR_ENVS` has a routing network, else `503`. The body lists each network's `data_version`, `schema_version`, `built_at` and `build_seconds`. `current_schema: false` means an older planner built it and the watcher will rebuild it. The planner still serves it meanwhile. |
+| `GET /readyz` | Readiness. Send traffic only when it is 200. | `200` when TripleTrail answers and every environment in `RR_ENVS` has a routing network, else `503`. The body lists each network's `data_version`, `schema_version`, `built_at` and `build_seconds`. `current_schema: false` means an older planner built it and the watcher will rebuild it. The planner still serves it meanwhile. `?fresh=true` also asks each network's current data version and adds `up_to_date`; it is `503` until every network is built by this planner from the data TripleTrail holds now (no rebuild due or running). Use it after a deploy, not for frequent probes. |
 | `GET /api/health` | Kept for the web and old checks | `ok` or `degraded` (TripleTrail). |
 
 The Docker image's `HEALTHCHECK` calls `/healthz`. A network build takes about ten minutes on

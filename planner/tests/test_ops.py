@@ -117,6 +117,7 @@ def test_ready_when_tripletrail_answers_and_every_network_is_built(monkeypatch):
         "current_schema": False,
         "built_at": None,
         "build_seconds": None,
+        "up_to_date": None,
     }
     assert ready.status_code == 200 and ready.json()["status"] == "ready"
     prod, uat = ready.json()["networks"]
@@ -125,6 +126,31 @@ def test_ready_when_tripletrail_answers_and_every_network_is_built(monkeypatch):
     assert down.status_code == 503 and down.json()["tripletrail"] is False
     assert 'rr_network_build_seconds{env="prod"} 612.5' in metrics
     assert 'rr_network_built_timestamp_seconds{env="prod"} 1.7964576e+09' in metrics
+
+
+def test_fresh_readiness_waits_for_a_network_built_from_the_current_data(monkeypatch):
+    """#299: staging ran its scenarios while net-prod was still the old schema's build."""
+    monkeypatch.setenv("RR_ENVS", "prod,uat")
+    data = {"prod": "v1", "uat": "v2"}
+
+    async def data_version(tt, atlas_dataset, env):
+        return data[env]
+
+    monkeypatch.setattr(main.sync, "data_version", data_version)
+    new = {"v": "v1", "s": str(SCHEMA_VERSION)}
+    with TestClient(main.app) as c:
+        main.app.state.tt = _tripletrail({"prod": new, "uat": {"v": "v2", "s": "1"}})
+        old_schema = c.get("/readyz?fresh=true")
+        plain = c.get("/readyz")
+        main.app.state.tt = _tripletrail({"prod": new, "uat": {"v": "v1", "s": str(SCHEMA_VERSION)}})
+        old_data = c.get("/readyz?fresh=true")
+        main.app.state.tt = _tripletrail({"prod": new, "uat": {"v": "v2", "s": str(SCHEMA_VERSION)}})
+        current = c.get("/readyz?fresh=true")
+    assert old_schema.status_code == 503
+    assert [n["up_to_date"] for n in old_schema.json()["networks"]] == [True, False]
+    assert plain.status_code == 200 and plain.json()["networks"][1]["up_to_date"] is None
+    assert old_data.status_code == 503 and old_data.json()["networks"][1]["up_to_date"] is False
+    assert current.status_code == 200 and current.json()["status"] == "ready"
 
 
 async def test_tripletrail_requests_are_timed():

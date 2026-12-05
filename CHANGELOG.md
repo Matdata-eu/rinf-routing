@@ -7,6 +7,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - Acceptance: timed scenarios send one untimed warm-up request first; the time budget is
   steady state and the cold time is reported as information.
+- Staging: the real-data scenarios wait until the planner has rebuilt the routing network with
+  the deployed code from the synced data (`GET /readyz?fresh=true`, new `up_to_date`). Run
+  47510394132 tested while net-prod was still the schema 7 build: Oslo S to Bergen took 54 s or
+  timed out and Antwerp to Milan missed the Swiss border links (#299, #269).
 - Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
   them and takes the first match (or says there is none) instead of doing nothing.
 - Journeys: the Reporter parses TripleTrail's rule data with its own N-Triples reader into a
@@ -60,6 +64,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Journeys: a plan for a date other than today lists what along it differs from today (#294).
+  `new` covers elements not valid today. `changed` covers a version valid today on which a rule
+  reads another value, with both values. The response's `closed_today` lists the elements of
+  today's shortest route that are gone on the date. Versions are matched by `era:canonicalURI`,
+  so Germany's yearly republication counts as unchanged. FX-15 checks the new section.
 - Limits (#289, docs/operations.md): request bodies over 1 MB answer 413 (16 MB for the driver
   cover), every request field has a bound (8 trains, 10 vias, 50 avoided places, 300 values a
   vehicle, ...; 422), optional per-client rate limiting answers 429 with Retry-After
