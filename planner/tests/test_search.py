@@ -151,7 +151,7 @@ class FakeRouter:
     def __init__(self):
         self.calls = []
 
-    async def routes(self, env, origin, destination, via, train, tier, k, date):
+    async def routes(self, env, origin, destination, via, train, tier, k, date, avoid=None):
         self.calls.append((tier, k))
         if tier == 5:
             return [route("A", "B", "F", tier=5), route("A", "G", "F", km=20, tier=5)]
@@ -264,3 +264,62 @@ def test_endpoint_answers_422_for_a_train_value_a_rule_cannot_take(monkeypatch):
     with TestClient(main.app) as c:
         r = c.post("/api/journeys", json=request().model_dump(mode="json"))
     assert r.status_code == 422 and "deceleration" in r.json()["detail"]
+
+
+def test_avoid_constraint_leaves_out_points_and_tracks():
+    from rinf_routing.engine import Avoid
+    from rinf_routing.engine.tt_router import avoid_constraint, route_query
+
+    assert avoid_constraint(Avoid()) is None
+    c = avoid_constraint(Avoid(places=(OP + "B", 'x" || true'), tracks=("http://example.org/t1",)))
+    assert c == (
+        '!CONTAINS(COALESCE(?c_at, ""), " http://example.org/op-B ") && '
+        '!(COALESCE(STR(?c_track), "") IN ("http://example.org/t1"))'
+    )  # a value that is not an IRI is dropped, never written into the expression
+    assert 'pgr:constraint "!CONTAINS' in route_query("a", "b", 3, constraint=c)
+
+
+def test_edges_name_the_points_they_pass_between_spaces():
+    from rinf_routing.network.materialise import Edge, at_literal
+
+    e = Edge(
+        id="r", source=OP + "A#dep", target="http://example.org/ne-1#fwd", cost=1, reverse_cost=None, level="connector"
+    )
+    assert at_literal(e) == f" {OP}A "
+    micro = Edge(
+        id="m", source="x#fwd", target="y#fwd", cost=1, reverse_cost=None, level="micro", ops=(OP + "B", OP + "C")
+    )
+    assert at_literal(micro) == f" {OP}B {OP}C "
+    assert at_literal(Edge(id="n", source="x#fwd", target="y#fwd", cost=1, reverse_cost=None, level="micro")) is None
+
+
+async def test_avoid_resolves_points_and_other_iris_to_tracks():
+    from rinf_routing.network import places
+
+    class S(FakeSnapper):
+        async def snap(self, env, ref):
+            if "line" in (ref.iri or ""):
+                raise places.NotSnappable("not a point")
+            return await super().snap(env, ref)
+
+        async def tracks_of(self, env, iri):
+            return [iri, iri + "/t1"]
+
+    line = "http://example.org/line-1"
+    a = await search.resolve_avoid(S(), "prod", [PlaceRef(iri=OP + "G"), PlaceRef(iri=line)])
+    assert a.places == (OP + "G",) and a.tracks == (line, line + "/t1") and a.labels == (OP + "G", line)
+    assert not await search.resolve_avoid(S(), "prod", [])
+
+
+async def test_a_plan_worse_than_the_free_best_says_what_via_and_avoid_cost():
+    class Detour(FakeRouter):
+        async def routes(self, env, origin, destination, via, train, tier, k, date, avoid=None):
+            if via:
+                return [route("A", "B", "C", "F", km=20, tier=tier)]
+            return await super().routes(env, origin, destination, via, train, tier, k, date, avoid)
+
+    req = request().model_copy(update={"via": [PlaceRef(iri=OP + "C")]})
+    res = await search.search(req, FakeSnapper(), Detour(), FakeReporter())
+    p = res.plans[0]
+    assert p.constraint_cost and p.constraint_cost.level is Level.A and p.constraint_cost.length_km == 40.0
+    assert "without_via_avoid" in res.timings_ms

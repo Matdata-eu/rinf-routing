@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from ..tripletrail import TripleTrail
@@ -53,6 +53,33 @@ class Edge:
     def node(self) -> str:
         key = "\x1f".join([self.id, self.source, self.target, self.track or ""])
         return "urn:rr:edge:" + hashlib.sha256(key.encode()).hexdigest()[:20]
+
+
+def vertex_place(v: str) -> str | None:
+    """The operational point a vertex stands for: ``<op>#dep``/``<op>#arr`` on micro topology,
+    the point itself on sections of line; None for a micro element's end (``#fwd``/``#bwd``)."""
+    base, _, tail = v.rpartition("#")
+    if tail in ("dep", "arr"):
+        return base
+    if tail in ("fwd", "bwd") or v.startswith("urn:rr:"):
+        return None
+    return v
+
+
+def edge_places(source: str, target: str, ops: Sequence[str] = ()) -> list[str]:
+    """The operational points an edge passes, in order: its ends' and those on its element."""
+    out: list[str] = []
+    for p in [vertex_place(source), *ops, vertex_place(target)]:
+        if p and (not out or out[-1] != p):
+            out.append(p)
+    return out
+
+
+def at_literal(e: Edge) -> str | None:
+    """``rr:at``: the points of ``edge_places`` between spaces, so that a routing constraint can
+    leave out the edges at a point with ``CONTAINS(?c_at, " <point> ")`` (via and avoid, #155)."""
+    places = edge_places(e.source, e.target, e.ops)
+    return " " + " ".join(places) + " " if places else None
 
 
 def _num(v: str | float | None) -> float | None:
@@ -212,6 +239,8 @@ def edge_turtle(e: Edge) -> str:
             parts.append(f" ; rr:{p} <{v}>")
     for op in e.ops:
         parts.append(f" ; rr:op <{op}>")
+    if at := at_literal(e):
+        parts.append(f" ; rr:at {_lit(at)}")
     if e.speed is not None:
         parts.append(f" ; rr:speed {_n(e.speed)}")
     if e.valid_from:

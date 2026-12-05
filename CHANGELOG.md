@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
+  and away from avoided points, sections of line, lines or tracks; a plan worse than the best
+  route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
+  `cut-by-via` when they are what leaves no route.
 - `POST /api/journeys/diagnose`: when no plan reaches the accepted level, says whether the two
   places are not connected at all that day (naming their datasets) or which rules cut the network
   and where, grouped by rule with the points on the origin's side (#63).
