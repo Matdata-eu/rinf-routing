@@ -31,11 +31,16 @@ const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
 const initial = new Set();
 const walk = (k) => { if (initial.has(k)) return; initial.add(k); for (const i of manifest[k].imports ?? []) walk(i); };
 walk(entry);
+// The map (MapLibre and src/map) loads after the first screen is drawn (#400): what it adds on top.
+const mapChunks = new Set();
+const walkMap = (k) => { if (initial.has(k) || mapChunks.has(k)) return; mapChunks.add(k); for (const i of manifest[k].imports ?? []) walkMap(i); };
+for (const k of Object.keys(manifest)) if (manifest[k].isDynamicEntry && (k === 'src/map/index.ts' || k.includes('node_modules/maplibre-gl/'))) walkMap(k);
 const sum = async (fs) => (await Promise.all(fs.map(gz))).reduce((x, y) => x + y, 0);
 const rows = [
   ['JavaScript on first load', await sum([...initial].map((k) => manifest[k].file)), budget.bundle.initialJs],
   ['CSS', await sum([...new Set([...initial].flatMap((k) => manifest[k].css ?? []))]), budget.bundle.css],
-  ...await Promise.all(Object.entries(manifest).filter(([, v]) => v.isDynamicEntry).map(async ([k, v]) => [`${k.replace(/^src\//, '')} (on demand)`, await gz(v.file), budget.bundle.lazyScreen])),
+  ['MapLibre and the map (after the panel)', await sum([...mapChunks].map((k) => manifest[k].file)), budget.bundle.mapAfterPanel],
+  ...await Promise.all(Object.entries(manifest).filter(([k, v]) => v.isDynamicEntry && !mapChunks.has(k)).map(async ([k, v]) => [`${k.replace(/^src\//, '')} (on demand)`, await gz(v.file), budget.bundle.lazyScreen])),
   ['MapLibre worker', await sum((await readdir(join(dist, 'assets'))).filter((f) => /worker.*\.m?js$/.test(f)).map((f) => `assets/${f}`)), budget.bundle.mapWorker],
 ];
 out.push('### Bundle (gzipped)', '', '| What | Size | Budget |', '| --- | ---: | ---: |');

@@ -1,7 +1,8 @@
 // Handover places on the map (#216, ADR 0015): the curated facilities of the environment
 // (GET /api/facilities) and the user's own (rr.facilities). Curated ones are filled squares,
 // the user's are outlined, and a click names the place and what can happen there.
-import * as maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
+import { ml } from './lib';
 import { api, PlannerError, type Facility } from '../api/client';
 import { displayName } from '../state/journey';
 import { CHANGED, FACILITY_KINDS, savedFacilities } from '../state/facilities';
@@ -105,7 +106,7 @@ export function facilitiesOnMap(map: maplibregl.Map) {
       h('b', { translate: 'no' }, p.label),
       h('div', {}, p.kinds),
       h('div', { class: 'muted small' }, p.source === 'user' ? t('map.facUser') : t('map.facCurated')));
-    popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px' }).setLngLat(ev.lngLat).setDOMContent(body).addTo(map);
+    popup = new (ml().Popup)({ closeButton: true, maxWidth: '260px' }).setLngLat(ev.lngLat).setDOMContent(body).addTo(map);
   });
   map.on('mouseenter', FACILITY_LAYER, () => { map.getCanvas().dataset.cursor = map.getCanvas().style.cursor; map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', FACILITY_LAYER, () => { map.getCanvas().style.cursor = map.getCanvas().dataset.cursor ?? ''; });
