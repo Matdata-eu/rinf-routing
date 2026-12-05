@@ -16,9 +16,10 @@ class NetworkSnapper:
 
     async def snap(self, env: str, ref: PlaceRef, day: str | None = None) -> Snapped:
         """Raises places.NotSnappable when the place is not on the network. A map position snaps
-        to a point valid on ``day`` (default today, issue #93)."""
+        to a point valid on ``day`` (default today, issue #93); an operational point to its
+        version valid on ``day`` (#403)."""
         if ref.iri:
-            s = await places.snap_point(self._tt, env, ref.iri)
+            s = await places.snap_point(self._tt, env, await places.version_on(self._tt, env, ref.iri, day))
         elif ref.lon is not None and ref.lat is not None:
             s = await places.snap_position(self._tt, env, ref.lon, ref.lat, day)
         else:

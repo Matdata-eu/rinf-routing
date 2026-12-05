@@ -83,6 +83,7 @@ def test_rate_limit_is_off_by_default_and_answers_429_with_retry_after(monkeypat
         probe = c.get("/healthz")  # probes and metrics are outside /api/
     assert codes[:2] == [200, 200] and 429 in (codes[2], refused.status_code)
     assert refused.status_code == 429 and refused.headers["Retry-After"] == "10"
+    assert refused.json() == {"detail": "too many requests", "reason": "rate_limited"}
     assert probe.status_code == 200
 
 
@@ -102,6 +103,7 @@ async def test_heavy_requests_wait_for_a_slot_then_get_503():
     with pytest.raises(HTTPException) as e:
         await gate.acquire()
     assert e.value.status_code == 503 and e.value.headers == {"Retry-After": "1"}
+    assert e.value.reason == "busy"  # answered as {"detail", "reason"} (#411)
     gate.release()
     await asyncio.wait_for(gate.acquire(), 1)
 

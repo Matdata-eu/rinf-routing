@@ -153,7 +153,13 @@ OPS = {
     "P": ("Papa", 2.60, 57.30),       # 1435 mm destination
     "Q": ("Quebec", 2.00, 57.60),     # versioned track (#298): its 2099 version is shorter
     "R": ("Romeo", 2.30, 57.60),
+    # A versioned operational point (#403): RINF republishes Germany's points for 2027 under new
+    # IRIs that share era:canonicalURI, so a place found today is not on the 2099 network.
+    "T": ("Tango", 2.60, 57.60),
+    "T2099": ("Tango", 2.60, 57.60),
 }
+# Versions of one operational point: key -> (shared key, valid from, valid until).
+OP_VERSIONS = {"T": ("T", None, "2098-12-31"), "T2099": ("T", "2099-01-01", None)}
 
 GOOD = {
     "gauge": [1435],
@@ -193,6 +199,8 @@ SOLS = [
     ("Q", "R", 10, {**GOOD, "maxLength": 400, "validFrom": "2099-01-01", "canonical": True,
                     "version": "2099"},
      "versioned: the 2099 version of the same track, 400 m"),
+    ("R", "T", 10, {**GOOD, "validUntil": "2098-12-31"}, "versioned point: to today's Tango"),
+    ("R", "T2099", 10, {**GOOD, "validFrom": "2099-01-01"}, "versioned point: to the 2099 Tango (#403)"),
 ]
 
 # Facilities where a journey may hand over (plan: rr:Facility, linked by primary location code).
@@ -243,12 +251,20 @@ def network() -> str:
     out.append(f"<{DC3[0]}> skos:prefLabel {lit(DC3[1])}@en .")
     out.append(f"<{NOT_ELECTRIFIED[0]}> skos:prefLabel {lit(NOT_ELECTRIFIED[1])}@en .\n")
     for key, (name, lon, lat) in OPS.items():
+        shared, start, end = OP_VERSIONS.get(key, (key, None, None))
+        versioned = key in OP_VERSIONS
         out.append(
             f"fx:op-{key} a era:OperationalPoint ; rdfs:label {lit(name)}@en ; "
-            f"era:opName {lit(name)}@en ;\n    era:uopid {lit('FX' + key)} ; "
+            f"era:opName {lit(name)}@en ;\n    era:uopid {lit('FX' + shared)} ; "
             f"era:inCountry country:XXX ;\n    geo:hasGeometry [ geo:asWKT "
-            f'"POINT({lon} {lat})"^^geo:wktLiteral ] .'
+            f'"POINT({lon} {lat})"^^geo:wktLiteral ]'
+            + (f" ;\n    era:canonicalURI fx:canonical-op-{shared} ; era:validity fx:validity-op-{key}" if versioned else "")
+            + " ."
         )
+        if versioned:
+            ends = [f"time:{k} [ a time:Instant ; time:inXSDDate {lit(d)}^^xsd:date ]"
+                    for k, d in (("hasBeginning", start), ("hasEnd", end)) if d]
+            out.append(f"fx:validity-op-{key} a era:TemporalFeature ; " + " ; ".join(ends) + " .")
     out.append("")
     for start, end, km, p, why in SOLS:
         tag = f"{start}-{end}" + (f"-{p['version']}" if p.get("version") else "")
