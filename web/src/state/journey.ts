@@ -50,10 +50,11 @@ function exampleFor(req: JourneyRequest): JourneyResponse {
 
 let cache: { key: string; p: Promise<Loaded> } | null = null;
 
-export function loadJourney(req: JourneyRequest): Promise<Loaded> {
+/** `signal` cancels the request; a cancelled one is not kept, so the next call asks again. */
+export function loadJourney(req: JourneyRequest, signal?: AbortSignal): Promise<Loaded> {
   const key = `${getEnv()} ${JSON.stringify(req)}`;
   if (cache?.key === key) return cache.p;
-  const p = api.journeys(req).then(
+  const p = api.journeys(req, signal).then(
     (res) => ({ res: named(res), example: false }),
     (e: unknown) => {
       if (e instanceof PlannerError && e.status === 501) return { res: exampleFor(req), example: true };

@@ -1,8 +1,9 @@
 // Datasets dialog: every provider graph of the current environment, as RINF Atlas's dialog
 // (rinf-atlas web/src/datasets.ts @ 46923b5), with RINF Routebook's routing column: is micro
 // topology published, is the dataset routable, on which level, and why not (GET /api/datasets).
-import { api, PlannerError, type DatasetInfo, type DatasetList, type Environment } from '../api/client';
+import { api, type DatasetInfo, type DatasetList, type Environment } from '../api/client';
 import { h } from './dom';
+import { problemBox, problemOf } from './problem';
 
 const fmt = new Intl.NumberFormat('en');
 const pct = (x: number | null | undefined) => (x == null ? '–' : `${Math.round(x * 100)} %`);
@@ -118,9 +119,7 @@ export async function openDatasets(env: Environment | undefined) {
     const res = await api.datasets();
     render(env, res);
   } catch (e) {
-    const st = e instanceof PlannerError ? e.status : 0;
-    const retry = h('button', { type: 'button', class: 'btn' }, 'Try again');
-    retry.addEventListener('click', () => openDatasets(env));
-    dlg.replaceChildren(head(env), h('div', { class: 'note err-box', role: 'alert' }, `The datasets could not be loaded (${st ? `error ${st}` : 'the planner cannot be reached'}).`, h('div', {}, retry)));
+    const p = problemOf(e, { doing: 'list the datasets' });
+    if (p) dlg.replaceChildren(head(env), problemBox(p, () => openDatasets(env)));
   }
 }

@@ -1,7 +1,8 @@
 // Plans: three to five ways to make the journey, compared side by side (UI mockups, Plans
 // screen). Runs the request the Plan screen built. Until the planner computes journeys (it
 // answers 501), it shows example plans from api/fixtures and says so.
-import { PlannerError, type JourneyResponse, type Plan } from '../api/client';
+import type { JourneyResponse, Plan } from '../api/client';
+import { busyBox, cancelledBox, problemBox, problemOf } from '../ui/problem';
 import type { Train } from '../api/types';
 import { isStagedPlan, legTimeline } from '../ui/legs';
 import { loadDiagnosis, loadJourney } from '../state/journey';
@@ -118,40 +119,37 @@ export const plansScreen: ScreenDef = {
         cuts?.remove();
         cuts = showCuts(map, d);
         box.replaceChildren(diagnosisBox(d, { onShow: (c) => cuts?.show(c), legs: (req!.via?.length ?? 0) + 1 }));
-      }, () => {
+      }, (e: unknown) => {
         if (!alive) return;
-        const retry = h('button', { type: 'button', class: 'btn small' }, 'Try again');
-        retry.addEventListener('click', () => { box.replaceChildren(h('p', { class: 'loading', role: 'status' }, 'Finding out why…')); ask(); });
-        box.replaceChildren(h('div', { class: 'note err-box', role: 'alert' }, 'The planner could not say why. ', retry));
+        const p = problemOf(e, { doing: 'say why no plan reaches your levels', notYet: 'The planner cannot say why yet.' });
+        if (p) box.replaceChildren(problemBox(p, () => { box.replaceChildren(h('p', { class: 'loading', role: 'status' }, 'Finding out why…')); ask(); }));
       });
       ask();
       return box;
     }
 
-    // Loading: long journeys can take a while, so say how long it has been.
-    let tick: ReturnType<typeof setInterval> | undefined;
+    // Loading: long journeys can take a while, so say how long it has been, and let the user stop.
+    let ctl: AbortController | null = null;
+    let busy: ReturnType<typeof busyBox> | null = null;
     const run = () => {
-      const started = Date.now();
-      const status = h('p', { class: 'loading', role: 'status' }, 'Finding routes…');
-      body.replaceChildren(status);
-      tick = setInterval(() => {
-        const s = Math.round((Date.now() - started) / 1000);
-        if (s >= 3) status.textContent = `Finding routes… ${s} s. Journeys across several countries can take up to a minute.`;
-      }, 1000);
-      loadJourney(req).then(
+      ctl?.abort();
+      const mine = ctl = new AbortController();
+      busy?.stop();
+      busy = busyBox('Finding routes', () => mine.abort(), { slowText: 'Journeys across several countries can take up to a minute.' });
+      body.replaceChildren(busy.el);
+      loadJourney(req, mine.signal).then(
         ({ res, example }) => alive && show(res, example),
         (e: unknown) => {
-          if (!alive) return;
-          const st = e instanceof PlannerError ? e.status : 0;
-          const what = st === 404 ? 'One of the places is not on the RINF network.' : st === 422 ? 'The planner did not accept this journey.' : 'The planner cannot be reached or failed.';
-          const retry = h('button', { type: 'button', class: 'btn' }, 'Try again');
-          retry.addEventListener('click', run);
-          body.replaceChildren(h('div', { class: 'note err-box', role: 'alert' }, `${what} Change the journey on the `, toPlan, '.', st === 404 || st === 422 ? null : h('div', {}, retry)));
+          if (!alive || mine !== ctl) return;
+          const p = problemOf(e, { doing: 'compute this journey', status: { 404: 'One of the places is not on the RINF network.', 422: 'The planner did not accept this journey.' } });
+          body.replaceChildren(p
+            ? problemBox(p, run, [' Change the journey on the ', toPlan, '.'])
+            : h('div', {}, cancelledBox('Finding routes', run), h('p', {}, 'Change the journey on the ', planLink('Plan screen'), '.')));
         },
-      ).finally(() => clearInterval(tick));
+      ).finally(() => { if (mine === ctl) busy?.stop(); });
     };
     run();
 
-    return () => { alive = false; clearInterval(tick); routes.remove(); legend.remove(); cuts?.remove(); };
+    return () => { alive = false; ctl?.abort(); busy?.stop(); routes.remove(); legend.remove(); cuts?.remove(); };
   },
 };

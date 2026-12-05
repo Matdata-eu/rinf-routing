@@ -14,6 +14,7 @@ import { helpTitle } from './screens/help';
 
 /** The help section for each screen, for the "?" at the top (#257). */
 const HELP_FOR: Partial<Record<Screen, string>> = { plan: 'search', plans: 'levels', detail: 'levels', compare: 'levels', network: 'levels', trains: 'data', drivers: 'drivers' };
+import { problemOf } from './ui/problem';
 
 export function envLabel(e: Environment): string {
   return e.data_version ? `${e.label} · data ${e.data_version}` : `${e.label} · data version unknown`;
@@ -79,6 +80,11 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   };
   helpButton.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'help', topic: HELP_FOR[store.get().screen] ?? '' }); });
   setHelp();
+  // Offline (#258): said once at the top, and gone when the connection is back.
+  const offlineBanner = h('div', { class: 'offline-banner', role: 'status', hidden: navigator.onLine });
+  offlineBanner.textContent = 'You are offline. Saved trains, vehicles and drivers still work; plans and checks need the planner.';
+  addEventListener('offline', () => { offlineBanner.hidden = false; });
+  addEventListener('online', () => { offlineBanner.hidden = true; if (!envs.length) init(); });
   const panel = h('aside', { id: 'panel', 'aria-label': 'Screen' });
   const mapEl = h('main', { id: 'map', 'aria-label': 'Map' });
 
@@ -93,6 +99,7 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     skip,
     h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox, helpButton, themeButton()),
     uatNotice,
+    offlineBanner,
     banner,
     h('div', { class: 'body' }, panel, mapEl),
   );
@@ -142,14 +149,15 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     envVersion.textContent = text;
   }
 
-  function showError() {
+  function showError(e: unknown) {
     setStatus('Planner not reachable');
+    const p = problemOf(e, { doing: 'load the RINF data' });
     const retry = h('button', { type: 'button', class: 'btn' }, 'Try again');
     retry.addEventListener('click', () => {
       banner.hidden = true;
       init();
     });
-    banner.replaceChildren(h('span', {}, 'The planner cannot be reached, so no RINF data is available. Check that it is running, then try again.'), retry);
+    banner.replaceChildren(h('span', {}, p?.text ?? 'The planner cannot be reached, so no RINF data is available.'), retry);
     banner.hidden = false;
   }
 
@@ -158,8 +166,8 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     let meta: Meta;
     try {
       meta = await loadMeta();
-    } catch {
-      showError();
+    } catch (e) {
+      showError(e);
       return;
     }
     envs = meta.environments;

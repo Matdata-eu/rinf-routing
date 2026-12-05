@@ -96,7 +96,7 @@ test('planner fails: error with a retry that recovers', async ({ page }) => {
   let n = 0;
   await ask(page, () => (n++ === 0 ? { status: 503, json: { detail: 'down' } } : { status: 200, json: TWO }));
   const alert = page.getByRole('alert');
-  await expect(alert).toContainText('The planner cannot be reached or failed.');
+  await expect(alert).toContainText('The planner is busy or being updated, so it cannot compute this journey right now. Try again in a minute.');
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: '2 plans found' })).toBeVisible();
 });

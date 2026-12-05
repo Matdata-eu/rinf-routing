@@ -31,6 +31,16 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Web: Help (#257): the five outcome levels, how routes are found, staged journeys, drivers,
+  where the data comes from and what stays in this browser; a "?" at the top opens the part about
+  the screen in view (`#screen=help&topic=…`). A three-step guide shows on the first visit and
+  can be opened again from Help.
+- Web: error, empty and loading states (#258, `docs/states.md`). Every screen words planner
+  problems the same way: offline, not reachable, rate limited (429, with the wait the planner
+  asks), busy (503), not built yet (501), too slow, failed, or refused, with "Try again" where it
+  helps and never the raw error or the request. Finding routes, comparing trains and checking the
+  network show how long they take and can be cancelled. A note at the top says when the browser is
+  offline and what still works.
 - Staged journeys on `POST /api/journeys` (#203, ADR 0015): with two trains or more, plans that
   change traction, transload or change trains at a facility or station near the route, ranked
   with each train's own plans; every train now gets its own tiered search.
