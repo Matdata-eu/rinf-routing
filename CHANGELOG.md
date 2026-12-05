@@ -17,6 +17,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: derive trains in the train builder (#213). The same load with each of my other
+  locomotives, each a new saved train that keeps the load and the traction's count and roles,
+  for staged journeys with a traction change (ADR 0015). Traction groups are drawn darker, the
+  group's kind is labelled Kind, and a vehicle used as traction in one of my trains is offered
+  as traction when added.
 - Web: the Drivers screen (#196). It keeps a table of drivers in this browser, in the Driver
   shape of ADR 0016: code, optional name, licence category, pool, the vehicles they may drive
   (own vehicles, ERATV types or series names), route knowledge (sections of line typed or picked
