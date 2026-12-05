@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Journeys: the Reporter reads and evaluates each track once for all the plans of a search, reads
+  the curated graph alone, and parses repeated rule data once. Antwerp to Milan on PROD: report
+  6.8 s to about 3.2 s. Finding datasets are read in batches, side by side with the datasets used,
+  and fail soft (#275).
 - Network: Switzerland is linked to France, Germany and Italy. A border point that the other
   side did not type as one now links to the nearest operational point of another graph within
   300 m (`border-op`); Switzerland types none of its points at those borders as border points,

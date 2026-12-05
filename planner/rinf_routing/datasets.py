@@ -15,11 +15,14 @@ One row per provider graph (one infrastructure manager's RINF data):
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 import time
 from collections import defaultdict
+
+import httpx
 
 from .models import ChangeDate, ChangeDates, DatasetInfo, DatasetList, DatasetRouting, DatasetUsed, NetworkLevel
 from .network import validity
@@ -229,28 +232,38 @@ async def used(tt: TripleTrail, env: str, atlas_dataset: str, places: list[str])
 async def of_elements(tt: TripleTrail, env: str, net: str, elements: list[str]) -> dict[str, str]:
     """{element: the RINF graph that publishes it} for the tracks and sections findings name, so a
     finding can say which dataset it comes from (#269). A curated element (not RINF) is in the
-    network dataset's curated graph instead."""
+    network dataset's curated graph instead. Batched and side by side; a failed read leaves the
+    findings without a dataset (#275 review)."""
     iris = [e for e in dict.fromkeys(elements) if is_iri(e)]
     if not iris:
         return {}
-    values = " ".join(f"<{e}>" for e in iris)
+    batches = [iris[i : i + ELEMENTS_BATCH] for i in range(0, len(iris), ELEMENTS_BATCH)]
+
+    def values(batch: list[str]) -> str:
+        return " ".join(f"<{e}>" for e in batch)
+
     out: dict[str, str] = {}
     try:
-        rows = await tt.select(env, f"SELECT ?e ?g WHERE {{ VALUES ?e {{ {values} }} GRAPH ?g {{ ?e a ?t }} }}")
-        for r in rows:
-            if PROVIDER.match(r["g"]):
-                out.setdefault(r["e"], r["g"])
-        rest = [e for e in iris if e not in out]
-        if rest:
-            values = " ".join(f"<{e}>" for e in rest)
-            rows = await tt.select(
-                net, f"SELECT ?e WHERE {{ VALUES ?e {{ {values} }} GRAPH <{CURATED_GRAPH}> {{ ?e a ?t }} }}"
-            )
-            out.update({r["e"]: CURATED_GRAPH for r in rows})
-    except TripleTrailError as e:  # the plans stand without it
+        found = await asyncio.gather(
+            *(
+                tt.select(env, f"SELECT ?e ?g WHERE {{ VALUES ?e {{ {values(b)} }} GRAPH ?g {{ ?e a ?t }} }}")
+                for b in batches
+            ),
+            tt.select(net, f"SELECT ?e WHERE {{ GRAPH <{CURATED_GRAPH}> {{ ?e a ?t }} }}"),
+        )
+        for rows in found[:-1]:
+            for r in rows:
+                if PROVIDER.match(r["g"]):
+                    out.setdefault(r["e"], r["g"])
+        wanted = set(iris)
+        out.update({r["e"]: CURATED_GRAPH for r in found[-1] if r["e"] in wanted and r["e"] not in out})
+    except (TripleTrailError, httpx.HTTPError) as e:  # the plans stand without it
         log.warning("finding datasets not read: %s", e)
+        return {}
     return out
 
+
+ELEMENTS_BATCH = 500  # IRIs per VALUES block
 
 _changes: dict[tuple, list] = {}
 
