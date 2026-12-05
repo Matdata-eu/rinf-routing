@@ -77,6 +77,8 @@ test('network: sections in view open their findings from the keyboard (#397)', a
   const title = box.getByRole('heading', { name: 'Track alpha-bravo' });
   await expect(title).toBeFocused();
   await expect(box.getByText('The track gauge is 1668 mm; the train needs 1435 mm.')).toBeVisible();
+  // Still there once the findings have replaced the loading line.
+  await expect(title).toBeFocused();
   await expect(first).toHaveAttribute('aria-current', 'true');
   expect(asked.find((a) => a.path === '/api/network/edge')!.body).toMatchObject({ id: 'urn:fx:track/alpha-bravo' });
   // Closing the findings brings focus back to the entry that opened them.

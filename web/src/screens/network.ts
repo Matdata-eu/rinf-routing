@@ -193,12 +193,15 @@ export const networkScreen: ScreenDef = {
       const head = h('div', { class: 'net-edge-head' }, h('h3', { tabindex: '-1' }, title), close);
       edgeBox.hidden = false;
       markListed();
-      edgeBox.replaceChildren(head, props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, t('net.checkingEdge')));
-      api.networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) edgeBox.replaceChildren(head, ...edgeDetails(res, props?.level)); }, (e: unknown) => {
+      // The heading stays in place while the rest is swapped, so focus on it survives (#397).
+      const body = (...nodes: Node[]) => { edgeBox.replaceChildren(head, ...nodes); };
+      const swap = (...nodes: Node[]) => { while (head.nextSibling) head.nextSibling.remove(); head.after(...nodes); };
+      body(props?.level ? levelBadge(props.level) : h('span', { class: 'muted' }, UNKNOWN_TEXT.short), h('p', { class: 'loading', role: 'status' }, t('net.checkingEdge')));
+      api.networkEdge({ id, train, ...(date ? { date } : {}) }).then((res) => { if (alive && run === edgeRun) swap(...edgeDetails(res, props?.level)); }, (e: unknown) => {
         if (!alive || run !== edgeRun) return;
         // 404: an edge id the planner no longer has (the network was rebuilt): ask the view again.
         const p = problemOf(e, { doing: t('net.doingEdge'), notYet: t('net.notYetEdge'), status: { 404: t('net.goneEdge') } });
-        if (p) edgeBox.replaceChildren(head, problemBox(p, () => openEdge(id, geom)));
+        if (p) swap(problemBox(p, () => openEdge(id, geom)));
       });
     }
 
