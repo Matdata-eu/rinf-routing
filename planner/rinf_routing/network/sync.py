@@ -23,7 +23,7 @@ import json
 import logging
 
 from ..tripletrail import TripleTrail, TripleTrailError
-from . import build
+from . import build, guard
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +81,10 @@ async def refresh(
         return None
     built = await build.built_version(tt, env, routing_dataset)
     if built == current:
+        return None
+    # A build the guard rejected is not tried again for the same data, unless forced (#431).
+    if not guard.Thresholds().force and await build.built_version(tt, env, routing_dataset, rejected=True) == current:
+        log.debug("network %s: the build of %s was rejected; waiting for new data or RR_BUILD_FORCE", env, current)
         return None
     log.info("network %s: data version %s, built from %s: rebuilding", env, current, built)
     return await build.build(tt, env, current, routing_dataset=routing_dataset, **kw)

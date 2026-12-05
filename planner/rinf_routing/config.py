@@ -15,7 +15,7 @@ class Settings:
     tripletrail_url: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_URL", "http://tripletrail:7878"))
     tripletrail_token: str = field(default_factory=lambda: _env("RR_TRIPLETRAIL_TOKEN", ""))
     environments: tuple[str, ...] = field(
-        default_factory=lambda: tuple(e for e in _env("RR_ENVS", "prod,uat").split(",") if e)
+        default_factory=lambda: tuple(e.strip().lower() for e in _env("RR_ENVS", "prod,uat").split(",") if e.strip())
     )
     app_dataset: str = field(default_factory=lambda: _env("RR_APP_DATASET", "routing"))
     atlas_dataset: str = field(default_factory=lambda: _env("RR_ATLAS_DATASET", "atlas"))
@@ -58,6 +58,8 @@ class Settings:
     rate_limit_burst: int = field(default_factory=lambda: int(_env("RR_RATE_LIMIT_BURST", "20")))
     max_heavy_requests: int = field(default_factory=lambda: int(_env("RR_MAX_HEAVY_REQUESTS", "2")))
     heavy_wait_s: float = field(default_factory=lambda: float(_env("RR_HEAVY_WAIT_S", "10")))
+    # A public demo instance (#411): the web shows a notice; /api/meta says so.
+    demo: bool = field(default_factory=lambda: _env("RR_DEMO", "0").strip().lower() in ("1", "true", "yes", "on"))
     # Warm-up (#394): journeys each worker plans before it takes requests and after each network
     # build; a missing file or a timeout of 0 turns it off.
     warmup_path: str = field(default_factory=lambda: _env("RR_WARMUP_PATH", "/app/data/warmup.json"))

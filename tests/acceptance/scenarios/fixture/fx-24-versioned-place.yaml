@@ -1,0 +1,10 @@
+id: FX-24
+title: On a future date a place picked today snaps to its version valid on that date
+milestone: M2
+# Tango is published twice (#403), as Germany's points are for 2027: op-T until 2098-12-31 and
+# op-T2099 from 2099-01-01, sharing era:canonicalURI. The request names today's op-T; the 2099
+# network only holds op-T2099, so the planner must take that version.
+request: {origin: FXR, destination: FXT, train: e-freight-600, date: "2099-06-01"}
+expect:
+  best: {level: A, route: [FXR, FXT2099], length_km: 10}
+  max_seconds: 2

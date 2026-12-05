@@ -48,6 +48,9 @@ function themeButton() {
   return btn;
 }
 
+const DEMO_KEY = 'rr.demoSeen';
+const demoSeen = () => { try { return localStorage.getItem(DEMO_KEY) === '1'; } catch { return false; } };
+
 export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => Promise<Meta> = api.meta) {
   const nav = h('nav', { class: 'screens', 'aria-label': t('app.screens') });
   const links = SCREEN_DEFS.filter((s) => !s.navAs).map((s) => {
@@ -82,6 +85,11 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     uatNotice.replaceChildren(...rich('app.testEnv', { env: linked.toUpperCase() }));
   }
 
+  // New RINF data is being loaded into this environment's network (#411): said under the top bar.
+  const dataNotice = h('div', { class: 'data-notice', role: 'status', hidden: true });
+  // A public demo (RR_DEMO, #411): said once, at the bottom, over the page so nothing moves.
+  const demoNotice = h('section', { class: 'demo-notice', 'aria-labelledby': 'demo-title', hidden: true });
+
   const banner = h('div', { id: 'banner', role: 'alert', hidden: true });
   // "?": help about the screen in view (#257).
   const helpButton = h('a', { class: 'help-link top-help', href: '#screen=help' }, '?');
@@ -113,9 +121,11 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     skip,
     h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox, translated().length > 1 ? languagePicker() : null, helpButton, themeButton()),
     uatNotice,
+    dataNotice,
     offlineBanner,
     banner,
     h('div', { class: 'body' }, panel, mapEl),
+    demoNotice,
   );
 
   let cleanup: void | (() => void);
@@ -154,6 +164,10 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.value === env));
     const e = envs.find((x) => x.id === env);
     envVersion.textContent = e ? (e.data_version ? t('app.dataVersion', { version: e.data_version }) : t('app.dataVersionUnknown')) : '';
+    dataNotice.hidden = !e?.rebuilding;
+    if (e?.rebuilding) {
+      dataNotice.textContent = e.data_version ? t('app.rebuilding', { env: e.label, version: e.data_version }) : t('app.rebuildingFirst', { env: e.label });
+    }
     const test = e && e.id !== 'prod';
     uatNotice.hidden = !test;
     if (test) {
@@ -177,6 +191,36 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     });
     banner.replaceChildren(h('span', {}, p?.text ?? t('app.cannotReach')), retry);
     banner.hidden = false;
+  }
+
+  /** While an environment's network is rebuilt, ask again each minute, so the notice goes when it is done. */
+  let rebuildTimer = 0;
+  function watchRebuild() {
+    clearTimeout(rebuildTimer);
+    if (!envs.some((e) => e.rebuilding)) return;
+    rebuildTimer = window.setTimeout(async () => {
+      try { envs = (await loadMeta()).environments; applyEnv(); } catch { /* the next try, or the screens, say so */ }
+      watchRebuild();
+    }, 60_000);
+  }
+
+  function showDemo() {
+    if (demoSeen()) return;
+    const close = h('button', { type: 'button', class: 'btn small' }, t('demo.ok'));
+    const about = h('a', { href: '#screen=about' }, t('demo.about'));
+    about.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'about' }); });
+    close.addEventListener('click', () => {
+      try { localStorage.setItem(DEMO_KEY, '1'); } catch { /* shown again next visit */ }
+      demoNotice.hidden = true;
+      document.getElementById('screen-title')?.focus();
+    });
+    demoNotice.replaceChildren(
+      h('h2', { id: 'demo-title' }, t('demo.title')),
+      h('p', {}, t('demo.text')),
+      h('p', {}, h('b', {}, t('legal.evaluation'))),
+      h('div', { class: 'row' }, close, about),
+    );
+    demoNotice.hidden = false;
   }
 
   async function init() {
@@ -205,6 +249,8 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const wanted = store.get().env;
     store.set({ env: envs.some((e) => e.id === wanted) ? wanted : envs[0].id }, { replace: true });
     applyEnv();
+    if (meta.demo) showDemo();
+    watchRebuild();
     // First visit: the disclaimer to acknowledge, then the guide (#338).
     disclaimerOnFirstVisit(() => guideOnFirstVisit(store));
   }

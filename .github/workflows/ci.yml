@@ -17,7 +17,7 @@ jobs:
   commits:
     name: Commit messages (Conventional Commits)
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,7 +27,7 @@ jobs:
 
   planner:
     name: Planner (lint, tests, contract)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -35,6 +35,10 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: planner/pyproject.toml
+      - name: Python environment of this job
+        # A venv in this job's temporary folder (#422): a self-hosted runner keeps the tool cache's
+        # Python between jobs, so packages installed into it would pile up across runs.
+        run: python -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - run: pip install -e './planner[dev]'
       - name: Lint
         run: ruff check planner && ruff format --check planner
@@ -51,12 +55,16 @@ jobs:
 
   rules:
     name: Rules and vocabulary parse
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
+      - name: Python environment of this job
+        # A venv in this job's temporary folder (#422): a self-hosted runner keeps the tool cache's
+        # Python between jobs, so packages installed into it would pile up across runs.
+        run: python -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - run: pip install "rdflib>=7.1,<8"
       - run: |
           python - <<'PY'
@@ -65,9 +73,25 @@ jobs:
               print(f, len(Graph().parse(f)), "triples")
           PY
 
+  monitoring:
+    name: Monitoring rules (promtool)
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      # deploy/monitoring/rules.yml parses and its burn-rate alerts pass their unit tests (#434).
+      - run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m" -w /m --entrypoint promtool prom/prometheus:v3.5.0 check rules rules.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m" -w /m --entrypoint promtool prom/prometheus:v3.5.0 test rules rules.test.yml
+      - run: python3 -m py_compile deploy/monitoring/probe.py
+
   web:
     name: Web (typecheck + build)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
+    # One at a time on the self-hosted runner (#422, docs/operations.md, CI runners); no limit
+    # on GitHub's runners. queue: max keeps every waiting job instead of only the newest.
+    concurrency:
+      group: ${{ vars.RR_RUNNER && 'self-hosted-browser' || format('{0}-{1}', github.run_id, github.job) }}
+      queue: max
     defaults:
       run:
         working-directory: web
@@ -81,7 +105,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       # Browser tests of the web app alone: each test answers /api itself (web/e2e/fixtures.ts).
-      - run: npx playwright install --with-deps chromium
+      # --with-deps installs system packages with sudo: GitHub's runners only. A self-hosted
+      # runner has them already (docs/operations.md, CI runners); the browser is cached in ~.
+      - run: npx playwright install ${{ vars.RR_RUNNER == '' && '--with-deps' || '' }} chromium
       - run: npm run test:e2e
       # Performance budget (#279, docs/performance.md): bundle sizes and Lighthouse on the main
       # screens against web/perf/budget.json, on the build above; the table goes to the summary.
@@ -89,11 +115,24 @@ jobs:
 
   compose:
     name: Compose file and images build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
+    # One at a time on the self-hosted runner (#422, docs/operations.md, CI runners); no limit
+    # on GitHub's runners. queue: max keeps every waiting job instead of only the newest.
+    concurrency:
+      group: ${{ vars.RR_RUNNER && 'self-hosted-docker' || format('{0}-{1}', github.run_id, github.job) }}
+      queue: max
     env:
       RR_TRIPLETRAIL_TOKEN: ci-only-token
-      RR_IMAGE: local/rinf-routing
+      # This run's own image names, removed below (#422).
+      RR_IMAGE: local/rr-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
       - run: docker compose config -q
       - run: docker compose build planner web
+      # A self-hosted runner keeps images and build cache (#422): drop this run's images, and
+      # build cache nobody used for three days.
+      - name: Clean up
+        if: always()
+        run: |
+          docker image rm -f "$RR_IMAGE-planner:latest" "$RR_IMAGE-web:latest" 2>/dev/null || true
+          docker builder prune -f --filter until=72h >/dev/null
