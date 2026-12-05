@@ -44,7 +44,10 @@ out.push('');
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 const chromePath = process.env.CHROME_PATH ?? process.env.PW_EXECUTABLE ?? (await import('@playwright/test')).chromium.executablePath();
-const chrome = await chromeLauncher.launch({ chromePath, chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'] });
+// The map needs WebGL. Without a GPU, newer Chrome (159 on the CI runner) only falls back to
+// SwiftShader when told to; without it MapLibre fails, the app stops before /api/meta, and
+// Lighthouse times an empty page (score 100). Playwright passes the same flag for the e2e tests.
+const chrome = await chromeLauncher.launch({ chromePath, chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu', '--enable-unsafe-swiftshader'] });
 const median = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 out.push('### Lighthouse, mobile (median of ' + RUNS + ' runs)', '', '| Screen | Score | LCP | TBT | CLS |', '| --- | ---: | ---: | ---: | ---: |');
 const b = budget.lighthouse;
