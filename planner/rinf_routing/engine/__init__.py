@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from ..models import Finding, NetworkLevel, PlaceRef, Train
+from ..models import Diagnosis, Finding, NetworkLevel, PlaceRef, Train
 
 
 @dataclass
@@ -35,6 +35,7 @@ class RouteEdge:
     country: str | None = None
     infrastructure_manager: str | None = None
     line_speed_kmh: float | None = None
+    places: list[str] = field(default_factory=list)  # operational points passed on the edge, in order
 
 
 @dataclass
@@ -44,6 +45,7 @@ class Route:
     tier: int
     geometry: dict | None = None
     meta: dict = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)  # operational points and IMs: IRI to name
 
 
 @dataclass
@@ -61,7 +63,7 @@ class Snapped:
 
 
 class Snapper(Protocol):
-    async def snap(self, env: str, ref: PlaceRef) -> Snapped: ...
+    async def snap(self, env: str, ref: PlaceRef, day: str | None = None) -> Snapped: ...
 
 
 class Router(Protocol):
@@ -83,4 +85,12 @@ class Reporter(Protocol):
         """Every rule's finding per RouteEdge.element, per track: on a micro edge the element's
         own track; on a section-of-line edge every running track of the section, since the route
         does not pick one (ADR 0014)."""
+        ...
+
+
+class Diagnoser(Protocol):
+    async def diagnose(
+        self, env: str, stops: Sequence[Snapped], train: Train, tier: int, date: str | None
+    ) -> Diagnosis:
+        """Where and why the network is cut between consecutive stops under ``tier``."""
         ...

@@ -237,7 +237,8 @@ export function trainBuilder(): HTMLElement {
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Rule'), h('th', { scope: 'col' }, 'Train value'), h('th', { scope: 'col' }, 'Set by'))),
         h('tbody', {}, ...rows.map((r) => h('tr', {},
           h('th', { scope: 'row' }, ruleLabel(r.key)),
-          h('td', {}, r.value === null || r.value === undefined ? h('span', { class: 'muted' }, 'not checked: a vehicle has no value') : valueText(r.value)),
+          h('td', {}, r.applicable === false ? h('span', { class: 'muted' }, 'not applicable: no vehicle it is about')
+            : r.value === null || r.value === undefined ? h('span', { class: 'muted' }, 'not checked: a vehicle has no value') : valueText(r.value)),
           h('td', {}, r.set_by?.length ? r.set_by.map(name).join(', ') : h('span', { class: 'muted' }, '–')))))));
   }
 

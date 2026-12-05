@@ -1,0 +1,46 @@
+# Braking distance: the results of rule brakingDeceleration (docs/qa/README.md, "Rule tests").
+# Tracks are Turtle about <urn:track> (prefixes era:, lclc: and xsd: are declared by the loader);
+# train values use the units and keys of the planner's Vehicle.values: the mean braking
+# deceleration (m/s²), with the input maxSpeed (km/h). Distance: (v/3.6)²/2a.
+rule: brakingDeceleration
+cases:
+  - expect: pass
+    why: from 160 km/h at 1.0 m/s² the train needs 988 m
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
+    train: {"brakingDeceleration": 1.0}
+  - expect: fail
+    why: from 160 km/h at 0.8 m/s² the train needs 1235 m
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
+    train: {"brakingDeceleration": 0.8}
+  - expect: unknown
+    why: the track has no maximum braking distance
+    track: |
+      <urn:track> era:maximumPermittedSpeed 160 .
+    train: {"brakingDeceleration": 1.0}
+  - expect: not_checked
+    why: the train has no value
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
+    train: {}
+  - expect: pass
+    why: the train runs at most 100 km/h, so 482 m at 0.8 m/s²
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 .
+    train: {"brakingDeceleration": 0.8, "maxSpeed": 100}
+  - expect: unknown
+    why: the infrastructure manager publishes more braking requirements
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 ; era:maximumPermittedSpeed 160 ; era:hasAdditionalBrakingInformation true .
+    train: {"brakingDeceleration": 1.0}
+  - expect: unknown
+    why: neither the track nor the train gives a speed
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 .
+    train: {"brakingDeceleration": 1.0}
+  - expect: fail
+    why: without a line speed the train's 200 km/h counts, so 1543 m at 1.0 m/s²
+    track: |
+      <urn:track> era:maximumBrakingDistance 1000 .
+    train: {"brakingDeceleration": 1.0, "maxSpeed": 200}

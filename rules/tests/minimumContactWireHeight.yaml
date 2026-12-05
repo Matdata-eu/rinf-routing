@@ -23,18 +23,18 @@ cases:
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:minimumContactWireHeight 5.0 .
     train: {}
-  - expect: pass
-    why: a bi-mode train on a track stated as not electrified (rr:noneFrom)
+  - expect: not_applicable
+    why: a bi-mode train on a track stated as not electrified (no contact line)
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
-    train: {"minimumContactWireHeight": 4.8, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
-  - expect: unknown
-    why: an electric-only train on a track stated as not electrified
+    train: {"minimumContactWireHeight": 4.8, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+  - expect: not_applicable
+    why: an electric-only train on a track stated as not electrified (No contact line; the power supply rule fails)
     track: |
       <urn:track> era:contactLineSystem <urn:cls> . <urn:cls> era:energySupplySystem <http://data.europa.eu/949/concepts/contact-line-systems/40> .
-    train: {"minimumContactWireHeight": 4.8, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000"]}
+    train: {"minimumContactWireHeight": 4.8, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10"]}
   - expect: unknown
     why: a bi-mode train on a track without energy data
     track: |
       <urn:track> era:trackId "1" .
-    train: {"minimumContactWireHeight": 4.8, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/rinf/AC25000", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
+    train: {"minimumContactWireHeight": 4.8, "energySupplySystem": ["http://data.europa.eu/949/concepts/energy-supply-systems/AC10", "http://data.europa.eu/949/concepts/contact-line-systems/40"]}
