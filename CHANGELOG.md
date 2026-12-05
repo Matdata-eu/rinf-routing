@@ -5,6 +5,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Web: Enter in a place field right after typing, before the suggestions arrive, now waits for
+  them and takes the first match (or says there is none) instead of doing nothing.
 - Journeys: of two routes that pass the same points, the stricter tier's is kept, not the shorter.
   A looser tier often runs a few metres shorter through a station track the train cannot use, and
   the better route was dropped (Voss to Arna, electric: level E instead of B; #276).
