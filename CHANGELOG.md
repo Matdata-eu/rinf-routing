@@ -20,6 +20,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   since its load test left six of eight vCPU idle (#366).
 
 ### Fixed
+- Driver cover: stretches split at the operational points a leg passes (`Leg.stops`, with
+  km and sections of line), so drivers can change inside a merged segment (#385).
 - Acceptance: warm-ups go on new connections and staging sends six, so every planner worker's
   cache is warm before the timed request (#365).
 - Acceptance: on staging the time budget gates on the time measured on the server, not through

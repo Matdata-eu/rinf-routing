@@ -54,6 +54,7 @@ from ..models import (
     Place,
     PlaceRef,
     Plan,
+    Stop,
     Train,
 )
 from ..network import facilities, places, validity
@@ -106,6 +107,36 @@ def signature(route: Route) -> tuple[str, ...]:
             if not out or out[-1] != p:
                 out.append(p)
     return tuple(out)
+
+
+def stops(route: Route) -> list[Stop]:
+    """The points of ``signature`` with the km where the route passes each, and the elements run
+    over since the previous one (their sections of line are filled in later, #385). On an edge with
+    several points the last is at its end (a section of line), the others at its start."""
+    out: list[Stop] = []
+    run: list[str] = []
+
+    def close(p: str, km: float) -> None:
+        nonlocal run
+        if not out or out[-1].place != p:
+            stop = Stop(place=p, km=round(km, 3))
+            stop._elements = list(dict.fromkeys(run))
+            out.append(stop)
+            run = []
+
+    edges = route.edges
+    for i, e in enumerate(edges):
+        places = e.places
+        if len(places) > 1:  # the same order as signature()
+            ahead = next((x.places for x in edges[i + 1 :] if x.places), [])
+            places = sorted(places, key=lambda p: 0 if out and p == out[-1].place else 2 if p in ahead else 1)
+        at_end = places[-1:] if len(places) > 1 else []
+        for p in places[: len(places) - len(at_end)]:
+            close(p, e.from_km)
+        run.append(e.element)
+        for p in at_end:
+            close(p, e.to_km)
+    return out
 
 
 def distinct(found: dict[int, list[Route]]) -> list[Candidate]:
@@ -166,6 +197,7 @@ def place_segments(leg: Leg, route: Route) -> None:
         seg.to_place_label = route.labels.get(seg.to_place or "")
         seg.infrastructure_manager_label = route.labels.get(seg.infrastructure_manager or "")
     leg.places = list(signature(route))
+    leg.stops = stops(route)
 
 
 def _plan_id(keys: Sequence[str]) -> str:

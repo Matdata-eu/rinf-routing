@@ -130,6 +130,22 @@ def test_segments_carry_the_names_the_router_read():
     assert bare.from_place_label is None and bare.infrastructure_manager_label is None
 
 
+def test_legs_list_their_stops_with_km_and_the_sections_between():
+    """#385: a driver can change at any point the leg passes, so the plan gives each with its km
+    and the sections of line run over since the previous one."""
+    from rinf_routing.journeys import report
+
+    r = route("A", "G", "F")
+    p = search._plan(search.Candidate(r, search.signature(r), 1), {}, "t")
+    leg = p.legs[0]
+    assert [(s.place, s.km) for s in leg.stops] == [(OP + "A", 0.0), (OP + "G", 10.0), (OP + "F", 20.0)]
+    sol = {f"http://example.org/track-{a}-{b}": ([f"urn:sol:{a}{b}"], [f"L{a}{b}"]) for a, b in ("AG", "GF")}
+    report.fill_sections([leg], sol)
+    assert [s.sections for s in leg.stops] == [[], ["urn:sol:AG"], ["urn:sol:GF"]]
+    assert leg.segments[0].sections == ["urn:sol:AG", "urn:sol:GF"]  # one merged segment
+    assert "_elements" not in leg.model_dump_json()
+
+
 def _plan(level: Level, km: float, tier: int, shortest=False):
     r = route("A", "B", km=km, tier=tier)
     p = search._plan(search.Candidate(r, search.signature(r), tier, shortest), {}, "t")
