@@ -153,11 +153,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .layer-ctrl label { display: block; white-space: nowrap; cursor: pointer; }
 
 @media (max-width: 720px) {
-  .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  #panel { overflow-wrap: anywhere; }
   #panel { border-right: 0; border-bottom: 1px solid var(--border); max-height: 40vh; padding: 14px 16px; }
   .top { padding-top: 8px; }
   .screens { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; min-height: 44px; }
   .spacer { display: none; }
+}
+/* Short and narrow, as at 200 % zoom and more (WCAG 1.4.10): the page scrolls as a whole, the
+   panel at its full height and the map below it tall enough for its strip and legend. */
+@media (max-width: 720px) and (max-height: 560px) {
+  #app { height: auto; min-height: 100%; }
+  .body { grid-template-rows: auto auto; }
+  #panel { max-height: none; overflow: visible; }
+  #map { height: max(320px, 80vh); }
 }
 
 /* Plan screen */
@@ -210,7 +219,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pin-avoid { background: #fff; color: #b3261e; border: 3px solid #b3261e; font-size: 13px; }
 
 /* Plans screen */
-.plans { display: grid; gap: 12px; margin-top: 8px; }
+.plans { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 8px; }
 .plans h3 { margin: 4px 0 0; font-size: 16px; }
 .journey { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
 .note { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 13px; }

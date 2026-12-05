@@ -14,6 +14,11 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Web: accessibility checks (#195). axe checks every screen and the datasets dialog against WCAG
+  2.1 AA in light and dark, and two reflow checks cover 200 % and 400 % zoom. They run with the
+  browser tests in CI. On short, narrow screens (200 % zoom and more) the page now scrolls as a
+  whole instead of squeezing the map under the panel, and the Plans list no longer runs wider than
+  the screen.
 - Web: plan exports on Plan detail: a print view for A4 that saves to PDF from the browser (map,
   route by level, findings by segment, train, date and dataset versions, always light), a CSV
   of segments and findings, one row per finding, and the route as GeoJSON with the level per

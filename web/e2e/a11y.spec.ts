@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, isPlanner, META, mockPlanner, test } from './fixtures';
+import { expect, isPlanner, mockPlanner, test } from './fixtures';
 import DATASETS from '../src/api/fixtures/datasets-prod.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
 
@@ -87,4 +87,25 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
-void META;
+
+
+// Reflow (WCAG 1.4.10): at 400 % zoom (320 px wide) and 200 % (720 × 450) no screen scrolls
+// sideways; the screen list scrolls within its own bar.
+for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
+  test(`a11y reflow at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockPlanner(page);
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    for (const s of ['plan', 'trains']) {
+      await page.goto(`/#screen=${s}`);
+      await expect(page.locator('#screen-title')).toBeAttached();
+      expect(await wide(), s).toBeLessThanOrEqual(0);
+    }
+    await journey(page);
+    await expect(page.locator('.plan-card').first()).toBeVisible();
+    expect(await wide(), 'plans').toBeLessThanOrEqual(0);
+    await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
+    await expect(page.getByRole('tab', { name: /Findings/ })).toBeVisible();
+    expect(await wide(), 'detail').toBeLessThanOrEqual(0);
+  });
+}
