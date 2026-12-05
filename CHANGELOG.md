@@ -5,6 +5,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Fixed
+- Rules: four rules read the ERA vehicle property ERATV defines for them (rinf-atlas#157):
+  minimum wheel diameter `era:minInServiceWheelDiameter` (4.8.2), maximum deceleration
+  `era:maximumAverageDeceleration` (4.7.1), current limitation `era:hasCurrentLimitation`
+  (4.10.14). The braking distance no longer takes ERATV's peak deceleration as its mean
+  deceleration (`rr:meanBrakingDeceleration`, entered). Values a train already has keep their
+  keys. Network schema 10.
 - Fixtureland: passing values for the curve radius, temperature range, ETCS system compatibility,
   GSM-R voice and data, class B radio and automatic dropping device rules, so a plain track and a
   complete train reach level A again. New versioned track Quebec - Romeo with scenarios FX-22 and
