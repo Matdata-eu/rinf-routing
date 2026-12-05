@@ -1,11 +1,11 @@
 # 0017. Closed source, with the rules and vocabulary kept open
 
-- Status: Proposed (option A recommended; Mathias decides between A and B)
+- Status: Accepted (option A, Mathias, 2026-12-05)
 - Date: 2026-12-05
 - Supersedes: the open-source assumptions in `docs/PLAN.md`, ADR 0004 ("rules stay open") and
   ADR 0005 (rules as data), as far as publication is concerned. The technical content of those
   ADRs is unchanged.
-- Tracker: #420 (#421 licence, #422 CI, #361 demo, #81 w3id)
+- Tracker: #420 (#421 licence, #422 CI, #361 demo, #81 w3id, #440 public rules repository)
 
 ## Context
 Mathias decided on 2026-12-05 that RINF Routing becomes closed source. The repository goes
@@ -28,7 +28,7 @@ licence, so this decision protects new work only.
 ## Options
 
 ### A. Open rules, closed product (recommended)
-- A small **public** repository, `Matdata-eu/rinf-compat-rules` (name to be confirmed), holds
+- A small **public** repository, `Matdata-eu/rinf-routing-rules`, holds
   `rules.ttl`, `ontology/rr.ttl`, the rule test cases (`rules/cases/`), a README, and a
   licence for data (CC BY 4.0 suggested). It has its own tags.
 - RINF Routing (private) and RINF Atlas (public) both vendor a pinned tag of that repository,
@@ -56,7 +56,8 @@ licence, so this decision protects new work only.
   the closed rules anyway.
 
 ## Decision
-Proposed: option A, pending Mathias's answer to the PM.
+Option A. The public repository is `Matdata-eu/rinf-routing-rules` (#440), created by Mathias.
+Option B is rejected.
 
 ## Consequences (A)
 - New public repository with rules, vocabulary, cases and a data licence. rinf-routing's
