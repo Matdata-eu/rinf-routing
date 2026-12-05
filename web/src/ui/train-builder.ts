@@ -76,9 +76,14 @@ export function trainBuilder(): HTMLElement {
     if (v) values[SERVICE.key] = v; else delete values[SERVICE.key];
     current.values = values;
   }
-  /** Freight for a train with load groups and no service yet, said so beside the field. */
-  function guessService() {
-    if (current && !serviceOf(current) && !serviceGuessed && !serviceTouched && looksFreight(current)) { setService(SERVICE.freight); serviceGuessed = true; }
+  /** Freight for a new train with load groups and no service yet, said so beside the field. A
+   *  saved train is never guessed: its empty service may be a "Not said" the user chose. */
+  function guessService(): boolean {
+    if (!current || serviceOf(current) || serviceGuessed || serviceTouched || !looksFreight(current)) return false;
+    if (trains.some((x) => x.id === current!.id)) return false;
+    setService(SERVICE.freight);
+    serviceGuessed = true;
+    return true;
   }
 
   const vehicleOf = (id: string) => current?.vehicles.find((v) => v.id === id);
@@ -110,9 +115,8 @@ export function trainBuilder(): HTMLElement {
     current = t ? structuredClone(t) : null;
     serviceGuessed = false;
     serviceTouched = false;
-    guessService();
     derivePicked = null;
-    dirty = false;
+    dirty = guessService(); // a guess is a change: Save keeps it
     combined = null;
     note = '';
     draw();
@@ -317,10 +321,13 @@ export function trainBuilder(): HTMLElement {
 
   // ---------- whole-train values ----------
   function serviceField(): HTMLElement {
+    // The choices from /api/meta (rule service), else the two the planner knows (PR 319).
+    const fromMeta = lastMeta()?.rules.find((r) => r.key === SERVICE.key)?.vehicle?.[0]?.values;
+    const choices = fromMeta?.length ? fromMeta.map((v) => ({ iri: v.iri, label: v.label, data: true }))
+      : [{ iri: SERVICE.passenger, label: t('builder.servicePassenger'), data: false }, { iri: SERVICE.freight, label: t('builder.serviceFreight'), data: false }];
     const sel = h('select', { id: 'train-service', class: 'fld', 'aria-describedby': 'train-service-help' },
       h('option', { value: '' }, t('builder.serviceUnset')),
-      h('option', { value: SERVICE.passenger }, t('builder.servicePassenger')),
-      h('option', { value: SERVICE.freight }, t('builder.serviceFreight'))) as HTMLSelectElement;
+      ...choices.map((c) => h('option', { value: c.iri, ...(c.data ? { translate: 'no' } : {}) }, c.label))) as HTMLSelectElement;
     sel.value = serviceOf(current!);
     sel.addEventListener('change', () => { setService(sel.value); serviceGuessed = false; serviceTouched = true; changed(); });
     const guessed = serviceGuessed && serviceOf(current!) === SERVICE.freight;
