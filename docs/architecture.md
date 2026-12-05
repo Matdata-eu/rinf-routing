@@ -154,6 +154,19 @@ facilities with `rr:atOperationalPoint` (every version of the point) into the gr
 missing or broken file and an unmatched UOPID are warnings in the log and in the build report
 (`facilities.unmatched`), never a failed build. The acceptance stack points the variable at
 Fixtureland's own file.
+**Curated network data (#225).** What RINF lacks and a journey needs, curated from public
+sources: today the LHS broad-gauge line (line 65, 1520 mm, Hrubieszów LHS to Sławków Południowy
+LHS), which RINF PROD does not publish. The Turtle files of `RR_CURATED_PATH` (the image's
+`/app/data/curated`, else the checkout's `data/curated`) hold sections of line, their running
+tracks and operational points in RINF form, each with `rr:curated true` and a `dct:source`. The
+build (`network/curated.py`) turns them into section-of-line edges like the RINF ones, links
+each curated point with `rr:transferTo` to the RINF points with that UOPID (level `border`, cost
+0, both ways), and writes the triples, with the rules' implied values, into the default graph of
+`net-{env}` and into the graph `http://w3id.org/rinf-routing/graph/curated`. Never into `prod` or
+`uat`. The Reporter adds the finding "Not in RINF: curated from public sources" (unknown, so
+level B at best) on every curated track. Only public facts go in: route, gauge, electrification,
+lengths and positions; the rules answer unknown for the rest. When ERA publishes the data, the
+file is deleted.
 **IM operating languages (ADR 0016, #234).** `data/im-languages.ttl` (`RR_IM_LANGUAGES_PATH`)
 lists per country, or per IM where one differs, the languages a driver needs for safety
 communication: any one of them at CEFR B1 unless the entry says otherwise (Directive
