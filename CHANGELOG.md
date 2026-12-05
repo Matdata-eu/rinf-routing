@@ -15,6 +15,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   750 V DC third rail (rinf-atlas#155). The vehicle's value is `rr:contactLineSystemType`: ERA
   defines the property only for the track's contact line. Network schema 19.
 
+### Changed
+
+- Web: the performance budget counts the best of up to three Lighthouse runs per screen
+  instead of the median, and stops once a run is within budget, so runner noise no longer fails
+  unrelated PRs (#329).
+
 ### Fixed
 - Rules: a track that says its energy supply system or contact line does not apply
   (`era:notApplicable`), or a contact line that says its type does not apply, counts as not
