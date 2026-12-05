@@ -37,6 +37,10 @@ export function titles(plans: Plan[]): Map<string, string> {
   }));
 }
 
+/** A finding that is B because the track asks for a specific check, not for missing data
+ *  (mitigation specific_check, rinf-atlas#162, PR 322). */
+export const needsCheck = (f: Finding) => f.result === 'unknown' && !!f.mitigation?.includes('specific_check');
+
 /** The level one finding sets on its own (ADR 0004). */
 export function findingLevel(f: Finding): Level {
   if (f.result === 'fail') return f.category === 'operational' ? 'C' : f.derogable ? 'D' : 'E';
