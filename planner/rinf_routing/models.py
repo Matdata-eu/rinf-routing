@@ -813,12 +813,22 @@ class Environment(_Model):
     )
 
 
+class Limits(_Model):
+    """What this instance offers (#361): a demo sets less than the full service."""
+
+    max_handovers: int = Field(description="The most handovers a journey may ask for (options.max_handovers)")
+    compare_trains: int = Field(description="The most trains /api/journeys/compare takes")
+    drivers: bool = Field(description="Whether /api/drivers/cover answers")
+    exports: bool = Field(description="Whether the web app offers its downloads (plans, reports)")
+
+
 class Meta(_Model):
     version: str = Field(description="The planner's release version")
     api_version: str = Field(
         description="The version of this API's contract (docs/api.md, Stability): stable endpoints change "
         "only additively within a major version"
     )
+    limits: Limits | None = Field(None, description="What this instance offers (#361)")
     demo: bool = Field(default=False, description="A public demo instance on public RINF data (RR_DEMO, #411)")
     environments: list[Environment]
     rules: list[RuleInfo]

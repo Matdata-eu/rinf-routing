@@ -48,6 +48,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Deploy files for the public demo (#361, deploy/demo): planner and web from published
+  images next to RINF Atlas, on Atlas's TripleTrail with two more datasets (`net-prod`, `routing`)
+  and the timeout limits. The web image takes the client's address from a trusted reverse proxy
+  (`RR_NGINX_TRUSTED_PROXY`).
+- What an instance offers, as settings (#361): `RR_LIMIT_MAX_HANDOVERS`, `RR_LIMIT_COMPARE_TRAINS`,
+  `RR_DRIVERS` and `RR_EXPORTS`, listed in `/api/meta` under `limits`; past them, 403.
 - A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
   example diesel train and shows the result, and the electric one shows why a route can fail (#411).
 - Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on

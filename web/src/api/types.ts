@@ -479,11 +479,25 @@ export interface LevelCount {
   count: number;
 }
 
+/** What this instance offers (#361): a demo sets less than the full service. */
+export interface Limits {
+  /** The most handovers a journey may ask for (options.max_handovers) */
+  max_handovers: number;
+  /** The most trains /api/journeys/compare takes */
+  compare_trains: number;
+  /** Whether /api/drivers/cover answers */
+  drivers: boolean;
+  /** Whether the web app offers its downloads (plans, reports) */
+  exports: boolean;
+}
+
 export interface Meta {
   /** The planner's release version */
   version: string;
   /** The version of this API's contract (docs/api.md, Stability): stable endpoints change only additively within a major version */
   api_version: string;
+  /** What this instance offers (#361) */
+  limits?: Limits | null;
   /** A public demo instance on public RINF data (RR_DEMO, #411) */
   demo?: boolean;
   environments: Environment[];
