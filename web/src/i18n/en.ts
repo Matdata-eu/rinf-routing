@@ -37,6 +37,7 @@ export const en = {
   'screen.trains': 'Trains',
   'screen.drivers': 'Drivers',
   'screen.help': 'Help',
+  'screen.about': 'About',
 
   // Common words
   'common.tryAgain': 'Try again',
@@ -994,6 +995,41 @@ export const en = {
   // Screens loaded on demand (src/screens/index.ts)
   'app.screenFailed': 'This screen could not be loaded. The app may have been updated: reload the page.',
   'app.reload': 'Reload',
+
+  // About, the disclaimer and What's new (#338)
+  'about.title': 'About RINF Routing',
+  'about.what': 'RINF Routing finds routes for a train across European railways and says, for each, whether the train fits the tracks. It reads the EU register of railway infrastructure (RINF) and the train\'s own values, and explains every place where the two do not match or where data is missing.',
+  'about.who': 'It is made by {matdata}.',
+  'about.disclaimer': 'Disclaimer',
+  'about.data': 'Where the data comes from',
+  'about.data.rinf': '<b>RINF</b>, the EU register of railway infrastructure, as the infrastructure managers publish it through the European Union Agency for Railways (ERA): <b>PROD</b>, the published register, and <b>UAT</b>, ERA\'s acceptance data for testing.',
+  'about.data.eratv': '<b>ERATV</b>, ERA\'s register of authorised vehicle types, for vehicle values.',
+  'about.data.curated': 'Handover facilities and a few lines that are not in RINF, from public sources. The app marks them as curated, not from RINF.',
+  'about.data.loaded': 'Loaded now:',
+  'about.dataVersion': '{env}: data version {version}',
+  'about.dataVersionUnknown': '{env}: data version not known',
+  'about.appVersion': 'App version {version}',
+  'about.rules': '{n, plural, one {# rule} other {# rules}} checked',
+  'about.data.more': 'More in Help: {help}.',
+  'about.links': 'Links',
+  'about.links.atlas': '{link}: the map and search over every RINF element, by the same maker.',
+  'about.links.repo': '{link}: the code, the rules and the list of curated data with its sources.',
+  'about.links.repoName': 'The repository',
+  'about.links.privacy': '{link}: what this app keeps in your browser and what it sends.',
+  'about.licence': 'Licence: to be announced.',
+  'about.news': 'What\'s new',
+  'about.news.none': 'No changes listed yet.',
+  'about.news.unreleased': 'Since the last release',
+  'about.news.release': 'Version {version}, {day}',
+  'about.news.version': 'Version {version}',
+  'about.news.more': 'And {n} more in {link}.',
+  'about.news.changelog': 'the changelog',
+  'about.newsDot': '(new changes)',
+  'disclaimer.title': 'Before you start',
+  'disclaimer.1': 'Matdata does not manage the RINF data. The infrastructure managers publish it through the European Union Agency for Railways (ERA), and it may be incomplete, out of date or wrong.',
+  'disclaimer.2': 'The plans are an indication only. They have no legal value and <b>do not replace the route compatibility check</b> that a railway undertaking must carry out under the TSI Operation and traffic management (Implementing Regulation (EU) 2019/773) and Directive (EU) 2016/797, nor any authorisation or confirmation from an infrastructure manager.',
+  'disclaimer.3': 'RINF Routing is provided as it is, without any warranty. Matdata accepts no responsibility for the correctness or completeness of its results, nor any liability for decisions taken on the basis of them.',
+  'disclaimer.accept': 'I understand',
 } as const;
 
 export type MessageKey = keyof typeof en;

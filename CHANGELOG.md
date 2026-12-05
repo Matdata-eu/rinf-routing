@@ -5,6 +5,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 ## Unreleased
 
 ### Added
+- Web: an About page (what the app is, who makes it, data sources and the loaded data versions,
+  links, a licence placeholder) with What's new from CHANGELOG.md, and a dot on About after an
+  update. A disclaimer to acknowledge on the first visit says the plans do not replace an RU's
+  route compatibility check (#338).
 - Web: the train editor has a brake response time (s) for the whole train, used by the braking
   distance estimate; empty means the planner's 2 s (#315).
 - Rules: an axle load given without a mass per metre is called an estimate in the finding, and

@@ -191,6 +191,16 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, 'first-run guide, step 3');
     });
 
+    test('about and the disclaimer', async ({ page }) => {
+      await page.goto('/#screen=about');
+      await expect(page.locator('#about-news')).toBeVisible();
+      await check(page, 'about');
+      await page.evaluate(() => { localStorage.removeItem('rr.disclaimer'); sessionStorage.setItem('rr.disclaimerTest', '1'); });
+      await page.reload();
+      await expect(page.getByRole('dialog', { name: 'Before you start' })).toBeVisible();
+      await check(page, 'disclaimer');
+    });
+
     test('datasets dialog', async ({ page }) => {
       await page.goto('/');
       await page.getByRole('button', { name: 'data 2026-11-28' }).click();
@@ -208,7 +218,7 @@ for (const size of [{ width: 320, height: 256 }, { width: 720, height: 450 }]) {
     await page.setViewportSize(size);
     await mockPlanner(page);
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    for (const s of ['plan', 'trains', 'drivers', 'network', 'help']) {
+    for (const s of ['plan', 'trains', 'drivers', 'network', 'help', 'about']) {
       await page.goto(`/#screen=${s}`);
       await expect(page.locator('#screen-title')).toBeAttached();
       expect(await wide(), s).toBeLessThanOrEqual(0);
