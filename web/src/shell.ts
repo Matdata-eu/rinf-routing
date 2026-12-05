@@ -2,6 +2,7 @@
 // that shows the current screen, and the map. /api/meta drives the environment list.
 import { api, setEnv, type Environment, type Meta } from './api/client';
 import type { RRMap } from './map';
+import { afterMap } from './map/pending';
 import { SCREEN_DEFS } from './screens';
 import { openDatasets } from './ui/datasets';
 import { setTheme, themePref, type ThemePref } from './state/theme';
@@ -18,6 +19,14 @@ import { rich, t, translated } from './i18n';
 
 /** The help section for each screen, for the "?" at the top (#257). */
 const HELP_FOR: Partial<Record<Screen, string>> = { plan: 'search', plans: 'levels', detail: 'levels', compare: 'levels', network: 'levels', trains: 'data', drivers: 'drivers' };
+/** Help and About open as dialogs over the screen in the panel, from icons at the top right, as in
+ *  RINF Atlas; their links (`#screen=help&topic=…`) still work. */
+const MODAL: Screen[] = ['help', 'about'];
+/** Screens that need the room: they take the whole width, and the map is hidden. */
+const WIDE: Screen[] = ['trains', 'drivers'];
+
+const HELP_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.1 6.2a1.95 1.95 0 1 1 2.7 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r="1" fill="currentColor"/></svg>';
+const ABOUT_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/></svg>';
 
 export function envLabel(e: Environment): string {
   return e.data_version ? t('app.envLabel', { env: e.label, version: e.data_version }) : t('app.envLabelUnknown', { env: e.label });
@@ -53,13 +62,8 @@ const demoSeen = () => { try { return localStorage.getItem(DEMO_KEY) === '1'; } 
 
 export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => Promise<Meta> = api.meta) {
   const nav = h('nav', { class: 'screens', 'aria-label': t('app.screens') });
-  const links = SCREEN_DEFS.filter((s) => !s.navAs).map((s) => {
+  const links = SCREEN_DEFS.filter((s) => !s.navAs && !MODAL.includes(s.id)).map((s) => {
     const a = h('a', { href: `#screen=${s.id}`, 'data-screen': s.id }, t(`screen.${s.id}`));
-    // What's new (#338): a dot on About after an update, until About is opened.
-    if (s.id === 'about' && store.get().screen !== 'about' && hasNews()) {
-      a.classList.add('has-news');
-      a.append(h('span', { class: 'news-dot', 'aria-hidden': 'true' }), h('span', { class: 'sr-only news-sr' }, t('about.newsDot')));
-    }
     a.addEventListener('click', (ev) => {
       ev.preventDefault();
       store.set({ screen: s.id });
@@ -91,17 +95,26 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   const demoNotice = h('section', { class: 'demo-notice', 'aria-labelledby': 'demo-title', hidden: true });
 
   const banner = h('div', { id: 'banner', role: 'alert', hidden: true });
-  // "?": help about the screen in view (#257).
-  const helpButton = h('a', { class: 'help-link top-help', href: '#screen=help' }, '?');
+  // Help, about the screen in view (#257), and About: icons at the top right that open dialogs.
+  const helpButton = h('button', { type: 'button', class: 'theme-btn top-help', 'aria-haspopup': 'dialog' });
+  helpButton.innerHTML = HELP_ICON; // fixed markup from this file, no user text
+  let under: Screen | null = null; // the screen in the panel, under a dialog
   const setHelp = () => {
-    const topic = HELP_FOR[store.get().screen] ?? '';
-    helpButton.setAttribute('href', `#screen=help${topic ? `&topic=${topic}` : ''}`);
+    const topic = HELP_FOR[under ?? store.get().screen] ?? '';
     helpButton.setAttribute('aria-label', topic ? t('app.helpAbout', { topic: helpTitle(topic) }) : t('app.help'));
     helpButton.title = helpButton.getAttribute('aria-label')!;
-    helpButton.hidden = store.get().screen === 'help';
   };
-  helpButton.addEventListener('click', (ev) => { ev.preventDefault(); store.set({ screen: 'help', topic: HELP_FOR[store.get().screen] ?? '' }); });
+  helpButton.addEventListener('click', () => store.set({ screen: 'help', topic: HELP_FOR[under ?? store.get().screen] ?? '' }));
   setHelp();
+  const aboutButton = h('button', { type: 'button', class: 'theme-btn top-about', 'aria-haspopup': 'dialog', title: t('screen.about') });
+  aboutButton.innerHTML = ABOUT_ICON; // fixed markup from this file, no user text
+  aboutButton.append(h('span', { class: 'sr-only' }, t('screen.about')));
+  // What's new (#338): a dot on About after an update, until About is opened.
+  if (store.get().screen !== 'about' && hasNews()) {
+    aboutButton.classList.add('has-news');
+    aboutButton.append(h('span', { class: 'news-dot', 'aria-hidden': 'true' }), h('span', { class: 'sr-only news-sr' }, t('about.newsDot')));
+  }
+  aboutButton.addEventListener('click', () => store.set({ screen: 'about' }));
   // Offline (#258): said once at the top, and gone when the connection is back.
   const offlineBanner = h('div', { class: 'offline-banner', role: 'status', hidden: navigator.onLine });
   offlineBanner.textContent = t('app.offline');
@@ -109,6 +122,20 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
   addEventListener('online', () => { offlineBanner.hidden = true; if (!envs.length) init(); });
   const panel = h('aside', { id: 'panel', 'aria-label': t('app.screen') });
   const mapEl = h('main', { id: 'map', 'aria-label': t('app.map') });
+  const body = h('div', { class: 'body' }, panel, mapEl);
+
+  // The dialog Help and About show in. Closing it (×, Escape, a click beside it) goes back to the
+  // screen underneath, which stays as it was.
+  const dlgBody = h('div', { class: 'screen-dialog-body' });
+  const dlgClose = h('button', { type: 'button', class: 'icon-btn dlg-close', 'aria-label': t('ds.close'), title: t('ds.close') }, '×');
+  const dlg = h('dialog', { class: 'datasets-dialog screen-dialog', 'aria-labelledby': 'dialog-title' }, dlgClose, dlgBody) as HTMLDialogElement;
+  dlgClose.addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { if (MODAL.includes(store.get().screen)) store.set({ screen: under ?? 'plan' }); });
+  // The screens title themselves #screen-title; in the dialog that id belongs to the panel's screen.
+  // Renamed right after a render, and again when a screen that loads later fills in its content.
+  const retitle = () => { const x = dlgBody.querySelector('#screen-title'); if (x) x.id = 'dialog-title'; };
+  new MutationObserver(retitle).observe(dlgBody, { childList: true, subtree: true });
 
   // The skip link moves focus without touching the address: the hash holds the link state.
   const skip = h('a', { class: 'skip', href: '#panel' }, t('app.skip'));
@@ -119,13 +146,14 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
 
   root.replaceChildren(
     skip,
-    h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox, translated().length > 1 ? languagePicker() : null, helpButton, themeButton()),
+    h('header', { class: 'top' }, brand(), nav, h('div', { class: 'spacer' }), envBox, translated().length > 1 ? languagePicker() : null, themeButton(), helpButton, aboutButton),
     uatNotice,
     dataNotice,
     offlineBanner,
     banner,
-    h('div', { class: 'body' }, panel, mapEl),
+    body,
     demoNotice,
+    dlg,
   );
 
   let cleanup: void | (() => void);
@@ -140,10 +168,29 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
       return;
     }
     showing++;
+    if (MODAL.includes(screen)) {
+      if (under === null) renderPanel('plan');
+      openDialog(screen);
+      return;
+    }
+    // Decided from what the dialog showed: when Escape closed it, it is no longer open by now.
+    const back = dlgScreen !== null && screen === under;
+    closeDialog();
+    // Back from a dialog to the screen underneath: it is still there, as it was.
+    if (!back) renderPanel(screen);
+  }
+
+  function renderPanel(screen: Screen) {
     const def = SCREEN_DEFS.find((s) => s.id === screen)!;
     for (const a of links) {
       if (a.dataset.screen === (def.navAs ?? screen)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
+    }
+    const wide = WIDE.includes(screen);
+    if (body.classList.contains('wide') !== wide) {
+      body.classList.toggle('wide', wide);
+      // The map was hidden: it draws again at its size.
+      if (!wide && map) afterMap(map, (m) => m.resize());
     }
     // A screen opened from inside the panel (Find routes, a plan, Back) replaces what had focus:
     // focus then goes to the new screen's title, as the top bar's links do (#395, WCAG 2.4.3).
@@ -151,8 +198,29 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const moveFocus = shown && (!active || active === document.body || panel.contains(active));
     if (typeof cleanup === 'function') cleanup();
     cleanup = def.render(panel, { store, map: map! });
+    under = screen;
+    setHelp();
     shown = true;
     if (moveFocus) document.getElementById('screen-title')?.focus();
+  }
+
+  let dlgCleanup: void | (() => void);
+  let dlgScreen: Screen | null = null;
+  function openDialog(screen: Screen) {
+    if (dlgScreen !== screen) {
+      if (typeof dlgCleanup === 'function') dlgCleanup();
+      dlgCleanup = SCREEN_DEFS.find((s) => s.id === screen)!.render(dlgBody, { store, map: map! });
+      retitle();
+      dlgScreen = screen;
+      dlgBody.scrollTop = 0;
+    }
+    if (!dlg.open) dlg.showModal();
+  }
+  function closeDialog() {
+    if (typeof dlgCleanup === 'function') dlgCleanup();
+    dlgCleanup = undefined;
+    dlgScreen = null;
+    if (dlg.open) dlg.close();
   }
 
   let envs: Environment[] = [];
@@ -260,7 +328,6 @@ export function mountShell(root: HTMLElement, store: LinkStore, loadMeta: () => 
     const journey = JOURNEY_KEYS.some((k) => s[k] !== prev[k]) && ['plan', 'plans', 'detail'].includes(s.screen);
     if (s.screen !== prev.screen || (s.screen === 'detail' && s.plan !== prev.plan) || journey) showScreen();
     if (s.env !== prev.env) applyEnv();
-    if (s.screen !== prev.screen) setHelp();
   });
   let map: RRMap | undefined;
   return {

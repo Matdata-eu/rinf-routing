@@ -105,6 +105,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- Help and About open as dialogs over the screen, from icons at the top right, as in RINF Atlas;
+  they are no longer in the screen navigation. Their links still work.
+- Trains and Drivers use the whole width of the window, with the map hidden.
+- The map's TripleTrail credit links to https://tripletrail.eu.
 - RINF Routing is proprietary (#421, #420): LICENSE replaces MIT with an all-rights-reserved notice,
   the package metadata and the OpenAPI document say so, and CONTRIBUTING.md takes no outside
   contributions. Each image carries `THIRD_PARTY_LICENSES.txt` with the licences of the

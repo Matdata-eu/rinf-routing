@@ -94,7 +94,7 @@ export function createMap(container: HTMLElement): RRMap {
           tiles: [NO_TILES],
           minzoom: 0,
           maxzoom: 14,
-          attribution: esc(t('map.attrRinf', { era: LINK, tt: LINK2 })).replace(LINK, '<a href="https://www.era.europa.eu/">ERA</a>').replace(LINK2, '<a href="https://github.com/Matdata-eu/tripletrail">TripleTrail</a>'),
+          attribution: esc(t('map.attrRinf', { era: LINK, tt: LINK2 })).replace(LINK, '<a href="https://www.era.europa.eu/">ERA</a>').replace(LINK2, '<a href="https://tripletrail.eu">TripleTrail</a>'),
         },
         facilities: facilitySource,
       },
