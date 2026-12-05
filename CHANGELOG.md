@@ -55,6 +55,8 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   screen.
 
 ### Fixed
+- Network: a deploy that changes what the network build writes rebuilds the network at the next
+  refresh, also when the RINF data did not change (`SCHEMA_VERSION`, #171).
 - Journeys: segments name their operational points and infrastructure manager
   (`from_place_label`, `to_place_label`, `infrastructure_manager_label`), and finding sentences
   name the vehicles by label; `set_by` keeps the ids (#153).
