@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 
-from . import __version__, datasets, drivers, eratv
+from . import __version__, datasets, drivers, eratv, ops
 from .config import get_settings
 from .engine.snapper import NetworkSnapper
 from .engine.stopgap.diagnoser import StopgapDiagnoser
@@ -38,11 +40,14 @@ from .models import (
     NetworkEdgeRequest,
     NetworkLevels,
     NetworkLevelsRequest,
+    NetworkReady,
     Place,
+    Ready,
     Train,
 )
 from .network import facilities, places, rule_data, sync, validity, view
-from .network.queries import net_dataset
+from .network.build import SCHEMA_VERSION
+from .network.queries import HYBRID, RR, net_dataset, network_graph
 from .rules import load_rules
 from .train import TrainError, combine
 from .tripletrail import TripleTrail, TripleTrailError
@@ -51,7 +56,9 @@ from .tripletrail import TripleTrail, TripleTrailError
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    ops.configure_logging(settings.log_format, settings.log_level)
     app.state.settings = settings
+    app.state.networks_read = 0.0  # when /metrics last read the network builds (time.monotonic)
     app.state.tt = TripleTrail(settings)
     app.state.engine = None  # snapper, router and reporter, made on the first journey request
     watcher = lock = None
@@ -85,6 +92,76 @@ app = FastAPI(
     docs_url="/api/docs",
 )
 app.include_router(eratv.router)
+app.middleware("http")(ops.access_middleware)
+
+
+@app.get("/healthz", tags=["operations"])
+async def healthz() -> dict[str, str]:
+    """Liveness (#288): the process answers. TripleTrail is not asked; see /readyz."""
+    return {"status": "ok", "version": __version__}
+
+
+async def _networks() -> list[NetworkReady]:
+    """Each environment's network build, read from the routing dataset; sets the network gauges."""
+    s = app.state.settings
+    out = []
+    for env in s.environments:
+        rows = await app.state.tt.select(
+            s.app_dataset,
+            f"""SELECT ?v ?s ?at ?report WHERE {{ GRAPH <{network_graph(env)}> {{ <{HYBRID}> <{RR}dataVersion> ?v
+  OPTIONAL {{ <{HYBRID}> <{RR}schemaVersion> ?s }} OPTIONAL {{ <{HYBRID}> <{RR}builtAt> ?at }}
+  OPTIONAL {{ <{HYBRID}> <{RR}buildReport> ?report }} }} }}""",
+        )
+        if not rows:
+            out.append(NetworkReady(env=env, built=False))
+            continue
+        r = rows[0]
+        try:
+            seconds = json.loads(r["report"]).get("seconds") if r.get("report") else None
+        except ValueError:
+            seconds = None
+        schema = int(r["s"]) if (r.get("s") or "").isdigit() else None
+        ops.observe_network(env, seconds, r.get("at"))
+        out.append(
+            NetworkReady(
+                env=env,
+                built=True,
+                data_version=r["v"],
+                schema_version=schema,
+                current_schema=schema == SCHEMA_VERSION,
+                built_at=r.get("at"),
+                build_seconds=seconds,
+            )
+        )
+    return out
+
+
+@app.get("/readyz", response_model=Ready, tags=["operations"], responses={503: {"model": Ready}})
+async def readyz(response: Response) -> Ready:
+    """Readiness (#288): TripleTrail answers and every environment has a routing network, with
+    the versions it was built from. 503 when not ready."""
+    ok = await app.state.tt.healthy()
+    networks: list[NetworkReady] = []
+    if ok:
+        try:
+            networks = await _networks()
+        except (TripleTrailError, httpx.HTTPError):
+            ok = False
+    ready = ok and all(n.built for n in networks)
+    if not ready:
+        response.status_code = 503
+    return Ready(status="ready" if ready else "not_ready", version=__version__, tripletrail=ok, networks=networks)
+
+
+@app.get("/metrics", tags=["operations"], include_in_schema=False)
+async def metrics() -> Response:
+    """Prometheus metrics (#288, docs/operations.md). The network gauges are refreshed from
+    TripleTrail at most once a minute."""
+    if time.monotonic() - getattr(app.state, "networks_read", 0.0) > 60:
+        app.state.networks_read = time.monotonic()
+        with contextlib.suppress(TripleTrailError, httpx.HTTPError):
+            await _networks()
+    return ops.metrics_response()
 
 
 @app.get("/api/health", response_model=Health)
@@ -169,6 +246,7 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
     (docs/api.md, ADR 0014)."""
     try:
         resp = await search.search(req, *_engine(), staging=_staging())
+        ops.observe_search(resp.timings_ms)
         stops = [p for plan in resp.plans for leg in plan.legs for p in leg.places]
         found = [f for plan in resp.plans for leg in plan.legs for seg in leg.segments for f in seg.findings]
         tt = app.state.tt

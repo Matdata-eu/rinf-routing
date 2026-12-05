@@ -56,6 +56,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   them; JSON files and stored trains are mapped by the web.
 
 ### Added
+- Operations (#288, docs/operations.md): `/healthz` (liveness), `/readyz` (TripleTrail and each
+  environment's network, with its versions; 503 when not ready) and Prometheus `/metrics`
+  (requests and latency per route, search stages including the Reporter, TripleTrail request
+  time, network build time and age), summed over both uvicorn workers. Logs are JSON lines with a
+  request id (`X-Request-ID`, `RR_LOG_FORMAT`, `RR_LOG_LEVEL`); access lines name the route
+  template, never the path, query or body, and a test checks that no train or vehicle field is
+  logged or used as a metric label.
 - Journeys: at most `RR_MAX_TRAINS_FULL_SEARCH` trains (default 3) get their own full tiered
   search; further trains are reported along the main train's candidate routes, and the response
   names them in `trains_not_searched`. A request with more than 8 trains is refused with a 422

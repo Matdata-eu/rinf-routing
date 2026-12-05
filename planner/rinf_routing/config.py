@@ -29,6 +29,9 @@ class Settings:
     curated_path: str = field(default_factory=lambda: _env("RR_CURATED_PATH", "/app/data/curated"))
     # Operating languages of the IMs (ADR 0016, #234), for the driver cover.
     im_languages_path: str = field(default_factory=lambda: _env("RR_IM_LANGUAGES_PATH", "/app/data/im-languages.ttl"))
+    # Logs (#288): "json" (one object per line, with a request id) or "text"; and the level.
+    log_format: str = field(default_factory=lambda: _env("RR_LOG_FORMAT", "json"))
+    log_level: str = field(default_factory=lambda: _env("RR_LOG_LEVEL", "INFO"))
     # Seconds between checks for a data sync that needs a network rebuild; 0 turns the watcher off.
     network_watch_s: float = field(default_factory=lambda: float(_env("RR_NETWORK_WATCH_S", "300")))
     network_lock_path: str = field(default_factory=lambda: _env("RR_NETWORK_LOCK", "/tmp/rinf-routing-network.lock"))

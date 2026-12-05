@@ -2340,6 +2340,77 @@
     "title": "NetworkLevelsRequest",
     "type": "object"
    },
+   "NetworkReady": {
+    "additionalProperties": false,
+    "properties": {
+     "build_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Build Seconds"
+     },
+     "built": {
+      "description": "A routing network is built for this environment",
+      "title": "Built",
+      "type": "boolean"
+     },
+     "built_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Built At"
+     },
+     "current_schema": {
+      "default": false,
+      "description": "Built by this planner's SCHEMA_VERSION; else a rebuild is due",
+      "title": "Current Schema",
+      "type": "boolean"
+     },
+     "data_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Version"
+     },
+     "env": {
+      "title": "Env",
+      "type": "string"
+     },
+     "schema_version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The build's SCHEMA_VERSION",
+      "title": "Schema Version"
+     }
+    },
+    "required": [
+     "env",
+     "built"
+    ],
+    "title": "NetworkReady",
+    "type": "object"
+   },
    "ParamValue": {
     "additionalProperties": false,
     "description": "One value a vehicle parameter can take (a concept of the ERA code list).",
@@ -2618,6 +2689,42 @@
      "legs"
     ],
     "title": "Plan",
+    "type": "object"
+   },
+   "Ready": {
+    "additionalProperties": false,
+    "description": "GET /readyz (#288): ready when TripleTrail answers and every environment has a network.",
+    "properties": {
+     "networks": {
+      "items": {
+       "$ref": "#/components/schemas/NetworkReady"
+      },
+      "title": "Networks",
+      "type": "array"
+     },
+     "status": {
+      "enum": [
+       "ready",
+       "not_ready"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "tripletrail": {
+      "title": "Tripletrail",
+      "type": "boolean"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "version",
+     "tripletrail"
+    ],
+    "title": "Ready",
     "type": "object"
    },
    "RouteKnowledge": {
@@ -4386,6 +4493,64 @@
      }
     },
     "summary": "Trains Combine"
+   }
+  },
+  "/healthz": {
+   "get": {
+    "description": "Liveness (#288): the process answers. TripleTrail is not asked; see /readyz.",
+    "operationId": "healthz_healthz_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Healthz Healthz Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Healthz",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/readyz": {
+   "get": {
+    "description": "Readiness (#288): TripleTrail answers and every environment has a routing network, with\nthe versions it was built from. 503 when not ready.",
+    "operationId": "readyz_readyz_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ready"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ready"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Readyz",
+    "tags": [
+     "operations"
+    ]
    }
   }
  }

@@ -704,6 +704,25 @@ class Health(_Model):
     tripletrail: bool
 
 
+class NetworkReady(_Model):
+    env: str
+    built: bool = Field(description="A routing network is built for this environment")
+    data_version: str | None = None
+    schema_version: int | None = Field(None, description="The build's SCHEMA_VERSION")
+    current_schema: bool = Field(False, description="Built by this planner's SCHEMA_VERSION; else a rebuild is due")
+    built_at: str | None = None
+    build_seconds: float | None = None
+
+
+class Ready(_Model):
+    """GET /readyz (#288): ready when TripleTrail answers and every environment has a network."""
+
+    status: Literal["ready", "not_ready"]
+    version: str
+    tripletrail: bool
+    networks: list[NetworkReady] = Field(default_factory=list)
+
+
 # --- Drivers (ADR 0016) -----------------------------------------------------------------
 # Personal data: browser only, sent for one analysis, never stored, logged or linked.
 
