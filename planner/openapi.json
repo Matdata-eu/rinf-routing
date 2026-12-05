@@ -84,6 +84,32 @@
     "title": "CombinedValue",
     "type": "object"
    },
+   "ConstraintCost": {
+    "additionalProperties": false,
+    "description": "What the via and avoid places cost a plan (#155): the best route without them.",
+    "properties": {
+     "length_km": {
+      "description": "Its length",
+      "title": "Length Km",
+      "type": "number"
+     },
+     "level": {
+      "$ref": "#/components/schemas/Level",
+      "description": "Level of the best route without via and avoid places"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "length_km",
+     "message"
+    ],
+    "title": "ConstraintCost",
+    "type": "object"
+   },
    "Cut": {
     "additionalProperties": false,
     "description": "One rule cutting the network at one or more places.",
@@ -482,7 +508,9 @@
     "enum": [
      "connected",
      "not-connected",
-     "cut-by-rule"
+     "cut-by-rule",
+     "cut-by-avoid",
+     "cut-by-via"
     ],
     "title": "DiagnosisKind",
     "type": "string"
@@ -1476,6 +1504,17 @@
    "Plan": {
     "additionalProperties": false,
     "properties": {
+     "constraint_cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ConstraintCost"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Set when the request's via or avoid places make this plan worse than the best without them"
+     },
      "countries": {
       "items": {
        "type": "string"

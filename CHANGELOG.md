@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   instead of a pass or unknown; they stay unknown where the data is missing (#142).
 
 ### Added
+- Via and avoid places on `POST /api/journeys` (#155): every tier routes through the via points
+  and away from avoided points, sections of line, lines or tracks; a plan worse than the best
+  route without them says so (`constraint_cost`), and diagnose answers `cut-by-avoid` or
+  `cut-by-via` when they are what leaves no route.
 - Web: strip along the route under the map on Plan detail: the plan's segments to scale,
   coloured by level with the route outline, places and countries; pointing at or focusing a
   segment marks it on the map and shows its findings, what changes there and what would help
