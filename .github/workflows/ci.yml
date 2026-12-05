@@ -84,6 +84,7 @@ jobs:
           docker run --rm -v "$PWD/deploy/monitoring:/m" -w /m --entrypoint promtool prom/prometheus:v3.5.0 test rules rules.test.yml
       - run: python3 -m py_compile deploy/monitoring/probe.py
 
+  web:
     name: Web (typecheck + build)
     runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     # One at a time on the self-hosted runner (#422, docs/operations.md, CI runners); no limit
