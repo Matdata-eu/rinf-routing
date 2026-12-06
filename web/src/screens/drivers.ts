@@ -6,6 +6,7 @@ import { lastMeta, whenMeta, type Place } from '../api/client';
 import { placeName } from '../api/places';
 import { cleanDriver, driversJson, LEVELS, newDriverId, parseDrivers, savedDrivers, saveDrivers, type LanguageLevel, type RouteKnowledge, type SavedDriver, type SystemCompetence, type LanguageSkill, type VehicleCompetence } from '../state/drivers';
 import { savedVehicles } from '../state/storage';
+import { driversOn, noteDrivers } from '../state/limits';
 import { h } from '../ui/dom';
 import { placeField, type PlaceValue } from '../ui/place-field';
 import type { ScreenDef } from './index';
@@ -51,6 +52,7 @@ export const driversScreen: ScreenDef = {
     const status = h('div', { class: 'drv-status', role: 'status' });
     const body = h('div', { class: 'drivers' });
     panel.replaceChildren(heading, intro, status, body);
+    whenMeta().then(() => { if (alive && !driversOn()) intro.after(noteDrivers()); });
     const say = (text: string, ...extra: Node[]) => status.replaceChildren(text, ...extra);
 
     let pool = '';

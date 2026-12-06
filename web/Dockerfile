@@ -22,7 +22,7 @@ RUN apk upgrade --no-cache
 # A template: the image's entrypoint fills in ${RR_NGINX_*} at start (docs/operations.md, Limits).
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY security-headers.conf security-headers-tt.conf /etc/nginx/snippets/
-ENV RR_NGINX_API_RATE=5 RR_NGINX_TILE_RATE=50
+ENV RR_NGINX_API_RATE=5 RR_NGINX_TILE_RATE=50 RR_NGINX_TRUSTED_PROXY=127.0.0.1/32
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s \
   CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
 COPY --from=build /app/dist /usr/share/nginx/html

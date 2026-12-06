@@ -2442,6 +2442,40 @@
     "title": "LevelCount",
     "type": "object"
    },
+   "Limits": {
+    "additionalProperties": false,
+    "description": "What this instance offers (#361): a demo sets less than the full service.",
+    "properties": {
+     "compare_trains": {
+      "description": "The most trains /api/journeys/compare takes",
+      "title": "Compare Trains",
+      "type": "integer"
+     },
+     "drivers": {
+      "description": "Whether /api/drivers/cover answers",
+      "title": "Drivers",
+      "type": "boolean"
+     },
+     "exports": {
+      "description": "Whether the web app offers its downloads (plans, reports)",
+      "title": "Exports",
+      "type": "boolean"
+     },
+     "max_handovers": {
+      "description": "The most handovers a journey may ask for (options.max_handovers)",
+      "title": "Max Handovers",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "max_handovers",
+     "compare_trains",
+     "drivers",
+     "exports"
+    ],
+    "title": "Limits",
+    "type": "object"
+   },
    "Meta": {
     "additionalProperties": false,
     "properties": {
@@ -2470,6 +2504,17 @@
       },
       "title": "Inputs",
       "type": "array"
+     },
+     "limits": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Limits"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What this instance offers (#361)"
      },
      "rules": {
       "items": {

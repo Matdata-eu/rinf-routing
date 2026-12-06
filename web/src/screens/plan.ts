@@ -1,6 +1,7 @@
 // Plan: where from, where to, with what (UI mockups, Main screen). Builds a JourneyRequest; the
 // Plans screen (#30) runs it. Places come from fixtures until /api/places exists. The journey
 // goes into the link (state/journey-link.ts), so a link opens it again, also in another browser.
+import { maxHandovers } from '../state/limits';
 import { addMarker } from '../map/no-map';
 import { afterMap } from '../map/pending';
 import type * as maplibregl from 'maplibre-gl';
@@ -102,7 +103,7 @@ export const missingTrain = (s: LinkState) => hasJourney(s) && !linkTrain(s);
 
 /** The handover options as the planner reads them; left out when they are the defaults. */
 function stagedOptions(st: Staged): JourneyOptions {
-  const o: JourneyOptions = { allow_traction_change: st.allow_traction_change, allow_transloading: st.allow_transloading, handover_at_stations: st.handover_at_stations, max_handovers: st.max_handovers };
+  const o: JourneyOptions = { allow_traction_change: st.allow_traction_change, allow_transloading: st.allow_transloading, handover_at_stations: st.handover_at_stations, max_handovers: Math.min(st.max_handovers, maxHandovers()) };
   return handoverItem(o) ? o : {};
 }
 

@@ -41,6 +41,7 @@ from .models import (
     Health,
     JourneyRequest,
     JourneyResponse,
+    Limits,
     Meta,
     NetworkEdge,
     NetworkEdgeRequest,
@@ -340,6 +341,12 @@ async def meta(request: Request, response: Response) -> Meta | Response:
         ],
         rules=builder.rule_infos(),
         inputs=builder.input_infos(),
+        limits=Limits(
+            max_handovers=s.limit_max_handovers,
+            compare_trains=s.limit_compare_trains,
+            drivers=s.drivers_enabled,
+            exports=s.exports_enabled,
+        ),
     )
     tag = etag(out)
     if request.headers.get("if-none-match") == tag:
@@ -437,6 +444,7 @@ async def _rewarm() -> None:
 async def journeys(req: JourneyRequest) -> JourneyResponse:
     """Ranked plans from origin to destination, best first, the shortest route always included
     (docs/api.md, ADR 0014)."""
+    _within_limits(req)
     try:
         resp = await search.search(req, *_engine(), staging=_staging(), changes=search.Changes(app.state.tt))
         ops.observe_search(resp.timings_ms)
@@ -466,6 +474,10 @@ async def journeys(req: JourneyRequest) -> JourneyResponse:
 async def journeys_compare(req: CompareRequest) -> CompareResponse:
     """One journey for up to five trains: each train's best plan and level, and the rules whose
     result differs between them (docs/api.md, #160)."""
+    _within_limits(req)
+    s = app.state.settings
+    if len(req.trains) > s.limit_compare_trains:
+        raise HTTPException(status_code=403, detail=f"This instance compares at most {s.limit_compare_trains} trains")
     try:
         return await compare.compare(req, *_engine())
     except places.NotSnappable as e:
@@ -478,6 +490,13 @@ async def journeys_compare(req: CompareRequest) -> CompareResponse:
         raise HTTPException(status_code=422, detail=f"bad train: {e}") from e
     except httpx.TransportError as e:
         raise _tripletrail_down() from e
+
+
+def _within_limits(req: JourneyRequest) -> None:
+    """403 for a journey past what this instance offers (#361, RR_LIMIT_*; /api/meta lists them)."""
+    most = app.state.settings.limit_max_handovers
+    if req.options.max_handovers > most:
+        raise HTTPException(status_code=403, detail=f"This instance plans journeys with at most {most} handovers")
 
 
 def _staging() -> search.Staging:
@@ -511,6 +530,7 @@ def _diagnoser() -> tuple[NetworkSnapper, StopgapDiagnoser]:
 async def journeys_diagnose(req: JourneyRequest) -> Diagnosis:
     """Where and why the network is cut for the main train, at the search tier the options
     accept (docs/api.md). Stopgap until tripletrail#945."""
+    _within_limits(req)
     try:
         return await search.diagnose(req, *_diagnoser(), app.state.tt)
     except places.NotSnappable as e:
@@ -624,7 +644,14 @@ async def list_facilities(env: str = "prod") -> list[Facility]:
         raise HTTPException(status_code=502, detail=f"TripleTrail: {e}") from e
 
 
-@app.post("/api/drivers/cover", response_model=CoverResponse, dependencies=[HEAVY])
+def _drivers_offered() -> None:
+    """403 where this instance does not offer the driver analysis (#361, RR_DRIVERS=0), before the
+    body is read, so that no driver data is even parsed."""
+    if not app.state.settings.drivers_enabled:
+        raise HTTPException(status_code=403, detail="This instance does not offer the driver analysis")
+
+
+@app.post("/api/drivers/cover", response_model=CoverResponse, dependencies=[Depends(_drivers_offered), HEAVY])
 async def drivers_cover(req: CoverRequest) -> CoverResponse:
     """Which drivers can take which part of a plan (ADR 0016, #233). Driver records are personal
     data: the body is never logged, stored or cached, and no error names a driver."""

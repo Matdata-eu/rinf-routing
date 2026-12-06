@@ -14,6 +14,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   differs from the pin (#440).
 
 ### Added
+- Web follows the instance limits in `/api/meta` (#361): handovers and compared trains stop at
+  the limit, and driver analysis, printing and downloads leave the app when they are off. Each
+  says in one line that the full version has it. Without `limits` everything is offered.
 - Web in German, French and Dutch (#448): the language picker in the top bar (in Help on a phone)
   and the browser's language choose it. A first machine draft that waits for a native railway
   reviewer; legal text stays in English. docs/i18n.md has a glossary of the railway terms, and a
@@ -110,6 +113,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   driver data comes back in an error (ADR 0007, 0016; #381).
 
 ### Added
+- Deploy files for the public demo (#361, deploy/demo): planner and web from published
+  images next to RINF Atlas, on Atlas's TripleTrail with two more datasets (`net-prod`, `routing`)
+  and the timeout limits. The web image takes the client's address from a trusted reverse proxy
+  (`RR_NGINX_TRUSTED_PROXY`).
+- What an instance offers, as settings (#361): `RR_LIMIT_MAX_HANDOVERS`, `RR_LIMIT_COMPARE_TRAINS`,
+  `RR_DRIVERS` and `RR_EXPORTS`, listed in `/api/meta` under `limits`; past them, 403.
 - A first visit's Plan screen offers a worked example: one click plans Oslo S to Bergen with an
   example diesel train and shows the result, and the electric one shows why a route can fail (#411).
 - Curated LHS: the line's km 0 at the Ukrainian border, "Most na Bugu LHS" (PL-LHS-BUG), on

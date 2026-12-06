@@ -1,6 +1,7 @@
 // Plans: three to five ways to make the journey, compared side by side (UI mockups, Plans
 // screen). Runs the request the Plan screen built. Until the planner computes journeys (it
 // answers 501), it shows example plans from api/fixtures and says so.
+import { compareOn } from '../state/limits';
 import type { JourneyResponse, Plan } from '../api/client';
 import { busyBox, cancelledBox, problemBox, problemOf } from '../ui/problem';
 import type { Train } from '../api/types';
@@ -102,7 +103,7 @@ export const plansScreen: ScreenDef = {
       const names = titles(res.plans);
       const render = () => {
         body.replaceChildren(...[
-          h('div', { class: 'journey' }, h('b', { translate: 'no' }, currentTitle()), ' ', planLink(t('plans.change')), ' ', example ? null : compareLink(), ' ', shareButton()),
+          h('div', { class: 'journey' }, h('b', { translate: 'no' }, currentTitle()), ' ', planLink(t('plans.change')), ' ', example || !compareOn() ? null : compareLink(), ' ', shareButton()),
           example ? h('div', { class: 'note', role: 'status' }, ...rich('plans.example')) : null,
           why,
           h('h3', {}, t('plans.found', { n: res.plans.length })),

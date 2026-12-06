@@ -4,6 +4,7 @@
 import { api, lastMeta, type CompareRequest, type CompareResponse, type Level, type RuleResult, type Train } from '../api/client';
 import { journeyToLink } from '../state/journey-link';
 import { decodeTrains, encodeTrain, encodeTrains } from '../state/train-link';
+import { compareOn, exportsOn, maxCompared, noteCompare, noteExports, MAX_COMPARED as FULL_COMPARED } from '../state/limits';
 import { h } from '../ui/dom';
 import { busyBox, cancelledBox, problemBox, problemOf } from '../ui/problem';
 import { LEVEL_TEXT, levelBadge } from '../ui/levels';
@@ -12,7 +13,7 @@ import type { ScreenDef } from './index';
 import { allTrains, currentRequest, currentTitle } from './plan';
 import { rich, t } from '../i18n';
 
-export const MAX_COMPARED = 5;
+export const MAX_COMPARED = FULL_COMPARED;
 
 function download(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -74,6 +75,7 @@ export const compareScreen: ScreenDef = {
       body.replaceChildren(h('p', {}, ...rich('cmp.noJourney', { link: toPlan })));
       return;
     }
+    if (!compareOn()) { body.replaceChildren(noteCompare()); return; }
     const main = req.trains[0];
 
     // The trains to choose from: the journey's, the link's, then saved and example trains.
@@ -85,7 +87,7 @@ export const compareScreen: ScreenDef = {
       add(main);
       linked.forEach(add);
       allTrains().forEach(add);
-      const picked = new Set(linked.length ? linked.map((tr) => tr.label) : [main.label]);
+      const picked = new Set(linked.length ? linked.slice(0, maxCompared()).map((tr) => tr.label) : [main.label]);
       if (!picked.size) picked.add(main.label);
       picker(pool, picked, linked.length > 1);
     });
@@ -99,16 +101,16 @@ export const compareScreen: ScreenDef = {
         return h('div', { class: 'opt' }, box, h('label', { for: `cmp-${i}` }, h('span', { translate: 'no' }, tr.label), tr.label === main.label ? h('span', { class: 'muted small' }, t('cmp.journeyTrain')) : null));
       });
       const limit = () => {
-        const full = picked.size >= MAX_COMPARED;
+        const full = picked.size >= maxCompared();
         boxes.forEach((b, i) => { const box = b.querySelector('input')!; box.disabled = full && !picked.has(pool[i].label); });
-        count.textContent = t('cmp.count', { n: picked.size, max: MAX_COMPARED });
+        count.textContent = t('cmp.count', { n: picked.size, max: maxCompared() });
       };
       const count = h('span', { class: 'muted small' });
       const go = h('button', { type: 'submit', class: 'btn pri' }, t('cmp.go'));
       const form = h('form', { class: 'cmp-pick', novalidate: true },
         h('fieldset', {}, h('legend', { class: 'lbl' }, t('cmp.legend')),
-          h('p', { id: 'cmp-help', class: 'help' }, ...rich('cmp.help', { max: MAX_COMPARED, journey: journeyName() })),
-          ...boxes, count),
+          h('p', { id: 'cmp-help', class: 'help' }, ...rich('cmp.help', { max: maxCompared(), journey: journeyName() })),
+          ...boxes, count, maxCompared() < MAX_COMPARED ? noteCompare() : null),
         err, go);
       const result = h('div', { class: 'cmp-result' });
       form.addEventListener('submit', async (ev) => {
@@ -186,7 +188,7 @@ export const compareScreen: ScreenDef = {
               }))),
             ))),
         h('p', { class: 'muted small' }, t('cmp.note')),
-        h('div', { class: 'row' }, csv),
+        exportsOn() ? h('div', { class: 'row' }, csv) : noteExports(),
       );
     }
 

@@ -4,6 +4,7 @@
 import { api } from '../api/client';
 import type { Facility, FacilityKind, Place, Train } from '../api/types';
 import { placeName } from '../api/places';
+import { HANDOVER_CHOICES, maxHandovers, noteHandovers } from '../state/limits';
 import { FACILITY_KINDS, savedFacilities, saveFacilities } from '../state/facilities';
 import { h } from './dom';
 import { placeField, type PlaceValue } from './place-field';
@@ -62,7 +63,8 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
       box.addEventListener('change', () => { st[key] = box.checked; });
       return h('div', { class: 'opt' }, box, h('label', { for: id }, label), h('div', { class: 'help', id: `${id}-help` }, help));
     };
-    const max = h('select', { id: 'max-handovers', class: 'fld' }, ...[0, 1, 2, 3, 4].map((n) => h('option', { value: String(n) }, n === 0 ? t('staged.none') : String(n)))) as HTMLSelectElement;
+    const max = h('select', { id: 'max-handovers', class: 'fld' }, ...Array.from({ length: maxHandovers() + 1 }, (_, n) => n).map((n) => h('option', { value: String(n) }, n === 0 ? t('staged.none') : String(n)))) as HTMLSelectElement;
+    if (st.max_handovers > maxHandovers()) st.max_handovers = maxHandovers();
     max.value = String(st.max_handovers);
     max.addEventListener('change', () => { st.max_handovers = Number(max.value); });
     const kinds = h('fieldset', { class: 'staged-fs' }, h('legend', { class: 'lbl' }, t('staged.handovers')),
@@ -70,7 +72,8 @@ export function stagedSection(opts: { staged: Staged; main(): string; trains(): 
       check('allow-transloading', 'allow_transloading', t('staged.transload'), t('staged.transloadHelp')),
       check('at-stations', 'handover_at_stations', t('staged.atStations'), t('staged.atStationsHelp')),
       h('div', { class: 'field' }, h('label', { for: 'max-handovers', class: 'lbl' }, t('staged.atMost')), max,
-        h('div', { class: 'help' }, t('staged.atMostHelp'))));
+        h('div', { class: 'help' }, t('staged.atMostHelp')),
+        maxHandovers() < HANDOVER_CHOICES ? noteHandovers() : null));
 
     body.replaceChildren(alts, kinds, facilitiesBox());
     if (focused) document.getElementById(focused)?.focus();

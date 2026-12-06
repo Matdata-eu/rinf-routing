@@ -1,0 +1,65 @@
+# The public demo (#361): RINF Routing's planner and web app only, from published
+# images, next to RINF Atlas. They use Atlas's TripleTrail and its worker, which already fill
+# `prod` (and `uat`) from ERA, so this stack adds no TripleTrail and no worker. The planner
+# writes its own datasets (net-prod, routing) into that same server. deploy/demo/README.md has the
+# setup, including the two datasets and the timeout limits Atlas's TripleTrail must add.
+#
+#   cd deploy/demo && cp .env.example .env    # then fill it in
+#   docker compose pull && docker compose up -d --wait
+name: rinf-routing-demo
+
+services:
+  planner:
+    image: ghcr.io/matdata-eu/rinf-routing-planner:${RR_VERSION:?set RR_VERSION in .env, a released version like 0.4.0}
+    restart: unless-stopped
+    environment:
+      # Atlas's TripleTrail, by its service name on Atlas's network. Its update token writes
+      # net-prod and routing; the planner never writes prod, uat or atlas.
+      RR_TRIPLETRAIL_URL: http://tripletrail:7878
+      RR_TRIPLETRAIL_TOKEN: ${ATLAS_TRIPLETRAIL_TOKEN:?set ATLAS_TRIPLETRAIL_TOKEN in .env, the value in Atlas's .env}
+      # PROD only on the demo.
+      RR_ENVS: ${RR_ENVS:-prod}
+      RR_NETWORK_WATCH_S: ${RR_NETWORK_WATCH_S:-300}
+      # The evaluation-only notice (#411).
+      RR_DEMO: ${RR_DEMO:-1}
+      # What the demo offers (#361, docs/operations.md, Limits). The paid service leaves them unset.
+      RR_LIMIT_MAX_HANDOVERS: ${RR_LIMIT_MAX_HANDOVERS:-2}
+      RR_LIMIT_COMPARE_TRAINS: ${RR_LIMIT_COMPARE_TRAINS:-2}
+      RR_DRIVERS: ${RR_DRIVERS:-0}
+      RR_EXPORTS: ${RR_EXPORTS:-0}
+      # The load test on staging (#323): 2 heavy requests and 30 requests a minute per address,
+      # both per worker. Two workers, since the demo host shares its cores with Atlas.
+      RR_WORKERS: ${RR_WORKERS:-2}
+      RR_MAX_HEAVY_REQUESTS: ${RR_MAX_HEAVY_REQUESTS:-2}
+      RR_RATE_LIMIT_PER_MIN: ${RR_RATE_LIMIT_PER_MIN:-30}
+      RR_RATE_LIMIT_BURST: ${RR_RATE_LIMIT_BURST:-20}
+      RR_DESCRIBE_URL_PROD: ${RR_DESCRIBE_URL_PROD:-}
+      RR_ROUTEBOOK_URL: ${RR_ROUTEBOOK_URL:-}
+    ports:
+      # /readyz and /metrics for monitoring on the demo host itself; never public.
+      - "127.0.0.1:${RR_PLANNER_PORT:-8010}:8000"
+    networks: [default, atlas]
+
+  web:
+    image: ghcr.io/matdata-eu/rinf-routing-web:${RR_VERSION:?set RR_VERSION in .env, a released version like 0.4.0}
+    restart: unless-stopped
+    environment:
+      # Per client address (#393). The client's address comes from the host's reverse proxy,
+      # which reaches this container through Docker's bridge: trust X-Forwarded-For from
+      # Docker's private range only. The port below listens on loopback, so only the reverse
+      # proxy and containers on these networks can reach nginx.
+      RR_NGINX_TRUSTED_PROXY: ${RR_NGINX_TRUSTED_PROXY:-172.16.0.0/12}
+      RR_NGINX_API_RATE: ${RR_NGINX_API_RATE:-5}
+      RR_NGINX_TILE_RATE: ${RR_NGINX_TILE_RATE:-50}
+    ports:
+      # The host's reverse proxy terminates TLS for the demo's host name and passes it here.
+      - "127.0.0.1:${RR_PORT:-8091}:80"
+    # /tt/ in the web app's nginx proxies TripleTrail's read-only map API, on Atlas's network.
+    networks: [default, atlas]
+    depends_on: [planner]
+
+networks:
+  # RINF Atlas's compose network (project rinf-atlas-2), where its `tripletrail` service is.
+  atlas:
+    external: true
+    name: ${ATLAS_NETWORK:-rinf-atlas-2_default}
