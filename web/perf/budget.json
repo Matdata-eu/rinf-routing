@@ -4,6 +4,7 @@
     "mapAfterPanel": 330,
     "css": 20,
     "lazyScreen": 15,
+    "locale": 25,
     "mapWorker": 155
   },
   "lighthouse": {
