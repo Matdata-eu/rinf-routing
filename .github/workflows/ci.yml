@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Nightly (#462): everything, including the phone and a11y e2e that pull requests leave out.
+  schedule:
+    - cron: '23 2 * * *'
 
 permissions:
   contents: read
@@ -132,7 +135,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
       - run: npx playwright install ${{ vars.RR_RUNNER == '' && '--with-deps' || '' }} chromium
-      - run: npm run test:e2e
+      # A pull request runs the desktop project without the a11y specs (#462); pushes to main,
+      # the nightly run and a manual run run everything: desktop, phone (360 × 740) and a11y. A
+      # phone or a11y failure then shows on main within the day (docs/operations.md, Runner minutes).
+      - name: Browser tests
+        run: npm run ${{ github.event_name == 'pull_request' && 'test:e2e:pr' || 'test:e2e' }}
       # Performance budget (#279, docs/performance.md): bundle sizes and Lighthouse on the main
       # screens against web/perf/budget.json, on the build above; the table goes to the summary.
       - run: npm run perf
