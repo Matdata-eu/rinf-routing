@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, mockPlanner, test } from './fixtures';
+import { expect, mockPlanner, test, suggestion } from './fixtures';
 import type { JourneyResponse } from '../src/api/types';
 
 const EXAMPLE = JSON.parse(readFileSync(new URL('../src/api/fixtures/journey-antwerpen-milano.json', import.meta.url), 'utf8')) as JourneyResponse;
@@ -17,12 +17,27 @@ function byIri(): JourneyResponse {
   return res;
 }
 
-async function plan(page: import('@playwright/test').Page) {
-  const requests = await mockPlanner(page, undefined, () => ({ status: 200, json: byIri() }));
+/** As on PROD: operational points whose IRIs end in a hash, with their names next to them. */
+const hash = (name: string) => [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(10, '0').slice(0, 10);
+function withLabels(): JourneyResponse {
+  const res = structuredClone(EXAMPLE);
+  for (const p of res.plans) for (const l of p.legs) for (const s of l.segments) {
+    s.from_place_label = s.from_place;
+    s.to_place_label = s.to_place;
+    s.from_place = `http://data.europa.eu/949/functionalInfrastructure/operationalPoints/${hash(s.from_place!)}`;
+    s.to_place = `http://data.europa.eu/949/functionalInfrastructure/operationalPoints/${hash(s.to_place!)}`;
+    s.infrastructure_manager_label = s.infrastructure_manager;
+    s.infrastructure_manager = `http://data.europa.eu/949/organisations/${hash(s.infrastructure_manager!)}`;
+  }
+  return res;
+}
+
+async function plan(page: import('@playwright/test').Page, answer: () => JourneyResponse = byIri) {
+  const requests = await mockPlanner(page, undefined, () => ({ status: 200, json: answer() }));
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(suggestion(page)).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption('example-container');
@@ -49,4 +64,17 @@ test('real journeys: places and infrastructure managers sent as IRIs read as nam
   // A value missing in RINF: the help is to publish it, not the rule's remedies for a failure.
   const missing = page.locator('.seg-group', { hasText: 'op-Li' }).locator('.acts li');
   await expect(missing).toHaveText(['Ask Infrabel to publish the value in RINF.']);
+});
+
+test('real journeys: places with hashed IRIs read by the names the planner sends with them', async ({ page }) => {
+  await plan(page, withLabels);
+  await expect(page).toHaveURL(/screen=plans/);
+  const names = EXAMPLE.plans.flatMap((p) => p.legs.flatMap((l) => l.segments.flatMap((s) => [s.from_place!, s.to_place!])));
+  const titles = await page.locator('.plan-title').allTextContents();
+  expect(titles.join(' ')).toMatch(/Via /);
+  for (const n of new Set(names)) expect(titles.join(' ')).not.toContain(hash(n));
+  await expect(page.getByText(/Infrastructure managers: Infrabel/).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Why C? Findings and data of plan 2' }).click();
+  await expect(page.locator('.seg-group h3').first()).toHaveText(/Brig – Domodossola/);
+  for (const n of new Set(names)) await expect(page.locator('.detail')).not.toContainText(hash(n));
 });

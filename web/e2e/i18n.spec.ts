@@ -199,11 +199,11 @@ test('language: the browser\'s, else English; the picker in Help draws the app a
   const page = await context.newPage();
   await mockPlanner(page);
   await page.goto('/#screen=help');
-  // No German yet: English.
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  const picker = page.getByRole('combobox', { name: 'Language' });
-  await expect(picker).toHaveValue('en');
-  await expect(picker.getByRole('option')).toHaveText(['English', '[Pseudo]']);
+  // German, from the browser.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  const picker = page.getByRole('dialog').getByRole('combobox', { name: 'Sprache' });
+  await expect(picker).toHaveValue('de');
+  await expect(picker.getByRole('option')).toHaveText(['English', 'Deutsch', 'Français', 'Nederlands', '[Pseudo]']);
   await picker.selectOption('en-XA');
   await expect(page.locator('#dialog-title')).toHaveText('⟦Hélp⟧');
   await expect(page).toHaveURL(/screen=help/);

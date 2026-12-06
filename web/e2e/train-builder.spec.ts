@@ -36,8 +36,13 @@ test('train builder: compose a train, see the combined values, save it for the P
   await expect(page.locator('#g0-kind')).toHaveValue('traction');
   await expect(page.locator('#g1-kind')).toHaveValue('load');
 
-  await page.locator('#g1-count').fill('30');
-  await page.locator('#g1-count').press('Enter');
+  // The row is drawn again once the second vehicle is in; fill it only then, and check the value
+  // before Enter, so a redraw during the fill can't leave 301 (#465).
+  const count = page.locator('#g1-count');
+  await expect(count).toHaveValue('1');
+  await count.fill('30');
+  await expect(count).toHaveValue('30');
+  await count.press('Enter');
   await expect(page.locator('figcaption')).toContainText('31 vehicles · about 610.6 m');
   const table = page.getByRole('table', { name: 'The train’s value per rule' });
   await expect(table.getByRole('row', { name: /Train length 610.6/i })).toBeVisible();

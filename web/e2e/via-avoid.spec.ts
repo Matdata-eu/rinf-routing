@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 async function pick(page: Page, name: string, text: string) {
   const box = page.getByRole('combobox', { name, exact: true });
   await box.fill(text);
-  await expect(page.getByRole('option').first()).toBeVisible();
+  await expect(page.getByRole('listbox', { name: `${name} suggestions` }).getByRole('option').first()).toBeVisible();
   await box.press('Enter');
 }
 
