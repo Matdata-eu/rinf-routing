@@ -70,6 +70,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Plans and Plan detail show operational points and infrastructure managers by the names the
+  planner sends with their IRIs (`from_place_label`, `infrastructure_manager_label`): on PROD
+  plans were titled "Via 773be1c894 and 800e369b78". The staging web smoke test reads the
+  plan cards only and accepts RINF's alpha-3 country codes.
+- The performance budget gives each language's messages their own limit (25 kB gzipped): the
+  German, French and Dutch catalogues (21-22 kB) failed the 15 kB limit for a screen, and every
+  Web job since #448.
 - Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
   tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
   failure step prints the planner's error-level lines.
@@ -138,6 +145,9 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   (rinf-atlas#166).
 
 ### Changed
+- CI uses about 40 % fewer runner minutes per pull request (#446): jobs run only for the parts a
+  change touches (scripts/ci-changes.sh), small jobs merged, older pull request runs cancelled,
+  Playwright browsers cached, staging nightly only when main changed.
 - Help and About open as dialogs over the screen, from icons at the top right, as in RINF Atlas;
   they are no longer in the screen navigation. Their links still work.
 - Trains and Drivers use the whole width of the window, with the map hidden.

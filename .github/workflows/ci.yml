@@ -9,24 +9,43 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the run it replaces (#446); runs on main always finish,
+# so every merged commit keeps its result.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  commits:
-    name: Commit messages (Conventional Commits)
-    if: github.event_name == 'pull_request'
-    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
+  # Runs first and always (#446): the commit messages of a pull request, and which parts of the
+  # repository the change touches (scripts/ci-changes.sh). The jobs below run only for the parts
+  # they test. A job skipped by its `if` reports success, so a required check is never left
+  # waiting; and if this job fails, the run fails.
+  changes:
+    name: Commit messages and changed paths
+    runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
+    outputs:
+      web: ${{ steps.paths.outputs.web }}
+      planner: ${{ steps.paths.outputs.planner }}
+      stack: ${{ steps.paths.outputs.stack }}
+      monitoring: ${{ steps.paths.outputs.monitoring }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
-      - run: bash scripts/check-commits.sh "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+      - name: Commit messages (Conventional Commits)
+        if: github.event_name == 'pull_request'
+        run: bash scripts/check-commits.sh "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+      - id: paths
+        name: Changed paths
+        run: |
+          scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || github.event.before }}" HEAD \
+            .github/workflows/ci.yml | tee -a "$GITHUB_OUTPUT"
 
   planner:
     name: Planner (lint, tests, contract)
+    needs: changes
+    if: needs.changes.outputs.planner == 'true'
     runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -42,6 +61,19 @@ jobs:
       - run: pip install -e './planner[dev]'
       - name: Lint
         run: ruff check planner && ruff format --check planner
+      # Before the tests: a parse error here says more than a hundred failing tests (#446: was a
+      # job of its own, a whole billed minute for two seconds of work).
+      - name: Rules and vocabulary parse
+        run: |
+          python - <<'PY'
+          from rdflib import Graph
+          for f in ("rules/rules.ttl", "ontology/rr.ttl"):
+              print(f, len(Graph().parse(f)), "triples")
+          PY
+      # The rules, vocabulary, shapes and cases are vendored from the public
+      # Matdata-eu/rinf-routing-rules at the tag in rules/PIN (#440): change them there.
+      - name: Vendored rules match their pin
+        run: bash scripts/sync-rules.sh --check
       - name: Tests
         run: pytest -q planner
       # ADR 0008: the committed OpenAPI and web types match the pydantic models.
@@ -53,32 +85,10 @@ jobs:
           git diff --exit-code -- openapi.json ../web/src/api/types.ts \
             || { echo "::error::Run 'npm run gen:api' in web/ and commit the result"; exit 1; }
 
-  rules:
-    name: Rules and vocabulary parse
-    runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-      - name: Python environment of this job
-        # A venv in this job's temporary folder (#422): a self-hosted runner keeps the tool cache's
-        # Python between jobs, so packages installed into it would pile up across runs.
-        run: python -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - run: pip install "rdflib>=7.1,<8"
-      - run: |
-          python - <<'PY'
-          from rdflib import Graph
-          for f in ("rules/rules.ttl", "ontology/rr.ttl"):
-              print(f, len(Graph().parse(f)), "triples")
-          PY
-      # The rules, vocabulary, shapes and cases are vendored from the public
-      # Matdata-eu/rinf-routing-rules at the tag in rules/PIN (#440): change them there.
-      - name: Vendored rules match their pin
-        run: bash scripts/sync-rules.sh --check
-
   monitoring:
     name: Monitoring rules (promtool)
+    needs: changes
+    if: needs.changes.outputs.monitoring == 'true'
     runs-on: ${{ vars.RR_RUNNER_LIGHT && fromJSON(vars.RR_RUNNER_LIGHT) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -90,6 +100,8 @@ jobs:
 
   web:
     name: Web (typecheck + build)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     # One at a time on the self-hosted runner (#422, docs/operations.md, CI runners); no limit
     # on GitHub's runners. queue: max keeps every waiting job instead of only the newest.
@@ -111,6 +123,14 @@ jobs:
       # Browser tests of the web app alone: each test answers /api itself (web/e2e/fixtures.ts).
       # --with-deps installs system packages with sudo: GitHub's runners only. A self-hosted
       # runner has them already (docs/operations.md, CI runners); the browser is cached in ~.
+      # The browser download is cached per Playwright version (#446); --with-deps still installs
+      # the system packages on GitHub's runners, which a cache can't hold.
+      - id: pw
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
       - run: npx playwright install ${{ vars.RR_RUNNER == '' && '--with-deps' || '' }} chromium
       - run: npm run test:e2e
       # Performance budget (#279, docs/performance.md): bundle sizes and Lighthouse on the main
@@ -119,6 +139,8 @@ jobs:
 
   compose:
     name: Compose file and images build
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
     runs-on: ${{ vars.RR_RUNNER && fromJSON(vars.RR_RUNNER) || 'ubuntu-latest' }}
     # One at a time on the self-hosted runner (#422, docs/operations.md, CI runners); no limit
     # on GitHub's runners. queue: max keeps every waiting job instead of only the newest.

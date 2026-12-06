@@ -40,7 +40,7 @@ const rows = [
   ['JavaScript on first load', await sum([...initial].map((k) => manifest[k].file)), budget.bundle.initialJs],
   ['CSS', await sum([...new Set([...initial].flatMap((k) => manifest[k].css ?? []))]), budget.bundle.css],
   ['MapLibre and the map (after the panel)', await sum([...mapChunks].map((k) => manifest[k].file)), budget.bundle.mapAfterPanel],
-  ...await Promise.all(Object.entries(manifest).filter(([k, v]) => v.isDynamicEntry && !mapChunks.has(k)).map(async ([k, v]) => [`${k.replace(/^src\//, '')} (on demand)`, await gz(v.file), budget.bundle.lazyScreen])),
+  ...await Promise.all(Object.entries(manifest).filter(([k, v]) => v.isDynamicEntry && !mapChunks.has(k)).map(async ([k, v]) => [`${k.replace(/^src\//, '')} (on demand)`, await gz(v.file), k.includes('/i18n/locales/') ? budget.bundle.locale : budget.bundle.lazyScreen])),
   ['MapLibre worker', await sum((await readdir(join(dist, 'assets'))).filter((f) => /worker.*\.m?js$/.test(f)).map((f) => `assets/${f}`)), budget.bundle.mapWorker],
 ];
 out.push('### Bundle (gzipped)', '', '| What | Size | Budget |', '| --- | ---: | ---: |');

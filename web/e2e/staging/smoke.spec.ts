@@ -67,7 +67,8 @@ async function plan(page: Page, from: string, to: string, train: string): Promis
 }
 
 const kmOf = (p: JourneyResponse['plans'][number]) => p.length_km ?? 0;
-const firstCard = (page: Page) => page.getByRole('article').first();
+// The plan cards only: a plan's findings are articles too.
+const firstCard = (page: Page) => page.locator('article.plan-card').first();
 
 test('Oslo S to Bergen, diesel: level A or B on micro topology, drawn on the map', async ({ page }) => {
   const { res } = await plan(page, 'Oslo S', 'Bergen', 'diesel-norway');
@@ -129,7 +130,8 @@ test('Antwerpen-Noord to Milano Smistamento: a plan across Switzerland', async (
   expect(['A', 'B', 'C', 'D']).toContain(best.level);
   expect(kmOf(best)).toBeGreaterThanOrEqual(950);
   expect(kmOf(best)).toBeLessThanOrEqual(1300);
-  await expect(firstCard(page)).toContainText(/BE · .*CH · .*IT|BE · .*IT/);
+  // Countries as the planner sends them: RINF's ISO 3166 alpha-3 codes (BEL · … · CHE · ITA).
+  await expect(firstCard(page)).toContainText(/BEL? · .*CHE? · .*ITA?/);
   await expect(firstCard(page)).toContainText('CH');
 });
 
