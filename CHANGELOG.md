@@ -14,6 +14,10 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   differs from the pin (#440).
 
 ### Added
+- Web in German, French and Dutch (#448): the language picker in the top bar (in Help on a phone)
+  and the browser's language choose it. A first machine draft that waits for a native railway
+  reviewer; legal text stays in English. docs/i18n.md has a glossary of the railway terms, and a
+  parity test fails CI on a missing or extra key, parameter or markup in any language.
 - Driver cover on Plan detail asks for the grouped answer (#428): each gap reads from a point to
   a point with the reasons that stop the drivers there, and opens into its stretches; the table
   shows one cell per run of stretches with the same answer.
@@ -66,6 +70,13 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
   PROD (Oslo S to Bergen), with the staging planner log.
 
 ### Fixed
+- Plans and Plan detail show operational points and infrastructure managers by the names the
+  planner sends with their IRIs (`from_place_label`, `infrastructure_manager_label`): on PROD
+  plans were titled "Via 773be1c894 and 800e369b78". The staging web smoke test reads the
+  plan cards only and accepts RINF's alpha-3 country codes.
+- The performance budget gives each language's messages their own limit (25 kB gzipped): the
+  German, French and Dutch catalogues (21-22 kB) failed the 15 kB limit for a screen, and every
+  Web job since #448.
 - Journeys: a request that passed the reporter's findings bound could answer 500 (KeyError) for
   tracks whose findings the dropped cache held; they are evaluated again (#450). Staging's
   failure step prints the planner's error-level lines.

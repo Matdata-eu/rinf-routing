@@ -4,7 +4,7 @@
 import EXAMPLE from '../api/fixtures/journey-antwerpen-milano.json';
 import STAGED from '../api/fixtures/journey-staged.json';
 import { api, getEnv, PlannerError, type Diagnosis, type JourneyRequest, type JourneyResponse } from '../api/client';
-import { knownPlaceName } from '../api/places';
+import { knownPlaceName, rememberPlaceName } from '../api/places';
 
 const IRI = /^(https?:|urn:)/i;
 const lastPart = (iri: string) => decodeURIComponent(iri.replace(/[#/]+$/, '').split(/[#/:]/).pop() || iri);
@@ -12,10 +12,18 @@ const lastPart = (iri: string) => decodeURIComponent(iri.replace(/[#/]+$/, '').s
  *  place search when there was one, else the IRI's last part. Names pass through. */
 export const displayName = (x: string) => (IRI.test(x) ? knownPlaceName(x) ?? lastPart(x) : x);
 
-/** The planner names places and infrastructure managers by IRI (docs/api.md); the screens show
+/** The planner names places and infrastructure managers by IRI (docs/api.md), with their RINF
+ *  names next to them (`from_place_label`, `infrastructure_manager_label`); the screens show the
  *  names. Done once per answer, so every screen and export agrees. */
 function named(res: JourneyResponse): JourneyResponse {
-  for (const p of res.plans) for (const l of p.legs) for (const s of l.segments) {
+  const segs = res.plans.flatMap((p) => p.legs.flatMap((l) => l.segments));
+  // First every label, so a place the answer names once is named everywhere.
+  for (const s of segs) {
+    rememberPlaceName(s.from_place, s.from_place_label);
+    rememberPlaceName(s.to_place, s.to_place_label);
+    rememberPlaceName(s.infrastructure_manager, s.infrastructure_manager_label);
+  }
+  for (const s of segs) {
     if (s.from_place) s.from_place = displayName(s.from_place);
     if (s.to_place) s.to_place = displayName(s.to_place);
     if (s.infrastructure_manager) s.infrastructure_manager = displayName(s.infrastructure_manager);

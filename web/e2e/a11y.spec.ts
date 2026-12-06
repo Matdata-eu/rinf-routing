@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, isPlanner, META, mockPlanner, test } from './fixtures';
+import { expect, isPlanner, META, mockPlanner, test, suggestion } from './fixtures';
 import DATASETS from '../src/api/fixtures/datasets-prod.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ async function journey(page: Page) {
   await page.goto('/#env=uat');
   for (const [name, text] of [['From', 'Antwerpen'], ['To', 'Milano']]) {
     await page.getByRole('combobox', { name }).fill(text);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(suggestion(page)).toBeVisible();
     await page.getByRole('combobox', { name }).press('Enter');
   }
   await page.getByLabel('With', { exact: true }).selectOption('example-container');
@@ -72,7 +72,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('.err-summary')).toBeVisible();
       await check(page, 'plan, with errors');
       await page.getByRole('combobox', { name: 'From' }).fill('Antw');
-      await expect(page.getByRole('option').first()).toBeVisible();
+      await expect(suggestion(page)).toBeVisible();
       await check(page, 'plan, place suggestions open');
     });
 
