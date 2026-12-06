@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "gen:api": "cd ../planner && python -m rinf_routing.openapi > openapi.json && python -m rinf_routing.tsgen > ../web/src/api/types.ts",
     "test:e2e": "playwright test",
+    "test:e2e:pr": "playwright test --project=desktop --grep-invert a11y.spec.ts",
     "perf": "node perf/lighthouse.mjs"
   },
   "dependencies": {
